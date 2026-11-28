@@ -146,13 +146,19 @@
 // that the check tells the conventions apart).
 //
 // The timing (e20_reductions.csv), for every N after its checks: two intervals per row, in the order fkl, fkl_half_pixel, opencv_cuda,
-// npp, thrust, the same in every run. The first interval timed in a run starts at a lower SM clock (2,550 MHz in place of 2,700 MHz
-// during the first 0.1 to 0.25 s of load after an idle GPU: about 5% slower), so the first row is FKL's, not a baseline's: in a complete
-// run it is the whole_call of fkl at the first N, and with E20_ONLY it is the one of the first row selected, which is then not
-// comparable with a complete run's. Both intervals hold the whole frame (the N crops). An N whose check fails is not timed, and the
-// others are: the timing table of a run that ends with CHECK FAILED (exit code 1) holds the N that passed. The column
-// intermediate_image_bytes is the device memory of the intermediate images of the row: one set, written again for every crop, in
-// opencv_cuda, and the stacks of the N crops in npp (0 in the fkl rows and in thrust, which have none).
+// npp, thrust, the same in every run. After the checks of every N and right before its first interval, the GPU is warmed up: one
+// gpuSpin of WARM_UP_MS (500 ms) on the program's stream, untimed, then a synchronization. It is in every run that times (complete,
+// E20_CROPS, E20_ONLY); the profile mode has its own warm-up call. While the host checks an N, the GPU is idle and its clock drops, and
+// without the spin the first interval of the N started at a lower SM clock. On the RTX 4090 that showed only in the first interval of
+// a run (2,550 MHz in place of 2,700 MHz during the first 0.1 to 0.25 s of load after an idle GPU): in three complete runs, the
+// whole_call of fkl at N = 1 took 8.13 to 8.21 us, against 7.58 to 7.61 us for fkl_half_pixel, which is within 0.5% of fkl in every
+// other interval of those runs. On the RX 9060, in the HIP program (rpp/e20_reductions.h), the first interval of fkl started at 1.8 to
+// 2.2 GHz at N = 10 and above, against 3.3 to 3.5 GHz for rpp. The first row stays FKL's, not a baseline's, so that whatever
+// is left of a lower clock is on FKL's side: the first interval of an N is the whole_call of fkl, and with E20_ONLY the one of the
+// first row selected. Both intervals hold the whole frame (the N crops). An N whose check fails is not timed, and the others are: the
+// timing table of a run that ends with CHECK FAILED (exit code 1) holds the N that passed. The column intermediate_image_bytes is the
+// device memory of the intermediate images of the row: one set, written again for every crop, in opencv_cuda, and the stacks of the N
+// crops in npp (0 in the fkl rows and in thrust, which have none).
 //   whole_call   fklb::timeIt (common/cuda_timing.h): CUDA events around one call, 100 calls after one warm-up call. When the GPU waits
 //                for the host, the interval holds the host's work too
 //   kernel_only  fklb::timePreparedLaunch with gpuSpin as beforeLaunch and nothing to prepare: the whole call is enqueued behind one spin
@@ -622,6 +628,9 @@ __global__ void gpuSpin(const unsigned long long ns) {
 
 // E20_SPIN_US: the length of gpuSpin in microseconds, default 5000 (0 to 1,000,000: fklb::envInt stops the program at anything else)
 unsigned long long spinUs() { return static_cast<unsigned long long>(fklb::envInt("E20_SPIN_US", 5000, 0, 1000000)); }
+
+// The warm-up of every N that is timed: one gpuSpin of this length, untimed, after its checks (see "The timing" at the top)
+constexpr unsigned long long WARM_UP_MS = 500;
 
 // One row: its call (the whole frame: the N crops), the fill of the buffers that it writes (its intermediate images and its statistics)
 // with 0xFF bytes, and the read back of the statistics that it left for every crop
@@ -1155,6 +1164,11 @@ int launch() {
                     std::initializer_list<const char*>{"crops", "version", "sampling", "library_calls", "intermediate_image_bytes", "interval",
                                                        "mean_ms", "min_ms", "iterations", "spin_us"});
             }
+            // The warm-up of N, after its checks and before its first timed interval
+            FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
+            gpuSpin<<<1, 1, 0, cs>>>(WARM_UP_MS * 1000ull * 1000ull);
+            FKLB_CUDA_CHECK(cudaGetLastError());
+            FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
             const auto nothingToPrepare = [] { return 0; };
             for (const Row& row : rows) {
                 if (!selected(row.version)) continue;
