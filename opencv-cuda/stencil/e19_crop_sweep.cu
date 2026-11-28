@@ -70,9 +70,10 @@
 //   fkl_loop     per crop, one fk::executeOperations<fk::LinearFilterDPP<GPU_NVIDIA, FklDetails>> (FKL's linear_filter.h), one kernel:
 //                  image read   fk::PerThreadRead<_2D, uchar3> of the crop view (crop2D of the rectangle of detection i), then
 //                               fk::ColorConversion<COLOR_RGB2GRAY, uchar3, float>, which is fk::RGB2Gray<uchar3, float> (color_conversion.h):
-//                               (R * 0.299f) + (G * 0.587f) + (B * 0.114f) in float, then rounded to the nearest integer, ties to even, held in
-//                               a float. At 24478f0 its exec() tests std::is_signed_v of the output type before std::is_floating_point_v, and
-//                               std::is_signed_v<float> is true, so a float output takes the __float2int_rn branch (see fklReference). These
+//                               (R * 0.299f) + (G * 0.587f) + (B * 0.114f) in float, not rounded; then fk::SaturateCast<float, uchar>
+//                               (rounded to the nearest integer, ties to even, and clamped) and fk::Cast<uchar, float>: the 8-bit grey of
+//                               the other rows, held in a float (see fklReference). RGB2Gray always gives a float (FKL #439); before it, a
+//                               float output was rounded by mistake (__float2int_rn), to the same values. These
 //                               two are the filter's read chain, as E18's FKL rows put the
 //                               resize there: the DPP stages the grey values of each tile with its replicated border in shared memory, the
 //                               border at the crop's own edges (readReplicate in neighborhood.h)
@@ -153,7 +154,9 @@
 #include <fused_kernel/fused_kernel.h>
 #include <fused_kernel/algorithms/basic_ops/arithmetic.h>
 #include <fused_kernel/algorithms/basic_ops/memory_operations.h>
+#include <fused_kernel/algorithms/basic_ops/cast.h>
 #include <fused_kernel/algorithms/image_processing/color_conversion.h>
+#include <fused_kernel/algorithms/image_processing/saturate.h>
 #include <fused_kernel/algorithms/image_processing/linear_filter.h>
 #include <fused_kernel/algorithms/image_processing/morphology.h>
 #include <fused_kernel/core/data/ptr_nd.h>
@@ -417,14 +420,14 @@ DifferenceFloat compareFloats(const std::vector<float>& a, const std::vector<flo
 
 // fkl_loop's reference in double: FKL's pipeline as the kernel computes its grey value, then the box and the conversion without rounding of
 // their own.
-//   grey   FKL's actual rule at 24478f0. fk::RGB2Gray::exec (color_conversion.h:55-69) tests std::is_unsigned_v of the output type (:57,
-//          __float2uint_rn), then std::is_signed_v (:63, __float2int_rn), then std::is_floating_point_v (:67, the value unrounded).
-//          std::is_signed_v<float> is true, so with a float output the grey is __float2int_rn of the luminance, held in a float (F2I.NTZ in
-//          the kernel's SASS). The luminance is (R * 0.299f) + (G * 0.587f) + (B * 0.114f) as nvcc compiles it in the kernel: t = 0.587f G,
+//   grey   FKL's rule: fk::RGB2Gray gives the luminance in float (FKL #439: always a float), fk::SaturateCast<float, uchar> rounds it to
+//          the nearest integer, ties to even, and clamps it to [0, 255], and fk::Cast<uchar, float> holds it in a float. (Before #439,
+//          RGB2Gray::exec tested std::is_signed_v before std::is_floating_point_v, so a float output was rounded with __float2int_rn: the
+//          same values.) The luminance is (R * 0.299f) + (G * 0.587f) + (B * 0.114f) as nvcc compiles it in the kernel: t = 0.587f G,
 //          t = fma(0.299f, R, t), t = fma(0.114f, B, t) (FMUL, FFMA, FFMA in the SASS). The reference copies that contraction: rounding the
 //          exact weighted sum instead differs at 926 of the 1,966,080 grey values (the dump of the window e19-fkl-checks,
 //          results/rtx4090/e19-batched-box-fkl-checks). std::fma rounds once; volatile keeps the product a float; std::nearbyint rounds to
-//          the nearest integer, ties to even (the default rounding mode), as __float2int_rn
+//          the nearest integer, ties to even (the default rounding mode), as SaturateCast<float, uchar>
 //   box    FKL's coefficient (SCALE / 9, rounded to float as the call computes it) times the exact sum of the 9 grey values of the 3 x 3
 //          window, border REPLICATE at the crop's edges
 //   output (box / 255 - 0.45) / 0.225
@@ -756,7 +759,7 @@ int launchWithCrops() {
     const auto callFkl = [&] {
         for (int i = 0; i < CROPS; ++i) {
             const fk::Ptr2D<uchar3> crop = fkFrame.crop2D(fk::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
-            const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop).then(FklGrey::build());
+            const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop).then(FklGrey::build()).then(fk::SaturateCast<float, uchar>::build()).then(fk::Cast<uchar, float>::build());
             const FklDetails details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
             const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
             const auto coefficient = fk::ConstantFilterRead<float>::build(SCALE / n);
@@ -787,7 +790,7 @@ int launchWithCrops() {
         for (int i = 0; i < CROPS; ++i) {
             crops[i] = fkFrame.crop2D(fk::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
         }
-        const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crops).then(FklGrey::build());
+        const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crops).then(FklGrey::build()).then(fk::SaturateCast<float, uchar>::build()).then(fk::Cast<uchar, float>::build());
         const FklBatchDetails details{CROP_W, CROP_H, BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
         const auto output = fk::Div<float>::build(255.f)
                                 .then(fk::Sub<float>::build(0.45f))

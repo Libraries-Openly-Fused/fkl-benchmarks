@@ -35,8 +35,9 @@
 // The rows, in the order of the checks and of the timing, the same in every run:
 //   fkl_loop   FKL as on NVIDIA (e19_batched_box.cu), op for op: per crop one fk::executeOperations<fk::LinearFilterDPP<GPU_AMD, LinearFilterDPPDetails<float>>> (with its
 //              defaults), one kernel. Image read: fk::PerThreadRead<_2D, uchar3> of the crop view (Ptr2D::crop2D), then
-//              fk::ColorConversion<COLOR_RGB2GRAY, uchar3, float> (fk::RGB2Gray<uchar3, float>: the luminance rounded to the nearest integer,
-//              ties to even, held in a float; see fklReference). Coefficient: fk::ConstantFilterRead<float> with 1 / 9 (scale / (3 * 3), as
+//              fk::ColorConversion<COLOR_RGB2GRAY, uchar3, float> (fk::RGB2Gray<uchar3, float>: the luminance, a float), fk::SaturateCast<float,
+//              uchar> (rounded to the nearest integer, ties to even, and clamped) and fk::Cast<uchar, float>: the 8-bit grey of the other rows,
+//              held in a float; see fklReference. Coefficient: fk::ConstantFilterRead<float> with 1 / 9 (scale / (3 * 3), as
 //              the removed fk::executeBoxFilter computed it). Multiply and accumulate: fk::Mul and fk::Add on float (UnaryType). Write: fk::Div<float> by
 //              255, fk::Sub<float> of 0.45, fk::Div<float> by 0.225, then fk::PerThreadWrite<_3D, float> of the view of plane i of FKL's tensor
 //              (fk::Tensor::crop at (0, 0, i), one plane). The box is not rounded to 8 bits, as on NVIDIA. N calls, N kernels per frame.
@@ -93,7 +94,9 @@
 #include <fused_kernel/fused_kernel.h>
 #include <fused_kernel/algorithms/basic_ops/arithmetic.h>
 #include <fused_kernel/algorithms/basic_ops/memory_operations.h>
+#include <fused_kernel/algorithms/basic_ops/cast.h>
 #include <fused_kernel/algorithms/image_processing/color_conversion.h>
+#include <fused_kernel/algorithms/image_processing/saturate.h>
 #include <fused_kernel/algorithms/image_processing/linear_filter.h>
 #include <fused_kernel/algorithms/image_processing/morphology.h>
 #include <fused_kernel/core/data/ptr_nd.h>
@@ -246,7 +249,7 @@ inline double luminance(const int r, const int g, const int b, const GreyOrder o
 }
 
 // The grey of the N crops (crop by crop, row by row): the luminance rounded to the nearest integer, ties to even (std::nearbyint in the
-// default rounding mode: RPP's V_CVT_PK_U8_F32 and FKL's __float2int_rn), saturated to [0, 255]
+// default rounding mode: RPP's V_CVT_PK_U8_F32 and FKL's SaturateCast<float, uchar>), saturated to [0, 255]
 inline std::vector<unsigned char> greyReference(const std::vector<unsigned char>& frame, const std::vector<Detection>& det, const GreyOrder order) {
     std::vector<unsigned char> grey(PLANE * det.size());
     for (size_t i = 0; i < det.size(); ++i) {
@@ -429,7 +432,7 @@ int runCrops() {
     const auto callLoop = [&] {
         for (int i = 0; i < CROPS; ++i) {
             const fk::Ptr2D<uchar3> crop = fkFrame.crop2D(fk::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
-            const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop).then(FklGrey::build());
+            const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop).then(FklGrey::build()).then(fk::SaturateCast<float, uchar>::build()).then(fk::Cast<uchar, float>::build());
             const LoopDetails details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
             const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
             const auto coefficient = fk::ConstantFilterRead<float>::build(SCALE / n);
@@ -449,7 +452,7 @@ int runCrops() {
     const auto callBatch = [&] {
         std::array<fk::Ptr2D<uchar3>, CROPS> crops;
         for (int i = 0; i < CROPS; ++i) crops[i] = fkFrame.crop2D(fk::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
-        const auto input = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crops).then(FklGrey::build());
+        const auto input = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crops).then(FklGrey::build()).then(fk::SaturateCast<float, uchar>::build()).then(fk::Cast<uchar, float>::build());
         const BatchDetails details{CROP_W, CROP_H, BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
         const auto output = fk::Div<float>::build(255.f)
                                 .then(fk::Sub<float>::build(0.45f))
