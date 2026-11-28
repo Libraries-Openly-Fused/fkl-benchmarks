@@ -71,8 +71,8 @@
 //                  image read   fk::PerThreadRead<_2D, uchar3> of the crop view (crop2D of the rectangle of detection i), then
 //                               fk::ColorConversion<COLOR_RGB2GRAY, uchar3, float>, which is fk::RGB2Gray<uchar3, float> (color_conversion.h):
 //                               (R * 0.299f) + (G * 0.587f) + (B * 0.114f) in float, not rounded; then fk::SaturateCast<float, uchar>
-//                               (rounded to the nearest integer, ties to even, and clamped) and fk::Cast<uchar, float>: the 8-bit grey of
-//                               the other rows, held in a float (see fklReference). RGB2Gray always gives a float (FKL #439); before it, a
+//                               (rounded to the nearest integer, ties to even, and clamped) and fk::Cast<uchar, float>: an 8-bit grey (a
+//                               whole number from 0 to 255), as in the other rows (see fklReference). RGB2Gray always gives a float (FKL #439); before it, a
 //                               float output was rounded by mistake (__float2int_rn), to the same values. These
 //                               two are the filter's read chain, as E18's FKL rows put the
 //                               resize there: the DPP stages the grey values of each tile with its replicated border in shared memory, the

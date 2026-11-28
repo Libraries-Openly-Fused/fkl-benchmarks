@@ -28,8 +28,8 @@
 //   fkl_loop   FKL as on NVIDIA (e19_batched_box.cu), op for op: per crop one fk::executeOperations<fk::LinearFilterDPP<GPU_AMD, LinearFilterDPPDetails<float>>> (with its
 //              defaults), one kernel. Image read: fk::PerThreadRead<_2D, uchar3> of the crop view (Ptr2D::crop2D), then
 //              fk::ColorConversion<COLOR_RGB2GRAY, uchar3, float> (fk::RGB2Gray<uchar3, float>: the luminance, a float), fk::SaturateCast<float,
-//              uchar> (rounded to the nearest integer, ties to even, and clamped) and fk::Cast<uchar, float>: the 8-bit grey of the other rows,
-//              held in a float; see fklReference. Coefficient: fk::ConstantFilterRead<float> with 1 / 9 (scale / (3 * 3), as
+//              uchar> (rounded to the nearest integer, ties to even, and clamped) and fk::Cast<uchar, float>: an 8-bit grey (a whole number from 0 to 255), as in
+//              the other rows; see fklReference. Coefficient: fk::ConstantFilterRead<float> with 1 / 9 (scale / (3 * 3), as
 //              the removed fk::executeBoxFilter computed it). Multiply and accumulate: fk::Mul and fk::Add on float (UnaryType). Write: fk::Div<float> by
 //              255, fk::Sub<float> of 0.45, fk::Div<float> by 0.225, then fk::PerThreadWrite<_3D, float> of the view of plane i of FKL's tensor
 //              (fk::Tensor::crop at (0, 0, i), one plane). The box is not rounded to 8 bits, as on NVIDIA. 30 calls, 30 kernels per frame.
