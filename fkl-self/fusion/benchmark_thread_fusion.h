@@ -153,6 +153,9 @@ bool testThreadFusionDifferentTypeIO(fk::Stream& stream) {
 
 template <typename I, typename T, typename O, enum fk::ColorConversionCodes CODE, size_t RESOLUTION>
 bool testThreadFusionDifferentTypeAndChannelIO(fk::Stream& stream) {
+    // The grey codes give a float (fk::RGB2Gray, FKL #439): an integer grey is the grey then SaturateCast<float, O>
+    constexpr bool GREY = CODE == fk::ColorConversionCodes::COLOR_RGB2GRAY || CODE == fk::ColorConversionCodes::COLOR_RGBA2GRAY ||
+                          CODE == fk::ColorConversionCodes::COLOR_BGR2GRAY || CODE == fk::ColorConversionCodes::COLOR_BGRA2GRAY;
     std::stringstream error_s;
     bool passed = true;
     bool exception = false;
@@ -175,12 +178,22 @@ bool testThreadFusionDifferentTypeAndChannelIO(fk::Stream& stream) {
         // non fusion version
         const auto read = fk::PerThreadRead<fk::ND::_2D, I>::build(d_input);
         const auto write = fk::PerThreadWrite<fk::ND::_2D, O>::build(d_output_cvGS);
-        fk::executeOperations<fk::TransformDPP<fk::defaultParArch, fk::TF::DISABLED>>(stream, read, fk::SaturateCast<I, T>::build(), fk::ColorConversion<CODE, T, O>::build(), write);
+        if constexpr (GREY) {
+            fk::executeOperations<fk::TransformDPP<fk::defaultParArch, fk::TF::DISABLED>>(stream, read, fk::SaturateCast<I, T>::build(),
+                fk::ColorConversion<CODE, T, float>::build(), fk::SaturateCast<float, O>::build(), write);
+        } else {
+            fk::executeOperations<fk::TransformDPP<fk::defaultParArch, fk::TF::DISABLED>>(stream, read, fk::SaturateCast<I, T>::build(), fk::ColorConversion<CODE, T, O>::build(), write);
+        }
         STOP_FIRST_START_SECOND_BENCHMARK
         // fusion version
         const auto readTF = fk::PerThreadRead<fk::ND::_2D, I>::build(d_input);
         const auto writeTF = fk::PerThreadWrite<fk::ND::_2D, O>::build(d_output_cvGS_ThreadFusion);
-        fk::executeOperations<fk::TransformDPP<fk::defaultParArch, fk::TF::ENABLED>>(stream, readTF, fk::SaturateCast<I, T>::build(), fk::ColorConversion<CODE, T, O>::build(), writeTF);
+        if constexpr (GREY) {
+            fk::executeOperations<fk::TransformDPP<fk::defaultParArch, fk::TF::ENABLED>>(stream, readTF, fk::SaturateCast<I, T>::build(),
+                fk::ColorConversion<CODE, T, float>::build(), fk::SaturateCast<float, O>::build(), writeTF);
+        } else {
+            fk::executeOperations<fk::TransformDPP<fk::defaultParArch, fk::TF::ENABLED>>(stream, readTF, fk::SaturateCast<I, T>::build(), fk::ColorConversion<CODE, T, O>::build(), writeTF);
+        }
         STOP_SECOND_BENCHMARK
 
         // Verify results
