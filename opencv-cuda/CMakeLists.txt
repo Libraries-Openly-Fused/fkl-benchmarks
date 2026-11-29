@@ -112,6 +112,25 @@ if(TARGET e19_crop_sweep_cu)
     target_link_libraries(e19_crop_sweep_cu PRIVATE CUDA::nppicc CUDA::nppif)
 endif()
 
+# E20 needs FKL's ReduceDPP (fused_kernel/core/execution_model/reduce_dpp.h): its target exists only when the FKL tree has that header (as
+# e4_preprocessing with common/resize_reference.h), so that an FKL tree without it can still be checked (scripts/check_fkl_tree.sh)
+if(EXISTS "${CMAKE_SOURCE_DIR}/external/fkl/include/fused_kernel/core/execution_model/reduce_dpp.h")
+    # E20, crop, resize and reduce for a batch of N crops of one frame (N = 1, 10, 20, ..., 150, the values of the E19 crop sweep, compiled
+    # in): of every crop resized to 224 x 224, the minimum, the maximum, the sum, the non-zero count and the sum of squares of every
+    # channel. One row per library: FKL's ReduceDPP in one kernel for the N crops, whose read is the batch of the crops followed by
+    # fk::Resize, so no resized crop is written; OpenCV-CUDA per crop and NPP with its batched resize, which resize into intermediate
+    # images that further calls read again; and Thrust, the single pass written by hand (header only: the CCCL of the toolkit, already on
+    # the include path). NPP's statistics are in nppist, which only E20 links
+    fklb_add_benchmark(e20_reductions
+        BACKENDS cu LIBS fkl opencv npp
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/reductions/e20_reductions.cu")
+    if(TARGET e20_reductions_cu)
+        target_link_libraries(e20_reductions_cu PRIVATE CUDA::nppist)
+    endif()
+else()
+    message(STATUS "fkl-benchmarks: e20_reductions skipped (external/fkl has no reduce_dpp.h)")
+endif()
+
 # The data-size experiment with every size a multiple of 4 (increment 282272 instead of 282270) and only the one-channel pairs: OpenCV-CUDA's one-channel kernels are
 # vectorised (cv::transformSmart<4>) only when the element count is a multiple of 4, which the sizes of the paper's experiment alternate (results/rtx4090/e0-data-size-parity).
 fklb_add_benchmark(benchmark_image_resolution_MAD_loop_mul4
