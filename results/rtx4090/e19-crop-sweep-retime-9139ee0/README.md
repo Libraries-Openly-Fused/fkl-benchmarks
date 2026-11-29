@@ -19,7 +19,8 @@ re-time on the RTX 4090 runs from main. Task WIN-4090.
 
 ## The window (`window-script.sh`)
 
-ONE binary: `e19_crop_sweep_cu` of `../e20-reductions/scripts-used/build.sh`. It carries the main commit and FKL 9139ee0.
+ONE binary: `e19_crop_sweep_cu`, built by `../e20-reductions/scripts-used/build.sh <main commit> e19` (compile only), whose record is
+`compile/` of this folder. It carries the main commit and FKL 9139ee0.
 
 The protocol is the record's, as RT-1 (`../e19-crop-sweep-retime-304492a/window-script.sh`) ran it:
 - **a sweep** is 16 processes, one per N (E19_CROPS = 1, 10, 20, ..., 150), in ascending order;

@@ -1,7 +1,10 @@
 #!/bin/bash
 # WIN-4090: the build of the two binaries of the RTX 4090 windows (e20_reductions_cu and e19_crop_sweep_cu) from ONE clean checkout of
 # fkl-benchmarks main after the E20 pull request merged. COMPILE ONLY: nothing runs, no GPU is visible (CUDA_VISIBLE_DEVICES is empty).
-#   build.sh <main commit, 40 hex>
+#   build.sh <main commit, 40 hex>        both binaries; the record in results/rtx4090/e20-reductions/compile/ (the build of the E20 record)
+#   build.sh <main commit, 40 hex> e19    e19_crop_sweep_cu only, for a window of the E19 re-time after the E20 record was committed: the
+#                                         record in results/rtx4090/e19-crop-sweep-retime-9139ee0/compile/ and only that folder's manifest;
+#                                         the E20 record is not touched
 # The checkout is worktrees/fkl-benchmarks-win4090, detached at that commit, with external/fkl (and its thread-pool), external/cvGPUSpeedup
 # and external/FastNPP checked out at their gitlinks. Checks before anything is built: HEAD is the commit given, it is a commit of origin/main,
 # external/fkl is 9139ee0 (gitlink and checkout), every submodule is at its gitlink and clean, and nothing tracked has changed.
@@ -16,22 +19,24 @@
 # sm_89 SASS of e19_crop_sweep_cu against the binary that PIN-PRE-CUDA checked (scratch/pin-pre/head-bd8b6b0, #81's sources with FKL 9139ee0):
 # its kernels are expected to be the same (data, reported whatever it finds).
 set -u
-MAIN=${1:?usage: build.sh <main commit, 40 hex>}
+MAIN=${1:?usage: build.sh <main commit, 40 hex> [e19]}; MODE=${2:-both}
+case $MODE in both|e19) ;; *) echo "usage: build.sh <main commit, 40 hex> [e19]"; exit 1;; esac
 T=/home/oscar/tfkl-bench; W=$T/worktrees/fkl-benchmarks-win4090; REF=$T/fkl-benchmarks/build/local-rtx4090
 FKL=9139ee0cab55e67fd80c8eff8f50507f1fd5a0a3; TP=27e733f50f7f40f171fd84655e05d5acf1fdfbee
 B=$W/build/local-rtx4090; R20=$W/results/rtx4090/e20-reductions; R19=$W/results/rtx4090/e19-crop-sweep-retime-9139ee0
-C=$R20/compile; TARGETS="e20_reductions_cu e19_crop_sweep_cu"
+if [ $MODE = e19 ]; then C=$R19/compile; TARGETS="e19_crop_sweep_cu"; OUTS="$C $R19/binaries.sha256"
+else C=$R20/compile; TARGETS="e20_reductions_cu e19_crop_sweep_cu"; OUTS="$C $R20/binaries.sha256 $R19/binaries.sha256"; fi
 say() { echo "# $(date -Iseconds) $*"; }
 fail() { say "STOP: $*"; exit 1; }
 [[ $MAIN =~ ^[0-9a-f]{40}$ ]] || fail "$MAIN is not a 40-hex commit"
 X=$T/scratch/win4090/sass-e19-${MAIN:0:7}   # copies of the two e19 binaries for the SASS comparison (the script reads every *_cu of a folder); kept
-for d in $B $C $R20/binaries.sha256 $R19/binaries.sha256 $X; do [ -e $d ] && { echo "$d exists: not starting"; exit 1; }; done
+for d in $B $OUTS $X; do [ -e $d ] && { echo "$d exists: not starting"; exit 1; }; done
 mkdir -p $C
 exec > >(tee -a $C/console.txt) 2>&1
 source $T/toolchains/env-cuda13.4.sh || { echo "env-cuda13.4.sh does not load"; exit 1; }
 export CUDA_VISIBLE_DEVICES=
 export TMPDIR=$T/scratch/win4090/tmp; mkdir -p $TMPDIR
-say "build start (compile only, nice $(nice), CUDA_VISIBLE_DEVICES='$CUDA_VISIBLE_DEVICES'); script sha256 $(sha256sum "$0" | cut -d' ' -f1); load $(cut -d' ' -f1-3 /proc/loadavg)"
+say "build start ($MODE: $TARGETS; compile only, nice $(nice), CUDA_VISIBLE_DEVICES='$CUDA_VISIBLE_DEVICES'); script sha256 $(sha256sum "$0" | cut -d' ' -f1); load $(cut -d' ' -f1-3 /proc/loadavg)"
 # the checkout
 [ "$(git -C $W rev-parse HEAD)" = $MAIN ] || fail "the checkout is not at $MAIN"
 git -C $W fetch -q origin main || fail "git fetch origin main"
@@ -91,7 +96,12 @@ else
 fi
 # the manifests, last: only a build that passed every step above has them
 mkdir -p $R19
-sha256sum $B/bin/e20_reductions_cu > $R20/binaries.sha256
-sha256sum $B/bin/e19_crop_sweep_cu > $R19/binaries.sha256
-cat $R20/binaries.sha256 $R19/binaries.sha256 | tee $C/binaries-sha256.txt
+if [ $MODE = both ]; then
+  sha256sum $B/bin/e20_reductions_cu > $R20/binaries.sha256
+  sha256sum $B/bin/e19_crop_sweep_cu > $R19/binaries.sha256
+  cat $R20/binaries.sha256 $R19/binaries.sha256 | tee $C/binaries-sha256.txt
+else
+  sha256sum $B/bin/e19_crop_sweep_cu > $R19/binaries.sha256
+  tee $C/binaries-sha256.txt < $R19/binaries.sha256
+fi
 say "build ended; load $(cut -d' ' -f1-3 /proc/loadavg)"
