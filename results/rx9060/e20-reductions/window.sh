@@ -4,7 +4,8 @@
 # the coordinator has granted it, as one detached call.
 # A run is one complete process of the program, as in the NVIDIA program: for every N in ascending order (1, 10, 20, ..., 150; E20_CROPS
 # unset), the checks on the probe and on the frame that is timed, then the timing of every row in the program's order (fkl, rpp;
-# whole_call, then kernel_only), with the 2 s clock warm-up spin before the first interval and sclk before and after every interval. The
+# whole_call, then kernel_only), with the 2 s clock warm-up spin before the first interval of every N and sclk before and after every
+# interval. The
 # runs, in this order, each in its own folder:
 #   1. unused: not used (the first run after an idle GPU);
 #   2. quiet-run1, quiet-run2, quiet-run3: the three runs whose times are used;

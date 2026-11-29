@@ -112,9 +112,10 @@
 // every RPP call and the copies are followed by hipGetLastError and hipStreamSynchronize (RPP returns RPP_SUCCESS when a launch fails).
 //
 // The timing (e20_reductions_GPU_AMD.csv), for every N after its checks: two intervals per row, in the order fkl, rpp, the same in every run,
-// with the E18 / E19 RX 9060 protocol: the timing file is opened at the first N that is timed, then one gpuSpin of E20_CLOCK_WARMUP_MS
-// (default 2000), and sclk is read before and after every interval, outside the timed calls. Both intervals hold the whole frame (the N
-// crops). An N whose check fails is not timed.
+// with the E18 / E19 RX 9060 protocol: the timing file is opened at the first N that is timed; at every N, after its checks and right before
+// its first interval, one untimed gpuSpin of E20_CLOCK_WARMUP_MS (default 2000) raises the clock again (the host work of the checks lets it
+// fall); and sclk is read before and after every interval, outside the timed calls. Both intervals hold the whole frame (the N crops). An N
+// whose check fails is not timed.
 //   whole_call   fklb::timeIt (common/hip_timing.h): HIP events around one call, 100 calls after one warm-up call. When the GPU waits for the
 //                host, the interval holds the host's work too
 //   kernel_only  fklb::timePreparedLaunch with gpuSpin as beforeLaunch and nothing to prepare: the whole call is enqueued behind one spin of
@@ -976,14 +977,15 @@ int launch() {
                     "E20 reductions (AMD): whole-call and kernel-only times of one frame (the statistics of N crops, each resized to 224 x 224)",
                     std::initializer_list<const char*>{"crops", "version", "sampling", "library_calls", "gpu_operations", "intermediate_image_bytes",
                                                        "interval", "mean_ms", "min_ms", "iterations", "spin_us", "sclk_before_mhz", "sclk_after_mhz"},
-                    "clock warm-up: one gpuSpin of " + std::to_string(clockWarmupMs()) + " ms after this file's header, before the first interval");
-                const double before = fklb::amdGpuClockMHz();
-                gpuSpin<<<1, 1, 0, fklStream>>>(clockWarmupMs() * static_cast<unsigned long long>(wallClockKHz));
-                FKLB_HIP_CHECK(hipGetLastError());
-                FKLB_HIP_CHECK(hipDeviceSynchronize());
-                std::cout << "clock warm-up: one gpuSpin of " << clockWarmupMs() << " ms; sclk " << before << " MHz before it, "
-                          << fklb::amdGpuClockMHz() << " MHz after it" << std::endl;
+                    "clock warm-up: one gpuSpin of " + std::to_string(clockWarmupMs()) + " ms at every N, after its checks and before its first interval");
             }
+            // The clock warm-up of N: the checks leave the clock low, so one untimed spin raises it right before the first interval of N
+            const double before = fklb::amdGpuClockMHz();
+            gpuSpin<<<1, 1, 0, fklStream>>>(clockWarmupMs() * static_cast<unsigned long long>(wallClockKHz));
+            FKLB_HIP_CHECK(hipGetLastError());
+            FKLB_HIP_CHECK(hipDeviceSynchronize());
+            std::cout << "N " << N << ": clock warm-up: one gpuSpin of " << clockWarmupMs() << " ms; sclk " << before << " MHz before it, "
+                      << fklb::amdGpuClockMHz() << " MHz after it" << std::endl;
             for (const Row& row : rows) {
                 if (!selected(row.version)) continue;
                 const char* sampling = samplingName(row.sampling);
