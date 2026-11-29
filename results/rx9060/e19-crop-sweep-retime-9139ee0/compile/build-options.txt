@@ -1,0 +1,32 @@
+fkl-benchmarks 61f89782034fb7ebaca5ebca5dbdd8d19ad76b70, external/fkl 9139ee0cab55e67fd80c8eff8f50507f1fd5a0a3; cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=/opt/rocm/core-10.1/bin/amdclang++ -DCMAKE_HIP_COMPILER=/opt/rocm/core-10.1/bin/amdclang++ -DCMAKE_HIP_ARCHITECTURES=gfx1200 -DFKLB_ENABLE_CUDA=OFF -DFKLB_BUILD_OPENCV_CUDA=OFF -DFKLB_BUILD_NPP=OFF -DFKLB_BUILD_OPENCV_CPU=OFF -DFKLB_BUILD_HANDWRITTEN=OFF -DFKLB_BUILD_RPP=ON
+compiler: AMD clang version 24.0.0git (https://github.com/ROCm/llvm-project.git d6f6cb691863e9258034ab48c1dfce21689d5606)
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_CXX_COMPILER:STRING=/opt/rocm/core-10.1/bin/amdclang++
+CMAKE_CXX_FLAGS:STRING=
+CMAKE_HIP_ARCHITECTURES:UNINITIALIZED=gfx1200
+CMAKE_HIP_COMPILER:STRING=/opt/rocm/core-10.1/bin/amdclang++
+CMAKE_HIP_FLAGS:STRING=
+FKLB_BUILD_FKL_SELF:BOOL=ON
+FKLB_BUILD_HANDWRITTEN:BOOL=OFF
+FKLB_BUILD_NPP:BOOL=OFF
+FKLB_BUILD_OPENCV_CPU:BOOL=OFF
+FKLB_BUILD_OPENCV_CUDA:BOOL=OFF
+FKLB_BUILD_RPP:BOOL=ON
+FKLB_CPU_ARCH:STRING=native
+FKLB_CUDA_ARCH:STRING=native
+FKLB_ENABLE_CPU:BOOL=ON
+FKLB_ENABLE_CUDA:BOOL=OFF
+FKLB_ENABLE_HIP:BOOL=ON
+FKLB_FMAD_OFF:BOOL=OFF
+FKLB_LINEINFO:BOOL=ON
+FKLB_REQUIRED_NVCC:STRING=13.4
+FKLB_TEMPLATE_DEPTH:STRING=1000
+FKLB_VFHF_POINTS:STRING=2;102;502;1002;2002;3002;4002;5002;6002;7002;8002;9002;10002;12002;14002;16002;18002;19902
+--- against the provisional E20 run's build (tmp/e20/build-full-cbcdb89); empty: the same options:
+--- the compile and link commands:
+/opt/rocm/core-10.1/bin/amdclang++ -DENABLE_BENCHMARK -DENABLE_SIMD_INTRINSICS=1 -DUSE_PROF_API=1 -D__HIP_PLATFORM_AMD__=1 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/rpp -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/61f8978/build/generated -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/external/fkl/include -I/opt/rocm/core-10.1/include/rpp -isystem /opt/rocm/core-10.1/include -O3 -DNDEBUG -std=c++17 -march=native -mtune=native -ftemplate-depth=1000 -MD -MT rpp/CMakeFiles/e20_reductions_hip.dir/__/common/main.cpp.o -MF rpp/CMakeFiles/e20_reductions_hip.dir/__/common/main.cpp.o.d -o rpp/CMakeFiles/e20_reductions_hip.dir/__/common/main.cpp.o -c /home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/common/main.cpp
+/opt/rocm/core-10.1/bin/amdclang++  -DENABLE_BENCHMARK -DENABLE_SIMD_INTRINSICS=1 -DUSE_PROF_API=1 -D__HIP_PLATFORM_AMD__=1 -D__HIP_ROCclr__=1 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/rpp -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/61f8978/build/generated -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/external/fkl/include -I/opt/rocm/core-10.1/include/rpp -O3 -DNDEBUG -std=c++17 --offload-arch=gfx1200 -Werror=c++20-extensions -ftemplate-depth=1000 -MD -MT rpp/CMakeFiles/e20_reductions_hip.dir/e20_reductions_hip/launcher.hip.o -MF rpp/CMakeFiles/e20_reductions_hip.dir/e20_reductions_hip/launcher.hip.o.d -o rpp/CMakeFiles/e20_reductions_hip.dir/e20_reductions_hip/launcher.hip.o -x hip -c /home/cudeiro/rocm-fkl-benchmarks/tmp/windows/61f8978/build/rpp/e20_reductions_hip/launcher.hip
+: && /opt/rocm/core-10.1/bin/amdclang++ -O3 -DNDEBUG --offload-arch=gfx1200 --hip-link --rtlib=compiler-rt -unwindlib=libgcc -Xlinker --dependency-file=rpp/CMakeFiles/e20_reductions_hip.dir/link.d rpp/CMakeFiles/e20_reductions_hip.dir/__/common/main.cpp.o rpp/CMakeFiles/e20_reductions_hip.dir/e20_reductions_hip/launcher.hip.o -o bin/e20_reductions_hip  /opt/rocm/core-10.1/lib/librpp.so.3.2.0  /opt/rocm/core-10.1/lib/libamdhip64.so.7.16.26385-0000000  /opt/rocm/core-10.1/lib/llvm/lib/clang/24/lib/linux/libclang_rt.builtins-x86_64.a  /opt/rocm/core-10.1/lib/librocprofiler-sdk-roctx.so.1.4.1  /opt/rocm/core-10.1/lib/libamdhip64.so.7.16.26385-0000000  -lstdc++  -lm  -lgcc_s  -lc  -lgcc_s && :
+/opt/rocm/core-10.1/bin/amdclang++ -DENABLE_BENCHMARK -DENABLE_SIMD_INTRINSICS=1 -DUSE_PROF_API=1 -D__HIP_PLATFORM_AMD__=1 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/rpp -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/61f8978/build/generated -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/external/fkl/include -I/opt/rocm/core-10.1/include/rpp -isystem /opt/rocm/core-10.1/include -O3 -DNDEBUG -std=c++17 -march=native -mtune=native -ftemplate-depth=1000 -MD -MT rpp/CMakeFiles/e19_crop_sweep_hip.dir/__/common/main.cpp.o -MF rpp/CMakeFiles/e19_crop_sweep_hip.dir/__/common/main.cpp.o.d -o rpp/CMakeFiles/e19_crop_sweep_hip.dir/__/common/main.cpp.o -c /home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/common/main.cpp
+/opt/rocm/core-10.1/bin/amdclang++  -DENABLE_BENCHMARK -DENABLE_SIMD_INTRINSICS=1 -DUSE_PROF_API=1 -D__HIP_PLATFORM_AMD__=1 -D__HIP_ROCclr__=1 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/rpp -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/61f8978/build/generated -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-61f8978/external/fkl/include -I/opt/rocm/core-10.1/include/rpp -O3 -DNDEBUG -std=c++17 --offload-arch=gfx1200 -Werror=c++20-extensions -ftemplate-depth=1000 -MD -MT rpp/CMakeFiles/e19_crop_sweep_hip.dir/e19_crop_sweep_hip/launcher.hip.o -MF rpp/CMakeFiles/e19_crop_sweep_hip.dir/e19_crop_sweep_hip/launcher.hip.o.d -o rpp/CMakeFiles/e19_crop_sweep_hip.dir/e19_crop_sweep_hip/launcher.hip.o -x hip -c /home/cudeiro/rocm-fkl-benchmarks/tmp/windows/61f8978/build/rpp/e19_crop_sweep_hip/launcher.hip
+: && /opt/rocm/core-10.1/bin/amdclang++ -O3 -DNDEBUG --offload-arch=gfx1200 --hip-link --rtlib=compiler-rt -unwindlib=libgcc -Xlinker --dependency-file=rpp/CMakeFiles/e19_crop_sweep_hip.dir/link.d rpp/CMakeFiles/e19_crop_sweep_hip.dir/__/common/main.cpp.o rpp/CMakeFiles/e19_crop_sweep_hip.dir/e19_crop_sweep_hip/launcher.hip.o -o bin/e19_crop_sweep_hip  /opt/rocm/core-10.1/lib/librpp.so.3.2.0  /opt/rocm/core-10.1/lib/libamdhip64.so.7.16.26385-0000000  /opt/rocm/core-10.1/lib/llvm/lib/clang/24/lib/linux/libclang_rt.builtins-x86_64.a  /opt/rocm/core-10.1/lib/librocprofiler-sdk-roctx.so.1.4.1  /opt/rocm/core-10.1/lib/libamdhip64.so.7.16.26385-0000000  -lstdc++  -lm  -lgcc_s  -lc  -lgcc_s && :

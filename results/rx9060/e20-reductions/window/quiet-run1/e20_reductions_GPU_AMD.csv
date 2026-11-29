@@ -1,0 +1,82 @@
+# experiment: E20 reductions (AMD): whole-call and kernel-only times of one frame (the statistics of N crops, each resized to 224 x 224)
+# notes: clock warm-up: one gpuSpin of 500 ms at every N, after its checks and before its first interval
+# repo: fkl-benchmarks 61f89782034fb7ebaca5ebca5dbdd8d19ad76b70
+# fkl: 9139ee0cab55e67fd80c8eff8f50507f1fd5a0a3
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-43-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 1262, 1124, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.1.9.31600000 | ionic version: N/A
+crops,version,sampling,library_calls,gpu_operations,intermediate_image_bytes,interval,mean_ms,min_ms,iterations,spin_us,sclk_before_mhz,sclk_after_mhz
+1,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.0185406299,0.0174400005,100,,3368,3374
+1,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.02048864,0.0177999996,100,5000,3374,3424
+1,rpp,HALF_PIXEL_RPP_EDGE,9,1 copies + 6 memsets + 13 kernels,2041536,whole_call,0.23865313,0.228322998,100,,3424,3401
+1,rpp,HALF_PIXEL_RPP_EDGE,9,1 copies + 6 memsets + 13 kernels,2041536,kernel_only,0.264154489,0.229063004,100,5000,3401,3476
+10,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.0569891598,0.0551210009,100,,3455,3437
+10,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.0589083501,0.0565610006,100,5000,3437,3478
+10,rpp,HALF_PIXEL_RPP_EDGE,18,10 copies + 6 memsets + 22 kernels,20415360,whole_call,0.424496979,0.40566501,100,,3478,3401
+10,rpp,HALF_PIXEL_RPP_EDGE,18,10 copies + 6 memsets + 22 kernels,20415360,kernel_only,0.419669079,0.408084989,100,5000,3401,3473
+20,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.0928432203,0.0902410001,100,,3457,3367
+20,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.0934504499,0.0904809982,100,5000,3367,3479
+20,rpp,HALF_PIXEL_RPP_EDGE,28,20 copies + 6 memsets + 32 kernels,40830720,whole_call,0.701906769,0.684089005,100,,3479,3410
+20,rpp,HALF_PIXEL_RPP_EDGE,28,20 copies + 6 memsets + 32 kernels,40830720,kernel_only,0.694061319,0.679647982,100,5000,3410,3473
+30,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.13373368,0.125481993,100,,3453,3303
+30,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.128346499,0.125361994,100,5000,3303,3478
+30,rpp,HALF_PIXEL_RPP_EDGE,38,30 copies + 6 memsets + 42 kernels,61246080,whole_call,1.00028727,0.983772993,100,,3478,3429
+30,rpp,HALF_PIXEL_RPP_EDGE,38,30 copies + 6 memsets + 42 kernels,61246080,kernel_only,0.99876835,0.97793299,100,5000,3429,3471
+40,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.17377829,0.162962005,100,,3457,3322
+40,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.16531256,0.162441999,100,5000,3322,3476
+40,rpp,HALF_PIXEL_RPP_EDGE,48,40 copies + 6 memsets + 52 kernels,81661440,whole_call,1.3376497,1.32229698,100,,3476,3427
+40,rpp,HALF_PIXEL_RPP_EDGE,48,40 copies + 6 memsets + 52 kernels,81661440,kernel_only,1.34201764,1.31677794,100,5000,3427,3467
+50,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.210365159,0.201161996,100,,3452,3177
+50,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.20312186,0.200562999,100,5000,3177,3468
+50,rpp,HALF_PIXEL_RPP_EDGE,58,50 copies + 6 memsets + 62 kernels,102076800,whole_call,1.84683589,1.83210397,100,,3468,3440
+50,rpp,HALF_PIXEL_RPP_EDGE,58,50 copies + 6 memsets + 62 kernels,102076800,kernel_only,1.86265504,1.82722402,100,5000,3440,3461
+60,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.2468449,0.235403001,100,,3452,3305
+60,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.240057179,0.238123,100,5000,3305,3469
+60,rpp,HALF_PIXEL_RPP_EDGE,68,60 copies + 6 memsets + 72 kernels,122492160,whole_call,2.49286577,2.48235297,100,,3469,3448
+60,rpp,HALF_PIXEL_RPP_EDGE,68,60 copies + 6 memsets + 72 kernels,122492160,kernel_only,2.52247998,2.48115301,100,5000,3448,3467
+70,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.287471829,0.27176401,100,,3451,3290
+70,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.276096499,0.271124005,100,5000,3290,3472
+70,rpp,HALF_PIXEL_RPP_EDGE,78,70 copies + 6 memsets + 82 kernels,142907520,whole_call,2.906896,2.89773798,100,,3472,3445
+70,rpp,HALF_PIXEL_RPP_EDGE,78,70 copies + 6 memsets + 82 kernels,142907520,kernel_only,2.91144166,2.89207792,100,5000,3445,3459
+80,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.330390429,0.310243994,100,,3451,3236
+80,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.311474918,0.308604002,100,5000,3236,3469
+80,rpp,HALF_PIXEL_RPP_EDGE,88,80 copies + 6 memsets + 92 kernels,163322880,whole_call,3.28180164,3.27180409,100,,3469,3449
+80,rpp,HALF_PIXEL_RPP_EDGE,88,80 copies + 6 memsets + 92 kernels,163322880,kernel_only,3.32464405,3.27120399,100,5000,3449,3465
+90,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.36293248,0.345245004,100,,3448,3217
+90,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.347332659,0.342844993,100,5000,3217,3469
+90,rpp,HALF_PIXEL_RPP_EDGE,98,90 copies + 6 memsets + 102 kernels,183738240,whole_call,3.65729216,3.64720893,100,,3469,3447
+90,rpp,HALF_PIXEL_RPP_EDGE,98,90 copies + 6 memsets + 102 kernels,183738240,kernel_only,3.70880132,3.65238905,100,5000,3447,3460
+100,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.39832339,0.378125012,100,,3452,3283
+100,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.382877919,0.379485011,100,5000,3283,3471
+100,rpp,HALF_PIXEL_RPP_EDGE,108,100 copies + 6 memsets + 112 kernels,204153600,whole_call,4.03534888,4.02374411,100,,3471,3454
+100,rpp,HALF_PIXEL_RPP_EDGE,108,100 copies + 6 memsets + 112 kernels,204153600,kernel_only,4.0886816,4.08055496,100,5000,3454,3462
+110,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.436605548,0.41704601,100,,3452,3270
+110,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.418436019,0.412725002,100,5000,3270,3471
+110,rpp,HALF_PIXEL_RPP_EDGE,118,110 copies + 6 memsets + 122 kernels,224568960,whole_call,4.4200701,4.40270996,100,,3471,3447
+110,rpp,HALF_PIXEL_RPP_EDGE,118,110 copies + 6 memsets + 122 kernels,224568960,kernel_only,4.46910673,4.45614004,100,5000,3447,3459
+120,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.47329807,0.449245989,100,,3452,3251
+120,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.454706559,0.447726011,100,5000,3251,3466
+120,rpp,HALF_PIXEL_RPP_EDGE,128,120 copies + 6 memsets + 132 kernels,244984320,whole_call,4.79785598,4.76982498,100,,3466,3451
+120,rpp,HALF_PIXEL_RPP_EDGE,128,120 copies + 6 memsets + 132 kernels,244984320,kernel_only,4.8444538,4.82974482,100,5000,3451,3458
+130,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.508726171,0.488887012,100,,3451,3268
+130,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.48894023,0.483725995,100,5000,3268,3467
+130,rpp,HALF_PIXEL_RPP_EDGE,138,130 copies + 6 memsets + 142 kernels,265399680,whole_call,5.17768369,5.14643002,100,,3467,3448
+130,rpp,HALF_PIXEL_RPP_EDGE,138,130 copies + 6 memsets + 142 kernels,265399680,kernel_only,5.22050496,5.21061087,100,5000,3448,3451
+140,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.54509111,0.524168015,100,,3451,3270
+140,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.525319137,0.51928699,100,5000,3270,3463
+140,rpp,HALF_PIXEL_RPP_EDGE,148,140 copies + 6 memsets + 152 kernels,285815040,whole_call,5.54577191,5.50831604,100,,3463,3438
+140,rpp,HALF_PIXEL_RPP_EDGE,148,140 copies + 6 memsets + 152 kernels,285815040,kernel_only,5.59016809,5.57829714,100,5000,3438,3453
+150,fkl,HALF_PIXEL,1,1 kernel,0,whole_call,0.58185486,0.556487978,100,,3452,3284
+150,fkl,HALF_PIXEL,1,1 kernel,0,kernel_only,0.561076468,0.556807995,100,5000,3284,3460
+150,rpp,HALF_PIXEL_RPP_EDGE,158,150 copies + 6 memsets + 162 kernels,306230400,whole_call,5.93193305,5.88600111,100,,3460,3440
+150,rpp,HALF_PIXEL_RPP_EDGE,158,150 copies + 6 memsets + 162 kernels,306230400,kernel_only,5.97216585,5.95846176,100,5000,3440,3453
