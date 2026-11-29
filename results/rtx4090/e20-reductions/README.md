@@ -148,7 +148,8 @@ appeared during it; nsys is affected)". The idle waits before the five runs were
 - The process is nsys's agent: the toolchain's nsys binary with --start-agent, present only during the nsys step. The PID of the profile
   process was not recorded, so "profile-2770526" is not matched to it here.
 - The window's monitor left out only the processes whose command line names the binary or the trace's archive folder, and the agent's names
-  neither. A later pull request makes the monitor exact by PID.
+  neither. A later pull request makes the monitor exact by PID: it changes `window-script.sh` after this window (branch
+  win4090-fix-guard), so the script as this window ran it is `window/window-script.sh`.
 
 **The coordinator's decision (2026-11-29): this window is kept.** The four timed runs passed every guard with 0 monitor lines. The nsys
 run's only flag is nsys's own agent, and the trace pass has no timing role.

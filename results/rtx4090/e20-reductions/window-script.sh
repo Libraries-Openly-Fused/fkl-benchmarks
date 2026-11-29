@@ -22,6 +22,8 @@
 # line is ok = yes: the window stops at the first failed run. SAMPLER: nvidia-smi every 100 ms through the whole window (gpu_clocks.csv), on
 # core 14; gpu-at-end.csv after every run. RTX 4090 = nvidia-smi index 1. Each folder is new; nothing is overwritten. An interrupt (INT, TERM,
 # HUP) or a helper that dies stops the window with a line in the console and in e0-run.log.
+# OWN PROCESSES, by PID (since the window of 2026-11-29 stopped on nsys's own agent): a run's root writes its PID before its exec, and the
+# monitor adds the processes below it and the agent of its nsys (run-pids.txt of every run). Anything else is another job, whatever its name.
 # Guards before anything starts:
 #   - the lock scratch/gpu-window.lock (no other window of these scripts, and no mock test, runs at the same time);
 #   - no blocked program (scratch/blocked_programs.sh);
@@ -171,22 +173,53 @@ wait_idle() {
     sleep 5
   done
 }
-# others <name>: what runs that is not this window's own: busy processes other than this run's binary and this window's nsys (its arguments
-# name $BIN or $ARCH), and programs on the RTX 4090 other than this run's binary
+# the directory of this window's nsys (the toolchain's, or the mock's): its agent's executable is under it (own_pids)
+AGENT_DIR=$(dirname $(dirname $NSYS))
+# own_pids <pid file>: the PIDs of this run, one per line (for others). They are: the first field of every line of <pid file> (the run's
+# root, which writes its PID there before its exec, and the processes found before); every process now whose parent is one of them, down the
+# tree; and the agent of this run's nsys, which nsys starts outside the run's tree (its parent is the user's systemd): comm nsys, its
+# executable under $AGENT_DIR/, and the arguments --start-agent and --session-name profile-<P>, with P a PID of this run. Each process found
+# is appended to <pid file> with its ps line, so the file is the record of the run's processes.
+own_pids() {
+  ps -eo pid=,ppid=,comm=,args= | awk -v f="$1" -v adir="$AGENT_DIR" '
+    BEGIN { while ((getline l < f) > 0) { split(l, a, " "); if (a[1] ~ /^[0-9]+$/) own[a[1]] = 1 }; close(f) }
+    { n++; pid[n] = $1; ppid[n] = $2; comm[n] = $3; exe[n] = $4; line[n] = $0 }
+    END {
+      do {
+        c = 0
+        for (i = 1; i <= n; i++) {
+          if (pid[i] in own) continue
+          how = ""
+          if (ppid[i] in own) how = "descendant"
+          else if (adir != "" && comm[i] == "nsys" && index(exe[i], adir "/") == 1 && line[i] ~ / --start-agent( |$)/ && match(line[i], / --session-name profile-[0-9]+( |$)/)) {
+            s = substr(line[i], RSTART, RLENGTH); gsub(/[^0-9]/, "", s)
+            if (s in own) how = "nsys agent of " s
+          }
+          if (how != "") { own[pid[i]] = 1; l = line[i]; sub(/^ +/, "", l); print pid[i], how ":", l >> f; c = 1 }
+        }
+      } while (c)
+      for (p in own) print p
+    }'
+}
+# others <pid file of the run>: what runs that is not this run's own, by PID only (own_pids), whatever its name: busy processes
+# (busy_processes) and programs on the RTX 4090 (foreign_gpu). A GPU entry without a name ("[No data]") is foreign unless its PID is the run's.
+# The GPU and ps readings come before the run's PIDs are looked up, so that a process of the run that they show is found in the tree.
 others() {
-  local b g
-  b=$(busy_processes | grep -v -F -e "$BIN" -e "$ARCH/")
-  g=$(foreign_gpu | grep -v -F ", $BIN")
+  local g b own
+  g=$(foreign_gpu); b=$(busy_processes)
+  own=" $(own_pids $1 | tr '\n' ' ') "
+  g=$(echo "$g" | awk -F', ' -v own="$own" 'NF && index(own, " " $1 " ") == 0')
+  b=$(echo "$b" | awk -v own="$own" 'NF && index(own, " " $1 " ") == 0')
   [ -n "$b$g" ] && echo "busy: $(echo $b | cut -c1-200); GPU: $g"
 }
-# monitor <file>: every 2 s during a run (core $LOGGER_CORE, nice 19), appends what others reports
-monitor() { while :; do local o; o=$(others); [ -n "$o" ] && echo "$(date -Iseconds) $o" >> $1; sleep 2; done; }
+# monitor <file> <pid file>: every 2 s during a run (core $LOGGER_CORE, nice 19), appends what others reports
+monitor() { while :; do local o; o=$(others $2); [ -n "$o" ] && echo "$(date -Iseconds) $o" >> $1; sleep 2; done; }
 # still_quiet <name>: after a run, the monitor saw nothing and nothing other runs now (the load is not tested here: the run itself raises it);
 # returns 1 and says what appeared otherwise. It first waits (up to 60 s) for this window's own nsys to exit.
 still_quiet() {
   local name=$1 dir=$OUT/$1 k o
   for k in $(seq 12); do pgrep -f -- "$ARCH/" > /dev/null || break; sleep 5; done
-  o=$(others)
+  o=$(others $dir/run-pids.txt)
   [ -z "$o" ] && [ ! -s $dir/monitor.txt ] && return 0
   echo "# $(date -Iseconds) $name: another job ran during or after the run (now: ${o:-nothing}; during: $(head -3 $dir/monitor.txt 2> /dev/null | tr '\n' ';')): this run is affected"
   return 1
@@ -199,16 +232,19 @@ run() {
   echo "load before: $(cut -d' ' -f1-3 /proc/loadavg); start $(date -Iseconds)${IDLE_NOTE:+; $IDLE_NOTE}" > $dir/load.txt
   echo "# $(date -Iseconds) $name $prefix${IDLE_NOTE:+ ($IDLE_NOTE)}"
   IDLE_NOTE=""
-  : > $dir/monitor.txt
+  : > $dir/monitor.txt; : > $dir/run-pids.txt
   # the monitor's paths come through its environment, not its command line (still_quiet looks for this window's nsys by $ARCH in command lines)
-  env BIN="$BIN" ARCH="$ARCH" NVSMI="$NVSMI" taskset -c $LOGGER_CORE nice -n 19 bash -c "$(declare -f others busy_processes foreign_gpu monitor); monitor $dir/monitor.txt" 9>&- &
+  env BIN="$BIN" ARCH="$ARCH" NVSMI="$NVSMI" AGENT_DIR="$AGENT_DIR" taskset -c $LOGGER_CORE nice -n 19 \
+    bash -c "$(declare -f others own_pids busy_processes foreign_gpu monitor); monitor $dir/monitor.txt $dir/run-pids.txt" 9>&- &
   MONITOR_PID=$!
-  ( cd $dir && env -u E20_CROPS -u E20_ONLY -u E20_NO_TIMING -u E20_PROFILE -u E20_PROFILE_CALLS -u E20_SPIN_US -u CUDA_LAUNCH_BLOCKING -u LD_PRELOAD \
-      $GENV timeout 900 taskset -c $CORES $prefix $BIN > stdout.txt 2> stderr.txt; echo $? > exit_code.txt )
+  # the run's root (this subshell, which becomes env, then timeout, by exec) writes its PID first: own_pids finds the run's processes from it
+  ( cd $dir && echo "$BASHPID root: timeout 900 taskset -c $CORES $prefix $BIN" >> $dir/run-pids.txt \
+    && exec env -u E20_CROPS -u E20_ONLY -u E20_NO_TIMING -u E20_PROFILE -u E20_PROFILE_CALLS -u E20_SPIN_US -u CUDA_LAUNCH_BLOCKING -u LD_PRELOAD \
+      $GENV timeout 900 taskset -c $CORES $prefix $BIN > stdout.txt 2> stderr.txt ); echo $? > $dir/exit_code.txt
   kill $MONITOR_PID 2> /dev/null; wait $MONITOR_PID 2> /dev/null; MONITOR_PID=""
   echo "load after: $(cut -d' ' -f1-3 /proc/loadavg); end $(date -Iseconds)" >> $dir/load.txt
   $NVSMI -i 1 --query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw --format=csv > $dir/gpu-at-end.csv
-  echo "# $(date -Iseconds) $name exit $(cat $dir/exit_code.txt) after $(( $(date +%s) - start )) s; csv $(ls $dir | grep -c '\.csv$'); INCOMPLETE in: $(grep -l '^# INCOMPLETE' $dir/*.csv 2>/dev/null | wc -l); nan in: $(grep -l -i -E '(^|,)[+-]?nan(,|$)' $dir/e20_reductions*.csv 2>/dev/null | wc -l); checks passed: $(grep -c -x 'E20 reductions checks passed' $dir/stdout.txt); monitor lines: $(grep -c . $dir/monitor.txt)"
+  echo "# $(date -Iseconds) $name exit $(cat $dir/exit_code.txt) after $(( $(date +%s) - start )) s; csv $(ls $dir | grep -c '\.csv$'); INCOMPLETE in: $(grep -l '^# INCOMPLETE' $dir/*.csv 2>/dev/null | wc -l); nan in: $(grep -l -i -E '(^|,)[+-]?nan(,|$)' $dir/e20_reductions*.csv 2>/dev/null | wc -l); checks passed: $(grep -c -x 'E20 reductions checks passed' $dir/stdout.txt); monitor lines: $(grep -c . $dir/monitor.txt); run processes: $(grep -c . $dir/run-pids.txt)"
 }
 # checks_ok <checks CSV>: every check line (after the header lines and the column line) has ok = yes, found by the column's name
 checks_ok() {
