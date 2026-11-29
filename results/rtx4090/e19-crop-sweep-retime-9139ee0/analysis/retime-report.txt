@@ -1,0 +1,117 @@
+E19 crop sweep re-time at 9139ee0: 96 numbers (16 N x 3 rows x 2 intervals); old = /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-win4090/results/rtx4090/e19-crop-sweep; B = /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-win4090/results/rtx4090/e19-crop-sweep-retime-304492a/window (quiet-run1-B,quiet-run2-B,quiet-run3-B); new = /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-win4090/results/rtx4090/e19-crop-sweep-retime-9139ee0/window (quiet-run1,quiet-run2,quiet-run3)
+  new vs B   fkl_batch   whole_call : +12.00 % to +20.92 % (N >= 10: +16.66 % to +20.92 %)
+  new vs B   fkl_batch   kernel_only: +17.90 % to +20.80 % (N >= 10: +17.90 % to +20.80 %)
+  new vs B   opencv_cuda whole_call : -1.29 % to -0.16 % (N >= 10: -1.29 % to -0.31 %)
+  new vs B   opencv_cuda kernel_only: -2.29 % to -0.33 % (N >= 10: -2.29 % to -0.33 %)
+  new vs B   npp         whole_call : -0.97 % to +0.51 % (N >= 10: -0.97 % to -0.47 %)
+  new vs B   npp         kernel_only: -1.17 % to +0.00 % (N >= 10: -1.17 % to -0.46 %)
+  new vs old fkl_batch   whole_call : -6.50 % to +23.06 % (N >= 10: +18.66 % to +23.06 %)
+  new vs old fkl_batch   kernel_only: -0.72 % to +21.72 % (N >= 10: +19.92 % to +21.72 %)
+  new vs old opencv_cuda whole_call : -0.18 % to +0.73 % (N >= 10: -0.18 % to +0.66 %)
+  new vs old opencv_cuda kernel_only: -0.14 % to +4.82 % (N >= 10: -0.14 % to +0.94 %)
+  new vs old npp         whole_call : -0.19 % to +0.22 % (N >= 10: -0.19 % to +0.22 %)
+  new vs old npp         kernel_only: -0.86 % to +0.19 % (N >= 10: -0.86 % to +0.19 %)
+  B vs old   fkl_batch   whole_call : -16.52 % to +2.03 % (N >= 10: +1.06 % to +2.03 %)
+  B vs old   fkl_batch   kernel_only: -16.06 % to +2.66 % (N >= 10: +0.02 % to +2.66 %)
+  B vs old   opencv_cuda whole_call : +0.80 % to +1.30 % (N >= 10: +0.80 % to +1.30 %)
+  B vs old   opencv_cuda kernel_only: +1.24 % to +5.72 % (N >= 10: +1.24 % to +2.37 %)
+  B vs old   npp         whole_call : -0.52 % to +1.20 % (N >= 10: +0.45 % to +1.20 %)
+  B vs old   npp         kernel_only: -0.26 % to +1.27 % (N >= 10: +0.14 % to +1.27 %)
+  new vs B: flags (GPU-bound above 3 %, host-bound above 5 %) 32; changes that exceed the larger spread 93 of 96, of them with ranges not overlapping 93
+    new vs B N 1 fkl_batch whole_call: +12.00 % (host-bound; spreads 0.67 %, 0.99 %)
+    new vs B N 1 fkl_batch kernel_only: +18.28 % (host-bound; spreads 1.57 %, 0.00 %)
+    new vs B N 10 fkl_batch whole_call: +16.66 % (GPU-bound; spreads 0.50 %, 0.35 %)
+    new vs B N 10 fkl_batch kernel_only: +20.80 % (GPU-bound; spreads 0.09 %, 0.12 %)
+    new vs B N 20 fkl_batch whole_call: +19.61 % (host-bound; spreads 0.23 %, 0.55 %)
+    new vs B N 20 fkl_batch kernel_only: +18.57 % (host-bound; spreads 0.38 %, 0.04 %)
+    new vs B N 30 fkl_batch whole_call: +20.03 % (GPU-bound; spreads 0.45 %, 0.72 %)
+    new vs B N 30 fkl_batch kernel_only: +18.57 % (GPU-bound; spreads 0.32 %, 0.12 %)
+    new vs B N 40 fkl_batch whole_call: +19.58 % (GPU-bound; spreads 0.19 %, 0.08 %)
+    new vs B N 40 fkl_batch kernel_only: +17.90 % (GPU-bound; spreads 0.00 %, 0.02 %)
+    new vs B N 50 fkl_batch whole_call: +20.16 % (GPU-bound; spreads 0.17 %, 0.05 %)
+    new vs B N 50 fkl_batch kernel_only: +18.17 % (GPU-bound; spreads 0.00 %, 0.13 %)
+    new vs B N 60 fkl_batch whole_call: +20.92 % (GPU-bound; spreads 0.19 %, 1.29 %)
+    new vs B N 60 fkl_batch kernel_only: +19.91 % (GPU-bound; spreads 0.02 %, 0.06 %)
+    new vs B N 70 fkl_batch whole_call: +20.89 % (GPU-bound; spreads 0.03 %, 0.17 %)
+    new vs B N 70 fkl_batch kernel_only: +19.55 % (GPU-bound; spreads 0.01 %, 0.01 %)
+    new vs B N 80 fkl_batch whole_call: +20.61 % (GPU-bound; spreads 1.12 %, 0.15 %)
+    new vs B N 80 fkl_batch kernel_only: +19.34 % (GPU-bound; spreads 0.01 %, 0.05 %)
+    new vs B N 90 fkl_batch whole_call: +20.09 % (GPU-bound; spreads 0.09 %, 0.18 %)
+    new vs B N 90 fkl_batch kernel_only: +19.74 % (GPU-bound; spreads 0.03 %, 0.36 %)
+    new vs B N 100 fkl_batch whole_call: +20.05 % (GPU-bound; spreads 0.06 %, 0.06 %)
+    new vs B N 100 fkl_batch kernel_only: +20.11 % (GPU-bound; spreads 0.03 %, 0.07 %)
+    new vs B N 110 fkl_batch whole_call: +20.27 % (GPU-bound; spreads 0.04 %, 0.05 %)
+    new vs B N 110 fkl_batch kernel_only: +19.81 % (GPU-bound; spreads 0.12 %, 0.02 %)
+    new vs B N 120 fkl_batch whole_call: +20.49 % (GPU-bound; spreads 0.09 %, 0.17 %)
+    new vs B N 120 fkl_batch kernel_only: +19.61 % (GPU-bound; spreads 0.07 %, 0.04 %)
+    new vs B N 130 fkl_batch whole_call: +20.30 % (GPU-bound; spreads 0.18 %, 0.12 %)
+    new vs B N 130 fkl_batch kernel_only: +19.71 % (GPU-bound; spreads 0.01 %, 0.15 %)
+    new vs B N 140 fkl_batch whole_call: +20.50 % (GPU-bound; spreads 0.03 %, 0.13 %)
+    new vs B N 140 fkl_batch kernel_only: +19.91 % (GPU-bound; spreads 0.14 %, 0.14 %)
+    new vs B N 150 fkl_batch whole_call: +20.49 % (GPU-bound; spreads 0.03 %, 0.04 %)
+    new vs B N 150 fkl_batch kernel_only: +19.53 % (GPU-bound; spreads 0.13 %, 0.05 %)
+  new vs old: flags (GPU-bound above 3 %, host-bound above 5 %) 31; changes that exceed the larger spread 58 of 96, of them with ranges not overlapping 57
+    new vs old N 1 fkl_batch whole_call: -6.50 % (host-bound; spreads 1.61 %, 0.99 %)
+    new vs old N 10 fkl_batch whole_call: +18.66 % (GPU-bound; spreads 1.00 %, 0.35 %)
+    new vs old N 10 fkl_batch kernel_only: +20.83 % (GPU-bound; spreads 0.09 %, 0.12 %)
+    new vs old N 20 fkl_batch whole_call: +21.58 % (host-bound; spreads 0.68 %, 0.55 %)
+    new vs old N 20 fkl_batch kernel_only: +19.92 % (host-bound; spreads 0.15 %, 0.04 %)
+    new vs old N 30 fkl_batch whole_call: +21.59 % (GPU-bound; spreads 0.55 %, 0.72 %)
+    new vs old N 30 fkl_batch kernel_only: +21.72 % (GPU-bound; spreads 0.13 %, 0.12 %)
+    new vs old N 40 fkl_batch whole_call: +21.47 % (GPU-bound; spreads 0.99 %, 0.08 %)
+    new vs old N 40 fkl_batch kernel_only: +20.69 % (GPU-bound; spreads 0.26 %, 0.02 %)
+    new vs old N 50 fkl_batch whole_call: +21.61 % (GPU-bound; spreads 0.21 %, 0.05 %)
+    new vs old N 50 fkl_batch kernel_only: +20.24 % (GPU-bound; spreads 0.50 %, 0.13 %)
+    new vs old N 60 fkl_batch whole_call: +22.20 % (GPU-bound; spreads 0.15 %, 1.29 %)
+    new vs old N 60 fkl_batch kernel_only: +21.40 % (GPU-bound; spreads 0.27 %, 0.06 %)
+    new vs old N 70 fkl_batch whole_call: +22.21 % (GPU-bound; spreads 0.17 %, 0.17 %)
+    new vs old N 70 fkl_batch kernel_only: +20.38 % (GPU-bound; spreads 0.28 %, 0.01 %)
+    new vs old N 80 fkl_batch whole_call: +23.06 % (GPU-bound; spreads 0.26 %, 0.15 %)
+    new vs old N 80 fkl_batch kernel_only: +20.59 % (GPU-bound; spreads 0.28 %, 0.05 %)
+    new vs old N 90 fkl_batch whole_call: +22.52 % (GPU-bound; spreads 0.68 %, 0.18 %)
+    new vs old N 90 fkl_batch kernel_only: +21.12 % (GPU-bound; spreads 0.06 %, 0.36 %)
+    new vs old N 100 fkl_batch whole_call: +21.75 % (GPU-bound; spreads 0.20 %, 0.06 %)
+    new vs old N 100 fkl_batch kernel_only: +21.29 % (GPU-bound; spreads 0.34 %, 0.07 %)
+    new vs old N 110 fkl_batch whole_call: +21.87 % (GPU-bound; spreads 0.20 %, 0.05 %)
+    new vs old N 110 fkl_batch kernel_only: +21.16 % (GPU-bound; spreads 0.10 %, 0.02 %)
+    new vs old N 120 fkl_batch whole_call: +22.03 % (GPU-bound; spreads 0.05 %, 0.17 %)
+    new vs old N 120 fkl_batch kernel_only: +20.98 % (GPU-bound; spreads 0.14 %, 0.04 %)
+    new vs old N 130 fkl_batch whole_call: +22.02 % (GPU-bound; spreads 0.08 %, 0.12 %)
+    new vs old N 130 fkl_batch kernel_only: +20.96 % (GPU-bound; spreads 0.20 %, 0.15 %)
+    new vs old N 140 fkl_batch whole_call: +22.15 % (GPU-bound; spreads 0.13 %, 0.13 %)
+    new vs old N 140 fkl_batch kernel_only: +21.39 % (GPU-bound; spreads 0.20 %, 0.14 %)
+    new vs old N 150 fkl_batch whole_call: +22.07 % (GPU-bound; spreads 0.54 %, 0.04 %)
+    new vs old N 150 fkl_batch kernel_only: +21.15 % (GPU-bound; spreads 0.22 %, 0.05 %)
+  ratios (median of the per-sweep ratios): N, interval: opencv_cuda / fkl_batch old, B, new | npp / fkl_batch old, B, new
+      1 whole_call : 2.060 2.493 2.227 | 1.799 2.141 1.924
+      1 kernel_only: 2.092 2.647 2.213 | 1.991 2.366 2.000
+     10 whole_call : 8.422 8.354 7.111 | 7.560 7.481 6.377
+     10 kernel_only: 8.557 8.719 7.134 | 7.871 7.883 6.462
+     20 whole_call : 10.095 10.026 8.295 | 9.066 8.990 7.452
+     20 kernel_only: 10.197 10.304 8.568 | 9.332 9.281 7.770
+     30 whole_call : 10.848 10.791 8.892 | 9.741 9.683 8.011
+     30 kernel_only: 10.889 10.846 8.949 | 9.907 9.668 8.106
+     40 whole_call : 11.244 11.201 9.251 | 10.126 10.038 8.322
+     40 kernel_only: 11.247 11.219 9.306 | 10.223 10.004 8.431
+     50 whole_call : 11.550 11.515 9.485 | 10.395 10.340 8.537
+     50 kernel_only: 11.480 11.541 9.552 | 10.452 10.295 8.663
+     60 whole_call : 11.647 11.660 9.576 | 10.538 10.503 8.614
+     60 kernel_only: 11.541 11.633 9.597 | 10.603 10.499 8.694
+     70 whole_call : 11.841 11.830 9.673 | 10.670 10.629 8.712
+     70 kernel_only: 11.721 11.886 9.762 | 10.697 10.650 8.848
+     80 whole_call : 12.026 11.926 9.763 | 10.837 10.704 8.803
+     80 kernel_only: 11.922 12.074 9.886 | 10.848 10.767 8.956
+     90 whole_call : 12.049 11.934 9.859 | 10.861 10.726 8.878
+     90 kernel_only: 11.997 12.116 9.968 | 10.944 10.856 9.018
+    100 whole_call : 12.306 12.237 10.086 | 10.920 10.853 8.979
+    100 kernel_only: 12.274 12.310 10.115 | 11.005 10.942 9.068
+    110 whole_call : 12.454 12.417 10.263 | 11.086 11.050 9.101
+    110 kernel_only: 12.435 12.449 10.355 | 11.152 11.166 9.222
+    120 whole_call : 12.689 12.650 10.467 | 11.262 11.193 9.251
+    120 kernel_only: 12.691 12.712 10.582 | 11.371 11.302 9.401
+    130 whole_call : 12.884 12.849 10.558 | 11.318 11.252 9.287
+    130 kernel_only: 12.909 12.976 10.673 | 11.404 11.376 9.437
+    140 whole_call : 13.003 12.979 10.666 | 11.414 11.383 9.364
+    140 kernel_only: 13.053 13.081 10.746 | 11.479 11.481 9.464
+    150 whole_call : 13.059 13.050 10.688 | 11.460 11.433 9.398
+    150 kernel_only: 13.075 13.129 10.799 | 11.525 11.503 9.514
