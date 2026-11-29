@@ -113,9 +113,9 @@
 //
 // The timing (e20_reductions_GPU_AMD.csv), for every N after its checks: two intervals per row, in the order fkl, rpp, the same in every run,
 // with the E18 / E19 RX 9060 protocol: the timing file is opened at the first N that is timed; at every N, after its checks and right before
-// its first interval, one untimed gpuSpin of E20_CLOCK_WARMUP_MS (default 2000) raises the clock again (the host work of the checks lets it
-// fall); and sclk is read before and after every interval, outside the timed calls. Both intervals hold the whole frame (the N crops). An N
-// whose check fails is not timed.
+// its first interval, one untimed gpuSpin of E20_CLOCK_WARMUP_MS (default 500, the CUDA program's length) raises the clock again (the host
+// work of the checks lets it fall); and sclk is read before and after every interval, outside the timed calls. Both intervals hold the whole
+// frame (the N crops). An N whose check fails is not timed.
 //   whole_call   fklb::timeIt (common/hip_timing.h): HIP events around one call, 100 calls after one warm-up call. When the GPU waits for the
 //                host, the interval holds the host's work too
 //   kernel_only  fklb::timePreparedLaunch with gpuSpin as beforeLaunch and nothing to prepare: the whole call is enqueued behind one spin of
@@ -529,7 +529,7 @@ __global__ void gpuSpin(const unsigned long long ticks) {
 }
 
 unsigned long long spinUs() { return static_cast<unsigned long long>(fklb::envInt("E20_SPIN_US", 5000, 0, 1000000)); }
-unsigned long long clockWarmupMs() { return static_cast<unsigned long long>(fklb::envInt("E20_CLOCK_WARMUP_MS", 2000, 0, 60000)); }
+unsigned long long clockWarmupMs() { return static_cast<unsigned long long>(fklb::envInt("E20_CLOCK_WARMUP_MS", 500, 0, 60000)); }
 
 // One row: its call (the whole frame: the N crops), its stream, the fill of the buffers that it writes with 0xFF bytes, the read back of the
 // statistics that it left for every crop, and which statistics it has
