@@ -1,0 +1,25 @@
+# 2026-11-29T10:39:08+01:00 run: python3 -I -B /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-win4090/results/rtx4090/e20-reductions/scripts-used/e20_summary.py /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-win4090/results/rtx4090/e20-reductions/window --trace /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-win4090/results/rtx4090/e20-reductions/analysis/e20-trace.csv --out-dir /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-win4090/results/rtx4090/e20-reductions/analysis
+E20 reductions on the RTX 4090, the window's summary (e20_summary.py)
+
+provenance (the same in every run unless listed below):
+  repo: fkl-benchmarks 61f89782034fb7ebaca5ebca5dbdd8d19ad76b70
+  fkl: 9139ee0cab55e67fd80c8eff8f50507f1fd5a0a3
+  cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+  FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+  nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+  gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+  nvidia-smi driver: 610.43.02
+  cuda driver api: 13.3, cuda runtime: 13.4
+
+checks:
+  quiet-run1: 1280 check lines (frames ['benchmark', 'probe'], 16 N, rows ['fkl', 'fkl_half_pixel', 'npp', 'opencv_cuda', 'thrust']); not ok: 0; lines that differ from the other sampling's reference: 1120
+  quiet-run2: 1280 check lines (frames ['benchmark', 'probe'], 16 N, rows ['fkl', 'fkl_half_pixel', 'npp', 'opencv_cuda', 'thrust']); not ok: 0; lines that differ from the other sampling's reference: 1120
+  quiet-run3: 1280 check lines (frames ['benchmark', 'probe'], 16 N, rows ['fkl', 'fkl_half_pixel', 'npp', 'opencv_cuda', 'thrust']); not ok: 0; lines that differ from the other sampling's reference: 1120
+  unused: 1280 check lines (frames ['benchmark', 'probe'], 16 N, rows ['fkl', 'fkl_half_pixel', 'npp', 'opencv_cuda', 'thrust']); not ok: 0; lines that differ from the other sampling's reference: 1120
+  nsys: 1280 check lines (frames ['benchmark', 'probe'], 16 N, rows ['fkl', 'fkl_half_pixel', 'npp', 'opencv_cuda', 'thrust']); not ok: 0; lines that differ from the other sampling's reference: 1120
+
+times: 160 cells of 160 (N x row x interval), medians of 3 quiet runs; largest spread 3.64 %; cells above 3 %: 1
+host-bound rows (whole_call / kernel_only beyond 3 %): fkl N 1 (1.056), fkl_half_pixel N 1 (1.067), thrust N 1 (1.107), fkl N 10 (1.050), fkl_half_pixel N 10 (1.048), fkl N 20 (1.044), fkl_half_pixel N 20 (1.041), fkl N 30 (1.039), fkl_half_pixel N 30 (1.038), fkl N 40 (1.045), fkl_half_pixel N 40 (1.044), fkl N 50 (1.042), fkl_half_pixel N 50 (1.040), fkl N 60 (1.041), fkl_half_pixel N 60 (1.038), fkl N 70 (1.043), fkl_half_pixel N 70 (1.042), fkl N 80 (1.043), fkl_half_pixel N 80 (1.042), fkl N 90 (1.045), fkl_half_pixel N 90 (1.043), fkl N 100 (1.044), fkl_half_pixel N 100 (1.041), fkl N 110 (1.040), fkl_half_pixel N 110 (1.039), fkl N 120 (1.042), fkl_half_pixel N 120 (1.043), fkl N 130 (1.043), fkl_half_pixel N 130 (1.043), fkl N 140 (1.042), fkl_half_pixel N 140 (1.042), fkl N 150 (1.041), fkl_half_pixel N 150 (1.041)
+not determined (kernel_only holds host work in the traced run): thrust N 10, thrust N 20, thrust N 30, thrust N 40, opencv_cuda N 50, thrust N 50, opencv_cuda N 60, thrust N 60, opencv_cuda N 70, thrust N 70, opencv_cuda N 80, thrust N 80, opencv_cuda N 90, thrust N 90, opencv_cuda N 100, npp N 100, thrust N 100, opencv_cuda N 110, npp N 110, thrust N 110, opencv_cuda N 120, npp N 120, thrust N 120, opencv_cuda N 130, npp N 130, thrust N 130, opencv_cuda N 140, npp N 140, thrust N 140, opencv_cuda N 150, npp N 150, thrust N 150
+marked: N 1 fkl whole_call is the first interval of every run; the N = 1 pairs with fkl use it
+
