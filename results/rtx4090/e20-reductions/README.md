@@ -32,7 +32,9 @@ and an option added to the CMake files after the reference build, such as FKLB_V
 listed in the record), and builds `e20_reductions_cu` and `e19_crop_sweep_cu` (nice
 19, 8 jobs). Both binaries must carry the main commit and FKL 9139ee0, and no -dirty commit. It writes the manifests `binaries.sha256` of
 this record and of `../e19-crop-sweep-retime-9139ee0/`, and the build record `compile/`. It also compares the sm_89 SASS of the new
-`e19_crop_sweep_cu` with the binary that PIN-PRE-CUDA checked (#81's sources with FKL 9139ee0).
+`e19_crop_sweep_cu` with the binary that PIN-PRE-CUDA checked (#81's sources with FKL 9139ee0). This record's build used that form;
+after it, build.sh got a second one, `build.sh <main commit> e19`, which builds `e19_crop_sweep_cu` only, with its record in
+`../e19-crop-sweep-retime-9139ee0/compile/` (`compile/console.txt` here gives the sha256 of the build.sh that made this record).
 
 ## The window (`window-script.sh`)
 

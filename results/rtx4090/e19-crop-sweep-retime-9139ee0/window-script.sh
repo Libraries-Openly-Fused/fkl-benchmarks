@@ -3,8 +3,8 @@
 # running): the E19 crop sweep (results/rtx4090/e19-crop-sweep/) timed again at fkl-benchmarks main with FKL 9139ee0 (FKL #439, RGB2Gray
 # gives a float, and #437, ReduceDPP; fkl-benchmarks #81 ported the E19 programs: the fkl rows' grey is RGB2Gray, SaturateCast<float, uchar>
 # and Cast<uchar, float>). Oscar 2026-11-28: E19 stays in the paper beside E20, and the windows build from main. Task WIN-4090.
-# ONE binary, e19_crop_sweep_cu of the same clean checkout and build of main as the E20 window (scripts-used/build.sh of
-# results/rtx4090/e20-reductions/): it carries that main commit and FKL 9139ee0, and no -dirty commit. It is compared after the window with
+# ONE binary, e19_crop_sweep_cu of a clean checkout of main, built by results/rtx4090/e20-reductions/scripts-used/build.sh <main commit>
+# e19 (its record in compile/ next to this script): it carries that main commit and FKL 9139ee0, and no -dirty commit. It is compared after the window with
 # side B of results/rtx4090/e19-crop-sweep-retime-304492a/ (FKL 304492a) and with the original record, results/rtx4090/e19-crop-sweep/.
 # The protocol of those records as RT-1 ran it (results/rtx4090/e19-crop-sweep-retime-304492a/window-script.sh): a sweep is 16 processes, one
 # per N (E19_CROPS = 1, 10, 20, ..., 150), in ascending order; every process is a complete run of the program (the checks, then whole_call and
@@ -26,7 +26,7 @@
 #   - the lock scratch/gpu-window.lock (no other window of these scripts, and no mock test, runs at the same time);
 #   - no blocked program (scratch/blocked_programs.sh);
 #   - the manifest (binaries.sha256 next to this script) names exactly the binary, the binary matches it, and build.sh's record
-#     (results/rtx4090/e20-reductions/compile/binaries-sha256.txt, its console ending with "build ended", no "STOP:") holds the same line;
+#     (compile/binaries-sha256.txt next to this script, its console ending with "build ended", no "STOP:") holds the same line;
 #   - the binary carries the checkout's HEAD and FKL 9139ee0, and no -dirty commit; it loads cudart and NPP of toolchains/cuda-13.4.3;
 #   - HEAD is a commit of main's first-parent history (origin/main), with no local change outside results/; external/fkl is at 9139ee0;
 #   - this script is the one committed at HEAD and runs from there;
@@ -42,7 +42,7 @@ PROG=e19_crop_sweep_cu
 BIN=$W/build/local-rtx4090/bin/$PROG
 FKL=9139ee0cab55e67fd80c8eff8f50507f1fd5a0a3; CUDALIB=$T/toolchains/cuda-13.4.3/lib64
 REC=results/rtx4090/e19-crop-sweep-retime-9139ee0
-OUT=$W/$REC/window; MANIFEST=$W/$REC/binaries.sha256; COMPILE=$W/results/rtx4090/e20-reductions/compile; LOG=$FB/results/rtx4090/e0-run.log
+OUT=$W/$REC/window; MANIFEST=$W/$REC/binaries.sha256; COMPILE=$W/$REC/compile; LOG=$FB/results/rtx4090/e0-run.log
 NVSMI=/usr/bin/nvidia-smi; SCRIPTS=$W/scripts
 CORES=0-3,16-19; SAMPLER_CORE=14; LOGGER_CORE=12
 CROPS_LIST="1 10 20 30 40 50 60 70 80 90 100 110 120 130 140 150"
