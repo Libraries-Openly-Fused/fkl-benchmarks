@@ -1,0 +1,1298 @@
+# experiment: E20 reductions: the checks of every N (N crops of one frame, each resized to 224 x 224)
+# repo: fkl-benchmarks 61f89782034fb7ebaca5ebca5dbdd8d19ad76b70
+# fkl: 9139ee0cab55e67fd80c8eff8f50507f1fd5a0a3
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-43-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2550 MHz, 10501 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 38
+crops,frame,version,sampling,statistic,compared_with,values,differing_values,max_relative_difference,criterion,ok,differing_from_the_other_sampling
+1,probe,fkl,ASYMMETRIC,minimum,host,3,0,0,equal,yes,0
+1,probe,fkl,ASYMMETRIC,maximum,host,3,0,0,equal,yes,0
+1,probe,fkl,ASYMMETRIC,non_zero,host,3,0,0,equal,yes,2
+1,probe,fkl,ASYMMETRIC,sum,host,3,0,0,equal,yes,3
+1,probe,fkl,ASYMMETRIC,sum_of_squares,host,3,0,0,equal,yes,3
+1,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,3,0,5.26237806e-16,relative difference at most 1e-09,yes,3
+1,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,3,0,2.79103643e-16,relative difference at most 1e-09,yes,3
+1,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,3,0,0,equal,yes,0
+1,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,3,0,0,equal,yes,0
+1,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,3,0,0,equal,yes,2
+1,probe,fkl_half_pixel,HALF_PIXEL,sum,host,3,0,0,equal,yes,3
+1,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,3,0,0,equal,yes,3
+1,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,3,0,2.30757095e-15,relative difference at most 1e-09,yes,3
+1,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,3,0,1.16891252e-15,relative difference at most 1e-09,yes,3
+1,probe,opencv_cuda,ASYMMETRIC,minimum,host,3,0,0,equal,yes,0
+1,probe,opencv_cuda,ASYMMETRIC,maximum,host,3,0,0,equal,yes,0
+1,probe,opencv_cuda,ASYMMETRIC,non_zero,host,3,0,0,equal,yes,2
+1,probe,opencv_cuda,ASYMMETRIC,sum,host,3,0,0,equal,yes,3
+1,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,3,0,0,equal,yes,3
+1,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,3,0,5.26237806e-16,relative difference at most 1e-09,yes,3
+1,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,3,0,2.79103643e-16,relative difference at most 1e-09,yes,3
+1,probe,npp,HALF_PIXEL,minimum,host,3,0,0,equal,yes,0
+1,probe,npp,HALF_PIXEL,maximum,host,3,0,0,equal,yes,0
+1,probe,npp,HALF_PIXEL,non_zero,host,3,0,0,equal,yes,2
+1,probe,npp,HALF_PIXEL,sum,host,3,0,0,equal,yes,3
+1,probe,npp,HALF_PIXEL,sum_of_squares,host,3,0,0,equal,yes,3
+1,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,3,0,2.30757095e-15,relative difference at most 1e-09,yes,3
+1,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,3,0,1.16891252e-15,relative difference at most 1e-09,yes,3
+1,probe,thrust,ASYMMETRIC,minimum,host,3,0,0,equal,yes,0
+1,probe,thrust,ASYMMETRIC,maximum,host,3,0,0,equal,yes,0
+1,probe,thrust,ASYMMETRIC,non_zero,host,3,0,0,equal,yes,2
+1,probe,thrust,ASYMMETRIC,sum,host,3,0,0,equal,yes,3
+1,probe,thrust,ASYMMETRIC,sum_of_squares,host,3,0,0,equal,yes,3
+1,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,3,0,5.26237806e-16,relative difference at most 1e-09,yes,3
+1,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,3,0,2.79103643e-16,relative difference at most 1e-09,yes,3
+1,benchmark,fkl,ASYMMETRIC,minimum,host,3,0,0,equal,yes,3
+1,benchmark,fkl,ASYMMETRIC,maximum,host,3,0,0,equal,yes,3
+1,benchmark,fkl,ASYMMETRIC,non_zero,host,3,0,0,equal,yes,3
+1,benchmark,fkl,ASYMMETRIC,sum,host,3,0,0,equal,yes,3
+1,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,3,0,0,equal,yes,3
+1,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,3,0,8.76099458e-16,relative difference at most 1e-09,yes,3
+1,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,3,0,4.18425432e-16,relative difference at most 1e-09,yes,3
+1,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,3,0,0,equal,yes,3
+1,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,3,0,0,equal,yes,3
+1,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,3,0,0,equal,yes,3
+1,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,3,0,0,equal,yes,3
+1,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,3,0,0,equal,yes,3
+1,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,3,0,9.63432976e-16,relative difference at most 1e-09,yes,3
+1,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,3,0,5.85047136e-16,relative difference at most 1e-09,yes,3
+1,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,3,0,0,equal,yes,3
+1,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,3,0,0,equal,yes,3
+1,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,3,0,0,equal,yes,3
+1,benchmark,opencv_cuda,ASYMMETRIC,sum,host,3,0,0,equal,yes,3
+1,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,3,0,0,equal,yes,3
+1,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,3,0,8.76099458e-16,relative difference at most 1e-09,yes,3
+1,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,3,0,4.18425432e-16,relative difference at most 1e-09,yes,3
+1,benchmark,npp,HALF_PIXEL,minimum,host,3,0,0,equal,yes,3
+1,benchmark,npp,HALF_PIXEL,maximum,host,3,0,0,equal,yes,3
+1,benchmark,npp,HALF_PIXEL,non_zero,host,3,0,0,equal,yes,3
+1,benchmark,npp,HALF_PIXEL,sum,host,3,0,0,equal,yes,3
+1,benchmark,npp,HALF_PIXEL,sum_of_squares,host,3,0,0,equal,yes,3
+1,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,3,0,9.63432976e-16,relative difference at most 1e-09,yes,3
+1,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,3,0,5.85047136e-16,relative difference at most 1e-09,yes,3
+1,benchmark,thrust,ASYMMETRIC,minimum,host,3,0,0,equal,yes,3
+1,benchmark,thrust,ASYMMETRIC,maximum,host,3,0,0,equal,yes,3
+1,benchmark,thrust,ASYMMETRIC,non_zero,host,3,0,0,equal,yes,3
+1,benchmark,thrust,ASYMMETRIC,sum,host,3,0,0,equal,yes,3
+1,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,3,0,0,equal,yes,3
+1,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,3,0,8.76099458e-16,relative difference at most 1e-09,yes,3
+1,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,3,0,4.18425432e-16,relative difference at most 1e-09,yes,3
+10,probe,fkl,ASYMMETRIC,minimum,host,30,0,0,equal,yes,0
+10,probe,fkl,ASYMMETRIC,maximum,host,30,0,0,equal,yes,0
+10,probe,fkl,ASYMMETRIC,non_zero,host,30,0,0,equal,yes,20
+10,probe,fkl,ASYMMETRIC,sum,host,30,0,0,equal,yes,30
+10,probe,fkl,ASYMMETRIC,sum_of_squares,host,30,0,0,equal,yes,30
+10,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,30,0,2.99441534e-15,relative difference at most 1e-09,yes,30
+10,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,30,0,1.39841693e-15,relative difference at most 1e-09,yes,30
+10,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,30,0,0,equal,yes,0
+10,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,30,0,0,equal,yes,0
+10,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,30,0,0,equal,yes,20
+10,probe,fkl_half_pixel,HALF_PIXEL,sum,host,30,0,0,equal,yes,30
+10,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,30,0,0,equal,yes,30
+10,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,30,0,3.1111308e-15,relative difference at most 1e-09,yes,30
+10,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,30,0,1.61620685e-15,relative difference at most 1e-09,yes,30
+10,probe,opencv_cuda,ASYMMETRIC,minimum,host,30,0,0,equal,yes,0
+10,probe,opencv_cuda,ASYMMETRIC,maximum,host,30,0,0,equal,yes,0
+10,probe,opencv_cuda,ASYMMETRIC,non_zero,host,30,0,0,equal,yes,20
+10,probe,opencv_cuda,ASYMMETRIC,sum,host,30,0,0,equal,yes,30
+10,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,30,0,0,equal,yes,30
+10,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,30,0,2.99441534e-15,relative difference at most 1e-09,yes,30
+10,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,30,0,1.39841693e-15,relative difference at most 1e-09,yes,30
+10,probe,npp,HALF_PIXEL,minimum,host,30,0,0,equal,yes,0
+10,probe,npp,HALF_PIXEL,maximum,host,30,0,0,equal,yes,0
+10,probe,npp,HALF_PIXEL,non_zero,host,30,0,0,equal,yes,20
+10,probe,npp,HALF_PIXEL,sum,host,30,0,0,equal,yes,30
+10,probe,npp,HALF_PIXEL,sum_of_squares,host,30,0,0,equal,yes,30
+10,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,30,0,3.1111308e-15,relative difference at most 1e-09,yes,30
+10,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,30,0,1.61620685e-15,relative difference at most 1e-09,yes,30
+10,probe,thrust,ASYMMETRIC,minimum,host,30,0,0,equal,yes,0
+10,probe,thrust,ASYMMETRIC,maximum,host,30,0,0,equal,yes,0
+10,probe,thrust,ASYMMETRIC,non_zero,host,30,0,0,equal,yes,20
+10,probe,thrust,ASYMMETRIC,sum,host,30,0,0,equal,yes,30
+10,probe,thrust,ASYMMETRIC,sum_of_squares,host,30,0,0,equal,yes,30
+10,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,30,0,2.99441534e-15,relative difference at most 1e-09,yes,30
+10,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,30,0,1.39841693e-15,relative difference at most 1e-09,yes,30
+10,benchmark,fkl,ASYMMETRIC,minimum,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,maximum,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,non_zero,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,sum,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,30,0,1.57599377e-15,relative difference at most 1e-09,yes,30
+10,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,30,0,6.97157836e-16,relative difference at most 1e-09,yes,30
+10,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,30,0,0,equal,yes,30
+10,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,30,0,0,equal,yes,30
+10,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,30,0,0,equal,yes,30
+10,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,30,0,0,equal,yes,30
+10,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,30,0,0,equal,yes,30
+10,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,30,0,9.76608157e-16,relative difference at most 1e-09,yes,30
+10,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,30,0,5.85415142e-16,relative difference at most 1e-09,yes,30
+10,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,30,0,0,equal,yes,30
+10,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,30,0,0,equal,yes,30
+10,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,30,0,0,equal,yes,30
+10,benchmark,opencv_cuda,ASYMMETRIC,sum,host,30,0,0,equal,yes,30
+10,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,30,0,0,equal,yes,30
+10,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,30,0,1.57599377e-15,relative difference at most 1e-09,yes,30
+10,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,30,0,6.97157836e-16,relative difference at most 1e-09,yes,30
+10,benchmark,npp,HALF_PIXEL,minimum,host,30,0,0,equal,yes,30
+10,benchmark,npp,HALF_PIXEL,maximum,host,30,0,0,equal,yes,30
+10,benchmark,npp,HALF_PIXEL,non_zero,host,30,0,0,equal,yes,30
+10,benchmark,npp,HALF_PIXEL,sum,host,30,0,0,equal,yes,30
+10,benchmark,npp,HALF_PIXEL,sum_of_squares,host,30,0,0,equal,yes,30
+10,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,30,0,9.76608157e-16,relative difference at most 1e-09,yes,30
+10,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,30,0,5.85415142e-16,relative difference at most 1e-09,yes,30
+10,benchmark,thrust,ASYMMETRIC,minimum,host,30,0,0,equal,yes,30
+10,benchmark,thrust,ASYMMETRIC,maximum,host,30,0,0,equal,yes,30
+10,benchmark,thrust,ASYMMETRIC,non_zero,host,30,0,0,equal,yes,30
+10,benchmark,thrust,ASYMMETRIC,sum,host,30,0,0,equal,yes,30
+10,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,30,0,0,equal,yes,30
+10,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,30,0,1.57599377e-15,relative difference at most 1e-09,yes,30
+10,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,30,0,6.97157836e-16,relative difference at most 1e-09,yes,30
+20,probe,fkl,ASYMMETRIC,minimum,host,60,0,0,equal,yes,0
+20,probe,fkl,ASYMMETRIC,maximum,host,60,0,0,equal,yes,0
+20,probe,fkl,ASYMMETRIC,non_zero,host,60,0,0,equal,yes,40
+20,probe,fkl,ASYMMETRIC,sum,host,60,0,0,equal,yes,60
+20,probe,fkl,ASYMMETRIC,sum_of_squares,host,60,0,0,equal,yes,60
+20,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,60,0,3.541729e-15,relative difference at most 1e-09,yes,60
+20,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,60,0,1.6825928e-15,relative difference at most 1e-09,yes,60
+20,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,60,0,0,equal,yes,0
+20,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,60,0,0,equal,yes,0
+20,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,60,0,0,equal,yes,40
+20,probe,fkl_half_pixel,HALF_PIXEL,sum,host,60,0,0,equal,yes,60
+20,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,60,0,0,equal,yes,60
+20,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,60,0,5.42619989e-15,relative difference at most 1e-09,yes,60
+20,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,60,0,2.6402588e-15,relative difference at most 1e-09,yes,60
+20,probe,opencv_cuda,ASYMMETRIC,minimum,host,60,0,0,equal,yes,0
+20,probe,opencv_cuda,ASYMMETRIC,maximum,host,60,0,0,equal,yes,0
+20,probe,opencv_cuda,ASYMMETRIC,non_zero,host,60,0,0,equal,yes,40
+20,probe,opencv_cuda,ASYMMETRIC,sum,host,60,0,0,equal,yes,60
+20,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,60,0,0,equal,yes,60
+20,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,60,0,3.541729e-15,relative difference at most 1e-09,yes,60
+20,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,60,0,1.6825928e-15,relative difference at most 1e-09,yes,60
+20,probe,npp,HALF_PIXEL,minimum,host,60,0,0,equal,yes,0
+20,probe,npp,HALF_PIXEL,maximum,host,60,0,0,equal,yes,0
+20,probe,npp,HALF_PIXEL,non_zero,host,60,0,0,equal,yes,40
+20,probe,npp,HALF_PIXEL,sum,host,60,0,0,equal,yes,60
+20,probe,npp,HALF_PIXEL,sum_of_squares,host,60,0,0,equal,yes,60
+20,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,60,0,5.42619989e-15,relative difference at most 1e-09,yes,60
+20,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,60,0,2.6402588e-15,relative difference at most 1e-09,yes,60
+20,probe,thrust,ASYMMETRIC,minimum,host,60,0,0,equal,yes,0
+20,probe,thrust,ASYMMETRIC,maximum,host,60,0,0,equal,yes,0
+20,probe,thrust,ASYMMETRIC,non_zero,host,60,0,0,equal,yes,40
+20,probe,thrust,ASYMMETRIC,sum,host,60,0,0,equal,yes,60
+20,probe,thrust,ASYMMETRIC,sum_of_squares,host,60,0,0,equal,yes,60
+20,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,60,0,3.541729e-15,relative difference at most 1e-09,yes,60
+20,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,60,0,1.6825928e-15,relative difference at most 1e-09,yes,60
+20,benchmark,fkl,ASYMMETRIC,minimum,host,60,0,0,equal,yes,60
+20,benchmark,fkl,ASYMMETRIC,maximum,host,60,0,0,equal,yes,60
+20,benchmark,fkl,ASYMMETRIC,non_zero,host,60,0,0,equal,yes,60
+20,benchmark,fkl,ASYMMETRIC,sum,host,60,0,0,equal,yes,60
+20,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,60,0,0,equal,yes,60
+20,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,60,0,1.57599377e-15,relative difference at most 1e-09,yes,60
+20,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,60,0,6.97157836e-16,relative difference at most 1e-09,yes,60
+20,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,60,0,0,equal,yes,60
+20,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,60,0,0,equal,yes,60
+20,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,60,0,0,equal,yes,60
+20,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,60,0,0,equal,yes,60
+20,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,60,0,0,equal,yes,60
+20,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,60,0,1.54539962e-15,relative difference at most 1e-09,yes,60
+20,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,60,0,7.34975935e-16,relative difference at most 1e-09,yes,60
+20,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,60,0,0,equal,yes,60
+20,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,60,0,0,equal,yes,60
+20,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,60,0,0,equal,yes,60
+20,benchmark,opencv_cuda,ASYMMETRIC,sum,host,60,0,0,equal,yes,60
+20,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,60,0,0,equal,yes,60
+20,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,60,0,1.57599377e-15,relative difference at most 1e-09,yes,60
+20,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,60,0,6.97157836e-16,relative difference at most 1e-09,yes,60
+20,benchmark,npp,HALF_PIXEL,minimum,host,60,0,0,equal,yes,60
+20,benchmark,npp,HALF_PIXEL,maximum,host,60,0,0,equal,yes,60
+20,benchmark,npp,HALF_PIXEL,non_zero,host,60,0,0,equal,yes,60
+20,benchmark,npp,HALF_PIXEL,sum,host,60,0,0,equal,yes,60
+20,benchmark,npp,HALF_PIXEL,sum_of_squares,host,60,0,0,equal,yes,60
+20,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,60,0,1.54539962e-15,relative difference at most 1e-09,yes,60
+20,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,60,0,7.34975935e-16,relative difference at most 1e-09,yes,60
+20,benchmark,thrust,ASYMMETRIC,minimum,host,60,0,0,equal,yes,60
+20,benchmark,thrust,ASYMMETRIC,maximum,host,60,0,0,equal,yes,60
+20,benchmark,thrust,ASYMMETRIC,non_zero,host,60,0,0,equal,yes,60
+20,benchmark,thrust,ASYMMETRIC,sum,host,60,0,0,equal,yes,60
+20,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,60,0,0,equal,yes,60
+20,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,60,0,1.57599377e-15,relative difference at most 1e-09,yes,60
+20,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,60,0,6.97157836e-16,relative difference at most 1e-09,yes,60
+30,probe,fkl,ASYMMETRIC,minimum,host,90,0,0,equal,yes,0
+30,probe,fkl,ASYMMETRIC,maximum,host,90,0,0,equal,yes,0
+30,probe,fkl,ASYMMETRIC,non_zero,host,90,0,0,equal,yes,60
+30,probe,fkl,ASYMMETRIC,sum,host,90,0,0,equal,yes,90
+30,probe,fkl,ASYMMETRIC,sum_of_squares,host,90,0,0,equal,yes,90
+30,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,90,0,6.03054132e-15,relative difference at most 1e-09,yes,90
+30,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,90,0,2.9468844e-15,relative difference at most 1e-09,yes,90
+30,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,90,0,0,equal,yes,0
+30,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,90,0,0,equal,yes,0
+30,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,90,0,0,equal,yes,60
+30,probe,fkl_half_pixel,HALF_PIXEL,sum,host,90,0,0,equal,yes,90
+30,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,90,0,0,equal,yes,90
+30,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,90,0,5.42619989e-15,relative difference at most 1e-09,yes,90
+30,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,90,0,2.6402588e-15,relative difference at most 1e-09,yes,90
+30,probe,opencv_cuda,ASYMMETRIC,minimum,host,90,0,0,equal,yes,0
+30,probe,opencv_cuda,ASYMMETRIC,maximum,host,90,0,0,equal,yes,0
+30,probe,opencv_cuda,ASYMMETRIC,non_zero,host,90,0,0,equal,yes,60
+30,probe,opencv_cuda,ASYMMETRIC,sum,host,90,0,0,equal,yes,90
+30,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,90,0,0,equal,yes,90
+30,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,90,0,6.03054132e-15,relative difference at most 1e-09,yes,90
+30,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,90,0,2.9468844e-15,relative difference at most 1e-09,yes,90
+30,probe,npp,HALF_PIXEL,minimum,host,90,0,0,equal,yes,0
+30,probe,npp,HALF_PIXEL,maximum,host,90,0,0,equal,yes,0
+30,probe,npp,HALF_PIXEL,non_zero,host,90,0,0,equal,yes,60
+30,probe,npp,HALF_PIXEL,sum,host,90,0,0,equal,yes,90
+30,probe,npp,HALF_PIXEL,sum_of_squares,host,90,0,0,equal,yes,90
+30,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,90,0,5.42619989e-15,relative difference at most 1e-09,yes,90
+30,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,90,0,2.6402588e-15,relative difference at most 1e-09,yes,90
+30,probe,thrust,ASYMMETRIC,minimum,host,90,0,0,equal,yes,0
+30,probe,thrust,ASYMMETRIC,maximum,host,90,0,0,equal,yes,0
+30,probe,thrust,ASYMMETRIC,non_zero,host,90,0,0,equal,yes,60
+30,probe,thrust,ASYMMETRIC,sum,host,90,0,0,equal,yes,90
+30,probe,thrust,ASYMMETRIC,sum_of_squares,host,90,0,0,equal,yes,90
+30,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,90,0,6.03054132e-15,relative difference at most 1e-09,yes,90
+30,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,90,0,2.9468844e-15,relative difference at most 1e-09,yes,90
+30,benchmark,fkl,ASYMMETRIC,minimum,host,90,0,0,equal,yes,90
+30,benchmark,fkl,ASYMMETRIC,maximum,host,90,0,0,equal,yes,90
+30,benchmark,fkl,ASYMMETRIC,non_zero,host,90,0,0,equal,yes,90
+30,benchmark,fkl,ASYMMETRIC,sum,host,90,0,0,equal,yes,90
+30,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,90,0,0,equal,yes,90
+30,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,90,0,1.57599377e-15,relative difference at most 1e-09,yes,90
+30,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,90,0,7.00133392e-16,relative difference at most 1e-09,yes,90
+30,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,90,0,0,equal,yes,90
+30,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,90,0,0,equal,yes,90
+30,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,90,0,0,equal,yes,90
+30,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,90,0,0,equal,yes,90
+30,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,90,0,0,equal,yes,90
+30,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,90,0,1.73554497e-15,relative difference at most 1e-09,yes,90
+30,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,90,0,8.77916165e-16,relative difference at most 1e-09,yes,90
+30,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,90,0,0,equal,yes,90
+30,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,90,0,0,equal,yes,90
+30,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,90,0,0,equal,yes,90
+30,benchmark,opencv_cuda,ASYMMETRIC,sum,host,90,0,0,equal,yes,90
+30,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,90,0,0,equal,yes,90
+30,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,90,0,1.57599377e-15,relative difference at most 1e-09,yes,90
+30,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,90,0,7.00133392e-16,relative difference at most 1e-09,yes,90
+30,benchmark,npp,HALF_PIXEL,minimum,host,90,0,0,equal,yes,90
+30,benchmark,npp,HALF_PIXEL,maximum,host,90,0,0,equal,yes,90
+30,benchmark,npp,HALF_PIXEL,non_zero,host,90,0,0,equal,yes,90
+30,benchmark,npp,HALF_PIXEL,sum,host,90,0,0,equal,yes,90
+30,benchmark,npp,HALF_PIXEL,sum_of_squares,host,90,0,0,equal,yes,90
+30,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,90,0,1.73554497e-15,relative difference at most 1e-09,yes,90
+30,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,90,0,8.77916165e-16,relative difference at most 1e-09,yes,90
+30,benchmark,thrust,ASYMMETRIC,minimum,host,90,0,0,equal,yes,90
+30,benchmark,thrust,ASYMMETRIC,maximum,host,90,0,0,equal,yes,90
+30,benchmark,thrust,ASYMMETRIC,non_zero,host,90,0,0,equal,yes,90
+30,benchmark,thrust,ASYMMETRIC,sum,host,90,0,0,equal,yes,90
+30,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,90,0,0,equal,yes,90
+30,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,90,0,1.57599377e-15,relative difference at most 1e-09,yes,90
+30,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,90,0,7.00133392e-16,relative difference at most 1e-09,yes,90
+40,probe,fkl,ASYMMETRIC,minimum,host,120,0,0,equal,yes,0
+40,probe,fkl,ASYMMETRIC,maximum,host,120,0,0,equal,yes,0
+40,probe,fkl,ASYMMETRIC,non_zero,host,120,0,0,equal,yes,80
+40,probe,fkl,ASYMMETRIC,sum,host,120,0,0,equal,yes,120
+40,probe,fkl,ASYMMETRIC,sum_of_squares,host,120,0,0,equal,yes,120
+40,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,120,0,6.03054132e-15,relative difference at most 1e-09,yes,120
+40,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,120,0,2.9468844e-15,relative difference at most 1e-09,yes,120
+40,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,120,0,0,equal,yes,0
+40,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,120,0,0,equal,yes,0
+40,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,120,0,0,equal,yes,80
+40,probe,fkl_half_pixel,HALF_PIXEL,sum,host,120,0,0,equal,yes,120
+40,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,120,0,0,equal,yes,120
+40,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,120,0,5.42619989e-15,relative difference at most 1e-09,yes,120
+40,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,120,0,2.6402588e-15,relative difference at most 1e-09,yes,120
+40,probe,opencv_cuda,ASYMMETRIC,minimum,host,120,0,0,equal,yes,0
+40,probe,opencv_cuda,ASYMMETRIC,maximum,host,120,0,0,equal,yes,0
+40,probe,opencv_cuda,ASYMMETRIC,non_zero,host,120,0,0,equal,yes,80
+40,probe,opencv_cuda,ASYMMETRIC,sum,host,120,0,0,equal,yes,120
+40,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,120,0,0,equal,yes,120
+40,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,120,0,6.03054132e-15,relative difference at most 1e-09,yes,120
+40,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,120,0,2.9468844e-15,relative difference at most 1e-09,yes,120
+40,probe,npp,HALF_PIXEL,minimum,host,120,0,0,equal,yes,0
+40,probe,npp,HALF_PIXEL,maximum,host,120,0,0,equal,yes,0
+40,probe,npp,HALF_PIXEL,non_zero,host,120,0,0,equal,yes,80
+40,probe,npp,HALF_PIXEL,sum,host,120,0,0,equal,yes,120
+40,probe,npp,HALF_PIXEL,sum_of_squares,host,120,0,0,equal,yes,120
+40,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,120,0,5.42619989e-15,relative difference at most 1e-09,yes,120
+40,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,120,0,2.6402588e-15,relative difference at most 1e-09,yes,120
+40,probe,thrust,ASYMMETRIC,minimum,host,120,0,0,equal,yes,0
+40,probe,thrust,ASYMMETRIC,maximum,host,120,0,0,equal,yes,0
+40,probe,thrust,ASYMMETRIC,non_zero,host,120,0,0,equal,yes,80
+40,probe,thrust,ASYMMETRIC,sum,host,120,0,0,equal,yes,120
+40,probe,thrust,ASYMMETRIC,sum_of_squares,host,120,0,0,equal,yes,120
+40,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,120,0,6.03054132e-15,relative difference at most 1e-09,yes,120
+40,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,120,0,2.9468844e-15,relative difference at most 1e-09,yes,120
+40,benchmark,fkl,ASYMMETRIC,minimum,host,120,0,0,equal,yes,120
+40,benchmark,fkl,ASYMMETRIC,maximum,host,120,0,0,equal,yes,120
+40,benchmark,fkl,ASYMMETRIC,non_zero,host,120,0,0,equal,yes,120
+40,benchmark,fkl,ASYMMETRIC,sum,host,120,0,0,equal,yes,120
+40,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,120,0,0,equal,yes,120
+40,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,120,0,1.57599377e-15,relative difference at most 1e-09,yes,120
+40,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,120,0,7.00392941e-16,relative difference at most 1e-09,yes,120
+40,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,120,0,0,equal,yes,120
+40,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,120,0,0,equal,yes,120
+40,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,120,0,0,equal,yes,120
+40,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,120,0,0,equal,yes,120
+40,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,120,0,0,equal,yes,120
+40,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,120,0,1.73554497e-15,relative difference at most 1e-09,yes,120
+40,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,120,0,8.77916165e-16,relative difference at most 1e-09,yes,120
+40,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,120,0,0,equal,yes,120
+40,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,120,0,0,equal,yes,120
+40,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,120,0,0,equal,yes,120
+40,benchmark,opencv_cuda,ASYMMETRIC,sum,host,120,0,0,equal,yes,120
+40,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,120,0,0,equal,yes,120
+40,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,120,0,1.57599377e-15,relative difference at most 1e-09,yes,120
+40,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,120,0,7.00392941e-16,relative difference at most 1e-09,yes,120
+40,benchmark,npp,HALF_PIXEL,minimum,host,120,0,0,equal,yes,120
+40,benchmark,npp,HALF_PIXEL,maximum,host,120,0,0,equal,yes,120
+40,benchmark,npp,HALF_PIXEL,non_zero,host,120,0,0,equal,yes,120
+40,benchmark,npp,HALF_PIXEL,sum,host,120,0,0,equal,yes,120
+40,benchmark,npp,HALF_PIXEL,sum_of_squares,host,120,0,0,equal,yes,120
+40,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,120,0,1.73554497e-15,relative difference at most 1e-09,yes,120
+40,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,120,0,8.77916165e-16,relative difference at most 1e-09,yes,120
+40,benchmark,thrust,ASYMMETRIC,minimum,host,120,0,0,equal,yes,120
+40,benchmark,thrust,ASYMMETRIC,maximum,host,120,0,0,equal,yes,120
+40,benchmark,thrust,ASYMMETRIC,non_zero,host,120,0,0,equal,yes,120
+40,benchmark,thrust,ASYMMETRIC,sum,host,120,0,0,equal,yes,120
+40,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,120,0,0,equal,yes,120
+40,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,120,0,1.57599377e-15,relative difference at most 1e-09,yes,120
+40,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,120,0,7.00392941e-16,relative difference at most 1e-09,yes,120
+50,probe,fkl,ASYMMETRIC,minimum,host,150,0,0,equal,yes,0
+50,probe,fkl,ASYMMETRIC,maximum,host,150,0,0,equal,yes,0
+50,probe,fkl,ASYMMETRIC,non_zero,host,150,0,0,equal,yes,100
+50,probe,fkl,ASYMMETRIC,sum,host,150,0,0,equal,yes,150
+50,probe,fkl,ASYMMETRIC,sum_of_squares,host,150,0,0,equal,yes,150
+50,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,150,0,6.03054132e-15,relative difference at most 1e-09,yes,150
+50,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,150,0,2.9468844e-15,relative difference at most 1e-09,yes,150
+50,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,150,0,0,equal,yes,0
+50,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,150,0,0,equal,yes,0
+50,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,150,0,0,equal,yes,100
+50,probe,fkl_half_pixel,HALF_PIXEL,sum,host,150,0,0,equal,yes,150
+50,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,150,0,0,equal,yes,150
+50,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,150,0,5.42619989e-15,relative difference at most 1e-09,yes,150
+50,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,150,0,2.6402588e-15,relative difference at most 1e-09,yes,150
+50,probe,opencv_cuda,ASYMMETRIC,minimum,host,150,0,0,equal,yes,0
+50,probe,opencv_cuda,ASYMMETRIC,maximum,host,150,0,0,equal,yes,0
+50,probe,opencv_cuda,ASYMMETRIC,non_zero,host,150,0,0,equal,yes,100
+50,probe,opencv_cuda,ASYMMETRIC,sum,host,150,0,0,equal,yes,150
+50,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,150,0,0,equal,yes,150
+50,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,150,0,6.03054132e-15,relative difference at most 1e-09,yes,150
+50,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,150,0,2.9468844e-15,relative difference at most 1e-09,yes,150
+50,probe,npp,HALF_PIXEL,minimum,host,150,0,0,equal,yes,0
+50,probe,npp,HALF_PIXEL,maximum,host,150,0,0,equal,yes,0
+50,probe,npp,HALF_PIXEL,non_zero,host,150,0,0,equal,yes,100
+50,probe,npp,HALF_PIXEL,sum,host,150,0,0,equal,yes,150
+50,probe,npp,HALF_PIXEL,sum_of_squares,host,150,0,0,equal,yes,150
+50,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,150,0,5.42619989e-15,relative difference at most 1e-09,yes,150
+50,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,150,0,2.6402588e-15,relative difference at most 1e-09,yes,150
+50,probe,thrust,ASYMMETRIC,minimum,host,150,0,0,equal,yes,0
+50,probe,thrust,ASYMMETRIC,maximum,host,150,0,0,equal,yes,0
+50,probe,thrust,ASYMMETRIC,non_zero,host,150,0,0,equal,yes,100
+50,probe,thrust,ASYMMETRIC,sum,host,150,0,0,equal,yes,150
+50,probe,thrust,ASYMMETRIC,sum_of_squares,host,150,0,0,equal,yes,150
+50,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,150,0,6.03054132e-15,relative difference at most 1e-09,yes,150
+50,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,150,0,2.9468844e-15,relative difference at most 1e-09,yes,150
+50,benchmark,fkl,ASYMMETRIC,minimum,host,150,0,0,equal,yes,150
+50,benchmark,fkl,ASYMMETRIC,maximum,host,150,0,0,equal,yes,150
+50,benchmark,fkl,ASYMMETRIC,non_zero,host,150,0,0,equal,yes,150
+50,benchmark,fkl,ASYMMETRIC,sum,host,150,0,0,equal,yes,150
+50,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,150,0,0,equal,yes,150
+50,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,150,0,1.57599377e-15,relative difference at most 1e-09,yes,150
+50,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,150,0,7.00392941e-16,relative difference at most 1e-09,yes,150
+50,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,150,0,0,equal,yes,150
+50,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,150,0,0,equal,yes,150
+50,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,150,0,0,equal,yes,150
+50,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,150,0,0,equal,yes,150
+50,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,150,0,0,equal,yes,150
+50,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,150,0,1.73554497e-15,relative difference at most 1e-09,yes,150
+50,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,150,0,8.77916165e-16,relative difference at most 1e-09,yes,150
+50,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,150,0,0,equal,yes,150
+50,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,150,0,0,equal,yes,150
+50,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,150,0,0,equal,yes,150
+50,benchmark,opencv_cuda,ASYMMETRIC,sum,host,150,0,0,equal,yes,150
+50,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,150,0,0,equal,yes,150
+50,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,150,0,1.57599377e-15,relative difference at most 1e-09,yes,150
+50,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,150,0,7.00392941e-16,relative difference at most 1e-09,yes,150
+50,benchmark,npp,HALF_PIXEL,minimum,host,150,0,0,equal,yes,150
+50,benchmark,npp,HALF_PIXEL,maximum,host,150,0,0,equal,yes,150
+50,benchmark,npp,HALF_PIXEL,non_zero,host,150,0,0,equal,yes,150
+50,benchmark,npp,HALF_PIXEL,sum,host,150,0,0,equal,yes,150
+50,benchmark,npp,HALF_PIXEL,sum_of_squares,host,150,0,0,equal,yes,150
+50,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,150,0,1.73554497e-15,relative difference at most 1e-09,yes,150
+50,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,150,0,8.77916165e-16,relative difference at most 1e-09,yes,150
+50,benchmark,thrust,ASYMMETRIC,minimum,host,150,0,0,equal,yes,150
+50,benchmark,thrust,ASYMMETRIC,maximum,host,150,0,0,equal,yes,150
+50,benchmark,thrust,ASYMMETRIC,non_zero,host,150,0,0,equal,yes,150
+50,benchmark,thrust,ASYMMETRIC,sum,host,150,0,0,equal,yes,150
+50,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,150,0,0,equal,yes,150
+50,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,150,0,1.57599377e-15,relative difference at most 1e-09,yes,150
+50,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,150,0,7.00392941e-16,relative difference at most 1e-09,yes,150
+60,probe,fkl,ASYMMETRIC,minimum,host,180,0,0,equal,yes,0
+60,probe,fkl,ASYMMETRIC,maximum,host,180,0,0,equal,yes,0
+60,probe,fkl,ASYMMETRIC,non_zero,host,180,0,0,equal,yes,120
+60,probe,fkl,ASYMMETRIC,sum,host,180,0,0,equal,yes,180
+60,probe,fkl,ASYMMETRIC,sum_of_squares,host,180,0,0,equal,yes,180
+60,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,180,0,6.03054132e-15,relative difference at most 1e-09,yes,180
+60,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,180,0,2.9468844e-15,relative difference at most 1e-09,yes,180
+60,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,180,0,0,equal,yes,0
+60,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,180,0,0,equal,yes,0
+60,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,180,0,0,equal,yes,120
+60,probe,fkl_half_pixel,HALF_PIXEL,sum,host,180,0,0,equal,yes,180
+60,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,180,0,0,equal,yes,180
+60,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,180,0,5.42619989e-15,relative difference at most 1e-09,yes,180
+60,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,180,0,2.6402588e-15,relative difference at most 1e-09,yes,180
+60,probe,opencv_cuda,ASYMMETRIC,minimum,host,180,0,0,equal,yes,0
+60,probe,opencv_cuda,ASYMMETRIC,maximum,host,180,0,0,equal,yes,0
+60,probe,opencv_cuda,ASYMMETRIC,non_zero,host,180,0,0,equal,yes,120
+60,probe,opencv_cuda,ASYMMETRIC,sum,host,180,0,0,equal,yes,180
+60,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,180,0,0,equal,yes,180
+60,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,180,0,6.03054132e-15,relative difference at most 1e-09,yes,180
+60,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,180,0,2.9468844e-15,relative difference at most 1e-09,yes,180
+60,probe,npp,HALF_PIXEL,minimum,host,180,0,0,equal,yes,0
+60,probe,npp,HALF_PIXEL,maximum,host,180,0,0,equal,yes,0
+60,probe,npp,HALF_PIXEL,non_zero,host,180,0,0,equal,yes,120
+60,probe,npp,HALF_PIXEL,sum,host,180,0,0,equal,yes,180
+60,probe,npp,HALF_PIXEL,sum_of_squares,host,180,0,0,equal,yes,180
+60,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,180,0,5.42619989e-15,relative difference at most 1e-09,yes,180
+60,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,180,0,2.6402588e-15,relative difference at most 1e-09,yes,180
+60,probe,thrust,ASYMMETRIC,minimum,host,180,0,0,equal,yes,0
+60,probe,thrust,ASYMMETRIC,maximum,host,180,0,0,equal,yes,0
+60,probe,thrust,ASYMMETRIC,non_zero,host,180,0,0,equal,yes,120
+60,probe,thrust,ASYMMETRIC,sum,host,180,0,0,equal,yes,180
+60,probe,thrust,ASYMMETRIC,sum_of_squares,host,180,0,0,equal,yes,180
+60,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,180,0,6.03054132e-15,relative difference at most 1e-09,yes,180
+60,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,180,0,2.9468844e-15,relative difference at most 1e-09,yes,180
+60,benchmark,fkl,ASYMMETRIC,minimum,host,180,0,0,equal,yes,180
+60,benchmark,fkl,ASYMMETRIC,maximum,host,180,0,0,equal,yes,180
+60,benchmark,fkl,ASYMMETRIC,non_zero,host,180,0,0,equal,yes,180
+60,benchmark,fkl,ASYMMETRIC,sum,host,180,0,0,equal,yes,180
+60,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,180,0,0,equal,yes,180
+60,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,180,0,1.57599377e-15,relative difference at most 1e-09,yes,180
+60,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,180,0,7.00392941e-16,relative difference at most 1e-09,yes,180
+60,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,180,0,0,equal,yes,180
+60,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,180,0,0,equal,yes,180
+60,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,180,0,0,equal,yes,180
+60,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,180,0,0,equal,yes,180
+60,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,180,0,0,equal,yes,180
+60,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,180,0,1.73554497e-15,relative difference at most 1e-09,yes,180
+60,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,180,0,8.77916165e-16,relative difference at most 1e-09,yes,180
+60,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,180,0,0,equal,yes,180
+60,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,180,0,0,equal,yes,180
+60,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,180,0,0,equal,yes,180
+60,benchmark,opencv_cuda,ASYMMETRIC,sum,host,180,0,0,equal,yes,180
+60,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,180,0,0,equal,yes,180
+60,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,180,0,1.57599377e-15,relative difference at most 1e-09,yes,180
+60,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,180,0,7.00392941e-16,relative difference at most 1e-09,yes,180
+60,benchmark,npp,HALF_PIXEL,minimum,host,180,0,0,equal,yes,180
+60,benchmark,npp,HALF_PIXEL,maximum,host,180,0,0,equal,yes,180
+60,benchmark,npp,HALF_PIXEL,non_zero,host,180,0,0,equal,yes,180
+60,benchmark,npp,HALF_PIXEL,sum,host,180,0,0,equal,yes,180
+60,benchmark,npp,HALF_PIXEL,sum_of_squares,host,180,0,0,equal,yes,180
+60,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,180,0,1.73554497e-15,relative difference at most 1e-09,yes,180
+60,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,180,0,8.77916165e-16,relative difference at most 1e-09,yes,180
+60,benchmark,thrust,ASYMMETRIC,minimum,host,180,0,0,equal,yes,180
+60,benchmark,thrust,ASYMMETRIC,maximum,host,180,0,0,equal,yes,180
+60,benchmark,thrust,ASYMMETRIC,non_zero,host,180,0,0,equal,yes,180
+60,benchmark,thrust,ASYMMETRIC,sum,host,180,0,0,equal,yes,180
+60,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,180,0,0,equal,yes,180
+60,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,180,0,1.57599377e-15,relative difference at most 1e-09,yes,180
+60,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,180,0,7.00392941e-16,relative difference at most 1e-09,yes,180
+70,probe,fkl,ASYMMETRIC,minimum,host,210,0,0,equal,yes,0
+70,probe,fkl,ASYMMETRIC,maximum,host,210,0,0,equal,yes,0
+70,probe,fkl,ASYMMETRIC,non_zero,host,210,0,0,equal,yes,138
+70,probe,fkl,ASYMMETRIC,sum,host,210,0,0,equal,yes,210
+70,probe,fkl,ASYMMETRIC,sum_of_squares,host,210,0,0,equal,yes,210
+70,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,210,0,6.03054132e-15,relative difference at most 1e-09,yes,210
+70,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,210,0,2.9468844e-15,relative difference at most 1e-09,yes,210
+70,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,210,0,0,equal,yes,0
+70,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,210,0,0,equal,yes,0
+70,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,210,0,0,equal,yes,138
+70,probe,fkl_half_pixel,HALF_PIXEL,sum,host,210,0,0,equal,yes,210
+70,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,210,0,0,equal,yes,210
+70,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,210,0,5.42619989e-15,relative difference at most 1e-09,yes,210
+70,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,210,0,2.6402588e-15,relative difference at most 1e-09,yes,210
+70,probe,opencv_cuda,ASYMMETRIC,minimum,host,210,0,0,equal,yes,0
+70,probe,opencv_cuda,ASYMMETRIC,maximum,host,210,0,0,equal,yes,0
+70,probe,opencv_cuda,ASYMMETRIC,non_zero,host,210,0,0,equal,yes,138
+70,probe,opencv_cuda,ASYMMETRIC,sum,host,210,0,0,equal,yes,210
+70,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,210,0,0,equal,yes,210
+70,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,210,0,6.03054132e-15,relative difference at most 1e-09,yes,210
+70,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,210,0,2.9468844e-15,relative difference at most 1e-09,yes,210
+70,probe,npp,HALF_PIXEL,minimum,host,210,0,0,equal,yes,0
+70,probe,npp,HALF_PIXEL,maximum,host,210,0,0,equal,yes,0
+70,probe,npp,HALF_PIXEL,non_zero,host,210,0,0,equal,yes,138
+70,probe,npp,HALF_PIXEL,sum,host,210,0,0,equal,yes,210
+70,probe,npp,HALF_PIXEL,sum_of_squares,host,210,0,0,equal,yes,210
+70,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,210,0,5.42619989e-15,relative difference at most 1e-09,yes,210
+70,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,210,0,2.6402588e-15,relative difference at most 1e-09,yes,210
+70,probe,thrust,ASYMMETRIC,minimum,host,210,0,0,equal,yes,0
+70,probe,thrust,ASYMMETRIC,maximum,host,210,0,0,equal,yes,0
+70,probe,thrust,ASYMMETRIC,non_zero,host,210,0,0,equal,yes,138
+70,probe,thrust,ASYMMETRIC,sum,host,210,0,0,equal,yes,210
+70,probe,thrust,ASYMMETRIC,sum_of_squares,host,210,0,0,equal,yes,210
+70,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,210,0,6.03054132e-15,relative difference at most 1e-09,yes,210
+70,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,210,0,2.9468844e-15,relative difference at most 1e-09,yes,210
+70,benchmark,fkl,ASYMMETRIC,minimum,host,210,0,0,equal,yes,210
+70,benchmark,fkl,ASYMMETRIC,maximum,host,210,0,0,equal,yes,210
+70,benchmark,fkl,ASYMMETRIC,non_zero,host,210,0,0,equal,yes,210
+70,benchmark,fkl,ASYMMETRIC,sum,host,210,0,0,equal,yes,210
+70,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,210,0,0,equal,yes,210
+70,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,210,0,1.57599377e-15,relative difference at most 1e-09,yes,210
+70,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,210,0,7.00392941e-16,relative difference at most 1e-09,yes,210
+70,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,210,0,0,equal,yes,210
+70,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,210,0,0,equal,yes,210
+70,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,210,0,0,equal,yes,210
+70,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,210,0,0,equal,yes,210
+70,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,210,0,0,equal,yes,210
+70,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,210,0,1.73554497e-15,relative difference at most 1e-09,yes,210
+70,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,210,0,8.77916165e-16,relative difference at most 1e-09,yes,210
+70,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,210,0,0,equal,yes,210
+70,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,210,0,0,equal,yes,210
+70,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,210,0,0,equal,yes,210
+70,benchmark,opencv_cuda,ASYMMETRIC,sum,host,210,0,0,equal,yes,210
+70,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,210,0,0,equal,yes,210
+70,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,210,0,1.57599377e-15,relative difference at most 1e-09,yes,210
+70,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,210,0,7.00392941e-16,relative difference at most 1e-09,yes,210
+70,benchmark,npp,HALF_PIXEL,minimum,host,210,0,0,equal,yes,210
+70,benchmark,npp,HALF_PIXEL,maximum,host,210,0,0,equal,yes,210
+70,benchmark,npp,HALF_PIXEL,non_zero,host,210,0,0,equal,yes,210
+70,benchmark,npp,HALF_PIXEL,sum,host,210,0,0,equal,yes,210
+70,benchmark,npp,HALF_PIXEL,sum_of_squares,host,210,0,0,equal,yes,210
+70,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,210,0,1.73554497e-15,relative difference at most 1e-09,yes,210
+70,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,210,0,8.77916165e-16,relative difference at most 1e-09,yes,210
+70,benchmark,thrust,ASYMMETRIC,minimum,host,210,0,0,equal,yes,210
+70,benchmark,thrust,ASYMMETRIC,maximum,host,210,0,0,equal,yes,210
+70,benchmark,thrust,ASYMMETRIC,non_zero,host,210,0,0,equal,yes,210
+70,benchmark,thrust,ASYMMETRIC,sum,host,210,0,0,equal,yes,210
+70,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,210,0,0,equal,yes,210
+70,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,210,0,1.57599377e-15,relative difference at most 1e-09,yes,210
+70,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,210,0,7.00392941e-16,relative difference at most 1e-09,yes,210
+80,probe,fkl,ASYMMETRIC,minimum,host,240,0,0,equal,yes,0
+80,probe,fkl,ASYMMETRIC,maximum,host,240,0,0,equal,yes,0
+80,probe,fkl,ASYMMETRIC,non_zero,host,240,0,0,equal,yes,158
+80,probe,fkl,ASYMMETRIC,sum,host,240,0,0,equal,yes,240
+80,probe,fkl,ASYMMETRIC,sum_of_squares,host,240,0,0,equal,yes,240
+80,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,240,0,6.03054132e-15,relative difference at most 1e-09,yes,240
+80,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,240,0,2.9468844e-15,relative difference at most 1e-09,yes,240
+80,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,240,0,0,equal,yes,0
+80,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,240,0,0,equal,yes,0
+80,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,240,0,0,equal,yes,158
+80,probe,fkl_half_pixel,HALF_PIXEL,sum,host,240,0,0,equal,yes,240
+80,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,240,0,0,equal,yes,240
+80,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,240,0,5.42619989e-15,relative difference at most 1e-09,yes,240
+80,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,240,0,2.6402588e-15,relative difference at most 1e-09,yes,240
+80,probe,opencv_cuda,ASYMMETRIC,minimum,host,240,0,0,equal,yes,0
+80,probe,opencv_cuda,ASYMMETRIC,maximum,host,240,0,0,equal,yes,0
+80,probe,opencv_cuda,ASYMMETRIC,non_zero,host,240,0,0,equal,yes,158
+80,probe,opencv_cuda,ASYMMETRIC,sum,host,240,0,0,equal,yes,240
+80,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,240,0,0,equal,yes,240
+80,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,240,0,6.03054132e-15,relative difference at most 1e-09,yes,240
+80,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,240,0,2.9468844e-15,relative difference at most 1e-09,yes,240
+80,probe,npp,HALF_PIXEL,minimum,host,240,0,0,equal,yes,0
+80,probe,npp,HALF_PIXEL,maximum,host,240,0,0,equal,yes,0
+80,probe,npp,HALF_PIXEL,non_zero,host,240,0,0,equal,yes,158
+80,probe,npp,HALF_PIXEL,sum,host,240,0,0,equal,yes,240
+80,probe,npp,HALF_PIXEL,sum_of_squares,host,240,0,0,equal,yes,240
+80,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,240,0,5.42619989e-15,relative difference at most 1e-09,yes,240
+80,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,240,0,2.6402588e-15,relative difference at most 1e-09,yes,240
+80,probe,thrust,ASYMMETRIC,minimum,host,240,0,0,equal,yes,0
+80,probe,thrust,ASYMMETRIC,maximum,host,240,0,0,equal,yes,0
+80,probe,thrust,ASYMMETRIC,non_zero,host,240,0,0,equal,yes,158
+80,probe,thrust,ASYMMETRIC,sum,host,240,0,0,equal,yes,240
+80,probe,thrust,ASYMMETRIC,sum_of_squares,host,240,0,0,equal,yes,240
+80,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,240,0,6.03054132e-15,relative difference at most 1e-09,yes,240
+80,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,240,0,2.9468844e-15,relative difference at most 1e-09,yes,240
+80,benchmark,fkl,ASYMMETRIC,minimum,host,240,0,0,equal,yes,240
+80,benchmark,fkl,ASYMMETRIC,maximum,host,240,0,0,equal,yes,240
+80,benchmark,fkl,ASYMMETRIC,non_zero,host,240,0,0,equal,yes,240
+80,benchmark,fkl,ASYMMETRIC,sum,host,240,0,0,equal,yes,240
+80,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,240,0,0,equal,yes,240
+80,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,240,0,1.57599377e-15,relative difference at most 1e-09,yes,240
+80,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,240,0,7.01065508e-16,relative difference at most 1e-09,yes,240
+80,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,240,0,0,equal,yes,240
+80,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,240,0,0,equal,yes,240
+80,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,240,0,0,equal,yes,240
+80,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,240,0,0,equal,yes,240
+80,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,240,0,0,equal,yes,240
+80,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,240,0,1.74659925e-15,relative difference at most 1e-09,yes,240
+80,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,240,0,8.80707603e-16,relative difference at most 1e-09,yes,240
+80,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,240,0,0,equal,yes,240
+80,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,240,0,0,equal,yes,240
+80,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,240,0,0,equal,yes,240
+80,benchmark,opencv_cuda,ASYMMETRIC,sum,host,240,0,0,equal,yes,240
+80,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,240,0,0,equal,yes,240
+80,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,240,0,1.57599377e-15,relative difference at most 1e-09,yes,240
+80,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,240,0,7.01065508e-16,relative difference at most 1e-09,yes,240
+80,benchmark,npp,HALF_PIXEL,minimum,host,240,0,0,equal,yes,240
+80,benchmark,npp,HALF_PIXEL,maximum,host,240,0,0,equal,yes,240
+80,benchmark,npp,HALF_PIXEL,non_zero,host,240,0,0,equal,yes,240
+80,benchmark,npp,HALF_PIXEL,sum,host,240,0,0,equal,yes,240
+80,benchmark,npp,HALF_PIXEL,sum_of_squares,host,240,0,0,equal,yes,240
+80,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,240,0,1.74659925e-15,relative difference at most 1e-09,yes,240
+80,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,240,0,8.80707603e-16,relative difference at most 1e-09,yes,240
+80,benchmark,thrust,ASYMMETRIC,minimum,host,240,0,0,equal,yes,240
+80,benchmark,thrust,ASYMMETRIC,maximum,host,240,0,0,equal,yes,240
+80,benchmark,thrust,ASYMMETRIC,non_zero,host,240,0,0,equal,yes,240
+80,benchmark,thrust,ASYMMETRIC,sum,host,240,0,0,equal,yes,240
+80,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,240,0,0,equal,yes,240
+80,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,240,0,1.57599377e-15,relative difference at most 1e-09,yes,240
+80,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,240,0,7.01065508e-16,relative difference at most 1e-09,yes,240
+90,probe,fkl,ASYMMETRIC,minimum,host,270,0,0,equal,yes,0
+90,probe,fkl,ASYMMETRIC,maximum,host,270,0,0,equal,yes,0
+90,probe,fkl,ASYMMETRIC,non_zero,host,270,0,0,equal,yes,178
+90,probe,fkl,ASYMMETRIC,sum,host,270,0,0,equal,yes,270
+90,probe,fkl,ASYMMETRIC,sum_of_squares,host,270,0,0,equal,yes,270
+90,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,270,0,6.03054132e-15,relative difference at most 1e-09,yes,270
+90,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,270,0,2.9468844e-15,relative difference at most 1e-09,yes,270
+90,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,270,0,0,equal,yes,0
+90,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,270,0,0,equal,yes,0
+90,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,270,0,0,equal,yes,178
+90,probe,fkl_half_pixel,HALF_PIXEL,sum,host,270,0,0,equal,yes,270
+90,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,270,0,0,equal,yes,270
+90,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,270,0,5.83072906e-15,relative difference at most 1e-09,yes,270
+90,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,270,0,2.93789259e-15,relative difference at most 1e-09,yes,270
+90,probe,opencv_cuda,ASYMMETRIC,minimum,host,270,0,0,equal,yes,0
+90,probe,opencv_cuda,ASYMMETRIC,maximum,host,270,0,0,equal,yes,0
+90,probe,opencv_cuda,ASYMMETRIC,non_zero,host,270,0,0,equal,yes,178
+90,probe,opencv_cuda,ASYMMETRIC,sum,host,270,0,0,equal,yes,270
+90,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,270,0,0,equal,yes,270
+90,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,270,0,6.03054132e-15,relative difference at most 1e-09,yes,270
+90,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,270,0,2.9468844e-15,relative difference at most 1e-09,yes,270
+90,probe,npp,HALF_PIXEL,minimum,host,270,0,0,equal,yes,0
+90,probe,npp,HALF_PIXEL,maximum,host,270,0,0,equal,yes,0
+90,probe,npp,HALF_PIXEL,non_zero,host,270,0,0,equal,yes,178
+90,probe,npp,HALF_PIXEL,sum,host,270,0,0,equal,yes,270
+90,probe,npp,HALF_PIXEL,sum_of_squares,host,270,0,0,equal,yes,270
+90,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,270,0,5.83072906e-15,relative difference at most 1e-09,yes,270
+90,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,270,0,2.93789259e-15,relative difference at most 1e-09,yes,270
+90,probe,thrust,ASYMMETRIC,minimum,host,270,0,0,equal,yes,0
+90,probe,thrust,ASYMMETRIC,maximum,host,270,0,0,equal,yes,0
+90,probe,thrust,ASYMMETRIC,non_zero,host,270,0,0,equal,yes,178
+90,probe,thrust,ASYMMETRIC,sum,host,270,0,0,equal,yes,270
+90,probe,thrust,ASYMMETRIC,sum_of_squares,host,270,0,0,equal,yes,270
+90,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,270,0,6.03054132e-15,relative difference at most 1e-09,yes,270
+90,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,270,0,2.9468844e-15,relative difference at most 1e-09,yes,270
+90,benchmark,fkl,ASYMMETRIC,minimum,host,270,0,0,equal,yes,270
+90,benchmark,fkl,ASYMMETRIC,maximum,host,270,0,0,equal,yes,270
+90,benchmark,fkl,ASYMMETRIC,non_zero,host,270,0,0,equal,yes,270
+90,benchmark,fkl,ASYMMETRIC,sum,host,270,0,0,equal,yes,270
+90,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,270,0,0,equal,yes,270
+90,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,270,0,1.57599377e-15,relative difference at most 1e-09,yes,270
+90,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,270,0,7.01065508e-16,relative difference at most 1e-09,yes,270
+90,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,270,0,0,equal,yes,270
+90,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,270,0,0,equal,yes,270
+90,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,270,0,0,equal,yes,270
+90,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,270,0,0,equal,yes,270
+90,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,270,0,0,equal,yes,270
+90,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,270,0,1.74659925e-15,relative difference at most 1e-09,yes,270
+90,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,270,0,8.80707603e-16,relative difference at most 1e-09,yes,270
+90,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,270,0,0,equal,yes,270
+90,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,270,0,0,equal,yes,270
+90,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,270,0,0,equal,yes,270
+90,benchmark,opencv_cuda,ASYMMETRIC,sum,host,270,0,0,equal,yes,270
+90,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,270,0,0,equal,yes,270
+90,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,270,0,1.57599377e-15,relative difference at most 1e-09,yes,270
+90,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,270,0,7.01065508e-16,relative difference at most 1e-09,yes,270
+90,benchmark,npp,HALF_PIXEL,minimum,host,270,0,0,equal,yes,270
+90,benchmark,npp,HALF_PIXEL,maximum,host,270,0,0,equal,yes,270
+90,benchmark,npp,HALF_PIXEL,non_zero,host,270,0,0,equal,yes,270
+90,benchmark,npp,HALF_PIXEL,sum,host,270,0,0,equal,yes,270
+90,benchmark,npp,HALF_PIXEL,sum_of_squares,host,270,0,0,equal,yes,270
+90,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,270,0,1.74659925e-15,relative difference at most 1e-09,yes,270
+90,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,270,0,8.80707603e-16,relative difference at most 1e-09,yes,270
+90,benchmark,thrust,ASYMMETRIC,minimum,host,270,0,0,equal,yes,270
+90,benchmark,thrust,ASYMMETRIC,maximum,host,270,0,0,equal,yes,270
+90,benchmark,thrust,ASYMMETRIC,non_zero,host,270,0,0,equal,yes,270
+90,benchmark,thrust,ASYMMETRIC,sum,host,270,0,0,equal,yes,270
+90,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,270,0,0,equal,yes,270
+90,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,270,0,1.57599377e-15,relative difference at most 1e-09,yes,270
+90,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,270,0,7.01065508e-16,relative difference at most 1e-09,yes,270
+100,probe,fkl,ASYMMETRIC,minimum,host,300,0,0,equal,yes,0
+100,probe,fkl,ASYMMETRIC,maximum,host,300,0,0,equal,yes,0
+100,probe,fkl,ASYMMETRIC,non_zero,host,300,0,0,equal,yes,196
+100,probe,fkl,ASYMMETRIC,sum,host,300,0,0,equal,yes,300
+100,probe,fkl,ASYMMETRIC,sum_of_squares,host,300,0,0,equal,yes,300
+100,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,300,0,6.03054132e-15,relative difference at most 1e-09,yes,300
+100,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,300,0,2.9468844e-15,relative difference at most 1e-09,yes,300
+100,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,300,0,0,equal,yes,0
+100,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,300,0,0,equal,yes,0
+100,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,300,0,0,equal,yes,196
+100,probe,fkl_half_pixel,HALF_PIXEL,sum,host,300,0,0,equal,yes,300
+100,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,300,0,0,equal,yes,300
+100,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,300,0,5.83072906e-15,relative difference at most 1e-09,yes,300
+100,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,300,0,2.93789259e-15,relative difference at most 1e-09,yes,300
+100,probe,opencv_cuda,ASYMMETRIC,minimum,host,300,0,0,equal,yes,0
+100,probe,opencv_cuda,ASYMMETRIC,maximum,host,300,0,0,equal,yes,0
+100,probe,opencv_cuda,ASYMMETRIC,non_zero,host,300,0,0,equal,yes,196
+100,probe,opencv_cuda,ASYMMETRIC,sum,host,300,0,0,equal,yes,300
+100,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,300,0,0,equal,yes,300
+100,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,300,0,6.03054132e-15,relative difference at most 1e-09,yes,300
+100,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,300,0,2.9468844e-15,relative difference at most 1e-09,yes,300
+100,probe,npp,HALF_PIXEL,minimum,host,300,0,0,equal,yes,0
+100,probe,npp,HALF_PIXEL,maximum,host,300,0,0,equal,yes,0
+100,probe,npp,HALF_PIXEL,non_zero,host,300,0,0,equal,yes,196
+100,probe,npp,HALF_PIXEL,sum,host,300,0,0,equal,yes,300
+100,probe,npp,HALF_PIXEL,sum_of_squares,host,300,0,0,equal,yes,300
+100,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,300,0,5.83072906e-15,relative difference at most 1e-09,yes,300
+100,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,300,0,2.93789259e-15,relative difference at most 1e-09,yes,300
+100,probe,thrust,ASYMMETRIC,minimum,host,300,0,0,equal,yes,0
+100,probe,thrust,ASYMMETRIC,maximum,host,300,0,0,equal,yes,0
+100,probe,thrust,ASYMMETRIC,non_zero,host,300,0,0,equal,yes,196
+100,probe,thrust,ASYMMETRIC,sum,host,300,0,0,equal,yes,300
+100,probe,thrust,ASYMMETRIC,sum_of_squares,host,300,0,0,equal,yes,300
+100,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,300,0,6.03054132e-15,relative difference at most 1e-09,yes,300
+100,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,300,0,2.9468844e-15,relative difference at most 1e-09,yes,300
+100,benchmark,fkl,ASYMMETRIC,minimum,host,300,0,0,equal,yes,300
+100,benchmark,fkl,ASYMMETRIC,maximum,host,300,0,0,equal,yes,300
+100,benchmark,fkl,ASYMMETRIC,non_zero,host,300,0,0,equal,yes,300
+100,benchmark,fkl,ASYMMETRIC,sum,host,300,0,0,equal,yes,300
+100,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,300,0,0,equal,yes,300
+100,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,300,0,1.57599377e-15,relative difference at most 1e-09,yes,300
+100,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,300,0,7.01065508e-16,relative difference at most 1e-09,yes,300
+100,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,300,0,0,equal,yes,300
+100,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,300,0,0,equal,yes,300
+100,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,300,0,0,equal,yes,300
+100,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,300,0,0,equal,yes,300
+100,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,300,0,0,equal,yes,300
+100,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,300,0,1.74659925e-15,relative difference at most 1e-09,yes,300
+100,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,300,0,8.80707603e-16,relative difference at most 1e-09,yes,300
+100,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,300,0,0,equal,yes,300
+100,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,300,0,0,equal,yes,300
+100,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,300,0,0,equal,yes,300
+100,benchmark,opencv_cuda,ASYMMETRIC,sum,host,300,0,0,equal,yes,300
+100,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,300,0,0,equal,yes,300
+100,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,300,0,1.57599377e-15,relative difference at most 1e-09,yes,300
+100,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,300,0,7.01065508e-16,relative difference at most 1e-09,yes,300
+100,benchmark,npp,HALF_PIXEL,minimum,host,300,0,0,equal,yes,300
+100,benchmark,npp,HALF_PIXEL,maximum,host,300,0,0,equal,yes,300
+100,benchmark,npp,HALF_PIXEL,non_zero,host,300,0,0,equal,yes,300
+100,benchmark,npp,HALF_PIXEL,sum,host,300,0,0,equal,yes,300
+100,benchmark,npp,HALF_PIXEL,sum_of_squares,host,300,0,0,equal,yes,300
+100,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,300,0,1.74659925e-15,relative difference at most 1e-09,yes,300
+100,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,300,0,8.80707603e-16,relative difference at most 1e-09,yes,300
+100,benchmark,thrust,ASYMMETRIC,minimum,host,300,0,0,equal,yes,300
+100,benchmark,thrust,ASYMMETRIC,maximum,host,300,0,0,equal,yes,300
+100,benchmark,thrust,ASYMMETRIC,non_zero,host,300,0,0,equal,yes,300
+100,benchmark,thrust,ASYMMETRIC,sum,host,300,0,0,equal,yes,300
+100,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,300,0,0,equal,yes,300
+100,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,300,0,1.57599377e-15,relative difference at most 1e-09,yes,300
+100,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,300,0,7.01065508e-16,relative difference at most 1e-09,yes,300
+110,probe,fkl,ASYMMETRIC,minimum,host,330,0,0,equal,yes,0
+110,probe,fkl,ASYMMETRIC,maximum,host,330,0,0,equal,yes,0
+110,probe,fkl,ASYMMETRIC,non_zero,host,330,0,0,equal,yes,216
+110,probe,fkl,ASYMMETRIC,sum,host,330,0,0,equal,yes,330
+110,probe,fkl,ASYMMETRIC,sum_of_squares,host,330,0,0,equal,yes,330
+110,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,330,0,6.03054132e-15,relative difference at most 1e-09,yes,330
+110,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,330,0,2.9468844e-15,relative difference at most 1e-09,yes,330
+110,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,330,0,0,equal,yes,0
+110,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,330,0,0,equal,yes,0
+110,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,330,0,0,equal,yes,216
+110,probe,fkl_half_pixel,HALF_PIXEL,sum,host,330,0,0,equal,yes,330
+110,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,330,0,0,equal,yes,330
+110,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,330,0,5.83072906e-15,relative difference at most 1e-09,yes,330
+110,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,330,0,2.93789259e-15,relative difference at most 1e-09,yes,330
+110,probe,opencv_cuda,ASYMMETRIC,minimum,host,330,0,0,equal,yes,0
+110,probe,opencv_cuda,ASYMMETRIC,maximum,host,330,0,0,equal,yes,0
+110,probe,opencv_cuda,ASYMMETRIC,non_zero,host,330,0,0,equal,yes,216
+110,probe,opencv_cuda,ASYMMETRIC,sum,host,330,0,0,equal,yes,330
+110,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,330,0,0,equal,yes,330
+110,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,330,0,6.03054132e-15,relative difference at most 1e-09,yes,330
+110,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,330,0,2.9468844e-15,relative difference at most 1e-09,yes,330
+110,probe,npp,HALF_PIXEL,minimum,host,330,0,0,equal,yes,0
+110,probe,npp,HALF_PIXEL,maximum,host,330,0,0,equal,yes,0
+110,probe,npp,HALF_PIXEL,non_zero,host,330,0,0,equal,yes,216
+110,probe,npp,HALF_PIXEL,sum,host,330,0,0,equal,yes,330
+110,probe,npp,HALF_PIXEL,sum_of_squares,host,330,0,0,equal,yes,330
+110,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,330,0,5.83072906e-15,relative difference at most 1e-09,yes,330
+110,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,330,0,2.93789259e-15,relative difference at most 1e-09,yes,330
+110,probe,thrust,ASYMMETRIC,minimum,host,330,0,0,equal,yes,0
+110,probe,thrust,ASYMMETRIC,maximum,host,330,0,0,equal,yes,0
+110,probe,thrust,ASYMMETRIC,non_zero,host,330,0,0,equal,yes,216
+110,probe,thrust,ASYMMETRIC,sum,host,330,0,0,equal,yes,330
+110,probe,thrust,ASYMMETRIC,sum_of_squares,host,330,0,0,equal,yes,330
+110,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,330,0,6.03054132e-15,relative difference at most 1e-09,yes,330
+110,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,330,0,2.9468844e-15,relative difference at most 1e-09,yes,330
+110,benchmark,fkl,ASYMMETRIC,minimum,host,330,0,0,equal,yes,330
+110,benchmark,fkl,ASYMMETRIC,maximum,host,330,0,0,equal,yes,330
+110,benchmark,fkl,ASYMMETRIC,non_zero,host,330,0,0,equal,yes,330
+110,benchmark,fkl,ASYMMETRIC,sum,host,330,0,0,equal,yes,330
+110,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,330,0,0,equal,yes,330
+110,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,330,0,1.57599377e-15,relative difference at most 1e-09,yes,330
+110,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,330,0,7.01065508e-16,relative difference at most 1e-09,yes,330
+110,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,330,0,0,equal,yes,330
+110,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,330,0,0,equal,yes,330
+110,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,330,0,0,equal,yes,330
+110,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,330,0,0,equal,yes,330
+110,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,330,0,0,equal,yes,330
+110,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,330,0,1.74659925e-15,relative difference at most 1e-09,yes,330
+110,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,330,0,8.80707603e-16,relative difference at most 1e-09,yes,330
+110,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,330,0,0,equal,yes,330
+110,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,330,0,0,equal,yes,330
+110,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,330,0,0,equal,yes,330
+110,benchmark,opencv_cuda,ASYMMETRIC,sum,host,330,0,0,equal,yes,330
+110,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,330,0,0,equal,yes,330
+110,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,330,0,1.57599377e-15,relative difference at most 1e-09,yes,330
+110,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,330,0,7.01065508e-16,relative difference at most 1e-09,yes,330
+110,benchmark,npp,HALF_PIXEL,minimum,host,330,0,0,equal,yes,330
+110,benchmark,npp,HALF_PIXEL,maximum,host,330,0,0,equal,yes,330
+110,benchmark,npp,HALF_PIXEL,non_zero,host,330,0,0,equal,yes,330
+110,benchmark,npp,HALF_PIXEL,sum,host,330,0,0,equal,yes,330
+110,benchmark,npp,HALF_PIXEL,sum_of_squares,host,330,0,0,equal,yes,330
+110,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,330,0,1.74659925e-15,relative difference at most 1e-09,yes,330
+110,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,330,0,8.80707603e-16,relative difference at most 1e-09,yes,330
+110,benchmark,thrust,ASYMMETRIC,minimum,host,330,0,0,equal,yes,330
+110,benchmark,thrust,ASYMMETRIC,maximum,host,330,0,0,equal,yes,330
+110,benchmark,thrust,ASYMMETRIC,non_zero,host,330,0,0,equal,yes,330
+110,benchmark,thrust,ASYMMETRIC,sum,host,330,0,0,equal,yes,330
+110,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,330,0,0,equal,yes,330
+110,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,330,0,1.57599377e-15,relative difference at most 1e-09,yes,330
+110,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,330,0,7.01065508e-16,relative difference at most 1e-09,yes,330
+120,probe,fkl,ASYMMETRIC,minimum,host,360,0,0,equal,yes,0
+120,probe,fkl,ASYMMETRIC,maximum,host,360,0,0,equal,yes,0
+120,probe,fkl,ASYMMETRIC,non_zero,host,360,0,0,equal,yes,236
+120,probe,fkl,ASYMMETRIC,sum,host,360,0,0,equal,yes,360
+120,probe,fkl,ASYMMETRIC,sum_of_squares,host,360,0,0,equal,yes,360
+120,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,360,0,6.03054132e-15,relative difference at most 1e-09,yes,360
+120,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,360,0,2.9468844e-15,relative difference at most 1e-09,yes,360
+120,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,360,0,0,equal,yes,0
+120,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,360,0,0,equal,yes,0
+120,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,360,0,0,equal,yes,236
+120,probe,fkl_half_pixel,HALF_PIXEL,sum,host,360,0,0,equal,yes,360
+120,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,360,0,0,equal,yes,360
+120,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,360,0,5.83072906e-15,relative difference at most 1e-09,yes,360
+120,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,360,0,2.93789259e-15,relative difference at most 1e-09,yes,360
+120,probe,opencv_cuda,ASYMMETRIC,minimum,host,360,0,0,equal,yes,0
+120,probe,opencv_cuda,ASYMMETRIC,maximum,host,360,0,0,equal,yes,0
+120,probe,opencv_cuda,ASYMMETRIC,non_zero,host,360,0,0,equal,yes,236
+120,probe,opencv_cuda,ASYMMETRIC,sum,host,360,0,0,equal,yes,360
+120,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,360,0,0,equal,yes,360
+120,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,360,0,6.03054132e-15,relative difference at most 1e-09,yes,360
+120,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,360,0,2.9468844e-15,relative difference at most 1e-09,yes,360
+120,probe,npp,HALF_PIXEL,minimum,host,360,0,0,equal,yes,0
+120,probe,npp,HALF_PIXEL,maximum,host,360,0,0,equal,yes,0
+120,probe,npp,HALF_PIXEL,non_zero,host,360,0,0,equal,yes,236
+120,probe,npp,HALF_PIXEL,sum,host,360,0,0,equal,yes,360
+120,probe,npp,HALF_PIXEL,sum_of_squares,host,360,0,0,equal,yes,360
+120,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,360,0,5.83072906e-15,relative difference at most 1e-09,yes,360
+120,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,360,0,2.93789259e-15,relative difference at most 1e-09,yes,360
+120,probe,thrust,ASYMMETRIC,minimum,host,360,0,0,equal,yes,0
+120,probe,thrust,ASYMMETRIC,maximum,host,360,0,0,equal,yes,0
+120,probe,thrust,ASYMMETRIC,non_zero,host,360,0,0,equal,yes,236
+120,probe,thrust,ASYMMETRIC,sum,host,360,0,0,equal,yes,360
+120,probe,thrust,ASYMMETRIC,sum_of_squares,host,360,0,0,equal,yes,360
+120,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,360,0,6.03054132e-15,relative difference at most 1e-09,yes,360
+120,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,360,0,2.9468844e-15,relative difference at most 1e-09,yes,360
+120,benchmark,fkl,ASYMMETRIC,minimum,host,360,0,0,equal,yes,360
+120,benchmark,fkl,ASYMMETRIC,maximum,host,360,0,0,equal,yes,360
+120,benchmark,fkl,ASYMMETRIC,non_zero,host,360,0,0,equal,yes,360
+120,benchmark,fkl,ASYMMETRIC,sum,host,360,0,0,equal,yes,360
+120,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,360,0,0,equal,yes,360
+120,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,360,0,1.57599377e-15,relative difference at most 1e-09,yes,360
+120,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,360,0,7.01065508e-16,relative difference at most 1e-09,yes,360
+120,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,360,0,0,equal,yes,360
+120,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,360,0,0,equal,yes,360
+120,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,360,0,0,equal,yes,360
+120,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,360,0,0,equal,yes,360
+120,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,360,0,0,equal,yes,360
+120,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,360,0,1.74659925e-15,relative difference at most 1e-09,yes,360
+120,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,360,0,8.80707603e-16,relative difference at most 1e-09,yes,360
+120,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,360,0,0,equal,yes,360
+120,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,360,0,0,equal,yes,360
+120,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,360,0,0,equal,yes,360
+120,benchmark,opencv_cuda,ASYMMETRIC,sum,host,360,0,0,equal,yes,360
+120,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,360,0,0,equal,yes,360
+120,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,360,0,1.57599377e-15,relative difference at most 1e-09,yes,360
+120,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,360,0,7.01065508e-16,relative difference at most 1e-09,yes,360
+120,benchmark,npp,HALF_PIXEL,minimum,host,360,0,0,equal,yes,360
+120,benchmark,npp,HALF_PIXEL,maximum,host,360,0,0,equal,yes,360
+120,benchmark,npp,HALF_PIXEL,non_zero,host,360,0,0,equal,yes,360
+120,benchmark,npp,HALF_PIXEL,sum,host,360,0,0,equal,yes,360
+120,benchmark,npp,HALF_PIXEL,sum_of_squares,host,360,0,0,equal,yes,360
+120,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,360,0,1.74659925e-15,relative difference at most 1e-09,yes,360
+120,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,360,0,8.80707603e-16,relative difference at most 1e-09,yes,360
+120,benchmark,thrust,ASYMMETRIC,minimum,host,360,0,0,equal,yes,360
+120,benchmark,thrust,ASYMMETRIC,maximum,host,360,0,0,equal,yes,360
+120,benchmark,thrust,ASYMMETRIC,non_zero,host,360,0,0,equal,yes,360
+120,benchmark,thrust,ASYMMETRIC,sum,host,360,0,0,equal,yes,360
+120,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,360,0,0,equal,yes,360
+120,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,360,0,1.57599377e-15,relative difference at most 1e-09,yes,360
+120,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,360,0,7.01065508e-16,relative difference at most 1e-09,yes,360
+130,probe,fkl,ASYMMETRIC,minimum,host,390,0,0,equal,yes,0
+130,probe,fkl,ASYMMETRIC,maximum,host,390,0,0,equal,yes,0
+130,probe,fkl,ASYMMETRIC,non_zero,host,390,0,0,equal,yes,256
+130,probe,fkl,ASYMMETRIC,sum,host,390,0,0,equal,yes,390
+130,probe,fkl,ASYMMETRIC,sum_of_squares,host,390,0,0,equal,yes,390
+130,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,390,0,6.03054132e-15,relative difference at most 1e-09,yes,390
+130,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,390,0,2.9468844e-15,relative difference at most 1e-09,yes,390
+130,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,390,0,0,equal,yes,0
+130,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,390,0,0,equal,yes,0
+130,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,390,0,0,equal,yes,256
+130,probe,fkl_half_pixel,HALF_PIXEL,sum,host,390,0,0,equal,yes,390
+130,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,390,0,0,equal,yes,390
+130,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,390,0,5.83072906e-15,relative difference at most 1e-09,yes,390
+130,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,390,0,2.93789259e-15,relative difference at most 1e-09,yes,390
+130,probe,opencv_cuda,ASYMMETRIC,minimum,host,390,0,0,equal,yes,0
+130,probe,opencv_cuda,ASYMMETRIC,maximum,host,390,0,0,equal,yes,0
+130,probe,opencv_cuda,ASYMMETRIC,non_zero,host,390,0,0,equal,yes,256
+130,probe,opencv_cuda,ASYMMETRIC,sum,host,390,0,0,equal,yes,390
+130,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,390,0,0,equal,yes,390
+130,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,390,0,6.03054132e-15,relative difference at most 1e-09,yes,390
+130,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,390,0,2.9468844e-15,relative difference at most 1e-09,yes,390
+130,probe,npp,HALF_PIXEL,minimum,host,390,0,0,equal,yes,0
+130,probe,npp,HALF_PIXEL,maximum,host,390,0,0,equal,yes,0
+130,probe,npp,HALF_PIXEL,non_zero,host,390,0,0,equal,yes,256
+130,probe,npp,HALF_PIXEL,sum,host,390,0,0,equal,yes,390
+130,probe,npp,HALF_PIXEL,sum_of_squares,host,390,0,0,equal,yes,390
+130,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,390,0,5.83072906e-15,relative difference at most 1e-09,yes,390
+130,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,390,0,2.93789259e-15,relative difference at most 1e-09,yes,390
+130,probe,thrust,ASYMMETRIC,minimum,host,390,0,0,equal,yes,0
+130,probe,thrust,ASYMMETRIC,maximum,host,390,0,0,equal,yes,0
+130,probe,thrust,ASYMMETRIC,non_zero,host,390,0,0,equal,yes,256
+130,probe,thrust,ASYMMETRIC,sum,host,390,0,0,equal,yes,390
+130,probe,thrust,ASYMMETRIC,sum_of_squares,host,390,0,0,equal,yes,390
+130,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,390,0,6.03054132e-15,relative difference at most 1e-09,yes,390
+130,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,390,0,2.9468844e-15,relative difference at most 1e-09,yes,390
+130,benchmark,fkl,ASYMMETRIC,minimum,host,390,0,0,equal,yes,390
+130,benchmark,fkl,ASYMMETRIC,maximum,host,390,0,0,equal,yes,390
+130,benchmark,fkl,ASYMMETRIC,non_zero,host,390,0,0,equal,yes,390
+130,benchmark,fkl,ASYMMETRIC,sum,host,390,0,0,equal,yes,390
+130,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,390,0,0,equal,yes,390
+130,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,390,0,1.57599377e-15,relative difference at most 1e-09,yes,390
+130,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,390,0,7.01065508e-16,relative difference at most 1e-09,yes,390
+130,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,390,0,0,equal,yes,390
+130,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,390,0,0,equal,yes,390
+130,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,390,0,0,equal,yes,390
+130,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,390,0,0,equal,yes,390
+130,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,390,0,0,equal,yes,390
+130,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,390,0,1.74659925e-15,relative difference at most 1e-09,yes,390
+130,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,390,0,8.80707603e-16,relative difference at most 1e-09,yes,390
+130,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,390,0,0,equal,yes,390
+130,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,390,0,0,equal,yes,390
+130,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,390,0,0,equal,yes,390
+130,benchmark,opencv_cuda,ASYMMETRIC,sum,host,390,0,0,equal,yes,390
+130,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,390,0,0,equal,yes,390
+130,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,390,0,1.57599377e-15,relative difference at most 1e-09,yes,390
+130,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,390,0,7.01065508e-16,relative difference at most 1e-09,yes,390
+130,benchmark,npp,HALF_PIXEL,minimum,host,390,0,0,equal,yes,390
+130,benchmark,npp,HALF_PIXEL,maximum,host,390,0,0,equal,yes,390
+130,benchmark,npp,HALF_PIXEL,non_zero,host,390,0,0,equal,yes,390
+130,benchmark,npp,HALF_PIXEL,sum,host,390,0,0,equal,yes,390
+130,benchmark,npp,HALF_PIXEL,sum_of_squares,host,390,0,0,equal,yes,390
+130,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,390,0,1.74659925e-15,relative difference at most 1e-09,yes,390
+130,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,390,0,8.80707603e-16,relative difference at most 1e-09,yes,390
+130,benchmark,thrust,ASYMMETRIC,minimum,host,390,0,0,equal,yes,390
+130,benchmark,thrust,ASYMMETRIC,maximum,host,390,0,0,equal,yes,390
+130,benchmark,thrust,ASYMMETRIC,non_zero,host,390,0,0,equal,yes,390
+130,benchmark,thrust,ASYMMETRIC,sum,host,390,0,0,equal,yes,390
+130,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,390,0,0,equal,yes,390
+130,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,390,0,1.57599377e-15,relative difference at most 1e-09,yes,390
+130,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,390,0,7.01065508e-16,relative difference at most 1e-09,yes,390
+140,probe,fkl,ASYMMETRIC,minimum,host,420,0,0,equal,yes,0
+140,probe,fkl,ASYMMETRIC,maximum,host,420,0,0,equal,yes,0
+140,probe,fkl,ASYMMETRIC,non_zero,host,420,0,0,equal,yes,274
+140,probe,fkl,ASYMMETRIC,sum,host,420,0,0,equal,yes,420
+140,probe,fkl,ASYMMETRIC,sum_of_squares,host,420,0,0,equal,yes,420
+140,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,420,0,6.03054132e-15,relative difference at most 1e-09,yes,420
+140,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,420,0,2.9468844e-15,relative difference at most 1e-09,yes,420
+140,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,420,0,0,equal,yes,0
+140,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,420,0,0,equal,yes,0
+140,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,420,0,0,equal,yes,274
+140,probe,fkl_half_pixel,HALF_PIXEL,sum,host,420,0,0,equal,yes,420
+140,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,420,0,0,equal,yes,420
+140,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,420,0,5.83072906e-15,relative difference at most 1e-09,yes,420
+140,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,420,0,2.93789259e-15,relative difference at most 1e-09,yes,420
+140,probe,opencv_cuda,ASYMMETRIC,minimum,host,420,0,0,equal,yes,0
+140,probe,opencv_cuda,ASYMMETRIC,maximum,host,420,0,0,equal,yes,0
+140,probe,opencv_cuda,ASYMMETRIC,non_zero,host,420,0,0,equal,yes,274
+140,probe,opencv_cuda,ASYMMETRIC,sum,host,420,0,0,equal,yes,420
+140,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,420,0,0,equal,yes,420
+140,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,420,0,6.03054132e-15,relative difference at most 1e-09,yes,420
+140,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,420,0,2.9468844e-15,relative difference at most 1e-09,yes,420
+140,probe,npp,HALF_PIXEL,minimum,host,420,0,0,equal,yes,0
+140,probe,npp,HALF_PIXEL,maximum,host,420,0,0,equal,yes,0
+140,probe,npp,HALF_PIXEL,non_zero,host,420,0,0,equal,yes,274
+140,probe,npp,HALF_PIXEL,sum,host,420,0,0,equal,yes,420
+140,probe,npp,HALF_PIXEL,sum_of_squares,host,420,0,0,equal,yes,420
+140,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,420,0,5.83072906e-15,relative difference at most 1e-09,yes,420
+140,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,420,0,2.93789259e-15,relative difference at most 1e-09,yes,420
+140,probe,thrust,ASYMMETRIC,minimum,host,420,0,0,equal,yes,0
+140,probe,thrust,ASYMMETRIC,maximum,host,420,0,0,equal,yes,0
+140,probe,thrust,ASYMMETRIC,non_zero,host,420,0,0,equal,yes,274
+140,probe,thrust,ASYMMETRIC,sum,host,420,0,0,equal,yes,420
+140,probe,thrust,ASYMMETRIC,sum_of_squares,host,420,0,0,equal,yes,420
+140,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,420,0,6.03054132e-15,relative difference at most 1e-09,yes,420
+140,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,420,0,2.9468844e-15,relative difference at most 1e-09,yes,420
+140,benchmark,fkl,ASYMMETRIC,minimum,host,420,0,0,equal,yes,420
+140,benchmark,fkl,ASYMMETRIC,maximum,host,420,0,0,equal,yes,420
+140,benchmark,fkl,ASYMMETRIC,non_zero,host,420,0,0,equal,yes,420
+140,benchmark,fkl,ASYMMETRIC,sum,host,420,0,0,equal,yes,420
+140,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,420,0,0,equal,yes,420
+140,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,420,0,1.57599377e-15,relative difference at most 1e-09,yes,420
+140,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,420,0,7.01666952e-16,relative difference at most 1e-09,yes,420
+140,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,420,0,0,equal,yes,420
+140,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,420,0,0,equal,yes,420
+140,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,420,0,0,equal,yes,420
+140,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,420,0,0,equal,yes,420
+140,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,420,0,0,equal,yes,420
+140,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,420,0,1.74659925e-15,relative difference at most 1e-09,yes,420
+140,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,420,0,8.80707603e-16,relative difference at most 1e-09,yes,420
+140,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,420,0,0,equal,yes,420
+140,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,420,0,0,equal,yes,420
+140,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,420,0,0,equal,yes,420
+140,benchmark,opencv_cuda,ASYMMETRIC,sum,host,420,0,0,equal,yes,420
+140,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,420,0,0,equal,yes,420
+140,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,420,0,1.57599377e-15,relative difference at most 1e-09,yes,420
+140,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,420,0,7.01666952e-16,relative difference at most 1e-09,yes,420
+140,benchmark,npp,HALF_PIXEL,minimum,host,420,0,0,equal,yes,420
+140,benchmark,npp,HALF_PIXEL,maximum,host,420,0,0,equal,yes,420
+140,benchmark,npp,HALF_PIXEL,non_zero,host,420,0,0,equal,yes,420
+140,benchmark,npp,HALF_PIXEL,sum,host,420,0,0,equal,yes,420
+140,benchmark,npp,HALF_PIXEL,sum_of_squares,host,420,0,0,equal,yes,420
+140,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,420,0,1.74659925e-15,relative difference at most 1e-09,yes,420
+140,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,420,0,8.80707603e-16,relative difference at most 1e-09,yes,420
+140,benchmark,thrust,ASYMMETRIC,minimum,host,420,0,0,equal,yes,420
+140,benchmark,thrust,ASYMMETRIC,maximum,host,420,0,0,equal,yes,420
+140,benchmark,thrust,ASYMMETRIC,non_zero,host,420,0,0,equal,yes,420
+140,benchmark,thrust,ASYMMETRIC,sum,host,420,0,0,equal,yes,420
+140,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,420,0,0,equal,yes,420
+140,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,420,0,1.57599377e-15,relative difference at most 1e-09,yes,420
+140,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,420,0,7.01666952e-16,relative difference at most 1e-09,yes,420
+150,probe,fkl,ASYMMETRIC,minimum,host,450,0,0,equal,yes,0
+150,probe,fkl,ASYMMETRIC,maximum,host,450,0,0,equal,yes,0
+150,probe,fkl,ASYMMETRIC,non_zero,host,450,0,0,equal,yes,294
+150,probe,fkl,ASYMMETRIC,sum,host,450,0,0,equal,yes,450
+150,probe,fkl,ASYMMETRIC,sum_of_squares,host,450,0,0,equal,yes,450
+150,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,450,0,6.03054132e-15,relative difference at most 1e-09,yes,450
+150,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,450,0,2.9468844e-15,relative difference at most 1e-09,yes,450
+150,probe,fkl_half_pixel,HALF_PIXEL,minimum,host,450,0,0,equal,yes,0
+150,probe,fkl_half_pixel,HALF_PIXEL,maximum,host,450,0,0,equal,yes,0
+150,probe,fkl_half_pixel,HALF_PIXEL,non_zero,host,450,0,0,equal,yes,294
+150,probe,fkl_half_pixel,HALF_PIXEL,sum,host,450,0,0,equal,yes,450
+150,probe,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,450,0,0,equal,yes,450
+150,probe,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,probe,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,450,0,5.83072906e-15,relative difference at most 1e-09,yes,450
+150,probe,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,450,0,2.93789259e-15,relative difference at most 1e-09,yes,450
+150,probe,opencv_cuda,ASYMMETRIC,minimum,host,450,0,0,equal,yes,0
+150,probe,opencv_cuda,ASYMMETRIC,maximum,host,450,0,0,equal,yes,0
+150,probe,opencv_cuda,ASYMMETRIC,non_zero,host,450,0,0,equal,yes,294
+150,probe,opencv_cuda,ASYMMETRIC,sum,host,450,0,0,equal,yes,450
+150,probe,opencv_cuda,ASYMMETRIC,sum_of_squares,host,450,0,0,equal,yes,450
+150,probe,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,probe,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,450,0,6.03054132e-15,relative difference at most 1e-09,yes,450
+150,probe,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,450,0,2.9468844e-15,relative difference at most 1e-09,yes,450
+150,probe,npp,HALF_PIXEL,minimum,host,450,0,0,equal,yes,0
+150,probe,npp,HALF_PIXEL,maximum,host,450,0,0,equal,yes,0
+150,probe,npp,HALF_PIXEL,non_zero,host,450,0,0,equal,yes,294
+150,probe,npp,HALF_PIXEL,sum,host,450,0,0,equal,yes,450
+150,probe,npp,HALF_PIXEL,sum_of_squares,host,450,0,0,equal,yes,450
+150,probe,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,probe,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,450,0,5.83072906e-15,relative difference at most 1e-09,yes,450
+150,probe,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,450,0,2.93789259e-15,relative difference at most 1e-09,yes,450
+150,probe,thrust,ASYMMETRIC,minimum,host,450,0,0,equal,yes,0
+150,probe,thrust,ASYMMETRIC,maximum,host,450,0,0,equal,yes,0
+150,probe,thrust,ASYMMETRIC,non_zero,host,450,0,0,equal,yes,294
+150,probe,thrust,ASYMMETRIC,sum,host,450,0,0,equal,yes,450
+150,probe,thrust,ASYMMETRIC,sum_of_squares,host,450,0,0,equal,yes,450
+150,probe,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,probe,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,450,0,6.03054132e-15,relative difference at most 1e-09,yes,450
+150,probe,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,450,0,2.9468844e-15,relative difference at most 1e-09,yes,450
+150,benchmark,fkl,ASYMMETRIC,minimum,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,maximum,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,non_zero,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,sum,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,450,0,1.57599377e-15,relative difference at most 1e-09,yes,450
+150,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,450,0,7.01666952e-16,relative difference at most 1e-09,yes,450
+150,benchmark,fkl_half_pixel,HALF_PIXEL,minimum,host,450,0,0,equal,yes,450
+150,benchmark,fkl_half_pixel,HALF_PIXEL,maximum,host,450,0,0,equal,yes,450
+150,benchmark,fkl_half_pixel,HALF_PIXEL,non_zero,host,450,0,0,equal,yes,450
+150,benchmark,fkl_half_pixel,HALF_PIXEL,sum,host,450,0,0,equal,yes,450
+150,benchmark,fkl_half_pixel,HALF_PIXEL,sum_of_squares,host,450,0,0,equal,yes,450
+150,benchmark,fkl_half_pixel,HALF_PIXEL,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,benchmark,fkl_half_pixel,HALF_PIXEL,variance,host; computed on the host from what the row left,450,0,1.74659925e-15,relative difference at most 1e-09,yes,450
+150,benchmark,fkl_half_pixel,HALF_PIXEL,std_dev,host; computed on the host from what the row left,450,0,8.80707603e-16,relative difference at most 1e-09,yes,450
+150,benchmark,opencv_cuda,ASYMMETRIC,minimum,host,450,0,0,equal,yes,450
+150,benchmark,opencv_cuda,ASYMMETRIC,maximum,host,450,0,0,equal,yes,450
+150,benchmark,opencv_cuda,ASYMMETRIC,non_zero,host,450,0,0,equal,yes,450
+150,benchmark,opencv_cuda,ASYMMETRIC,sum,host,450,0,0,equal,yes,450
+150,benchmark,opencv_cuda,ASYMMETRIC,sum_of_squares,host,450,0,0,equal,yes,450
+150,benchmark,opencv_cuda,ASYMMETRIC,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,benchmark,opencv_cuda,ASYMMETRIC,variance,host; computed on the host from what the row left,450,0,1.57599377e-15,relative difference at most 1e-09,yes,450
+150,benchmark,opencv_cuda,ASYMMETRIC,std_dev,host; computed on the host from what the row left,450,0,7.01666952e-16,relative difference at most 1e-09,yes,450
+150,benchmark,npp,HALF_PIXEL,minimum,host,450,0,0,equal,yes,450
+150,benchmark,npp,HALF_PIXEL,maximum,host,450,0,0,equal,yes,450
+150,benchmark,npp,HALF_PIXEL,non_zero,host,450,0,0,equal,yes,450
+150,benchmark,npp,HALF_PIXEL,sum,host,450,0,0,equal,yes,450
+150,benchmark,npp,HALF_PIXEL,sum_of_squares,host,450,0,0,equal,yes,450
+150,benchmark,npp,HALF_PIXEL,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,benchmark,npp,HALF_PIXEL,variance,host; computed on the host from what the row left,450,0,1.74659925e-15,relative difference at most 1e-09,yes,450
+150,benchmark,npp,HALF_PIXEL,std_dev,host; computed on the host from what the row left,450,0,8.80707603e-16,relative difference at most 1e-09,yes,450
+150,benchmark,thrust,ASYMMETRIC,minimum,host,450,0,0,equal,yes,450
+150,benchmark,thrust,ASYMMETRIC,maximum,host,450,0,0,equal,yes,450
+150,benchmark,thrust,ASYMMETRIC,non_zero,host,450,0,0,equal,yes,450
+150,benchmark,thrust,ASYMMETRIC,sum,host,450,0,0,equal,yes,450
+150,benchmark,thrust,ASYMMETRIC,sum_of_squares,host,450,0,0,equal,yes,450
+150,benchmark,thrust,ASYMMETRIC,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,benchmark,thrust,ASYMMETRIC,variance,host; computed on the host from what the row left,450,0,1.57599377e-15,relative difference at most 1e-09,yes,450
+150,benchmark,thrust,ASYMMETRIC,std_dev,host; computed on the host from what the row left,450,0,7.01666952e-16,relative difference at most 1e-09,yes,450
