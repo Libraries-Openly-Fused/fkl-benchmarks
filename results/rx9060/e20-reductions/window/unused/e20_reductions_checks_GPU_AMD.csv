@@ -1,0 +1,529 @@
+# experiment: E20 reductions (AMD): the checks of every N (N crops of one frame, each resized to 224 x 224)
+# repo: fkl-benchmarks 61f89782034fb7ebaca5ebca5dbdd8d19ad76b70
+# fkl: 9139ee0cab55e67fd80c8eff8f50507f1fd5a0a3
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-43-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 91, 875, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.1.9.31600000 | ionic version: N/A
+crops,frame,version,sampling,statistic,compared_with,values,differing_values,max_relative_difference,criterion,ok,differing_from_the_other_sampling
+1,probe,fkl,HALF_PIXEL,minimum,host,3,0,0,equal,yes,0
+1,probe,fkl,HALF_PIXEL,maximum,host,3,0,0,equal,yes,0
+1,probe,fkl,HALF_PIXEL,non_zero,host,3,0,0,equal,yes,2
+1,probe,fkl,HALF_PIXEL,sum,host,3,0,0,equal,yes,3
+1,probe,fkl,HALF_PIXEL,sum_of_squares,host,3,0,0,equal,yes,3
+1,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,3,0,2.30757095e-15,relative difference at most 1e-09,yes,3
+1,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,3,0,1.16891252e-15,relative difference at most 1e-09,yes,3
+1,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,3,0,0,equal,yes,0
+1,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,3,0,0,equal,yes,0
+1,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,3,0,0,equal,yes,0
+1,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,3,0,3.43093297e-08,relative difference at most 1e-06,yes,3
+1,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,3,0,9.42046177e-08,relative difference at most 1e-06,yes,3
+1,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,3,0,3.43093297e-08,relative difference at most 1e-06,yes,3
+1,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,3,0,4.31073011e-07,relative difference at most 5e-05,yes,3
+1,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,3,0,2.15536529e-07,relative difference at most 5e-05,yes,3
+1,benchmark,fkl,HALF_PIXEL,minimum,host,3,0,0,equal,yes,3
+1,benchmark,fkl,HALF_PIXEL,maximum,host,3,0,0,equal,yes,3
+1,benchmark,fkl,HALF_PIXEL,non_zero,host,3,0,0,equal,yes,3
+1,benchmark,fkl,HALF_PIXEL,sum,host,3,0,0,equal,yes,3
+1,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,3,0,0,equal,yes,3
+1,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,3,0,0,relative difference at most 1e-09,yes,3
+1,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,3,0,9.63432976e-16,relative difference at most 1e-09,yes,3
+1,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,3,0,5.85047136e-16,relative difference at most 1e-09,yes,3
+1,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,3,0,0,equal,yes,2
+1,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,3,0,0,equal,yes,0
+1,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,3,0,0,equal,yes,0
+1,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,3,0,3.42496305e-08,relative difference at most 1e-06,yes,3
+1,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,3,0,5.28587742e-08,relative difference at most 1e-06,yes,3
+1,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,3,0,3.42496306e-08,relative difference at most 1e-06,yes,3
+1,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,3,0,2.77503355e-07,relative difference at most 5e-05,yes,3
+1,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,3,0,1.38751668e-07,relative difference at most 5e-05,yes,3
+10,probe,fkl,HALF_PIXEL,minimum,host,30,0,0,equal,yes,0
+10,probe,fkl,HALF_PIXEL,maximum,host,30,0,0,equal,yes,0
+10,probe,fkl,HALF_PIXEL,non_zero,host,30,0,0,equal,yes,20
+10,probe,fkl,HALF_PIXEL,sum,host,30,0,0,equal,yes,30
+10,probe,fkl,HALF_PIXEL,sum_of_squares,host,30,0,0,equal,yes,30
+10,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,30,0,3.1111308e-15,relative difference at most 1e-09,yes,30
+10,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,30,0,1.61620685e-15,relative difference at most 1e-09,yes,30
+10,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,30,0,0,equal,yes,0
+10,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,30,0,0,equal,yes,0
+10,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,30,0,0,equal,yes,0
+10,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,30,0,7.07784836e-08,relative difference at most 1e-06,yes,29
+10,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,30,0,9.63580525e-08,relative difference at most 1e-06,yes,30
+10,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,30,0,7.07784835e-08,relative difference at most 1e-06,yes,29
+10,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,30,0,2.2330218e-06,relative difference at most 5e-05,yes,29
+10,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,30,0,1.11651153e-06,relative difference at most 5e-05,yes,28
+10,benchmark,fkl,HALF_PIXEL,minimum,host,30,0,0,equal,yes,30
+10,benchmark,fkl,HALF_PIXEL,maximum,host,30,0,0,equal,yes,30
+10,benchmark,fkl,HALF_PIXEL,non_zero,host,30,0,0,equal,yes,30
+10,benchmark,fkl,HALF_PIXEL,sum,host,30,0,0,equal,yes,30
+10,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,30,0,0,equal,yes,30
+10,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,30,0,9.76608157e-16,relative difference at most 1e-09,yes,30
+10,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,30,0,5.85415142e-16,relative difference at most 1e-09,yes,30
+10,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,30,0,0,equal,yes,16
+10,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,30,0,0,equal,yes,12
+10,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,30,0,0,equal,yes,0
+10,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,30,0,6.36087933e-08,relative difference at most 1e-06,yes,30
+10,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,30,0,8.03500044e-08,relative difference at most 1e-06,yes,29
+10,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,30,0,6.36087932e-08,relative difference at most 1e-06,yes,30
+10,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,30,0,1.03012937e-06,relative difference at most 5e-05,yes,30
+10,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,30,0,5.1506482e-07,relative difference at most 5e-05,yes,30
+20,probe,fkl,HALF_PIXEL,minimum,host,60,0,0,equal,yes,0
+20,probe,fkl,HALF_PIXEL,maximum,host,60,0,0,equal,yes,0
+20,probe,fkl,HALF_PIXEL,non_zero,host,60,0,0,equal,yes,40
+20,probe,fkl,HALF_PIXEL,sum,host,60,0,0,equal,yes,60
+20,probe,fkl,HALF_PIXEL,sum_of_squares,host,60,0,0,equal,yes,60
+20,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,60,0,5.42619989e-15,relative difference at most 1e-09,yes,60
+20,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,60,0,2.6402588e-15,relative difference at most 1e-09,yes,60
+20,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,60,0,0,equal,yes,0
+20,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,60,0,0,equal,yes,0
+20,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,60,0,0,equal,yes,0
+20,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,60,0,1.02610564e-07,relative difference at most 1e-06,yes,59
+20,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,60,0,9.63580525e-08,relative difference at most 1e-06,yes,60
+20,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,60,0,1.02610564e-07,relative difference at most 1e-06,yes,59
+20,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,60,0,7.04036641e-06,relative difference at most 5e-05,yes,59
+20,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,60,0,3.5201894e-06,relative difference at most 5e-05,yes,57
+20,benchmark,fkl,HALF_PIXEL,minimum,host,60,0,0,equal,yes,60
+20,benchmark,fkl,HALF_PIXEL,maximum,host,60,0,0,equal,yes,60
+20,benchmark,fkl,HALF_PIXEL,non_zero,host,60,0,0,equal,yes,60
+20,benchmark,fkl,HALF_PIXEL,sum,host,60,0,0,equal,yes,60
+20,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,60,0,0,equal,yes,60
+20,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,60,0,0,relative difference at most 1e-09,yes,60
+20,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,60,0,1.54539962e-15,relative difference at most 1e-09,yes,60
+20,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,60,0,7.34975935e-16,relative difference at most 1e-09,yes,60
+20,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,60,0,0,equal,yes,26
+20,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,60,0,0,equal,yes,24
+20,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,60,0,0,equal,yes,0
+20,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,60,0,6.36087933e-08,relative difference at most 1e-06,yes,57
+20,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,60,0,9.21335357e-08,relative difference at most 1e-06,yes,59
+20,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,60,0,6.36087932e-08,relative difference at most 1e-06,yes,57
+20,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,60,0,1.03012937e-06,relative difference at most 5e-05,yes,60
+20,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,60,0,5.1506482e-07,relative difference at most 5e-05,yes,60
+30,probe,fkl,HALF_PIXEL,minimum,host,90,0,0,equal,yes,0
+30,probe,fkl,HALF_PIXEL,maximum,host,90,0,0,equal,yes,0
+30,probe,fkl,HALF_PIXEL,non_zero,host,90,0,0,equal,yes,60
+30,probe,fkl,HALF_PIXEL,sum,host,90,0,0,equal,yes,90
+30,probe,fkl,HALF_PIXEL,sum_of_squares,host,90,0,0,equal,yes,90
+30,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,90,0,5.42619989e-15,relative difference at most 1e-09,yes,90
+30,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,90,0,2.6402588e-15,relative difference at most 1e-09,yes,90
+30,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,90,0,0,equal,yes,0
+30,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,90,0,0,equal,yes,0
+30,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,90,0,0,equal,yes,0
+30,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,90,0,1.02610564e-07,relative difference at most 1e-06,yes,89
+30,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,90,0,9.91195349e-08,relative difference at most 1e-06,yes,90
+30,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,90,0,1.02610564e-07,relative difference at most 1e-06,yes,89
+30,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,90,0,7.04036641e-06,relative difference at most 5e-05,yes,87
+30,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,90,0,3.5201894e-06,relative difference at most 5e-05,yes,84
+30,benchmark,fkl,HALF_PIXEL,minimum,host,90,0,0,equal,yes,90
+30,benchmark,fkl,HALF_PIXEL,maximum,host,90,0,0,equal,yes,90
+30,benchmark,fkl,HALF_PIXEL,non_zero,host,90,0,0,equal,yes,90
+30,benchmark,fkl,HALF_PIXEL,sum,host,90,0,0,equal,yes,90
+30,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,90,0,0,equal,yes,90
+30,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,90,0,0,relative difference at most 1e-09,yes,90
+30,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,90,0,1.73554497e-15,relative difference at most 1e-09,yes,90
+30,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,90,0,8.77916165e-16,relative difference at most 1e-09,yes,90
+30,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,90,0,0,equal,yes,44
+30,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,90,0,0,equal,yes,37
+30,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,90,0,0,equal,yes,1
+30,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,90,0,7.55966397e-08,relative difference at most 1e-06,yes,87
+30,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,90,0,9.21335357e-08,relative difference at most 1e-06,yes,89
+30,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,90,0,7.55966397e-08,relative difference at most 1e-06,yes,87
+30,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,90,0,1.48156694e-06,relative difference at most 5e-05,yes,90
+30,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,90,0,7.40783742e-07,relative difference at most 5e-05,yes,90
+40,probe,fkl,HALF_PIXEL,minimum,host,120,0,0,equal,yes,0
+40,probe,fkl,HALF_PIXEL,maximum,host,120,0,0,equal,yes,0
+40,probe,fkl,HALF_PIXEL,non_zero,host,120,0,0,equal,yes,80
+40,probe,fkl,HALF_PIXEL,sum,host,120,0,0,equal,yes,120
+40,probe,fkl,HALF_PIXEL,sum_of_squares,host,120,0,0,equal,yes,120
+40,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,120,0,5.42619989e-15,relative difference at most 1e-09,yes,120
+40,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,120,0,2.6402588e-15,relative difference at most 1e-09,yes,120
+40,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,120,0,0,equal,yes,0
+40,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,120,0,0,equal,yes,0
+40,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,120,0,0,equal,yes,0
+40,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,120,0,1.02610564e-07,relative difference at most 1e-06,yes,119
+40,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,120,0,1.08087268e-07,relative difference at most 1e-06,yes,120
+40,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,120,0,1.02610564e-07,relative difference at most 1e-06,yes,119
+40,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,120,0,7.04036641e-06,relative difference at most 5e-05,yes,116
+40,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,120,0,3.5201894e-06,relative difference at most 5e-05,yes,113
+40,benchmark,fkl,HALF_PIXEL,minimum,host,120,0,0,equal,yes,120
+40,benchmark,fkl,HALF_PIXEL,maximum,host,120,0,0,equal,yes,120
+40,benchmark,fkl,HALF_PIXEL,non_zero,host,120,0,0,equal,yes,120
+40,benchmark,fkl,HALF_PIXEL,sum,host,120,0,0,equal,yes,120
+40,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,120,0,0,equal,yes,120
+40,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,120,0,0,relative difference at most 1e-09,yes,120
+40,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,120,0,1.73554497e-15,relative difference at most 1e-09,yes,120
+40,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,120,0,8.77916165e-16,relative difference at most 1e-09,yes,120
+40,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,120,0,0,equal,yes,51
+40,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,120,0,0,equal,yes,51
+40,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,120,0,0,equal,yes,2
+40,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,120,0,8.77095382e-08,relative difference at most 1e-06,yes,117
+40,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,120,0,1.04219086e-07,relative difference at most 1e-06,yes,119
+40,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,120,0,8.77095382e-08,relative difference at most 1e-06,yes,117
+40,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,120,0,1.65618281e-06,relative difference at most 5e-05,yes,120
+40,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,120,0,8.28091748e-07,relative difference at most 5e-05,yes,120
+50,probe,fkl,HALF_PIXEL,minimum,host,150,0,0,equal,yes,0
+50,probe,fkl,HALF_PIXEL,maximum,host,150,0,0,equal,yes,0
+50,probe,fkl,HALF_PIXEL,non_zero,host,150,0,0,equal,yes,100
+50,probe,fkl,HALF_PIXEL,sum,host,150,0,0,equal,yes,150
+50,probe,fkl,HALF_PIXEL,sum_of_squares,host,150,0,0,equal,yes,150
+50,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,150,0,5.42619989e-15,relative difference at most 1e-09,yes,150
+50,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,150,0,2.6402588e-15,relative difference at most 1e-09,yes,150
+50,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,150,0,0,equal,yes,0
+50,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,150,0,0,equal,yes,0
+50,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,150,0,0,equal,yes,0
+50,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,150,0,1.07409244e-07,relative difference at most 1e-06,yes,149
+50,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,150,0,1.08087268e-07,relative difference at most 1e-06,yes,150
+50,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,150,0,1.07409244e-07,relative difference at most 1e-06,yes,149
+50,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,150,0,7.04036641e-06,relative difference at most 5e-05,yes,144
+50,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,150,0,3.5201894e-06,relative difference at most 5e-05,yes,140
+50,benchmark,fkl,HALF_PIXEL,minimum,host,150,0,0,equal,yes,150
+50,benchmark,fkl,HALF_PIXEL,maximum,host,150,0,0,equal,yes,150
+50,benchmark,fkl,HALF_PIXEL,non_zero,host,150,0,0,equal,yes,150
+50,benchmark,fkl,HALF_PIXEL,sum,host,150,0,0,equal,yes,150
+50,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,150,0,0,equal,yes,150
+50,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,150,0,0,relative difference at most 1e-09,yes,150
+50,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,150,0,1.73554497e-15,relative difference at most 1e-09,yes,150
+50,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,150,0,8.77916165e-16,relative difference at most 1e-09,yes,150
+50,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,150,0,0,equal,yes,64
+50,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,150,0,0,equal,yes,67
+50,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,150,0,0,equal,yes,2
+50,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,150,0,8.77095382e-08,relative difference at most 1e-06,yes,147
+50,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,150,0,1.04219086e-07,relative difference at most 1e-06,yes,149
+50,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,150,0,8.77095382e-08,relative difference at most 1e-06,yes,147
+50,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,150,0,1.65618281e-06,relative difference at most 5e-05,yes,150
+50,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,150,0,8.28091748e-07,relative difference at most 5e-05,yes,150
+60,probe,fkl,HALF_PIXEL,minimum,host,180,0,0,equal,yes,0
+60,probe,fkl,HALF_PIXEL,maximum,host,180,0,0,equal,yes,0
+60,probe,fkl,HALF_PIXEL,non_zero,host,180,0,0,equal,yes,120
+60,probe,fkl,HALF_PIXEL,sum,host,180,0,0,equal,yes,180
+60,probe,fkl,HALF_PIXEL,sum_of_squares,host,180,0,0,equal,yes,180
+60,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,180,0,5.42619989e-15,relative difference at most 1e-09,yes,180
+60,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,180,0,2.6402588e-15,relative difference at most 1e-09,yes,180
+60,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,180,0,0,equal,yes,0
+60,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,180,0,0,equal,yes,0
+60,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,180,0,0,equal,yes,0
+60,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,180,0,1.15831383e-07,relative difference at most 1e-06,yes,179
+60,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,180,0,1.08087268e-07,relative difference at most 1e-06,yes,180
+60,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,180,0,1.15831383e-07,relative difference at most 1e-06,yes,179
+60,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,180,0,7.04036641e-06,relative difference at most 5e-05,yes,173
+60,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,180,0,3.5201894e-06,relative difference at most 5e-05,yes,169
+60,benchmark,fkl,HALF_PIXEL,minimum,host,180,0,0,equal,yes,180
+60,benchmark,fkl,HALF_PIXEL,maximum,host,180,0,0,equal,yes,180
+60,benchmark,fkl,HALF_PIXEL,non_zero,host,180,0,0,equal,yes,180
+60,benchmark,fkl,HALF_PIXEL,sum,host,180,0,0,equal,yes,180
+60,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,180,0,0,equal,yes,180
+60,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,180,0,0,relative difference at most 1e-09,yes,180
+60,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,180,0,1.73554497e-15,relative difference at most 1e-09,yes,180
+60,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,180,0,8.77916165e-16,relative difference at most 1e-09,yes,180
+60,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,180,0,0,equal,yes,76
+60,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,180,0,0,equal,yes,79
+60,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,180,0,0,equal,yes,2
+60,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,180,0,8.80907364e-08,relative difference at most 1e-06,yes,177
+60,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,180,0,1.04219086e-07,relative difference at most 1e-06,yes,179
+60,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,180,0,8.80907363e-08,relative difference at most 1e-06,yes,177
+60,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,180,0,1.65618281e-06,relative difference at most 5e-05,yes,180
+60,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,180,0,8.28091748e-07,relative difference at most 5e-05,yes,180
+70,probe,fkl,HALF_PIXEL,minimum,host,210,0,0,equal,yes,0
+70,probe,fkl,HALF_PIXEL,maximum,host,210,0,0,equal,yes,0
+70,probe,fkl,HALF_PIXEL,non_zero,host,210,0,0,equal,yes,138
+70,probe,fkl,HALF_PIXEL,sum,host,210,0,0,equal,yes,210
+70,probe,fkl,HALF_PIXEL,sum_of_squares,host,210,0,0,equal,yes,210
+70,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,210,0,5.42619989e-15,relative difference at most 1e-09,yes,210
+70,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,210,0,2.6402588e-15,relative difference at most 1e-09,yes,210
+70,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,210,0,0,equal,yes,0
+70,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,210,0,0,equal,yes,0
+70,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,210,0,0,equal,yes,0
+70,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,210,0,1.15831383e-07,relative difference at most 1e-06,yes,209
+70,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,210,0,1.08087268e-07,relative difference at most 1e-06,yes,210
+70,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,210,0,1.15831383e-07,relative difference at most 1e-06,yes,209
+70,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,210,0,7.04036641e-06,relative difference at most 5e-05,yes,203
+70,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,210,0,3.5201894e-06,relative difference at most 5e-05,yes,199
+70,benchmark,fkl,HALF_PIXEL,minimum,host,210,0,0,equal,yes,210
+70,benchmark,fkl,HALF_PIXEL,maximum,host,210,0,0,equal,yes,210
+70,benchmark,fkl,HALF_PIXEL,non_zero,host,210,0,0,equal,yes,210
+70,benchmark,fkl,HALF_PIXEL,sum,host,210,0,0,equal,yes,210
+70,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,210,0,0,equal,yes,210
+70,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,210,0,0,relative difference at most 1e-09,yes,210
+70,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,210,0,1.73554497e-15,relative difference at most 1e-09,yes,210
+70,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,210,0,8.77916165e-16,relative difference at most 1e-09,yes,210
+70,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,210,0,0,equal,yes,84
+70,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,210,0,0,equal,yes,93
+70,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,210,0,0,equal,yes,2
+70,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,210,0,9.98924297e-08,relative difference at most 1e-06,yes,207
+70,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,210,0,1.04219086e-07,relative difference at most 1e-06,yes,209
+70,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,210,0,9.98924297e-08,relative difference at most 1e-06,yes,207
+70,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,210,0,1.65618281e-06,relative difference at most 5e-05,yes,210
+70,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,210,0,8.28091748e-07,relative difference at most 5e-05,yes,210
+80,probe,fkl,HALF_PIXEL,minimum,host,240,0,0,equal,yes,0
+80,probe,fkl,HALF_PIXEL,maximum,host,240,0,0,equal,yes,0
+80,probe,fkl,HALF_PIXEL,non_zero,host,240,0,0,equal,yes,158
+80,probe,fkl,HALF_PIXEL,sum,host,240,0,0,equal,yes,240
+80,probe,fkl,HALF_PIXEL,sum_of_squares,host,240,0,0,equal,yes,240
+80,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,240,0,5.42619989e-15,relative difference at most 1e-09,yes,240
+80,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,240,0,2.6402588e-15,relative difference at most 1e-09,yes,240
+80,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,240,0,0,equal,yes,0
+80,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,240,0,0,equal,yes,0
+80,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,240,0,0,equal,yes,0
+80,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,240,0,1.15831383e-07,relative difference at most 1e-06,yes,239
+80,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,240,0,1.08087268e-07,relative difference at most 1e-06,yes,240
+80,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,240,0,1.15831383e-07,relative difference at most 1e-06,yes,239
+80,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,240,0,7.04036641e-06,relative difference at most 5e-05,yes,233
+80,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,240,0,3.5201894e-06,relative difference at most 5e-05,yes,228
+80,benchmark,fkl,HALF_PIXEL,minimum,host,240,0,0,equal,yes,240
+80,benchmark,fkl,HALF_PIXEL,maximum,host,240,0,0,equal,yes,240
+80,benchmark,fkl,HALF_PIXEL,non_zero,host,240,0,0,equal,yes,240
+80,benchmark,fkl,HALF_PIXEL,sum,host,240,0,0,equal,yes,240
+80,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,240,0,0,equal,yes,240
+80,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,240,0,0,relative difference at most 1e-09,yes,240
+80,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,240,0,1.74659925e-15,relative difference at most 1e-09,yes,240
+80,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,240,0,8.80707603e-16,relative difference at most 1e-09,yes,240
+80,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,240,0,0,equal,yes,97
+80,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,240,0,0,equal,yes,106
+80,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,240,0,0,equal,yes,2
+80,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,240,0,1.04810615e-07,relative difference at most 1e-06,yes,237
+80,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,240,0,1.04219086e-07,relative difference at most 1e-06,yes,239
+80,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,240,0,1.04810615e-07,relative difference at most 1e-06,yes,237
+80,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,240,0,1.72992648e-06,relative difference at most 5e-05,yes,240
+80,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,240,0,8.64962867e-07,relative difference at most 5e-05,yes,240
+90,probe,fkl,HALF_PIXEL,minimum,host,270,0,0,equal,yes,0
+90,probe,fkl,HALF_PIXEL,maximum,host,270,0,0,equal,yes,0
+90,probe,fkl,HALF_PIXEL,non_zero,host,270,0,0,equal,yes,178
+90,probe,fkl,HALF_PIXEL,sum,host,270,0,0,equal,yes,270
+90,probe,fkl,HALF_PIXEL,sum_of_squares,host,270,0,0,equal,yes,270
+90,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,270,0,5.83072906e-15,relative difference at most 1e-09,yes,270
+90,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,270,0,2.93789259e-15,relative difference at most 1e-09,yes,270
+90,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,270,0,0,equal,yes,0
+90,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,270,0,0,equal,yes,0
+90,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,270,0,0,equal,yes,0
+90,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,270,0,1.15831383e-07,relative difference at most 1e-06,yes,269
+90,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,270,0,1.30366821e-07,relative difference at most 1e-06,yes,270
+90,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,270,0,1.15831383e-07,relative difference at most 1e-06,yes,269
+90,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,270,0,7.04036641e-06,relative difference at most 5e-05,yes,263
+90,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,270,0,3.5201894e-06,relative difference at most 5e-05,yes,256
+90,benchmark,fkl,HALF_PIXEL,minimum,host,270,0,0,equal,yes,270
+90,benchmark,fkl,HALF_PIXEL,maximum,host,270,0,0,equal,yes,270
+90,benchmark,fkl,HALF_PIXEL,non_zero,host,270,0,0,equal,yes,270
+90,benchmark,fkl,HALF_PIXEL,sum,host,270,0,0,equal,yes,270
+90,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,270,0,0,equal,yes,270
+90,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,270,0,0,relative difference at most 1e-09,yes,270
+90,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,270,0,1.74659925e-15,relative difference at most 1e-09,yes,270
+90,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,270,0,8.80707603e-16,relative difference at most 1e-09,yes,270
+90,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,270,0,0,equal,yes,112
+90,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,270,0,0,equal,yes,119
+90,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,270,0,0,equal,yes,3
+90,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,270,0,1.04810615e-07,relative difference at most 1e-06,yes,267
+90,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,270,0,1.04219086e-07,relative difference at most 1e-06,yes,269
+90,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,270,0,1.04810615e-07,relative difference at most 1e-06,yes,267
+90,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,270,0,1.72992648e-06,relative difference at most 5e-05,yes,270
+90,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,270,0,8.64962867e-07,relative difference at most 5e-05,yes,270
+100,probe,fkl,HALF_PIXEL,minimum,host,300,0,0,equal,yes,0
+100,probe,fkl,HALF_PIXEL,maximum,host,300,0,0,equal,yes,0
+100,probe,fkl,HALF_PIXEL,non_zero,host,300,0,0,equal,yes,196
+100,probe,fkl,HALF_PIXEL,sum,host,300,0,0,equal,yes,300
+100,probe,fkl,HALF_PIXEL,sum_of_squares,host,300,0,0,equal,yes,300
+100,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,300,0,5.83072906e-15,relative difference at most 1e-09,yes,300
+100,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,300,0,2.93789259e-15,relative difference at most 1e-09,yes,300
+100,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,300,0,0,equal,yes,0
+100,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,300,0,0,equal,yes,0
+100,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,300,0,0,equal,yes,0
+100,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,300,0,1.15831383e-07,relative difference at most 1e-06,yes,299
+100,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,300,0,1.35715959e-07,relative difference at most 1e-06,yes,300
+100,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,300,0,1.15831383e-07,relative difference at most 1e-06,yes,299
+100,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,300,0,7.04036641e-06,relative difference at most 5e-05,yes,293
+100,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,300,0,3.5201894e-06,relative difference at most 5e-05,yes,285
+100,benchmark,fkl,HALF_PIXEL,minimum,host,300,0,0,equal,yes,300
+100,benchmark,fkl,HALF_PIXEL,maximum,host,300,0,0,equal,yes,300
+100,benchmark,fkl,HALF_PIXEL,non_zero,host,300,0,0,equal,yes,300
+100,benchmark,fkl,HALF_PIXEL,sum,host,300,0,0,equal,yes,300
+100,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,300,0,0,equal,yes,300
+100,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,300,0,0,relative difference at most 1e-09,yes,300
+100,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,300,0,1.74659925e-15,relative difference at most 1e-09,yes,300
+100,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,300,0,8.80707603e-16,relative difference at most 1e-09,yes,300
+100,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,300,0,0,equal,yes,122
+100,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,300,0,0,equal,yes,132
+100,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,300,0,0,equal,yes,3
+100,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,300,0,1.04810615e-07,relative difference at most 1e-06,yes,297
+100,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,300,0,1.04219086e-07,relative difference at most 1e-06,yes,299
+100,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,300,0,1.04810615e-07,relative difference at most 1e-06,yes,297
+100,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,300,0,1.72992648e-06,relative difference at most 5e-05,yes,300
+100,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,300,0,8.64962867e-07,relative difference at most 5e-05,yes,300
+110,probe,fkl,HALF_PIXEL,minimum,host,330,0,0,equal,yes,0
+110,probe,fkl,HALF_PIXEL,maximum,host,330,0,0,equal,yes,0
+110,probe,fkl,HALF_PIXEL,non_zero,host,330,0,0,equal,yes,216
+110,probe,fkl,HALF_PIXEL,sum,host,330,0,0,equal,yes,330
+110,probe,fkl,HALF_PIXEL,sum_of_squares,host,330,0,0,equal,yes,330
+110,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,330,0,5.83072906e-15,relative difference at most 1e-09,yes,330
+110,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,330,0,2.93789259e-15,relative difference at most 1e-09,yes,330
+110,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,330,0,0,equal,yes,0
+110,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,330,0,0,equal,yes,0
+110,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,330,0,0,equal,yes,0
+110,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,330,0,1.22740823e-07,relative difference at most 1e-06,yes,329
+110,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,330,0,1.35715959e-07,relative difference at most 1e-06,yes,330
+110,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,330,0,1.22740823e-07,relative difference at most 1e-06,yes,329
+110,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,330,0,7.04036641e-06,relative difference at most 5e-05,yes,323
+110,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,330,0,3.5201894e-06,relative difference at most 5e-05,yes,314
+110,benchmark,fkl,HALF_PIXEL,minimum,host,330,0,0,equal,yes,330
+110,benchmark,fkl,HALF_PIXEL,maximum,host,330,0,0,equal,yes,330
+110,benchmark,fkl,HALF_PIXEL,non_zero,host,330,0,0,equal,yes,330
+110,benchmark,fkl,HALF_PIXEL,sum,host,330,0,0,equal,yes,330
+110,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,330,0,0,equal,yes,330
+110,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,330,0,0,relative difference at most 1e-09,yes,330
+110,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,330,0,1.74659925e-15,relative difference at most 1e-09,yes,330
+110,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,330,0,8.80707603e-16,relative difference at most 1e-09,yes,330
+110,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,330,0,0,equal,yes,132
+110,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,330,0,0,equal,yes,143
+110,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,330,0,0,equal,yes,3
+110,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,330,0,1.04810615e-07,relative difference at most 1e-06,yes,327
+110,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,330,0,1.04219086e-07,relative difference at most 1e-06,yes,329
+110,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,330,0,1.04810615e-07,relative difference at most 1e-06,yes,327
+110,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,330,0,1.72992648e-06,relative difference at most 5e-05,yes,330
+110,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,330,0,8.64962867e-07,relative difference at most 5e-05,yes,330
+120,probe,fkl,HALF_PIXEL,minimum,host,360,0,0,equal,yes,0
+120,probe,fkl,HALF_PIXEL,maximum,host,360,0,0,equal,yes,0
+120,probe,fkl,HALF_PIXEL,non_zero,host,360,0,0,equal,yes,236
+120,probe,fkl,HALF_PIXEL,sum,host,360,0,0,equal,yes,360
+120,probe,fkl,HALF_PIXEL,sum_of_squares,host,360,0,0,equal,yes,360
+120,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,360,0,5.83072906e-15,relative difference at most 1e-09,yes,360
+120,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,360,0,2.93789259e-15,relative difference at most 1e-09,yes,360
+120,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,360,0,0,equal,yes,0
+120,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,360,0,0,equal,yes,0
+120,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,360,0,0,equal,yes,0
+120,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,360,0,1.22740823e-07,relative difference at most 1e-06,yes,359
+120,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,360,0,1.35715959e-07,relative difference at most 1e-06,yes,360
+120,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,360,0,1.22740823e-07,relative difference at most 1e-06,yes,359
+120,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,360,0,7.04036641e-06,relative difference at most 5e-05,yes,352
+120,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,360,0,3.5201894e-06,relative difference at most 5e-05,yes,341
+120,benchmark,fkl,HALF_PIXEL,minimum,host,360,0,0,equal,yes,360
+120,benchmark,fkl,HALF_PIXEL,maximum,host,360,0,0,equal,yes,360
+120,benchmark,fkl,HALF_PIXEL,non_zero,host,360,0,0,equal,yes,360
+120,benchmark,fkl,HALF_PIXEL,sum,host,360,0,0,equal,yes,360
+120,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,360,0,0,equal,yes,360
+120,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,360,0,0,relative difference at most 1e-09,yes,360
+120,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,360,0,1.74659925e-15,relative difference at most 1e-09,yes,360
+120,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,360,0,8.80707603e-16,relative difference at most 1e-09,yes,360
+120,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,360,0,0,equal,yes,143
+120,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,360,0,0,equal,yes,153
+120,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,360,0,0,equal,yes,3
+120,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,360,0,1.04810615e-07,relative difference at most 1e-06,yes,357
+120,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,360,0,1.04219086e-07,relative difference at most 1e-06,yes,359
+120,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,360,0,1.04810615e-07,relative difference at most 1e-06,yes,357
+120,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,360,0,1.79981814e-06,relative difference at most 5e-05,yes,360
+120,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,360,0,8.99908667e-07,relative difference at most 5e-05,yes,360
+130,probe,fkl,HALF_PIXEL,minimum,host,390,0,0,equal,yes,0
+130,probe,fkl,HALF_PIXEL,maximum,host,390,0,0,equal,yes,0
+130,probe,fkl,HALF_PIXEL,non_zero,host,390,0,0,equal,yes,256
+130,probe,fkl,HALF_PIXEL,sum,host,390,0,0,equal,yes,390
+130,probe,fkl,HALF_PIXEL,sum_of_squares,host,390,0,0,equal,yes,390
+130,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,390,0,5.83072906e-15,relative difference at most 1e-09,yes,390
+130,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,390,0,2.93789259e-15,relative difference at most 1e-09,yes,390
+130,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,390,0,0,equal,yes,0
+130,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,390,0,0,equal,yes,0
+130,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,390,0,0,equal,yes,0
+130,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,390,0,1.22740823e-07,relative difference at most 1e-06,yes,389
+130,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,390,0,1.35715959e-07,relative difference at most 1e-06,yes,390
+130,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,390,0,1.22740823e-07,relative difference at most 1e-06,yes,389
+130,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,390,0,7.04036641e-06,relative difference at most 5e-05,yes,382
+130,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,390,0,3.5201894e-06,relative difference at most 5e-05,yes,371
+130,benchmark,fkl,HALF_PIXEL,minimum,host,390,0,0,equal,yes,390
+130,benchmark,fkl,HALF_PIXEL,maximum,host,390,0,0,equal,yes,390
+130,benchmark,fkl,HALF_PIXEL,non_zero,host,390,0,0,equal,yes,390
+130,benchmark,fkl,HALF_PIXEL,sum,host,390,0,0,equal,yes,390
+130,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,390,0,0,equal,yes,390
+130,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,390,0,0,relative difference at most 1e-09,yes,390
+130,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,390,0,1.74659925e-15,relative difference at most 1e-09,yes,390
+130,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,390,0,8.80707603e-16,relative difference at most 1e-09,yes,390
+130,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,390,0,0,equal,yes,158
+130,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,390,0,0,equal,yes,164
+130,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,390,0,0,equal,yes,4
+130,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,390,0,1.07459128e-07,relative difference at most 1e-06,yes,386
+130,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,390,0,1.04219086e-07,relative difference at most 1e-06,yes,389
+130,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,390,0,1.07459128e-07,relative difference at most 1e-06,yes,386
+130,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,390,0,1.96671966e-06,relative difference at most 5e-05,yes,390
+130,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,390,0,9.83360314e-07,relative difference at most 5e-05,yes,390
+140,probe,fkl,HALF_PIXEL,minimum,host,420,0,0,equal,yes,0
+140,probe,fkl,HALF_PIXEL,maximum,host,420,0,0,equal,yes,0
+140,probe,fkl,HALF_PIXEL,non_zero,host,420,0,0,equal,yes,274
+140,probe,fkl,HALF_PIXEL,sum,host,420,0,0,equal,yes,420
+140,probe,fkl,HALF_PIXEL,sum_of_squares,host,420,0,0,equal,yes,420
+140,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,420,0,5.83072906e-15,relative difference at most 1e-09,yes,420
+140,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,420,0,2.93789259e-15,relative difference at most 1e-09,yes,420
+140,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,420,0,0,equal,yes,0
+140,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,420,0,0,equal,yes,0
+140,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,420,0,0,equal,yes,0
+140,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,420,0,1.22740823e-07,relative difference at most 1e-06,yes,419
+140,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,420,0,1.35715959e-07,relative difference at most 1e-06,yes,420
+140,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,420,0,1.22740823e-07,relative difference at most 1e-06,yes,419
+140,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,420,0,7.04036641e-06,relative difference at most 5e-05,yes,409
+140,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,420,0,3.5201894e-06,relative difference at most 5e-05,yes,396
+140,benchmark,fkl,HALF_PIXEL,minimum,host,420,0,0,equal,yes,420
+140,benchmark,fkl,HALF_PIXEL,maximum,host,420,0,0,equal,yes,420
+140,benchmark,fkl,HALF_PIXEL,non_zero,host,420,0,0,equal,yes,420
+140,benchmark,fkl,HALF_PIXEL,sum,host,420,0,0,equal,yes,420
+140,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,420,0,0,equal,yes,420
+140,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,420,0,0,relative difference at most 1e-09,yes,420
+140,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,420,0,1.74659925e-15,relative difference at most 1e-09,yes,420
+140,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,420,0,8.80707603e-16,relative difference at most 1e-09,yes,420
+140,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,420,0,0,equal,yes,174
+140,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,420,0,0,equal,yes,173
+140,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,420,0,0,equal,yes,4
+140,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,420,0,1.07459128e-07,relative difference at most 1e-06,yes,416
+140,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,420,0,1.04219086e-07,relative difference at most 1e-06,yes,419
+140,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,420,0,1.07459128e-07,relative difference at most 1e-06,yes,416
+140,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,420,0,1.96671966e-06,relative difference at most 5e-05,yes,420
+140,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,420,0,9.83360314e-07,relative difference at most 5e-05,yes,420
+150,probe,fkl,HALF_PIXEL,minimum,host,450,0,0,equal,yes,0
+150,probe,fkl,HALF_PIXEL,maximum,host,450,0,0,equal,yes,0
+150,probe,fkl,HALF_PIXEL,non_zero,host,450,0,0,equal,yes,294
+150,probe,fkl,HALF_PIXEL,sum,host,450,0,0,equal,yes,450
+150,probe,fkl,HALF_PIXEL,sum_of_squares,host,450,0,0,equal,yes,450
+150,probe,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,probe,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,450,0,5.83072906e-15,relative difference at most 1e-09,yes,450
+150,probe,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,450,0,2.93789259e-15,relative difference at most 1e-09,yes,450
+150,probe,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,450,0,0,equal,yes,0
+150,probe,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,450,0,0,equal,yes,0
+150,probe,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,450,0,0,equal,yes,0
+150,probe,rpp,HALF_PIXEL_RPP_EDGE,sum,host,450,0,1.22740823e-07,relative difference at most 1e-06,yes,449
+150,probe,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,450,0,1.35715959e-07,relative difference at most 1e-06,yes,450
+150,probe,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,450,0,1.22740823e-07,relative difference at most 1e-06,yes,449
+150,probe,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,450,0,7.04036641e-06,relative difference at most 5e-05,yes,438
+150,probe,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,450,0,3.5201894e-06,relative difference at most 5e-05,yes,425
+150,benchmark,fkl,HALF_PIXEL,minimum,host,450,0,0,equal,yes,450
+150,benchmark,fkl,HALF_PIXEL,maximum,host,450,0,0,equal,yes,450
+150,benchmark,fkl,HALF_PIXEL,non_zero,host,450,0,0,equal,yes,450
+150,benchmark,fkl,HALF_PIXEL,sum,host,450,0,0,equal,yes,450
+150,benchmark,fkl,HALF_PIXEL,sum_of_squares,host,450,0,0,equal,yes,450
+150,benchmark,fkl,HALF_PIXEL,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,benchmark,fkl,HALF_PIXEL,variance,host; computed on the host from what the row left,450,0,1.74659925e-15,relative difference at most 1e-09,yes,450
+150,benchmark,fkl,HALF_PIXEL,std_dev,host; computed on the host from what the row left,450,0,8.80707603e-16,relative difference at most 1e-09,yes,450
+150,benchmark,rpp,HALF_PIXEL_RPP_EDGE,minimum,host,450,0,0,equal,yes,184
+150,benchmark,rpp,HALF_PIXEL_RPP_EDGE,maximum,host,450,0,0,equal,yes,183
+150,benchmark,rpp,HALF_PIXEL_RPP_EDGE,non_zero,host,450,0,0,equal,yes,4
+150,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum,host,450,0,1.07459128e-07,relative difference at most 1e-06,yes,445
+150,benchmark,rpp,HALF_PIXEL_RPP_EDGE,sum_of_squares,host,450,0,1.04219086e-07,relative difference at most 1e-06,yes,449
+150,benchmark,rpp,HALF_PIXEL_RPP_EDGE,mean,host; computed on the host from what the row left,450,0,1.07459128e-07,relative difference at most 1e-06,yes,445
+150,benchmark,rpp,HALF_PIXEL_RPP_EDGE,variance,host; computed on the host from what the row left,450,0,1.96671966e-06,relative difference at most 5e-05,yes,450
+150,benchmark,rpp,HALF_PIXEL_RPP_EDGE,std_dev,host; computed on the host from what the row left,450,0,9.83360314e-07,relative difference at most 5e-05,yes,450
