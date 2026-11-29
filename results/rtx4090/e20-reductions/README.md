@@ -17,7 +17,7 @@ short:
 - the rows: `fkl` (one `fk::executeOperations<fk::ReduceDPP<>>`, one kernel for the N crops, ASYMMETRIC sampling), `fkl_half_pixel` (the
   same with HALF_PIXEL, NPP's sampling), `opencv_cuda` (11 calls per crop), `npp` (5 N + 1 calls), `thrust` (one transform_reduce per crop,
   which returns its result to the host);
-- the paper's pairs: `opencv_cuda / fkl`, `thrust / fkl` (the same sampling) and `npp / fkl_half_pixel` (the same sampling);
+- the compared pairs: `opencv_cuda / fkl`, `thrust / fkl` (the same sampling) and `npp / fkl_half_pixel` (the same sampling);
 - the checks, before the timing, on a probe and on the frame that is timed: every statistic of every row against the host's reference of its
   own sampling, equal (the sums are exact) or within 1e-9 (mean, variance, standard deviation);
 - the timing: whole_call (events around one call, 100 calls after one warm-up) and kernel_only (the call behind a 5 ms GPU spin);
@@ -96,7 +96,7 @@ It analyses nothing unless the window ended cleanly ("ended (GPU steps)", no "ST
   - per N, row and interval, the median of the three quiet runs with its min, max and spread;
   - the bound: host-bound beyond 3 % of whole_call / kernel_only; within it, GPU-bound only if the traced run's spin covered every call, and
     otherwise "not determined" (kernel_only then holds host work, as in the thrust row, whose call waits for its results);
-  - the paper's pairs per run and their median (min - max);
+  - the compared pairs per run and their median (min - max);
   - the mark on the first interval;
   - outputs: `analysis/e20-summary.csv`, `e20-ratios.csv`, `e20-report.txt` and `e20-tables.md`.
 - `e20_clock.py`: the SM clock during every run (`analysis/clock-by-run.txt` and `.csv`).
