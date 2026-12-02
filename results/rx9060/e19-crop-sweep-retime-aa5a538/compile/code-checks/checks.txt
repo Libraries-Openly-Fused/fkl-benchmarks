@@ -1,0 +1,31 @@
+== device code: the #88 build (5af4228, tmp/vbuild/rc-pin-hip) vs main 481a133
+binaries: A 2, B 2, in both 2
+  e19_crop_sweep_hip: functions A 20, B 20, identical 20, different 0, only A 0, only B 0
+  e20_reductions_hip: functions A 19, B 19, identical 19, different 0, only A 0, only B 0
+TOTAL: 2 binaries, 39 functions in A: identical 39, different 0, only in A 0, only in B 0, code object in only one of them 0; 0 binaries have no device code in either
+DEVICE CODE IDENTICAL
+exit 0
+== device code: the 2026-11-29 window binaries (61f8978) vs main 481a133
+binaries: A 2, B 2, in both 2
+  e19_crop_sweep_hip: functions A 20, B 20, identical 3, different 0, only A 17, only B 17   <-- DIFFERENCES
+        _ZN2fk16launchDPP_KernelINS_15LinearFilterDPPILNS_7ParArchE3ENS_22LinearFilterDPPDetailsIfLi16ELi8ELi7ELi7EEEEES4_JNS_5TupleIJNS_25ReadInsta
+        _ZN2fk16launchDPP_KernelINS_13MorphologyDPPILNS_7ParArchE3ENS_20MorphologyDPPDetailsIfLi16ELi8ELi7ELi7EEEEES4_JNS_25ReadInstantiableOperatio
+        _ZN2fk16launchDPP_KernelINS_13MorphologyDPPILNS_7ParArchE3ENS_20MorphologyDPPDetailsIfLi16ELi8ELi7ELi7EEEEES4_JNS_25ReadInstantiableOperatio
+  e20_reductions_hip: functions A 19, B 19, identical 19, different 0, only A 0, only B 0
+TOTAL: 2 binaries, 39 functions in A: identical 22, different 0, only in A 17, only in B 17, code object in only one of them 0; 0 binaries have no device code in either
+DEVICE CODE DIFFERENCES
+exit 1
+== host code of e20_reductions_hip: the 2026-11-29 window binary vs main 481a133
+e20_reductions_hip: host functions in .text A 242, B 242; identical 242, different 0, only A 0, only B 0
+e20_reductions_hip: HOST CODE IDENTICAL
+exit 0
+== host code of e20_reductions_hip: the #88 build vs main 481a133
+e20_reductions_hip: host functions in .text A 242, B 242; identical 242, different 0, only A 0, only B 0
+e20_reductions_hip: HOST CODE IDENTICAL
+== binaries byte-identical?
+e19_crop_sweep_hip: pin vs main differ, window vs main differ
+e20_reductions_hip: pin vs main differ, window vs main differ
+== commit strings
+main/e19_crop_sweep_hip: 481a13356fbabd9d721af4899793168637fab60e aa5a5384d86e78512ebfedec9a2e02ed0517cc68
+main/e20_reductions_hip: 481a13356fbabd9d721af4899793168637fab60e aa5a5384d86e78512ebfedec9a2e02ed0517cc68
+== e19_crop_sweep_hip, the 2026-11-29 window binary vs main 481a133: functions identical 3, only in the window 17, only in main 17; the window's names with SaturateCast<float, uchar> renamed RoundCast<float, uchar> equal main's: True; 'SaturateCast' in the window's 17, 'RoundCast' in main's 17; BatchRead (fkl_batch) kernels among main's: 16, the others: ['_ZN2fk16launchDPP_KernelINS_15LinearFilterDPPILNS_7ParArchE3']
