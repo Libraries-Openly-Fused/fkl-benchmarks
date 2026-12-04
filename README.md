@@ -17,6 +17,7 @@ The libraries are pinned as submodules; the benchmarks were moved here from thei
 | `opencv-cpu/` | FKL CPU back-end against OpenCV on the CPU (`-DFKLB_BUILD_OPENCV_CPU=ON`; needs only OpenCV core and imgproc, any 4.x) |
 | `npp/` | FastNPP against NPP |
 | `handwritten-cuda/`, `triton/`, `torch-inductor/`, `pytorch-attention/` | baselines added in revision 2 (to come) |
+| `cross-library/` | E21: one pre-processing sequence (crop, bilinear resize, swap, normalise) in FKL, a hand-written kernel, Thrust (`-DFKLB_BUILD_CROSS_LIBRARY`, default ON), and in PyTorch eager, torch.compile, JAX/XLA and TVM (Python, their own virtual environments); see `results/rtx4090/e21-cross-library/README.md` |
 | `scripts/` | SASS/PTX tools, system-info dump, one script per figure (to come) |
 | `results/` | committed CSVs: `results/<system>/<experiment>/`, plus `results/<system>/system-info/` |
 
