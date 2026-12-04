@@ -1,0 +1,14 @@
+# experiment: E21 cross-library pre-processing: kernel_only and the counts per call, per row and N, from /home/oscar/tfkl-bench/scratch/e21/window/nsys-export/nsys-run1//cpp.sqlite
+program,n,row,calls,kernel_only_mean_us,kernel_only_min_us,kernel_only_max_us,span_mean_us,span_min_us,span_max_us,kernels_min,kernels_max,memcpy_min,memcpy_max,memset_min,memset_max,api_kernel_launches_min,api_kernel_launches_max,api_graph_launches_min,api_graph_launches_max,api_memcpy_min,api_memcpy_max,api_memset_min,api_memset_max,api_waits_min,api_waits_max
+cpp,10,fkl,100,4.247,4.160,4.352,4.247,4.160,4.352,1,1,0,0,0,0,1,1,0,0,0,0,0,0,1,1
+cpp,10,fkl_half_pixel,100,4.261,4.192,4.384,4.261,4.192,4.384,1,1,0,0,0,0,1,1,0,0,0,0,0,0,1,1
+cpp,10,hand_cuda,100,4.177,4.128,4.224,4.177,4.128,4.224,1,1,0,0,0,0,1,1,0,0,0,0,0,0,1,1
+cpp,10,thrust_per_crop,100,14.504,14.368,14.689,69.440,66.785,80.929,10,10,0,0,0,0,10,10,0,0,0,0,0,0,11,11
+cpp,10,thrust_batch,100,14.972,14.784,15.200,14.972,14.784,15.200,1,1,0,0,0,0,1,1,0,0,0,0,0,0,2,2
+cpp,10,thrust_batch_table,100,4.702,4.512,4.928,11.652,11.008,16.192,1,1,1,1,0,0,1,1,0,0,1,1,0,0,3,3
+cpp,150,fkl,100,124.234,121.377,144.097,124.234,121.377,144.097,1,1,0,0,0,0,1,1,0,0,0,0,0,0,1,1
+cpp,150,fkl_half_pixel,100,124.261,120.450,147.233,124.261,120.450,147.233,1,1,0,0,0,0,1,1,0,0,0,0,0,0,1,1
+cpp,150,hand_cuda,100,122.249,119.905,124.897,122.249,119.905,124.897,1,1,0,0,0,0,1,1,0,0,0,0,0,0,1,1
+cpp,150,thrust_per_crop,100,349.065,341.765,353.091,1276.020,1223.852,3431.263,150,150,0,0,0,0,150,150,0,0,0,0,0,0,151,151
+cpp,150,thrust_batch,100,6227.780,6161.721,6457.883,6227.780,6161.721,6457.883,1,1,0,0,0,0,1,1,0,0,0,0,0,0,2,2
+cpp,150,thrust_batch_table,100,123.423,120.353,127.841,130.506,127.169,135.329,1,1,1,1,0,0,1,1,0,0,1,1,0,0,3,3
