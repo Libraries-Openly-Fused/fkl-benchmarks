@@ -1,0 +1,61 @@
+E21 window /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21-main/results/rtx4090/e21-cross-library/window: whole_call runs ['quiet-run1', 'quiet-run2', 'quiet-run3'], kernel_only runs ['nsys-run1', 'nsys-run2', 'nsys-run3']
+
+N  10 fkl                 whole_call median      8.329 us (spread 0.80 %), kernel_only median      4.254 us, kernels 1, vs pair - / -, diff -, recompiled no
+N  10 fkl_half_pixel      whole_call median      8.337 us (spread 0.38 %), kernel_only median      4.261 us, kernels 1, vs pair - / -, diff -, recompiled no
+N  10 hand_cuda           whole_call median      7.906 us (spread 0.81 %), kernel_only median      4.177 us, kernels 1, vs pair 0.9492 / 0.9819, diff 0.000e+00, recompiled no
+N  10 thrust_per_crop     whole_call median     52.334 us (spread 0.16 %), kernel_only median     14.476 us, kernels 10, vs pair 6.2837 / 3.4029, diff 0.000e+00, recompiled no
+N  10 thrust_batch        whole_call median     19.171 us (spread 2.32 %), kernel_only median     14.956 us, kernels 1, vs pair 2.3018 / 3.5157, diff 0.000e+00, recompiled no
+N  10 thrust_batch_table  whole_call median     13.574 us (spread 7.93 %), kernel_only median      4.694 us, kernels 1, vs pair 1.6298 / 1.1034, diff 0.000e+00, recompiled no
+N  10 torch_slices        whole_call median    110.394 us (spread 0.92 %), kernel_only median     52.121 us, kernels 8, vs pair 13.2420 / 12.2321, diff 7.629e-06, recompiled no
+N  10 torch_gather        whole_call median    153.687 us (spread 1.85 %), kernel_only median     66.822 us, kernels 13, vs pair 18.4352 / 15.6822, diff 7.629e-06, recompiled no
+N  10 compile_slices      whole_call median     68.792 us (spread 1.60 %), kernel_only median     17.155 us, kernels 3, vs pair 8.2518 / 4.0261, diff 7.629e-06, recompiled no
+N  10 compile_gather      whole_call median     95.233 us (spread 0.73 %), kernel_only median     15.324 us, kernels 2, vs pair 11.4234 / 3.5963, diff 7.629e-06, recompiled no
+N  10 jax                 whole_call median    174.746 us (spread 6.20 %), kernel_only median     82.370 us, kernels 8, vs pair 20.9612 / 19.3311, diff 7.629e-06, recompiled no
+N  10 tvm                 whole_call median     92.268 us (spread 3.14 %), kernel_only median     24.626 us, kernels 2, vs pair 11.0678 / 5.7794, diff 1.513e-02, recompiled no
+N 150 fkl                 whole_call median    130.942 us (spread 0.37 %), kernel_only median    123.788 us, kernels 1, vs pair - / -, diff -, recompiled no
+N 150 fkl_half_pixel      whole_call median    130.846 us (spread 0.29 %), kernel_only median    124.367 us, kernels 1, vs pair - / -, diff -, recompiled no
+N 150 hand_cuda           whole_call median    128.455 us (spread 0.83 %), kernel_only median    122.772 us, kernels 1, vs pair 0.9810 / 0.9918, diff 0.000e+00, recompiled no
+N 150 thrust_per_crop     whole_call median    912.364 us (spread 0.59 %), kernel_only median    349.065 us, kernels 150, vs pair 6.9677 / 2.8199, diff 0.000e+00, recompiled no
+N 150 thrust_batch        whole_call median   6241.549 us (spread 0.21 %), kernel_only median   6227.780 us, kernels 1, vs pair 47.6664 / 50.3100, diff 0.000e+00, recompiled no
+N 150 thrust_batch_table  whole_call median    133.418 us (spread 0.62 %), kernel_only median    123.860 us, kernels 1, vs pair 1.0189 / 1.0006, diff 0.000e+00, recompiled no
+N 150 torch_slices        whole_call median   1879.512 us (spread 0.16 %), kernel_only median   1551.216 us, kernels 10, vs pair 14.3643 / 12.4729, diff 7.629e-06, recompiled no
+N 150 torch_gather        whole_call median   2009.798 us (spread 1.09 %), kernel_only median   1915.484 us, kernels 13, vs pair 15.3600 / 15.4019, diff 7.629e-06, recompiled no
+N 150 compile_slices      whole_call median    872.025 us (spread 0.24 %), kernel_only median    677.211 us, kernels 4, vs pair 6.6645 / 5.4453, diff 7.629e-06, recompiled no
+N 150 compile_gather      whole_call median    916.175 us (spread 0.53 %), kernel_only median    526.196 us, kernels 2, vs pair 7.0019 / 4.2310, diff 7.629e-06, recompiled no
+N 150 jax                 whole_call median   1722.039 us (spread 1.31 %), kernel_only median   1585.999 us, kernels 8, vs pair 13.1608 / 12.7526, diff 7.629e-06, recompiled no
+N 150 tvm                 whole_call median    532.246 us (spread 0.46 %), kernel_only median    439.146 us, kernels 2, vs pair 4.0677 / 3.5310, diff 2.258e-02, recompiled no
+
+clock (gpu_clocks.csv inside every process):
+check-pass   cpp        59 readings, SM clock min 210 median 2550 max 2550 MHz,   0.0 % at 2700 MHz
+check-pass   torch     589 readings, SM clock min 210 median 2550 max 2685 MHz,   0.0 % at 2700 MHz
+check-pass   jax       140 readings, SM clock min 2550 median 2550 max 2685 MHz,   0.0 % at 2700 MHz
+check-pass   tvm        50 readings, SM clock min 2550 median 2550 max 2685 MHz,   0.0 % at 2700 MHz
+nsys-run1    cpp       220 readings, SM clock min 210 median 2550 max 2700 MHz,  20.5 % at 2700 MHz
+nsys-run1    torch     749 readings, SM clock min 210 median 2550 max 2700 MHz,  12.7 % at 2700 MHz
+nsys-run1    jax       199 readings, SM clock min 255 median 2550 max 2700 MHz,  29.6 % at 2700 MHz
+nsys-run1    tvm       100 readings, SM clock min 240 median 2550 max 2700 MHz,  15.0 % at 2700 MHz
+nsys-run2    cpp       220 readings, SM clock min 210 median 2550 max 2700 MHz,  27.3 % at 2700 MHz
+nsys-run2    torch     739 readings, SM clock min 210 median 2550 max 2700 MHz,  11.4 % at 2700 MHz
+nsys-run2    jax       200 readings, SM clock min 225 median 2550 max 2700 MHz,  22.0 % at 2700 MHz
+nsys-run2    tvm       100 readings, SM clock min 255 median 2550 max 2700 MHz,  10.0 % at 2700 MHz
+nsys-run3    cpp       230 readings, SM clock min 210 median 2550 max 2685 MHz,   0.0 % at 2700 MHz
+nsys-run3    torch     749 readings, SM clock min 210 median 2550 max 2700 MHz,  10.0 % at 2700 MHz
+nsys-run3    jax       200 readings, SM clock min 210 median 2550 max 2700 MHz,  15.0 % at 2700 MHz
+nsys-run3    tvm        99 readings, SM clock min 240 median 2550 max 2700 MHz,   3.0 % at 2700 MHz
+quiet-run1   cpp       100 readings, SM clock min 210 median 2685 max 2685 MHz,   0.0 % at 2700 MHz
+quiet-run1   torch     629 readings, SM clock min 210 median 2550 max 2700 MHz,   0.6 % at 2700 MHz
+quiet-run1   jax       159 readings, SM clock min 2550 median 2550 max 2700 MHz,  24.5 % at 2700 MHz
+quiet-run1   tvm        70 readings, SM clock min 2550 median 2550 max 2700 MHz,  22.9 % at 2700 MHz
+quiet-run2   cpp       100 readings, SM clock min 210 median 2685 max 2700 MHz,  10.0 % at 2700 MHz
+quiet-run2   torch     628 readings, SM clock min 210 median 2550 max 2700 MHz,   5.4 % at 2700 MHz
+quiet-run2   jax       150 readings, SM clock min 2550 median 2550 max 2700 MHz,  14.0 % at 2700 MHz
+quiet-run2   tvm        60 readings, SM clock min 2550 median 2550 max 2700 MHz,  25.0 % at 2700 MHz
+quiet-run3   cpp       100 readings, SM clock min 210 median 2685 max 2700 MHz,  15.0 % at 2700 MHz
+quiet-run3   torch     639 readings, SM clock min 210 median 2550 max 2700 MHz,  17.1 % at 2700 MHz
+quiet-run3   jax       150 readings, SM clock min 2550 median 2550 max 2700 MHz,  14.0 % at 2700 MHz
+quiet-run3   tvm        60 readings, SM clock min 2550 median 2550 max 2700 MHz,  25.0 % at 2700 MHz
+unused       cpp        90 readings, SM clock min 210 median 2685 max 2685 MHz,   0.0 % at 2700 MHz
+unused       torch     639 readings, SM clock min 210 median 2550 max 2700 MHz,   0.8 % at 2700 MHz
+unused       jax       160 readings, SM clock min 2550 median 2550 max 2685 MHz,   0.0 % at 2700 MHz
+unused       tvm        59 readings, SM clock min 2550 median 2550 max 2685 MHz,   0.0 % at 2700 MHz
+problems: none

@@ -1,0 +1,249 @@
+# experiment: E21 cross-library pre-processing: JAX/XLA
+# notes: E21 cross-library pre-processing, the JAX row (cross-library/e21_jax.py); frame /home/oscar/tfkl-bench/scratch/e21/window/frame/e21_frame_3840x2160_u8c3.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82; P0 = E20's table, P1 = P0 + (-7, -5); whole_call: time.perf_counter_ns around one call plus block_until_ready of the output, 100 calls alternating P0 and P1 after at least 0.5 s of untimed calls; NVTX range per timed call pushed before the clock and popped after it
+# repo: fkl-benchmarks 145e6f0cab031f00f84c92edd48dbac40164176b
+# script: /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21-main/cross-library/e21_jax.py sha256 54cfb28a1887321beee1fbd2249b90bc5e56d3581745a968fb59e7fd44a3304d
+# harness: /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21-main/cross-library/e21_harness.py sha256 c03a91ded49c2db8c5cd9444fd979adddb684afd5032b06ea2697ae18da50ac4
+# python: 3.12.13 (/home/oscar/tfkl-bench/venv-xlib-jax/bin/python)
+# cuda driver api: 13.3 (13030)
+# cpu: AMD Ryzen 9 5950X 16-Core Processor; os: Linux-7.0.0-43-generic-x86_64-with-glibc2.43
+# jax: 0.12.1
+# jaxlib: 0.12.1
+# jax-cuda13-plugin: 0.12.1
+# jax-cuda13-pjrt: 0.12.1
+# numpy: 2.5.5
+# nvidia-cuda-runtime: 13.5.37
+# nvidia-cuda-nvcc: 13.5.37
+# nvidia-nvjitlink: 13.5.37
+# nvidia-nvvm: 13.5.37
+# nvidia-cuda-nvrtc: 13.5.37
+# nvidia-cublas: 13.10.1.6
+# nvidia-cudnn-cu13: 9.29.0.40
+# nvidia-cufft: 12.5.0.14
+# device: NVIDIA GeForce RTX 4090, platform gpu, compute capability 8.9
+# environment: XLA_PYTHON_CLIENT_PREALLOCATE false, XLA_FLAGS (unset), JAX_PLATFORMS cuda, jax_compilation_cache_dir None
+# caches: TMPDIR /home/oscar/tfkl-bench/scratch/e21/window/caches/unused/jax/tmp, CUDA_CACHE_PATH /home/oscar/tfkl-bench/scratch/e21/window/caches/unused/jax/cuda
+# pip freeze: jax==0.12.1
+# pip freeze: jax-cuda13-pjrt==0.12.1
+# pip freeze: jax-cuda13-plugin==0.12.1
+# pip freeze: jaxlib==0.12.1
+# pip freeze: ml_dtypes==0.7.0
+# pip freeze: numpy==2.5.5
+# pip freeze: nvidia-cublas==13.10.1.6
+# pip freeze: nvidia-cuda-cccl==13.3.5.0.6
+# pip freeze: nvidia-cuda-crt==13.5.37
+# pip freeze: nvidia-cuda-cupti==13.5.25
+# pip freeze: nvidia-cuda-nvcc==13.5.37
+# pip freeze: nvidia-cuda-nvrtc==13.5.37
+# pip freeze: nvidia-cuda-runtime==13.5.37
+# pip freeze: nvidia-cudnn-cu13==9.29.0.40
+# pip freeze: nvidia-cufft==12.5.0.14
+# pip freeze: nvidia-cusolver==12.4.1.2
+# pip freeze: nvidia-cusparse==12.9.4.2
+# pip freeze: nvidia-nccl-cu13==2.32.7
+# pip freeze: nvidia-nvjitlink==13.5.37
+# pip freeze: nvidia-nvshmem-cu13==3.8.0
+# pip freeze: nvidia-nvvm==13.5.37
+# pip freeze: opt_einsum==3.4.0
+# pip freeze: pip==26.3
+# pip freeze: scipy==1.18.1
+n,row,call,positions,whole_call_us
+10,jax,0,0,175.768
+10,jax,1,1,172.658
+10,jax,2,0,169.838
+10,jax,3,1,178.408
+10,jax,4,0,168.678
+10,jax,5,1,170.418
+10,jax,6,0,171.548
+10,jax,7,1,170.148
+10,jax,8,0,171.688
+10,jax,9,1,173.238
+10,jax,10,0,171.878
+10,jax,11,1,172.848
+10,jax,12,0,174.798
+10,jax,13,1,171.428
+10,jax,14,0,170.748
+10,jax,15,1,171.078
+10,jax,16,0,172.538
+10,jax,17,1,171.758
+10,jax,18,0,174.428
+10,jax,19,1,168.658
+10,jax,20,0,168.948
+10,jax,21,1,173.498
+10,jax,22,0,172.778
+10,jax,23,1,169.218
+10,jax,24,0,169.408
+10,jax,25,1,172.948
+10,jax,26,0,173.388
+10,jax,27,1,170.088
+10,jax,28,0,168.618
+10,jax,29,1,168.378
+10,jax,30,0,168.828
+10,jax,31,1,172.688
+10,jax,32,0,170.178
+10,jax,33,1,168.798
+10,jax,34,0,169.638
+10,jax,35,1,168.958
+10,jax,36,0,169.998
+10,jax,37,1,178.038
+10,jax,38,0,169.798
+10,jax,39,1,169.328
+10,jax,40,0,168.838
+10,jax,41,1,169.458
+10,jax,42,0,169.668
+10,jax,43,1,170.258
+10,jax,44,0,168.828
+10,jax,45,1,167.878
+10,jax,46,0,166.998
+10,jax,47,1,166.458
+10,jax,48,0,173.108
+10,jax,49,1,169.888
+10,jax,50,0,168.728
+10,jax,51,1,173.688
+10,jax,52,0,170.418
+10,jax,53,1,177.818
+10,jax,54,0,172.018
+10,jax,55,1,169.718
+10,jax,56,0,170.528
+10,jax,57,1,172.838
+10,jax,58,0,172.768
+10,jax,59,1,172.598
+10,jax,60,0,172.168
+10,jax,61,1,170.478
+10,jax,62,0,170.808
+10,jax,63,1,176.748
+10,jax,64,0,172.678
+10,jax,65,1,171.518
+10,jax,66,0,170.628
+10,jax,67,1,169.568
+10,jax,68,0,170.608
+10,jax,69,1,179.698
+10,jax,70,0,171.598
+10,jax,71,1,170.778
+10,jax,72,0,171.188
+10,jax,73,1,171.768
+10,jax,74,0,172.977
+10,jax,75,1,173.338
+10,jax,76,0,173.278
+10,jax,77,1,169.868
+10,jax,78,0,170.618
+10,jax,79,1,174.288
+10,jax,80,0,171.608
+10,jax,81,1,172.878
+10,jax,82,0,171.718
+10,jax,83,1,171.358
+10,jax,84,0,174.958
+10,jax,85,1,170.778
+10,jax,86,0,170.158
+10,jax,87,1,169.498
+10,jax,88,0,170.748
+10,jax,89,1,170.298
+10,jax,90,0,180.458
+10,jax,91,1,170.898
+10,jax,92,0,170.768
+10,jax,93,1,177.508
+10,jax,94,0,173.808
+10,jax,95,1,172.468
+10,jax,96,0,173.508
+10,jax,97,1,175.758
+10,jax,98,0,168.718
+10,jax,99,1,171.158
+150,jax,0,0,1716.7
+150,jax,1,1,1736.97
+150,jax,2,0,1715.199
+150,jax,3,1,1695.38
+150,jax,4,0,1700.64
+150,jax,5,1,1744.479
+150,jax,6,0,1719.7
+150,jax,7,1,1708.07
+150,jax,8,0,1698.46
+150,jax,9,1,1715.349
+150,jax,10,0,1713.84
+150,jax,11,1,1706.979
+150,jax,12,0,1720.98
+150,jax,13,1,1717.379
+150,jax,14,0,1697.42
+150,jax,15,1,1706.16
+150,jax,16,0,1723.129
+150,jax,17,1,1724.09
+150,jax,18,0,1696.04
+150,jax,19,1,1726.64
+150,jax,20,0,1737.249
+150,jax,21,1,1725.229
+150,jax,22,0,1698.79
+150,jax,23,1,1698.37
+150,jax,24,0,1725.469
+150,jax,25,1,1725.4
+150,jax,26,0,1688.88
+150,jax,27,1,1725.41
+150,jax,28,0,1719.589
+150,jax,29,1,1714.2
+150,jax,30,0,1685.95
+150,jax,31,1,1696.1
+150,jax,32,0,1750.69
+150,jax,33,1,1718.01
+150,jax,34,0,1699.52
+150,jax,35,1,1699.66
+150,jax,36,0,1722.16
+150,jax,37,1,1724.689
+150,jax,38,0,1703.44
+150,jax,39,1,1726.27
+150,jax,40,0,1715.28
+150,jax,41,1,1705.17
+150,jax,42,0,1715.639
+150,jax,43,1,1731.12
+150,jax,44,0,1719.15
+150,jax,45,1,1688.21
+150,jax,46,0,1705.76
+150,jax,47,1,1726.69
+150,jax,48,0,1726.729
+150,jax,49,1,1698.49
+150,jax,50,0,1691.81
+150,jax,51,1,1730.379
+150,jax,52,0,1716.07
+150,jax,53,1,1693.8
+150,jax,54,0,1730.29
+150,jax,55,1,1720.509
+150,jax,56,0,1713.28
+150,jax,57,1,1696.54
+150,jax,58,0,1732.159
+150,jax,59,1,1721.599
+150,jax,60,0,1708.32
+150,jax,61,1,1710.2
+150,jax,62,0,1723.88
+150,jax,63,1,1718.379
+150,jax,64,0,1698.77
+150,jax,65,1,1731.339
+150,jax,66,0,1725.67
+150,jax,67,1,1721.4
+150,jax,68,0,1697.34
+150,jax,69,1,1725.84
+150,jax,70,0,1722.64
+150,jax,71,1,1729.569
+150,jax,72,0,1715.4
+150,jax,73,1,1729.42
+150,jax,74,0,1728.269
+150,jax,75,1,1721.58
+150,jax,76,0,1698.2
+150,jax,77,1,1697.62
+150,jax,78,0,1721.15
+150,jax,79,1,1717.959
+150,jax,80,0,1713.24
+150,jax,81,1,1694.44
+150,jax,82,0,1732.79
+150,jax,83,1,1705.9
+150,jax,84,0,1706.0
+150,jax,85,1,1729.49
+150,jax,86,0,1712.749
+150,jax,87,1,1690.58
+150,jax,88,0,1695.88
+150,jax,89,1,1730.889
+150,jax,90,0,1727.669
+150,jax,91,1,1700.1
+150,jax,92,0,1727.37
+150,jax,93,1,1730.369
+150,jax,94,0,1730.4
+150,jax,95,1,1692.52
+150,jax,96,0,1698.07
+150,jax,97,1,1723.099
+150,jax,98,0,1712.23
+150,jax,99,1,1737.989

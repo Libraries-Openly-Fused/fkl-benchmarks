@@ -1,0 +1,227 @@
+# experiment: E21 cross-library pre-processing: TVM
+# notes: E21 cross-library pre-processing, the TVM row (cross-library/e21_tvm.py); frame /home/oscar/tfkl-bench/scratch/e21/window/frame/e21_frame_3840x2160_u8c3.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82; P0 = E20's table, P1 = P0 + (-7, -5); whole_call: time.perf_counter_ns around one call (the boxes made and uploaded, the module called) plus the device's sync(), 100 calls alternating P0 and P1 after at least 0.5 s of untimed calls; NVTX range per timed call pushed before the clock and popped after it; relax.build with the default pipeline, fast math at TVM's default (on)
+# repo: fkl-benchmarks 145e6f0cab031f00f84c92edd48dbac40164176b
+# script: /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21-main/cross-library/e21_tvm.py sha256 0401b5cb74c4b595cc7735be303023783912a756232151319048b81e74a3065e
+# harness: /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21-main/cross-library/e21_harness.py sha256 c03a91ded49c2db8c5cd9444fd979adddb684afd5032b06ea2697ae18da50ac4
+# python: 3.12.13 (/home/oscar/tfkl-bench/venv-xlib-tvm/bin/python)
+# cuda driver api: 13.3 (13030)
+# cpu: AMD Ryzen 9 5950X 16-Core Processor; os: Linux-7.0.0-43-generic-x86_64-with-glibc2.43
+# apache-tvm: 0.27.0.post1
+# apache-tvm-ffi: 0.1.16
+# cuda-bindings: 13.5.0
+# cuda-pathfinder: 1.9.1
+# numpy: 2.5.5
+# target: {"kind":"cuda","tag":"","keys":["cuda","gpu"],"max_num_threads":1024,"thread_warp_size":32,"arch":"sm_89"}
+# device: NVIDIA GeForce RTX 4090, compute version 8.9
+# environment: LD_LIBRARY_PATH /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/lib64, CUDA_PATH /home/oscar/tfkl-bench/toolchains/cuda-13.4.3, TVM_CUDA_COMPILE_MODE (unset: nvrtc), TVM_CUDA_NVRTC_EXTRA_OPTS (unset)
+# caches: TMPDIR /home/oscar/tfkl-bench/scratch/e21/window/caches/quiet-run2/tvm/tmp, CUDA_CACHE_PATH /home/oscar/tfkl-bench/scratch/e21/window/caches/quiet-run2/tvm/cuda
+# loaded CUDA libraries: /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/targets/x86_64-linux/lib/libcudart.so.13.4.92 /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/targets/x86_64-linux/lib/libnvrtc-builtins.so.13.4.92 /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/targets/x86_64-linux/lib/libnvrtc.so.13.4.92 /usr/lib/x86_64-linux-gnu/libcuda.so.610.43.02
+# pip freeze: apache-tvm==0.27.0.post1
+# pip freeze: apache-tvm-ffi==0.1.16
+# pip freeze: cuda-bindings==13.5.0
+# pip freeze: cuda-pathfinder==1.9.1
+# pip freeze: ml_dtypes==0.7.0
+# pip freeze: numpy==2.5.5
+# pip freeze: pip==26.3
+# pip freeze: typing_extensions==4.16.0
+n,row,call,positions,whole_call_us
+10,tvm,0,0,88.51
+10,tvm,1,1,99.529
+10,tvm,2,0,100.599
+10,tvm,3,1,96.209
+10,tvm,4,0,101.849
+10,tvm,5,1,97.349
+10,tvm,6,0,97.289
+10,tvm,7,1,96.739
+10,tvm,8,0,95.909
+10,tvm,9,1,91.659
+10,tvm,10,0,91.559
+10,tvm,11,1,91.139
+10,tvm,12,0,91.399
+10,tvm,13,1,105.799
+10,tvm,14,0,92.109
+10,tvm,15,1,90.399
+10,tvm,16,0,90.379
+10,tvm,17,1,89.969
+10,tvm,18,0,90.579
+10,tvm,19,1,90.109
+10,tvm,20,0,90.279
+10,tvm,21,1,90.709
+10,tvm,22,0,98.439
+10,tvm,23,1,95.079
+10,tvm,24,0,90.219
+10,tvm,25,1,90.609
+10,tvm,26,0,90.219
+10,tvm,27,1,90.42
+10,tvm,28,0,90.79
+10,tvm,29,1,90.41
+10,tvm,30,0,89.76
+10,tvm,31,1,90.609
+10,tvm,32,0,103.529
+10,tvm,33,1,93.719
+10,tvm,34,0,91.769
+10,tvm,35,1,91.629
+10,tvm,36,0,91.419
+10,tvm,37,1,91.329
+10,tvm,38,0,91.319
+10,tvm,39,1,91.249
+10,tvm,40,0,92.439
+10,tvm,41,1,94.259
+10,tvm,42,0,98.689
+10,tvm,43,1,100.889
+10,tvm,44,0,91.679
+10,tvm,45,1,91.339
+10,tvm,46,0,91.3
+10,tvm,47,1,91.45
+10,tvm,48,0,91.05
+10,tvm,49,1,90.73
+10,tvm,50,0,90.91
+10,tvm,51,1,105.769
+10,tvm,52,0,137.989
+10,tvm,53,1,92.909
+10,tvm,54,0,93.259
+10,tvm,55,1,92.289
+10,tvm,56,0,93.409
+10,tvm,57,1,93.039
+10,tvm,58,0,92.04
+10,tvm,59,1,91.479
+10,tvm,60,0,97.049
+10,tvm,61,1,92.839
+10,tvm,62,0,92.039
+10,tvm,63,1,91.639
+10,tvm,64,0,91.799
+10,tvm,65,1,91.419
+10,tvm,66,0,92.249
+10,tvm,67,1,90.999
+10,tvm,68,0,91.009
+10,tvm,69,1,99.929
+10,tvm,70,0,100.159
+10,tvm,71,1,92.129
+10,tvm,72,0,91.679
+10,tvm,73,1,92.389
+10,tvm,74,0,92.059
+10,tvm,75,1,92.169
+10,tvm,76,0,91.53
+10,tvm,77,1,91.57
+10,tvm,78,0,96.6
+10,tvm,79,1,96.779
+10,tvm,80,0,92.029
+10,tvm,81,1,93.899
+10,tvm,82,0,92.659
+10,tvm,83,1,91.309
+10,tvm,84,0,91.839
+10,tvm,85,1,91.159
+10,tvm,86,0,91.469
+10,tvm,87,1,91.699
+10,tvm,88,0,104.029
+10,tvm,89,1,93.559
+10,tvm,90,0,91.769
+10,tvm,91,1,91.109
+10,tvm,92,0,91.7
+10,tvm,93,1,92.17
+10,tvm,94,0,91.519
+10,tvm,95,1,91.609
+10,tvm,96,0,92.109
+10,tvm,97,1,92.729
+10,tvm,98,0,95.759
+10,tvm,99,1,92.289
+150,tvm,0,0,526.005
+150,tvm,1,1,531.235
+150,tvm,2,0,539.364
+150,tvm,3,1,551.815
+150,tvm,4,0,535.284
+150,tvm,5,1,536.155
+150,tvm,6,0,538.254
+150,tvm,7,1,545.555
+150,tvm,8,0,533.064
+150,tvm,9,1,538.015
+150,tvm,10,0,527.705
+150,tvm,11,1,529.564
+150,tvm,12,0,536.765
+150,tvm,13,1,531.234
+150,tvm,14,0,526.155
+150,tvm,15,1,531.935
+150,tvm,16,0,534.985
+150,tvm,17,1,528.885
+150,tvm,18,0,536.044
+150,tvm,19,1,529.295
+150,tvm,20,0,536.185
+150,tvm,21,1,530.585
+150,tvm,22,0,529.865
+150,tvm,23,1,534.654
+150,tvm,24,0,529.575
+150,tvm,25,1,531.084
+150,tvm,26,0,528.505
+150,tvm,27,1,537.594
+150,tvm,28,0,531.065
+150,tvm,29,1,536.685
+150,tvm,30,0,529.374
+150,tvm,31,1,528.155
+150,tvm,32,0,528.705
+150,tvm,33,1,568.694
+150,tvm,34,0,536.854
+150,tvm,35,1,530.125
+150,tvm,36,0,528.815
+150,tvm,37,1,530.405
+150,tvm,38,0,537.835
+150,tvm,39,1,530.335
+150,tvm,40,0,529.575
+150,tvm,41,1,530.224
+150,tvm,42,0,530.625
+150,tvm,43,1,530.535
+150,tvm,44,0,529.754
+150,tvm,45,1,529.725
+150,tvm,46,0,528.884
+150,tvm,47,1,527.615
+150,tvm,48,0,530.275
+150,tvm,49,1,534.884
+150,tvm,50,0,529.285
+150,tvm,51,1,553.834
+150,tvm,52,0,527.905
+150,tvm,53,1,531.354
+150,tvm,54,0,529.235
+150,tvm,55,1,530.735
+150,tvm,56,0,526.734
+150,tvm,57,1,529.565
+150,tvm,58,0,529.255
+150,tvm,59,1,528.025
+150,tvm,60,0,535.995
+150,tvm,61,1,528.644
+150,tvm,62,0,550.825
+150,tvm,63,1,530.154
+150,tvm,64,0,547.045
+150,tvm,65,1,527.394
+150,tvm,66,0,530.555
+150,tvm,67,1,527.475
+150,tvm,68,0,527.954
+150,tvm,69,1,528.405
+150,tvm,70,0,529.304
+150,tvm,71,1,535.945
+150,tvm,72,0,529.085
+150,tvm,73,1,531.374
+150,tvm,74,0,526.385
+150,tvm,75,1,530.914
+150,tvm,76,0,528.105
+150,tvm,77,1,529.405
+150,tvm,78,0,527.104
+150,tvm,79,1,529.605
+150,tvm,80,0,528.355
+150,tvm,81,1,529.645
+150,tvm,82,0,534.315
+150,tvm,83,1,527.784
+150,tvm,84,0,534.495
+150,tvm,85,1,528.595
+150,tvm,86,0,529.165
+150,tvm,87,1,526.665
+150,tvm,88,0,528.694
+150,tvm,89,1,527.645
+150,tvm,90,0,529.765
+150,tvm,91,1,529.454
+150,tvm,92,0,528.205
+150,tvm,93,1,529.484
+150,tvm,94,0,529.495
+150,tvm,95,1,553.774
+150,tvm,96,0,528.735
+150,tvm,97,1,529.935
+150,tvm,98,0,527.874
+150,tvm,99,1,530.465

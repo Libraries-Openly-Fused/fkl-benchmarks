@@ -1,7 +1,7 @@
 # E21 cross-library pre-processing (RTX 4090): FKL, a hand-written kernel, Thrust, PyTorch, torch.compile, JAX/XLA and TVM
 
-**Status: the programs and the scripts only. The window has not run yet.** This folder becomes the record of the official RTX 4090 E21
-window. The window runs from fkl-benchmarks main after these files merge, and only after the coordinator's GO.
+**Status: the record of the official RTX 4090 E21 window** of 2026-12-04, 21:58:37-22:27:02, run from fkl-benchmarks main 145e6f0 (the
+merge of #93, which added these programs and scripts) on the coordinator's GO. The results are at the end.
 
 Decision: Oscar ordered E21 on 2026-12-04, through the paper agent and the coordinator (task E21-XLIB): "discard only the libraries that do
 not provide resize ... That means thrust is in."
@@ -261,4 +261,116 @@ replace these):
 
 ## Results
 
-(To be filled in after the window.)
+### Provenance and the window as it ran
+
+- **The binary:** `e21_cross_library_cu`, built by `scripts-used/build.sh 145e6f0cab031f00f84c92edd48dbac40164176b` (record in
+  `compile/`), sha256 `6d3172ac2ac692d432bbc1fa1e2be5d522024633f364c0b6bb940241a894fe48` (`binaries.sha256`).
+  - It carries main 145e6f0, FKL aa5a538, cvGS 6d26c65 and FastNPP a1b5e24, with no -dirty commit.
+  - Its kernels (`compile/resource-usage.txt`): BatchToTensor<150> 40 registers and a 1,232-byte stack, BatchToTensor<10> 38 and 112,
+    TableToTensor 37 and 0, CropToTensor 40 and 0, handPreprocRoi<10>/<150> 32 and 0.
+- **Provenance** (`analysis/provenance.txt`): the 108 CSV files of the window all name repository commit 145e6f0, with no -dirty. The C++ CSV
+  files name FKL aa5a538. Every CSV's notes name the frame's sha256 `ccfcf631...`, and none is INCOMPLETE.
+- **The versions** (CSV headers):
+  - torch 2.14.1+cu130 (torch.version.cuda 13.0, cuDNN 9.24), triton 3.8.0;
+  - jax, jaxlib and jax-cuda13-plugin/pjrt 0.12.1, with nvidia-cuda-runtime 13.5.37, nvidia-cublas 13.10.1.6, nvidia-cudnn-cu13 9.29.0.40;
+  - apache-tvm 0.27.0.post1, apache-tvm-ffi 0.1.16, cuda-bindings 13.5.0, loading the toolkit's libcudart 13.4.92 and NVRTC;
+  - the C++ program: nvcc 13.4.92, CUDA runtime 13.4, Thrust 3.4.3;
+  - driver 610.43.02, cuDriverGetVersion 13.3;
+  - the RTX 4090 at 00000000:09:00.0, power limit 450 W.
+- **The window** (`window/window-console.txt`): started 21:58:37; GPU steps ended 22:27:02; nsys exports 22:27:02-22:27:17; exit 0.
+  - The runs started at: check-pass 21:59:23, unused 22:02:36, quiet-run1 22:06:38, quiet-run2 22:10:00, quiet-run3 22:13:02, nsys-run1
+    22:16:31, nsys-run2 22:20:40, nsys-run3 22:24:49 (wait_idle 45-147 s before each).
+  - All 32 processes (8 runs x 4) exited 0, with their final line, complete CSV files, no nan, C++ checks ok, and **0 monitor lines**.
+  - In every one, the root's process group and session are its PID (`session.txt`).
+  - torch's `stderr.txt` holds only gcc's `_POSIX_C_SOURCE redefined` warning from compiling a C file during torch.compile; the other
+    programs wrote nothing to stderr.
+  - The nsys reports are kept outside the record, in `archive/e21-cross-library-window-nsys/` (per run: cpp 44 MiB, torch 8, jax 4,
+    tvm 2). The check pass's outputs (about 2.1 GiB), the caches and the SQLite exports are in `scratch/e21/window/`.
+
+### Checks and the pairs
+
+- **The checks** (every run, N = 10 and 150, P0 and P1), largest |output - reference| over every run:
+  - the six C++ rows: **5.35e-6** each, against the reference of their own sampling (192 of 192 check lines ok, tolerance 1e-4);
+  - torch_slices and torch_gather: 5.35e-6; compile_slices, compile_gather and jax: 9.91e-6; tvm: **2.26e-2** (FLAGGED). All against the
+    half-pixel reference.
+- **The pairs** (the check pass, `analysis/pairs.csv`; problems: none), largest |diff| over P0 and P1:
+  - hand_cuda, thrust_per_crop, thrust_batch and thrust_batch_table against fkl: **0, bitwise equal** at both N.
+  - torch_slices, torch_gather, compile_slices, compile_gather and jax against fkl_half_pixel: **7.63e-6**, with 0 elements above 1e-4.
+  - tvm against fkl_half_pixel, FLAGGED:
+    - N = 10: 8.51e-3 (P0, 751,076 of 1,505,280 elements above 1e-4) and 1.51e-2 (P1, 308,822);
+    - N = 150: 1.68e-2 (P0, 4,177,407 of 22,579,200) and 2.26e-2 (P1, 3,974,389).
+- **tvm's two references** (the check pass, `window/check-pass/tvm/e21_tvm_checks.csv`), at N = 10 P0 / N = 10 P1 / N = 150 P0 / N = 150 P1:
+  - against the half-pixel reference: 8.51e-3 / 1.51e-2 / 1.68e-2 / 2.26e-2;
+  - against crop_and_resize's own double reference from the same float32 boxes (what the kernel adds: float32 arithmetic of the positions
+    and of the interpolation, and fast math): 1.54e-2 / 9.46e-3 / 1.76e-2 / 1.79e-2;
+  - between the two references (the box rounding alone): 1.29e-2 / 8.39e-3 / 1.59e-2 / 1.53e-2.
+  - Those are the factors shown. Which part of the kernel's share comes from fast math is not separated.
+
+### Timing, GPU work and counts
+
+**N = 10** (whole_call: the median of the three quiet runs' means and their spread; kernel_only and span: the median of the three nsys runs; the counts per call, the same in every call of every nsys run unless a range is shown; "vs pair": the row's median over its pair's)
+
+| row | pair | whole_call (us) | spread | kernel_only (us) | span (us) | kernels | memcpy | API launches (kernel + graph) | API memcpy | API waits | whole_call vs pair | kernel_only vs pair | max abs diff vs pair |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| fkl | - | 8.33 | 0.80 % | 4.25 | 4.25 | 1 | 0 | 1 + 0 | 0 | 1 | - | - | - |
+| fkl_half_pixel | - | 8.34 | 0.38 % | 4.26 | 4.26 | 1 | 0 | 1 + 0 | 0 | 1 | - | - | - |
+| hand_cuda | fkl | 7.91 | 0.81 % | 4.18 | 4.18 | 1 | 0 | 1 + 0 | 0 | 1 | 0.9492 | 0.9819 | 0 (bitwise) |
+| thrust_per_crop | fkl | 52.33 | 0.16 % | 14.48 | 69.44 | 10 | 0 | 10 + 0 | 0 | 11 | 6.2837 | 3.4029 | 0 (bitwise) |
+| thrust_batch | fkl | 19.17 | 2.32 % | 14.96 | 14.96 | 1 | 0 | 1 + 0 | 0 | 2 | 2.3018 | 3.5157 | 0 (bitwise) |
+| thrust_batch_table | fkl | 13.57 | 7.93 % | 4.69 | 11.85 | 1 | 1 | 1 + 0 | 1 | 3 | 1.6298 | 1.1034 | 0 (bitwise) |
+| torch_slices | fkl_half_pixel | 110.39 | 0.92 % | 52.12 | 105.69 | 8 | 0 | 8 + 0 | 0 | 1 | 13.2420 | 12.2321 | 7.629e-06 |
+| torch_gather | fkl_half_pixel | 153.69 | 1.85 % | 66.82 | 202.69 | 13 | 1 | 13 + 0 | 1 | 2 | 18.4352 | 15.6822 | 7.629e-06 |
+| compile_slices | fkl_half_pixel | 68.79 | 1.60 % | 17.16 | 25.57 | 3 | 0 | 3 + 0 | 0 | 1 | 8.2518 | 4.0261 | 7.629e-06 |
+| compile_gather | fkl_half_pixel | 95.23 | 0.73 % | 15.32 | 34.70 | 2 | 1 | 2 + 0 | 1 | 2 | 11.4234 | 3.5963 | 7.629e-06 |
+| jax | fkl_half_pixel | 174.75 | 6.20 % | 82.37 | 123.71 | 8 | 1 | 3 + 1 | 1 | 0 | 20.9612 | 19.3311 | 7.629e-06 |
+| tvm | fkl_half_pixel | 92.27 | 3.14 % | 24.63 | 38.79 | 2 | 1 | 2 + 0 | 1 | 2 | 11.0678 | 5.7794 | 1.513e-02 FLAG |
+
+**N = 150** (whole_call: the median of the three quiet runs' means and their spread; kernel_only and span: the median of the three nsys runs; the counts per call, the same in every call of every nsys run unless a range is shown; "vs pair": the row's median over its pair's)
+
+| row | pair | whole_call (us) | spread | kernel_only (us) | span (us) | kernels | memcpy | API launches (kernel + graph) | API memcpy | API waits | whole_call vs pair | kernel_only vs pair | max abs diff vs pair |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| fkl | - | 130.94 | 0.37 % | 123.79 | 123.79 | 1 | 0 | 1 + 0 | 0 | 1 | - | - | - |
+| fkl_half_pixel | - | 130.85 | 0.29 % | 124.37 | 124.37 | 1 | 0 | 1 + 0 | 0 | 1 | - | - | - |
+| hand_cuda | fkl | 128.46 | 0.83 % | 122.77 | 122.77 | 1 | 0 | 1 + 0 | 0 | 1 | 0.9810 | 0.9918 | 0 (bitwise) |
+| thrust_per_crop | fkl | 912.36 | 0.59 % | 349.06 | 1,255.91 | 150 | 0 | 150 + 0 | 0 | 151 | 6.9677 | 2.8199 | 0 (bitwise) |
+| thrust_batch | fkl | 6,241.55 | 0.21 % | 6,227.78 | 6,227.78 | 1 | 0 | 1 + 0 | 0 | 2 | 47.6664 | 50.3100 | 0 (bitwise) |
+| thrust_batch_table | fkl | 133.42 | 0.62 % | 123.86 | 131.59 | 1 | 1 | 1 + 0 | 1 | 3 | 1.0189 | 1.0006 | 0 (bitwise) |
+| torch_slices | fkl_half_pixel | 1,879.51 | 0.16 % | 1,551.22 | 1,556.91 | 10 | 0 | 10 + 0 | 0 | 1 | 14.3643 | 12.4729 | 7.629e-06 |
+| torch_gather | fkl_half_pixel | 2,009.80 | 1.09 % | 1,915.48 | 2,003.09 | 13 | 1 | 13 + 0 | 1 | 2 | 15.3600 | 15.4019 | 7.629e-06 |
+| compile_slices | fkl_half_pixel | 872.02 | 0.24 % | 677.21 | 679.12 | 4 | 0 | 4 + 0 | 0 | 1 | 6.6645 | 5.4453 | 7.629e-06 |
+| compile_gather | fkl_half_pixel | 916.17 | 0.53 % | 526.20 | 548.13 | 2 | 1 | 2 + 0 | 1 | 2 | 7.0019 | 4.2310 | 7.629e-06 |
+| jax | fkl_half_pixel | 1,722.04 | 1.31 % | 1,586.00 | 1,630.31 | 8 | 1 | 3 + 1 | 1 | 0 | 13.1608 | 12.7526 | 7.629e-06 |
+| tvm | fkl_half_pixel | 532.25 | 0.46 % | 439.15 | 453.99 | 2 | 1 | 2 + 0 | 1 | 2 | 4.0677 | 3.5310 | 2.258e-02 FLAG |
+
+
+- **Compilation:**
+  - In all three quiet runs, every compile_* row kept its counters across the timing: graphs 4 -> 4 (N = 10) and 8 -> 8 (N = 150), Dynamo
+    cache entries 2 -> 2 and 4 -> 4. So recompiled_during_timing = no.
+  - JAX's jit cache: 1 -> 1 and 2 -> 2.
+  - TVM is compiled ahead of time.
+  - No row is marked NOT COMPARABLE for a recompile.
+- **Inductor's generated kernels per compile** (`generated_kernel_count`, quiet-run1, by the call that compiled), as P2 / P0 / P1:
+  - compile_slices: 3 / 3 / 0 at N = 10 and 4 / 4 / 0 at N = 150;
+  - compile_gather: 2 / 32 / 0 at N = 10 and **452 / 452 / 0** at N = 150, against **2 kernels per call** in nsys.
+  - P1 compiled nothing at either N: the checked and timed calls run the dynamic graph that the change from P2 to P0 compiled.
+- **JAX per call:** 3 kernel launches + 1 graph launch + 1 memcpy on the API side, **0 CUDA wait calls** (completion through
+  `block_until_ready()`), and 8 kernels (graph nodes) + 1 memcpy on the GPU.
+- **Thrust's waits** (API waits per call, the call's final synchronisation included):
+  - thrust_per_crop: N + 1;
+  - thrust_batch: 2;
+  - thrust_batch_table: 3, with `thrust::copy`'s.
+- **thrust_batch:** its kernel has the 1,232-byte stack at N = 150 (above). Its kernel_only is 6,227.8 us against 123.9 us for
+  thrust_batch_table, the same arithmetic with the positions in a device table. No cause is claimed.
+- **Intermediate memory per call** (quiet-run1):
+  - torch_slices and compile_slices: 14,950,400 B (N = 10) and 215,913,984 B (N = 150);
+  - torch_gather: 14,998,528 and 216,591,872 B;
+  - compile_gather: 12,042,240 and 180,633,600 B;
+  - jax (temp): 15,303,952 and 226,043,152 B;
+  - the C++ rows: 0;
+  - tvm: not measured.
+- **The clock** (`analysis/summary.txt`, the readings of gpu_clocks.csv inside every process, which include its compile phases):
+  - The median SM clock was 2,550 MHz inside every process except the C++ processes of the unused and quiet runs (2,685 MHz).
+  - The window's highest reading was 2,700 MHz: 0-25 % of a quiet run's readings, 0-30 % of an nsys run's.
+  - No cause is claimed. The clock is not fixed in this window, as in the E19 and E20 records.
+
+No cause is claimed for any difference in time.

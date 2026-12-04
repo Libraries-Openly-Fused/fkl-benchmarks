@@ -1,0 +1,10 @@
+3824736 root: timeout 2700 taskset -c 0-3,16-19 /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-cross-library-window-nsys/nsys-run2/cpp /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21-main/build/local-rtx4090/bin/e21_cross_library_cu
+3824738 descendant: 3824738 3824736 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-cross-library-window-nsys/nsys-run2/cpp /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21-main/build/local-rtx4090/bin/e21_cross_library_cu
+3824785 nsys agent of 3824738: 3824785    2548 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-agent --session-name profile-3824738 --shm-name NSys-create-agent-69bd9aeb-e41d-40f2-9daa-d35e3f500d08-4026531836-2026.3.2
+3824795 descendant: 3824795 3824738 nsys-launcher   /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys-launcher /home/oscar/tfkl-bench/scratch/e21/window/caches/nsys-run2/cpp/tmp/c011-b3e1-6fcd-8e32 38
+3824796 descendant: 3824796 3824795 e21_cross_libra /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21-main/build/local-rtx4090/bin/e21_cross_library_cu
+3824797 descendant: 3824797 3824795 nsys-tee        nsys-tee 3 4 5 6
+3824836 descendant: 3824836 3824796 sh              sh -c -- nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version 2>/dev/null
+3824841 descendant: 3824841 3824836 nvidia-smi      nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version
+3824930 descendant: 3824930 3824796 sh              sh -c -- uname -sr 2>/dev/null
+3825224 descendant: 3825224 3824785 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-import-server

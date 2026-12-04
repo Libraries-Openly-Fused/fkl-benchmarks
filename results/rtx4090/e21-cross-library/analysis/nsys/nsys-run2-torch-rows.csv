@@ -1,0 +1,10 @@
+# experiment: E21 cross-library pre-processing: kernel_only and the counts per call, per row and N, from /home/oscar/tfkl-bench/scratch/e21/window/nsys-export/nsys-run2//torch.sqlite
+program,n,row,calls,kernel_only_mean_us,kernel_only_min_us,kernel_only_max_us,span_mean_us,span_min_us,span_max_us,kernels_min,kernels_max,memcpy_min,memcpy_max,memset_min,memset_max,api_kernel_launches_min,api_kernel_launches_max,api_graph_launches_min,api_graph_launches_max,api_memcpy_min,api_memcpy_max,api_memset_min,api_memset_max,api_waits_min,api_waits_max
+torch,10,torch_slices,100,53.588,53.312,53.985,105.692,102.785,117.313,8,8,0,0,0,0,8,8,0,0,0,0,0,0,1,1
+torch,10,torch_gather,100,68.661,68.256,69.088,202.688,196.257,222.530,13,13,1,1,0,0,13,13,0,0,1,1,0,0,2,2
+torch,10,compile_slices,100,17.666,17.536,17.888,25.570,24.512,33.344,3,3,0,0,0,0,3,3,0,0,0,0,0,0,1,1
+torch,10,compile_gather,100,14.776,14.656,14.912,34.617,33.281,43.552,2,2,1,1,0,0,2,2,0,0,1,1,0,0,2,2
+torch,150,torch_slices,100,1551.216,1543.501,1589.964,1556.913,1549.069,1595.501,10,10,0,0,0,0,10,10,0,0,0,0,0,0,1,1
+torch,150,torch_gather,100,1915.484,1905.328,1971.408,2002.723,1989.105,2059.121,13,13,1,1,0,0,13,13,0,0,1,1,0,0,2,2
+torch,150,compile_slices,100,676.832,673.990,709.862,678.749,675.718,711.782,4,4,0,0,0,0,4,4,0,0,0,0,0,0,1,1
+torch,150,compile_gather,100,526.196,523.972,558.276,548.126,545.220,579.973,2,2,1,1,0,0,2,2,0,0,1,1,0,0,2,2
