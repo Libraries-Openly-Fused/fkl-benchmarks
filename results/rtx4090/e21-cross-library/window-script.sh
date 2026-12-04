@@ -1,7 +1,7 @@
 #!/bin/bash
 # GPU window "e21-cross-library" on the RTX 4090 (quiet; the desktop session keeps running): E21 cross-library pre-processing, the official
 # runs (Oscar 2026-12-04 through the coordinator, task E21-XLIB). Four processes make one complete run, always in this order:
-#   cpp    the C++ rows, cross-library/e21_cross_library.cu (e21_cross_library_cu): fkl, fkl_half_pixel, hand_cuda, thrust_per_crop, thrust_batch
+#   cpp    the C++ rows, cross-library/e21_cross_library.cu (e21_cross_library_cu): fkl, fkl_half_pixel, hand_cuda, thrust_per_crop, thrust_batch, thrust_batch_table
 #   torch  cross-library/e21_torch.py with venv-torch (torch 2.14.1+cu130): torch_slices, torch_gather, compile_slices, compile_gather
 #   jax    cross-library/e21_jax.py with venv-xlib-jax (jax 0.12.1, jax[cuda13]): jax
 #   tvm    cross-library/e21_tvm.py with venv-xlib-tvm (apache-tvm 0.27.0.post1): tvm
