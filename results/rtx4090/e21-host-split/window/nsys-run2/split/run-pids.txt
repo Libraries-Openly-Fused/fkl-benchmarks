@@ -1,0 +1,12 @@
+3848132 root: timeout 2700 taskset -c 0-3,16-19 /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-host-split-window-nsys/nsys-run2/split /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21diag-main/build/local-rtx4090/bin/e21_host_split_cu
+3848134 descendant: 3848134 3848132 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-host-split-window-nsys/nsys-run2/split /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21diag-main/build/local-rtx4090/bin/e21_host_split_cu
+3848181 nsys agent of 3848134: 3848181    2548 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-agent --session-name profile-3848134 --shm-name NSys-create-agent-b77675d3-005a-4df1-b77d-459d7459c975-4026531836-2026.3.2
+3848191 descendant: 3848191 3848134 nsys-launcher   /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys-launcher /home/oscar/tfkl-bench/scratch/e21diag/window/caches/nsys-run2/split/tmp/2286-2561-07d6-e3c7 38
+3848192 descendant: 3848192 3848191 e21_host_split_ /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21diag-main/build/local-rtx4090/bin/e21_host_split_cu
+3848193 descendant: 3848193 3848191 nsys-tee        nsys-tee 3 4 5 6
+3848233 descendant: 3848233 3848192 sh              sh -c -- nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version 2>/dev/null
+3848243 descendant: 3848243 3848233 nvidia-smi      nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version
+3848416 descendant: 3848416 3848192 sh              sh -c -- grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//' 2>/dev/null
+3848493 descendant: 3848493 3848192 sh              sh -c -- nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=clocks.sm,clocks.mem,clocks.max.sm,clocks.max.mem 2>/dev/null
+3848494 descendant: 3848494 3848493 nvidia-smi      [nvidia-smi] <defunct>
+3848768 descendant: 3848768 3848181 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-import-server
