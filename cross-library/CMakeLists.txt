@@ -4,3 +4,7 @@
 fklb_add_benchmark(e21_cross_library
     BACKENDS cu LIBS fkl
     SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e21_cross_library.cu")
+# E21-DIAG: the host split of E21's fkl and hand_cuda calls, the launch control and hand_padded (a diagnostic; e21_cross_library.cu unchanged)
+fklb_add_benchmark(e21_host_split
+    BACKENDS cu LIBS fkl
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e21_host_split.cu")
