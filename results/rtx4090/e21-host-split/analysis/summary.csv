@@ -1,0 +1,70 @@
+# experiment: E21-DIAG host split: the summary of /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21diag-main/results/rtx4090/e21-host-split/window (quiet runs quiet-run1 quiet-run2 quiet-run3; nsys runs nsys-run1 nsys-run2 nsys-run3)
+n,part,row,quantity,median_us,min_us,max_us,runs
+10,A,fkl_split,views,0.1748,0.1705,0.1754,3
+10,A,fkl_split,ops,0.2167,0.2050,0.2174,3
+10,A,fkl_split,execute,1.7177,1.7031,1.7389,3
+10,A,fkl_split,destroy,0.0405,0.0389,0.0424,3
+10,A,fkl_split,sync,6.2113,6.2056,6.2388,3
+10,A,fkl_split,total,8.3610,8.3266,8.4094,3
+10,A,fkl_split,sum of the step medians,8.3610,8.3610,8.3610,3
+10,A,hand_split,rects,0.0210,0.0209,0.0215,3
+10,A,hand_split,params,0.0343,0.0333,0.0352,3
+10,A,hand_split,launch,1.6508,1.6369,1.6571,3
+10,A,hand_split,sync,6.2140,6.1962,6.2301,3
+10,A,hand_split,total,7.9076,7.9022,7.9415,3
+10,A,hand_split,sum of the step medians,7.9201,7.9201,7.9201,3
+10,A,clock,empty pair of stamps,0.0176,0.0173,0.0190,3
+10,A,fkl_split - hand_split,views - rects,0.1538,0.1538,0.1538,3
+10,A,fkl_split - hand_split,ops - params,0.1824,0.1824,0.1824,3
+10,A,fkl_split - hand_split,execute - launch,0.0669,0.0669,0.0669,3
+10,A,fkl_split - hand_split,destroy - 0,0.0405,0.0405,0.0405,3
+10,A,fkl_split - hand_split,sync - sync,-0.0027,-0.0027,-0.0027,3
+10,A,fkl_split - hand_split,total - total,0.4534,0.4534,0.4534,3
+10,B,launch_fkl_size,launch,1.5936,1.5852,1.6291,3
+10,B,launch_hand_size,launch,1.5957,1.5929,1.5981,3
+10,B,launch_fkl_size - launch_hand_size,launch,-0.0021,-0.0021,-0.0021,3
+10,C,fkl,whole_call,8.3225,8.3131,8.3260,3
+10,C,fkl,kernel_only,4.2560,4.2510,4.2630,3
+10,C,fkl,span,4.2560,4.2510,4.2630,3
+10,C,hand_cuda,whole_call,7.8798,7.8632,7.8959,3
+10,C,hand_cuda,kernel_only,4.1790,4.1790,4.1850,3
+10,C,hand_cuda,span,4.1790,4.1790,4.1850,3
+10,C,hand_padded,whole_call,7.8944,7.8790,7.9079,3
+10,C,hand_padded,kernel_only,4.1730,4.1680,4.1740,3
+10,C,hand_padded,span,4.1730,4.1680,4.1740,3
+10,A-C,fkl_split - fkl,total - whole_call,0.0385,0.0385,0.0385,3
+10,A-C,hand_split - hand_cuda,total - whole_call,0.0278,0.0278,0.0278,3
+150,A,fkl_split,views,1.3978,1.3519,1.4101,3
+150,A,fkl_split,ops,2.2900,2.2518,2.3448,3
+150,A,fkl_split,execute,2.1988,2.1852,2.2639,3
+150,A,fkl_split,destroy,0.4079,0.4033,0.4091,3
+150,A,fkl_split,sync,124.4977,124.1677,124.7083,3
+150,A,fkl_split,total,130.8334,130.5027,130.9522,3
+150,A,fkl_split,sum of the step medians,130.7922,130.7922,130.7922,3
+150,A,hand_split,rects,0.0497,0.0494,0.0503,3
+150,A,hand_split,params,0.2889,0.2882,0.2894,3
+150,A,hand_split,launch,1.8766,1.8683,1.9019,3
+150,A,hand_split,sync,125.7259,125.1252,125.8227,3
+150,A,hand_split,total,127.9417,127.3659,128.0289,3
+150,A,hand_split,sum of the step medians,127.9411,127.9411,127.9411,3
+150,A,clock,empty pair of stamps,0.0189,0.0179,0.0189,3
+150,A,fkl_split - hand_split,views - rects,1.3481,1.3481,1.3481,3
+150,A,fkl_split - hand_split,ops - params,2.0011,2.0011,2.0011,3
+150,A,fkl_split - hand_split,execute - launch,0.3222,0.3222,0.3222,3
+150,A,fkl_split - hand_split,destroy - 0,0.4079,0.4079,0.4079,3
+150,A,fkl_split - hand_split,sync - sync,-1.2282,-1.2282,-1.2282,3
+150,A,fkl_split - hand_split,total - total,2.8917,2.8917,2.8917,3
+150,B,launch_fkl_size,launch,2.0083,1.9761,2.0871,3
+150,B,launch_hand_size,launch,1.9413,1.9230,1.9820,3
+150,B,launch_fkl_size - launch_hand_size,launch,0.0670,0.0670,0.0670,3
+150,C,fkl,whole_call,130.9050,130.3090,131.2351,3
+150,C,fkl,kernel_only,124.1730,124.0940,124.1790,3
+150,C,fkl,span,124.1730,124.0940,124.1790,3
+150,C,hand_cuda,whole_call,127.9313,127.7819,128.2720,3
+150,C,hand_cuda,kernel_only,122.6210,122.3890,122.8090,3
+150,C,hand_cuda,span,122.6210,122.3890,122.8090,3
+150,C,hand_padded,whole_call,128.7322,128.4023,128.9391,3
+150,C,hand_padded,kernel_only,122.8180,122.5460,122.9690,3
+150,C,hand_padded,span,122.8180,122.5460,122.9690,3
+150,A-C,fkl_split - fkl,total - whole_call,-0.0717,-0.0717,-0.0717,3
+150,A-C,hand_split - hand_cuda,total - whole_call,0.0104,0.0104,0.0104,3

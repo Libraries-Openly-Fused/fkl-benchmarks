@@ -1,0 +1,25 @@
+# experiment: E21-DIAG C: whole_call of E21's fkl and hand_cuda and of hand_padded
+# notes: E21-DIAG host split (cross-library/e21_host_split.cu); frame /home/oscar/tfkl-bench/scratch/e21diag/window/frame/e21_frame_3840x2160_u8c3.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82; P0 = E20's table, P1 = P0 + (-7, -5), P2 = P0 + (-3, -2) first; A: steady_clock stamps between the steps of one call (fkl_split: views, ops, execute, destroy, sync; hand_split: rects, params, launch, sync), 100 calls alternating P0 and P1 after at least 500 ms of untimed calls; B: the host time of the launch of an empty kernel with FKL's or hand_cuda's parameter size; C: E21's whole_call (steady_clock around one call plus cudaDeviceSynchronize, NVTX range per call pushed before the clock and popped after it) of fkl, hand_cuda and hand_padded
+# repo: fkl-benchmarks 9f0a5fcdad19f6ab21a7df413c073953bf538acf
+# fkl: aa5a5384d86e78512ebfedec9a2e02ed0517cc68
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-43-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2550 MHz, 10251 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 41
+n,row,pair,sampling,timed_calls,mean_us,min_us,max_us,warmup_calls,warmup_ms,intermediate_bytes
+10,fkl,-,ASYMMETRIC,100,8.326,8.18,8.75,60293,500.008156,0
+10,hand_cuda,fkl,ASYMMETRIC,100,7.8632,7.73,8.57,63871,500.003126,0
+10,hand_padded,fkl,ASYMMETRIC,100,7.8944,7.73,8.23,63959,500.000586,0
+150,fkl,-,ASYMMETRIC,100,131.23506,128.138,164.919,3825,500.108015,0
+150,hand_cuda,fkl,ASYMMETRIC,100,128.27198,125.849,150.648,3913,500.114105,0
+150,hand_padded,fkl,ASYMMETRIC,100,128.73217,126.089,150.908,3898,500.118675,0

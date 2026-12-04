@@ -1,0 +1,15 @@
+3849170 root: timeout 2700 taskset -c 0-3,16-19 /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-host-split-window-nsys/nsys-run3/split /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21diag-main/build/local-rtx4090/bin/e21_host_split_cu
+3849172 descendant: 3849172 3849170 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-host-split-window-nsys/nsys-run3/split /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21diag-main/build/local-rtx4090/bin/e21_host_split_cu
+3849219 nsys agent of 3849172: 3849219    2548 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-agent --session-name profile-3849172 --shm-name NSys-create-agent-b0b1844a-e340-431a-ae7d-0660b1ef8d9a-4026531836-2026.3.2
+3849229 descendant: 3849229 3849172 nsys-launcher   /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys-launcher /home/oscar/tfkl-bench/scratch/e21diag/window/caches/nsys-run3/split/tmp/287a-a12e-4b6c-e195 38
+3849230 descendant: 3849230 3849229 e21_host_split_ /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21diag-main/build/local-rtx4090/bin/e21_host_split_cu
+3849231 descendant: 3849231 3849229 nsys-tee        nsys-tee 3 4 5 6
+3849272 descendant: 3849272 3849230 sh              sh -c -- nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version 2>/dev/null
+3849281 descendant: 3849281 3849272 nvidia-smi      nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version
+3849365 descendant: 3849365 3849230 sh              sh -c -- uname -sr 2>/dev/null
+3849457 descendant: 3849457 3849230 sh              sh -c -- grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//' 2>/dev/null
+3849464 descendant: 3849464 3849457 grep            grep -m1 model name /proc/cpuinfo
+3849470 descendant: 3849470 3849457 cut             cut -d: -f2-
+3849476 descendant: 3849476 3849457 sed             sed s/^ *//
+3849556 descendant: 3849556 3849230 sh              sh -c -- nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=power.limit,temperature.gpu 2>/dev/null
+3849808 descendant: 3849808 3849219 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-import-server
