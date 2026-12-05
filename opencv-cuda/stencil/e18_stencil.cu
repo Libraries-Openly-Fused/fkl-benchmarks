@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// E18 (NVIDIA): a stencil after a resize, FKL's LinearFilterDPP in one kernel against OpenCV-CUDA and NPP, one call per step.
+// E18 (NVIDIA): a stencil after a resize, FKL's StencilDPP in one kernel against OpenCV-CUDA and NPP, one call per step.
 //
 // The chain, on one 3840 x 2160 8UC3 frame (the seeded source of E4, as in Figure 15):
 //   crop       2560 x 1440 at (640, 360)
@@ -24,7 +24,7 @@
 //   output     1920 x 1080 8UC3
 // Every implementation reads its own copy of the same host bytes and writes its own output, each made with its own library. Each crops its own
 // way: FKL with Ptr2D::crop2D, OpenCV with a GpuMat ROI, NPP with a pointer into its frame and the ROI size.
-//   fkl_stencil_asym              FKL, one kernel: LinearFilterDPP (fk::executeOperations). Its image Read IOp is the read of the crop view followed by
+//   fkl_stencil_asym              FKL, one kernel: StencilDPP (fk::executeOperations). Its image Read IOp is the read of the crop view followed by
 //                                 the resize (fk::Resize, ResizeSampling::ASYMMETRIC, the default), which returns float3: the DPP stages a tile of
 //                                 resized pixels, with their replicated border, in shared memory. The weights are its second Read IOp (a read of a
 //                                 3 x 3 fk::Ptr2D<float3> with each weight in the three channels). Multiply and accumulate are the Unary forms of
@@ -53,7 +53,7 @@
 //   nearly equal values can differ by one level).
 //   Checks of FKL's path (e18_stencil_checks.csv), which FKL's tests do not cover (a Read IOp with a resize as the image of the DPP, uchar3 to float3):
 //     the resize alone (the same image Read IOp, written as float3 by fk::executeOperations) against the double-precision resize of its convention;
-//     LinearFilterDPP with the identity kernel (1 at the anchor) and a float3 write against that resize alone, which must be bitwise identical: it
+//     StencilDPP with the identity kernel (1 at the anchor) and a float3 write against that resize alone, which must be bitwise identical: it
 //     shows that the staged tile holds the resized pixels at the right places, the border included;
 //     the resized float images of OpenCV and NPP (their own intermediates, read after the call) against FKL's resize of the same convention.
 //   Timing (e18_stencil.csv), two intervals per implementation, in the order of the list above (the per-call versions, then the build-once
@@ -74,7 +74,7 @@
 
 #include <fused_kernel/fused_kernel.h>
 #include <fused_kernel/algorithms/basic_ops/arithmetic.h>
-#include <fused_kernel/algorithms/image_processing/linear_filter.h>
+#include <fused_kernel/algorithms/image_processing/stencil.h>
 #include <fused_kernel/algorithms/image_processing/resize.h>
 #include <fused_kernel/algorithms/image_processing/saturate.h>
 #include <fused_kernel/core/data/ptr_utils.h>
@@ -242,9 +242,9 @@ unsigned long long spinUs() {
     return std::strtoull(e != nullptr ? e : "5000", nullptr, 10);
 }
 
-using Details = fk::LinearFilterDPPDetails<float3>;   // the default tile (16 x 8) and largest kernel (7 x 7): the call a user writes
+using Details = fk::StencilDPPDetails<fk::StencilWeights::READ>;   // the default tile (16 x 8) and largest window (7 x 7): the call a user writes
 
-// The arguments of one LinearFilterDPP call, as the kernel-only interval of the per-call FKL variants prepares them (built in place, then launched)
+// The arguments of one StencilDPP call, as the kernel-only interval of the per-call FKL variants prepares them (built in place, then launched)
 template <typename Reads, typename Multiply, typename Accumulate, typename Write>
 struct FilterArguments {
     Reads reads;
@@ -311,8 +311,8 @@ int launch() {
         const auto accumulate = fk::Add<float3, float3, float3, fk::UnaryType>::build();
         const auto output = fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outAsym));
         const Details details{KERNEL_W, KERNEL_H, ANCHOR_X, ANCHOR_Y};
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(image, weights), multiply,
-            accumulate, output);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, weights,
+            fk::make_tuple(fk::make_tuple(multiply, accumulate, fk::Cast<float3, float3>::build())), output);
     };
     // its kernel-only measurement: the same building as the preparation (host), the launch alone behind the spin (GPU)
     const auto prepareAsym = [&] {
@@ -337,8 +337,8 @@ int launch() {
         const auto accumulate = fk::Add<float3, float3, float3, fk::UnaryType>::build();
         const auto output = fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outHalf));
         const Details details{KERNEL_W, KERNEL_H, ANCHOR_X, ANCHOR_Y};
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(image, weights), multiply,
-            accumulate, output);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, weights,
+            fk::make_tuple(fk::make_tuple(multiply, accumulate, fk::Cast<float3, float3>::build())), output);
     };
     const auto prepareHalf = [&] {
         const fk::Ptr2D<uchar3> crop = dInput.crop2D(fk::Rect(CROP_X, CROP_Y, CROP_W, CROP_H));
@@ -354,8 +354,8 @@ int launch() {
                                                                Details{KERNEL_W, KERNEL_H, ANCHOR_X, ANCHOR_Y}};
     };
     const auto launchPrepared = [&](const auto& a) {
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, a.details, a.reads, a.multiply, a.accumulate,
-            a.output);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, a.details, fk::get<0>(a.reads), fk::get<1>(a.reads),
+            fk::make_tuple(fk::make_tuple(a.multiply, a.accumulate, fk::Cast<float3, float3>::build())), a.output);
     };
     // the build-once variants: valid only while the crop (its position and size) does not change
     const fk::Ptr2D<uchar3> cropOnce = dInput.crop2D(fk::Rect(CROP_X, CROP_Y, CROP_W, CROP_H));
@@ -372,12 +372,12 @@ int launch() {
     const auto outputHalfOnce = fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outHalfOnce));
     const Details detailsOnce{KERNEL_W, KERNEL_H, ANCHOR_X, ANCHOR_Y};
     const auto callAsymOnce = [&] {
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, readsAsymOnce, multiplyOnce,
-            accumulateOnce, outputAsymOnce);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, fk::get<0>(readsAsymOnce), fk::get<1>(readsAsymOnce),
+            fk::make_tuple(fk::make_tuple(multiplyOnce, accumulateOnce, fk::Cast<float3, float3>::build())), outputAsymOnce);
     };
     const auto callHalfOnce = [&] {
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, readsHalfOnce, multiplyOnce,
-            accumulateOnce, outputHalfOnce);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, fk::get<0>(readsHalfOnce), fk::get<1>(readsHalfOnce),
+            fk::make_tuple(fk::make_tuple(multiplyOnce, accumulateOnce, fk::Cast<float3, float3>::build())), outputHalfOnce);
     };
     const auto nothingToPrepare = [] { return 0; };
     {
@@ -503,7 +503,7 @@ int launch() {
     }
     bool allOk = true;
     if (!profile) {
-        // ---- The checks of FKL's path: the resize alone, and LinearFilterDPP with the identity kernel against it
+        // ---- The checks of FKL's path: the resize alone, and StencilDPP with the identity kernel against it
         fklb::CsvWriter checks("e18_stencil_checks.csv", "E18 stencil: checks of FKL's path", {"check", "sampling", "value", "criterion", "ok"});
         std::vector<double> refResizedAsym, refResizedHalf, refSharpAsym, refSharpHalf;
         const std::vector<unsigned char> refAsym = reference(noise, fklb::ResizeSampling::ASYMMETRIC, refResizedAsym, refSharpAsym);
@@ -519,18 +519,16 @@ int launch() {
                     fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop).then(fk::Resize<fk::InterpolationType::INTER_LINEAR>::build(fk::Size(OUT_W, OUT_H)));
                 fk::executeOperations<fk::TransformDPP<fk::ParArch::GPU_NVIDIA, fk::TF::DISABLED>>(fkStream, image,
                                                                                                 fk::PerThreadWrite<fk::ND::_2D, float3>::build(dResized));
-                fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details,
-                    fk::make_tuple(image, fk::PerThreadRead<fk::ND::_2D, float3>::build(dIdentity)), multiply, accumulate,
-                    fk::PerThreadWrite<fk::ND::_2D, float3>::build(dIdentityOut));
+                fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, fk::PerThreadRead<fk::ND::_2D, float3>::build(dIdentity),
+                    fk::make_tuple(fk::make_tuple(multiply, accumulate, fk::Cast<float3, float3>::build())), fk::PerThreadWrite<fk::ND::_2D, float3>::build(dIdentityOut));
             } else {
                 const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop).then(
                     fk::Resize<fk::InterpolationType::INTER_LINEAR, fk::AspectRatio::IGNORE_AR, NullType, fk::ResizeSampling::HALF_PIXEL>::build(
                         fk::Size(OUT_W, OUT_H)));
                 fk::executeOperations<fk::TransformDPP<fk::ParArch::GPU_NVIDIA, fk::TF::DISABLED>>(fkStream, image,
                                                                                                 fk::PerThreadWrite<fk::ND::_2D, float3>::build(dResized));
-                fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details,
-                    fk::make_tuple(image, fk::PerThreadRead<fk::ND::_2D, float3>::build(dIdentity)), multiply, accumulate,
-                    fk::PerThreadWrite<fk::ND::_2D, float3>::build(dIdentityOut));
+                fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, fk::PerThreadRead<fk::ND::_2D, float3>::build(dIdentity),
+                    fk::make_tuple(fk::make_tuple(multiply, accumulate, fk::Cast<float3, float3>::build())), fk::PerThreadWrite<fk::ND::_2D, float3>::build(dIdentityOut));
             }
             FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
             const std::vector<float> resized = download32f(dResized.ptr().data, dResized.ptr().dims.pitch);
@@ -541,7 +539,7 @@ int launch() {
             allOk = allOk && identityOk;
             checks.row("resize alone (fk::executeOperations, float3) against the double-precision resize: max |difference|", name(sampling), resizeErr,
                        "informational (float positions and weights against double)", 1);
-            checks.row("LinearFilterDPP with the identity kernel against the resize alone: bitwise identical", name(sampling), identityOk ? 1 : 0, "must be 1",
+            checks.row("StencilDPP with the identity kernel against the resize alone: bitwise identical", name(sampling), identityOk ? 1 : 0, "must be 1",
                        identityOk ? 1 : 0);
             const std::vector<float>& other = sampling == fklb::ResizeSampling::ASYMMETRIC ? resizedOpenCV : resizedNpp;
             if (!other.empty()) {
