@@ -364,13 +364,6 @@ inline long long realtimeNs() {
 
 using Details = fk::StencilDPPDetails<fk::StencilWeights::READ>;   // the default tile (16 x 8) and largest window (7 x 7): the call a user writes
 
-// The one pass of the box: value times weight, the sum (started by the first product), then the sum as it is
-inline auto boxPass() {
-    using fk::float3;
-    return fk::make_tuple(fk::make_tuple(fk::Mul<float3, float3, float3, fk::UnaryType>::build(),
-                                         fk::Add<float3, float3, float3, fk::UnaryType>::build(), fk::Cast<float3, float3>::build()));
-}
-
 template <typename Image, typename Weights, typename Passes, typename Write>
 struct FilterArguments {
     Image image;
@@ -505,7 +498,8 @@ int launch() {
                                .then(fk::SaturateCast<float3, uchar3>::build())
                                .then(fk::Cast<uchar3, float3>::build());
         const auto coefficient = fk::ConstantFilterRead<float3>::build(float3{1.f, 1.f, 1.f} / float3{9.f, 9.f, 9.f});
-        const auto passes = boxPass();
+        const auto passes = fk::make_tuple(fk::make_tuple(fk::Mul<float3, float3, float3, fk::UnaryType>::build(), fk::Add<float3, float3, float3, fk::UnaryType>::build(),
+                                                       fk::Cast<float3, float3>::build()));
         const auto output = fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outBox));
         const Details details{KERNEL_W, KERNEL_H, ANCHOR_X, ANCHOR_Y};
         fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_AMD, Details>>(fkStream, details, image, coefficient, passes, output);
@@ -518,7 +512,8 @@ int launch() {
                                               .then(fk::SaturateCast<float3, uchar3>::build())
                                               .then(fk::Cast<uchar3, float3>::build());
         const auto weights = fk::ConstantFilterRead<float3>::build(float3{1.f, 1.f, 1.f} / float3{9.f, 9.f, 9.f});
-        const auto passes = boxPass();
+        const auto passes = fk::make_tuple(fk::make_tuple(fk::Mul<float3, float3, float3, fk::UnaryType>::build(), fk::Add<float3, float3, float3, fk::UnaryType>::build(),
+                                                       fk::Cast<float3, float3>::build()));
         const auto output = fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outBox));
         return FilterArguments<std::decay_t<decltype(image)>, std::decay_t<decltype(weights)>, std::decay_t<decltype(passes)>,
                                std::decay_t<decltype(output)>>{image, weights, passes, output,
@@ -535,7 +530,8 @@ int launch() {
                                               .then(fk::SaturateCast<float3, uchar3>::build())
                                               .then(fk::Cast<uchar3, float3>::build());
     const auto weightsOnce = fk::ConstantFilterRead<float3>::build(float3{1.f, 1.f, 1.f} / float3{9.f, 9.f, 9.f});
-    const auto passesOnce = boxPass();
+    const auto passesOnce = fk::make_tuple(fk::make_tuple(fk::Mul<float3, float3, float3, fk::UnaryType>::build(),
+                                                         fk::Add<float3, float3, float3, fk::UnaryType>::build(), fk::Cast<float3, float3>::build()));
     const auto outputOnce = fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outOnce));
     const Details detailsOnce{KERNEL_W, KERNEL_H, ANCHOR_X, ANCHOR_Y};
     const auto callOnce = [&] {
@@ -675,7 +671,9 @@ int launch() {
                                    .then(fk::Cast<uchar3, float3>::build());
             const Details details{KERNEL_W, KERNEL_H, ANCHOR_X, ANCHOR_Y};
             fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_AMD, Details>>(fkStream, details,
-                image, fk::PerThreadRead<fk::ND::_2D, float3>::build(dIdentity), boxPass(),
+                image, fk::PerThreadRead<fk::ND::_2D, float3>::build(dIdentity),
+                fk::make_tuple(fk::make_tuple(fk::Mul<float3, float3, float3, fk::UnaryType>::build(),
+                                              fk::Add<float3, float3, float3, fk::UnaryType>::build(), fk::Cast<float3, float3>::build())),
                 fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(dFklResized)));
             FKLB_HIP_CHECK(hipStreamSynchronize(fklStream));
         }
@@ -701,7 +699,9 @@ int launch() {
             const Details details{KERNEL_W, KERNEL_H, ANCHOR_X, ANCHOR_Y};
             fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_AMD, Details>>(fkStream, details,
                 fk::PerThreadRead<fk::ND::_2D, uchar3>::build(dBoxIn).then(fk::Cast<uchar3, float3>::build()),
-                fk::ConstantFilterRead<float3>::build(float3{1.f, 1.f, 1.f} / float3{9.f, 9.f, 9.f}), boxPass(),
+                fk::ConstantFilterRead<float3>::build(float3{1.f, 1.f, 1.f} / float3{9.f, 9.f, 9.f}),
+                fk::make_tuple(fk::make_tuple(fk::Mul<float3, float3, float3, fk::UnaryType>::build(),
+                                              fk::Add<float3, float3, float3, fk::UnaryType>::build(), fk::Cast<float3, float3>::build())),
                 fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(dBoxOut)));
             FKLB_HIP_CHECK(hipStreamSynchronize(fklStream));
         }
