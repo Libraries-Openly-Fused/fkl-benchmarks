@@ -366,6 +366,7 @@ using Details = fk::StencilDPPDetails<fk::StencilWeights::READ>;   // the defaul
 
 // The one pass of the box: value times weight, the sum (started by the first product), then the sum as it is
 inline auto boxPass() {
+    using fk::float3;
     return fk::make_tuple(fk::make_tuple(fk::Mul<float3, float3, float3, fk::UnaryType>::build(),
                                          fk::Add<float3, float3, float3, fk::UnaryType>::build(), fk::Cast<float3, float3>::build()));
 }
