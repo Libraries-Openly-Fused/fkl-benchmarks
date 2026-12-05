@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// E18 box (NVIDIA): a 3 x 3 box filter after a resize, in uchar from start to end. FKL's LinearFilterDPP in one kernel against OpenCV-CUDA and
+// E18 box (NVIDIA): a 3 x 3 box filter after a resize, in uchar from start to end. FKL's StencilDPP in one kernel against OpenCV-CUDA and
 // NPP, one call per step. The pipeline is one that OpenCV-CUDA, NPP, RPP and FKL can all run.
 //
 // The pipeline, the same in every library, on one 3840 x 2160 uchar3 frame (the seeded source of E4, as in e18_stencil.cu):
@@ -25,14 +25,14 @@
 //   output   1920 x 1080 uchar3
 // Every implementation reads its own copy of the same host bytes and writes its own output, each made with its own library. Each crops its own
 // way: FKL with Ptr2D::crop2D, OpenCV with a GpuMat ROI, NPP with a pointer into its frame and its step.
-//   fkl_box_asym        FKL, one kernel: LinearFilterDPP (one fk::executeOperations<fk::LinearFilterDPP<GPU_NVIDIA, Details>>) with the
+//   fkl_box_asym        FKL, one kernel: StencilDPP (one fk::executeOperations<fk::StencilDPP<GPU_NVIDIA, Details>>) with the
 //                       arguments that the body of fk::executeBoxFilter built for scale 1 (FKL #435 removed it), and
-//                       LinearFilterDPPDetails<float3> with its defaults (a 16 x 8 tile, a largest kernel of 7 x 7):
+//                       StencilDPPDetails<StencilWeights::READ> with its defaults (a 16 x 8 tile, a largest window of 7 x 7):
 //                         image        the read of the crop view, then fk::Resize (INTER_LINEAR, ResizeSampling::ASYMMETRIC, the default) to float3,
 //                                      then fk::SaturateCast<float3, uchar3> and fk::Cast<uchar3, float3>. The resized image is rounded to uchar
 //                                      inside the one kernel, as the libraries round it between their two calls. The DPP stages a tile of these
 //                                      values, with their replicated border, in shared memory
-//                         coefficient  fk::ConstantFilterRead<float3> with 1 / 9 in every channel (scale / (kernel width * kernel height), computed
+//                         coefficient  fk::ConstantFilterRead<float3> with 1 / 9 in every channel (scale / (window width * window height), computed
 //                                      as executeBoxFilter computed it)
 //                         multiply     fk::Mul<float3, float3, float3, fk::UnaryType>, accumulate fk::Add<float3, float3, float3, fk::UnaryType>
 //                         write        fk::SaturateCast<float3, uchar3>, then the write of the output
@@ -71,7 +71,7 @@
 // 1920 x 1080 x 3 = 6,220,800 values: the differing values and pixels, the largest difference, how many differing values are above and below,
 // and, where the unrounded value of the step is known, how many differing values are exact ties and their largest distance to a half level):
 //   resize   each library's uchar resize (its own intermediate, read after the pipeline's call) against the exact resize of its convention.
-//            FKL's read chain of each convention (the image Read IOp above, through LinearFilterDPP with the identity weights 0 0 0 / 0 1 0 /
+//            FKL's read chain of each convention (the image Read IOp above, through StencilDPP with the identity weights 0 0 0 / 0 1 0 /
 //            0 0 0 as a 3 x 3 fk::Ptr2D<float3>, and the rounding write) against the exact resize, and against the library's resize of its convention
 //   box      on one and the same uchar3 image (1920 x 1080 values of E4's generator, seed 12345, so every level occurs next to every other): the
 //            OpenCV path (cvtColor, the box filter, cvtColor), NPP's nppiFilterBoxBorder_8u_C3R_Ctx and FKL's two calls above (rounding and
@@ -106,7 +106,7 @@
 #include <fused_kernel/fused_kernel.h>
 #include <fused_kernel/algorithms/basic_ops/arithmetic.h>
 #include <fused_kernel/algorithms/basic_ops/cast.h>
-#include <fused_kernel/algorithms/image_processing/linear_filter.h>
+#include <fused_kernel/algorithms/image_processing/stencil.h>
 #include <fused_kernel/algorithms/image_processing/resize.h>
 #include <fused_kernel/algorithms/image_processing/saturate.h>
 #include <fused_kernel/core/data/ptr_utils.h>
@@ -340,7 +340,7 @@ unsigned long long spinUs() {
     return std::strtoull(e != nullptr ? e : "5000", nullptr, 10);
 }
 
-using Details = fk::LinearFilterDPPDetails<float3>;   // the default tile (16 x 8) and largest kernel (7 x 7): the call a user writes
+using Details = fk::StencilDPPDetails<fk::StencilWeights::READ>;   // the default tile (16 x 8) and largest window (7 x 7): the call a user writes
 using ResizeAsym = fk::Resize<fk::InterpolationType::INTER_LINEAR>;
 using ResizeHalf = fk::Resize<fk::InterpolationType::INTER_LINEAR, fk::AspectRatio::IGNORE_AR, NullType, fk::ResizeSampling::HALF_PIXEL>;
 using Multiply = fk::Mul<float3, float3, float3, fk::UnaryType>;
@@ -348,7 +348,7 @@ using Accumulate = fk::Add<float3, float3, float3, fk::UnaryType>;
 using MultiplyIOp = decltype(Multiply::build());
 using AccumulateIOp = decltype(Accumulate::build());
 
-// The arguments of one LinearFilterDPP call, as the kernel-only interval of the per-call FKL variants prepares them (built in place, then launched)
+// The arguments of one StencilDPP call, as the kernel-only interval of the per-call FKL variants prepares them (built in place, then launched)
 template <typename Reads, typename Write>
 struct FilterArguments {
     Reads reads;
@@ -409,16 +409,16 @@ int launch() {
                                .then(fk::Cast<uchar3, float3>::build());
         const auto output = fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outAsym));
         const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-        const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+        const float n = static_cast<float>(details.windowWidth * details.windowHeight);
         const auto coefficient = fk::ConstantFilterRead<float3>::build(make_float3(SCALE, SCALE, SCALE) / make_float3(n, n, n));
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(image, coefficient),
-            Multiply::build(), Accumulate::build(), output);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, coefficient,
+            fk::make_tuple(fk::make_tuple(Multiply::build(), Accumulate::build(), fk::Cast<float3, float3>::build())), output);
     };
     // its kernel-only measurement: the same building as the preparation (host), the launch alone behind the spin (GPU)
     const auto prepareAsym = [&] {
         const fk::Ptr2D<uchar3> crop = dInput.crop2D(fk::Rect(CROP_X, CROP_Y, CROP_W, CROP_H));
         const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-        const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+        const float n = static_cast<float>(details.windowWidth * details.windowHeight);
         const auto reads = fk::make_tuple(fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop)
                                               .then(ResizeAsym::build(fk::Size(OUT_W, OUT_H)))
                                               .then(fk::SaturateCast<float3, uchar3>::build())
@@ -437,15 +437,15 @@ int launch() {
                                .then(fk::Cast<uchar3, float3>::build());
         const auto output = fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outHalf));
         const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-        const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+        const float n = static_cast<float>(details.windowWidth * details.windowHeight);
         const auto coefficient = fk::ConstantFilterRead<float3>::build(make_float3(SCALE, SCALE, SCALE) / make_float3(n, n, n));
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(image, coefficient),
-            Multiply::build(), Accumulate::build(), output);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, coefficient,
+            fk::make_tuple(fk::make_tuple(Multiply::build(), Accumulate::build(), fk::Cast<float3, float3>::build())), output);
     };
     const auto prepareHalf = [&] {
         const fk::Ptr2D<uchar3> crop = dInput.crop2D(fk::Rect(CROP_X, CROP_Y, CROP_W, CROP_H));
         const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-        const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+        const float n = static_cast<float>(details.windowWidth * details.windowHeight);
         const auto reads = fk::make_tuple(fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop)
                                               .then(ResizeHalf::build(fk::Size(OUT_W, OUT_H)))
                                               .then(fk::SaturateCast<float3, uchar3>::build())
@@ -467,18 +467,18 @@ int launch() {
                                .then(fk::SaturateCast<float3, uchar3>::build())
                                .then(fk::Cast<uchar3, float3>::build());
         const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-        const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+        const float n = static_cast<float>(details.windowWidth * details.windowHeight);
         const auto weights = fk::ConstantFilterRead<float3>::build(make_float3(SCALE, SCALE, SCALE));
         const auto output = fk::Div<float3>::build(make_float3(n, n, n))
                                 .then(fk::Cast<float3, uchar3>::build())
                                 .then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outTruncAsym));
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(image, weights),
-            Multiply::build(), Accumulate::build(), output);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, weights,
+            fk::make_tuple(fk::make_tuple(Multiply::build(), Accumulate::build(), fk::Cast<float3, float3>::build())), output);
     };
     const auto prepareTruncAsym = [&] {
         const fk::Ptr2D<uchar3> crop = dInput.crop2D(fk::Rect(CROP_X, CROP_Y, CROP_W, CROP_H));
         const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-        const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+        const float n = static_cast<float>(details.windowWidth * details.windowHeight);
         const auto reads = fk::make_tuple(fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop)
                                               .then(ResizeAsym::build(fk::Size(OUT_W, OUT_H)))
                                               .then(fk::SaturateCast<float3, uchar3>::build())
@@ -498,18 +498,18 @@ int launch() {
                                .then(fk::SaturateCast<float3, uchar3>::build())
                                .then(fk::Cast<uchar3, float3>::build());
         const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-        const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+        const float n = static_cast<float>(details.windowWidth * details.windowHeight);
         const auto weights = fk::ConstantFilterRead<float3>::build(make_float3(SCALE, SCALE, SCALE));
         const auto output = fk::Div<float3>::build(make_float3(n, n, n))
                                 .then(fk::Cast<float3, uchar3>::build())
                                 .then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outTruncHalf));
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(image, weights),
-            Multiply::build(), Accumulate::build(), output);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, weights,
+            fk::make_tuple(fk::make_tuple(Multiply::build(), Accumulate::build(), fk::Cast<float3, float3>::build())), output);
     };
     const auto prepareTruncHalf = [&] {
         const fk::Ptr2D<uchar3> crop = dInput.crop2D(fk::Rect(CROP_X, CROP_Y, CROP_W, CROP_H));
         const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-        const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+        const float n = static_cast<float>(details.windowWidth * details.windowHeight);
         const auto reads = fk::make_tuple(fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop)
                                               .then(ResizeHalf::build(fk::Size(OUT_W, OUT_H)))
                                               .then(fk::SaturateCast<float3, uchar3>::build())
@@ -522,13 +522,13 @@ int launch() {
                                                                                             details};
     };
     const auto launchPrepared = [&](const auto& a) {
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, a.details, a.reads, a.multiply, a.accumulate,
-            a.output);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, a.details, fk::get<0>(a.reads), fk::get<1>(a.reads),
+            fk::make_tuple(fk::make_tuple(a.multiply, a.accumulate, fk::Cast<float3, float3>::build())), a.output);
     };
     // the build-once variants: valid only while the crop (its position and size) does not change
     const fk::Ptr2D<uchar3> cropOnce = dInput.crop2D(fk::Rect(CROP_X, CROP_Y, CROP_W, CROP_H));
     const Details detailsOnce{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-    const float nOnce = static_cast<float>(detailsOnce.kernelWidth * detailsOnce.kernelHeight);
+    const float nOnce = static_cast<float>(detailsOnce.windowWidth * detailsOnce.windowHeight);
     const auto coefficientOnce = fk::ConstantFilterRead<float3>::build(make_float3(SCALE, SCALE, SCALE) / make_float3(nOnce, nOnce, nOnce));
     const auto readsAsymOnce = fk::make_tuple(fk::PerThreadRead<fk::ND::_2D, uchar3>::build(cropOnce)
                                                   .then(ResizeAsym::build(fk::Size(OUT_W, OUT_H)))
@@ -554,25 +554,27 @@ int launch() {
                                          .then(fk::Cast<float3, uchar3>::build())
                                          .then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(outTruncHalfOnce));
     const auto callAsymOnce = [&] {
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, readsAsymOnce, multiplyOnce,
-            accumulateOnce, outputAsymOnce);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, fk::get<0>(readsAsymOnce), fk::get<1>(readsAsymOnce),
+            fk::make_tuple(fk::make_tuple(multiplyOnce, accumulateOnce, fk::Cast<float3, float3>::build())), outputAsymOnce);
     };
     const auto callHalfOnce = [&] {
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, readsHalfOnce, multiplyOnce,
-            accumulateOnce, outputHalfOnce);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, fk::get<0>(readsHalfOnce), fk::get<1>(readsHalfOnce),
+            fk::make_tuple(fk::make_tuple(multiplyOnce, accumulateOnce, fk::Cast<float3, float3>::build())), outputHalfOnce);
     };
     const auto callTruncAsymOnce = [&] {
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, readsTruncAsymOnce, multiplyOnce,
-            accumulateOnce, outputTruncAsymOnce);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, fk::get<0>(readsTruncAsymOnce), fk::get<1>(readsTruncAsymOnce),
+            fk::make_tuple(fk::make_tuple(multiplyOnce, accumulateOnce, fk::Cast<float3, float3>::build())), outputTruncAsymOnce);
     };
     const auto callTruncHalfOnce = [&] {
-        fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, readsTruncHalfOnce, multiplyOnce,
-            accumulateOnce, outputTruncHalfOnce);
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, detailsOnce, fk::get<0>(readsTruncHalfOnce), fk::get<1>(readsTruncHalfOnce),
+            fk::make_tuple(fk::make_tuple(multiplyOnce, accumulateOnce, fk::Cast<float3, float3>::build())), outputTruncHalfOnce);
     };
     const auto nothingToPrepare = [] { return 0; };
 
     // ---- The fused kernels as the CUDA runtime reports them, and the sizes of their five arguments (no kernel runs). The kernel is the
-    // instantiation that fk::executeOperations<LinearFilterDPP> launches for these argument types (fk::launchDPP_Kernel, FKL #435).
+    // instantiation that fk::executeOperations<StencilDPP> launches for these argument types (fk::launchDPP_Kernel, FKL #435): the image read, the
+    // weight read, the passes (multiply, accumulate and fk::Cast<float3, float3>) and the write. The columns keep their names: reads is the image
+    // and the weight read, multiply and accumulate are the first two IOps of the pass.
     {
         int device = 0;
         FKLB_CUDA_CHECK(cudaGetDevice(&device));
@@ -588,9 +590,12 @@ int launch() {
             using A = std::decay_t<decltype(a)>;
             // (the address of this kernel template with its IOps converts to a function pointer only as a const void*: with GCC as nvcc's
             // host compiler, a function-pointer variable of it does not compile; both runtime calls below take a const void*)
-            const void* const kernel = reinterpret_cast<const void*>(&fk::launchDPP_Kernel<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>,
-                                                                                           Details, decltype(A::reads), decltype(A::multiply),
-                                                                                           decltype(A::accumulate), decltype(A::output)>);
+            using Image = std::decay_t<decltype(fk::get<0>(a.reads))>;
+            using Weights = std::decay_t<decltype(fk::get<1>(a.reads))>;
+            using Passes = fk::Tuple<fk::Tuple<decltype(A::multiply), decltype(A::accumulate), fk::Cast<float3, float3>>>;
+            const void* const kernel = reinterpret_cast<const void*>(&fk::launchDPP_Kernel<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>,
+                                                                                           Details, Image, Weights, Passes,
+                                                                                           decltype(A::output)>);
             cudaFuncAttributes attr;
             FKLB_CUDA_CHECK(cudaFuncGetAttributes(&attr, kernel));
             int blocks = 0;
@@ -791,7 +796,7 @@ int launch() {
             return d;
         };
 
-        // ---- (a) The resize alone. FKL's read chain of each convention, through LinearFilterDPP with the identity weights
+        // ---- (a) The resize alone. FKL's read chain of each convention, through StencilDPP with the identity weights
         fk::Ptr2D<float3> dIdentity(BOX_W, BOX_H);
         {
             std::vector<float3> id(BOX_W * BOX_H);
@@ -818,12 +823,10 @@ int launch() {
                                        .then(fk::SaturateCast<float3, uchar3>::build())
                                        .then(fk::Cast<uchar3, float3>::build());
             const auto weights = fk::PerThreadRead<fk::ND::_2D, float3>::build(dIdentity);
-            fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(imageAsym, weights),
-                Multiply::build(), Accumulate::build(),
-                fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(dChainAsym)));
-            fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(imageHalf, weights),
-                Multiply::build(), Accumulate::build(),
-                fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(dChainHalf)));
+            fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, imageAsym, weights,
+                fk::make_tuple(fk::make_tuple(Multiply::build(), Accumulate::build(), fk::Cast<float3, float3>::build())), fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(dChainAsym)));
+            fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, imageHalf, weights,
+                fk::make_tuple(fk::make_tuple(Multiply::build(), Accumulate::build(), fk::Cast<float3, float3>::build())), fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(dChainHalf)));
             FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
             chainAsym = download8u(dChainAsym.ptr().data, dChainAsym.ptr().dims.pitch);
             chainHalf = download8u(dChainHalf.ptr().data, dChainHalf.ptr().dims.pitch);
@@ -850,25 +853,25 @@ int launch() {
             FKLB_CUDA_CHECK(cudaMemcpy2D(dBoxIn.ptr().data, dBoxIn.ptr().dims.pitch, boxImage.data(), boxRow, boxRow, OUT_H, cudaMemcpyHostToDevice));
             {
                 const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-                const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+                const float n = static_cast<float>(details.windowWidth * details.windowHeight);
                 const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(dBoxIn).then(fk::Cast<uchar3, float3>::build());
                 const auto coefficient = fk::ConstantFilterRead<float3>::build(make_float3(SCALE, SCALE, SCALE) / make_float3(n, n, n));
                 const auto output = fk::SaturateCast<float3, uchar3>::build().then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(dBoxOut));
-                fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(image, coefficient),
-                    Multiply::build(), Accumulate::build(), output);
+                fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, coefficient,
+                    fk::make_tuple(fk::make_tuple(Multiply::build(), Accumulate::build(), fk::Cast<float3, float3>::build())), output);
             }
             // FKL, truncating: the call of the truncating variants with the same plain read
             fk::Ptr2D<uchar3> dBoxTruncOut(OUT_W, OUT_H);
             {
                 const Details details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-                const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+                const float n = static_cast<float>(details.windowWidth * details.windowHeight);
                 const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(dBoxIn).then(fk::Cast<uchar3, float3>::build());
                 const auto weights = fk::ConstantFilterRead<float3>::build(make_float3(SCALE, SCALE, SCALE));
                 const auto output = fk::Div<float3>::build(make_float3(n, n, n))
                                         .then(fk::Cast<float3, uchar3>::build())
                                         .then(fk::PerThreadWrite<fk::ND::_2D, uchar3>::build(dBoxTruncOut));
-                fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, fk::make_tuple(image, weights),
-                    Multiply::build(), Accumulate::build(), output);
+                fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>>(fkStream, details, image, weights,
+                    fk::make_tuple(fk::make_tuple(Multiply::build(), Accumulate::build(), fk::Cast<float3, float3>::build())), output);
             }
             // OpenCV: the path of opencv_cuda after the resize, with the same filter object
             cv::cuda::GpuMat cvBoxIn, cvBoxIn4(cvOutSize, CV_8UC4), cvBoxOut4(cvOutSize, CV_8UC4), cvBoxOut(cvOutSize, CV_8UC3);

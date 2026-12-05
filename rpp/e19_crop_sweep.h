@@ -33,19 +33,19 @@
 //   float    out = (v / 255 - 0.45) / 0.225 = v / 57.375 - 2
 //   output   plane i of one float tensor of N x 1 x 256 x 256: NCHW, contiguous (a plane stride of 65,536 floats, rows of 1,024 bytes)
 // The rows, in the order of the checks and of the timing, the same in every run:
-//   fkl_loop   FKL as on NVIDIA (e19_batched_box.cu), op for op: per crop one fk::executeOperations<fk::LinearFilterDPP<GPU_AMD, LinearFilterDPPDetails<float>>> (with its
+//   fkl_loop   FKL as on NVIDIA (e19_batched_box.cu), op for op: per crop one fk::executeOperations<fk::StencilDPP<GPU_AMD, StencilDPPDetails<StencilWeights::READ>>> (with its
 //              defaults), one kernel. Image read: fk::PerThreadRead<_2D, uchar3> of the crop view (Ptr2D::crop2D), then
 //              fk::ColorConversion<COLOR_RGB2GRAY, uchar3, float> (fk::RGB2Gray<uchar3, float>: the luminance, a float), fk::RoundCast<float,
 //              uchar> (rounded to the nearest integer, ties to even (a rounding conversion, like CUDA's __float2uint_rn)) and fk::Cast<uchar, float>: an
 //              8-bit grey (a whole number from 0 to 255), as in
 //              the other rows; see fklReference. Coefficient: fk::ConstantFilterRead<float> with 1 / 9 (scale / (3 * 3), as
-//              the removed fk::executeBoxFilter computed it). Multiply and accumulate: fk::Mul and fk::Add on float (UnaryType). Write: fk::Div<float> by
+//              the removed fk::executeBoxFilter computed it). One pass: fk::Mul and fk::Add on float (UnaryType), then fk::Cast<float, float>. Write: fk::Div<float> by
 //              255, fk::Sub<float> of 0.45, fk::Div<float> by 0.225, then fk::PerThreadWrite<_3D, float> of the view of plane i of FKL's tensor
 //              (fk::Tensor::crop at (0, 0, i), one plane). The box is not rounded to 8 bits, as on NVIDIA. N calls, N kernels per frame.
-//   fkl_batch  one MorphologyDPP box blur per frame (fk::executeOperations with fk::boxBlurReducers<float, 1>; MorphologyDPP, already batched at 24478f0: one grid plane per plane of its read), one
+//   fkl_batch  one StencilDPP box blur per frame (fk::executeOperations with fk::boxBlurPasses<float, 1>; StencilDPP, batched: one grid plane per image of its read, each at its own size), one
 //              kernel. Input: fk::PerThreadRead<_2D, uchar3>::build of a std::array of the N crop views (a BatchRead, z = the crop) .then()
-//              the same grey operation. Details: MorphologyDPPDetails<float> with its defaults, 256 x 256, mask 3 x 3, anchor (1, 1). The box
-//              blur sums the window in float and multiplies the sum by 1 / 9 in float (fk::boxBlurReducers). Write: the same
+//              the same grey operation. Details: StencilDPPDetails<StencilWeights::NONE> with its defaults, window 3 x 3, anchor (1, 1) (the 256 x 256 come from the read). The box
+//              blur sums the window in float and multiplies the sum by 1 / 9 in float (fk::boxBlurPasses). Write: the same
 //              Div, Sub, Div, then fk::TensorWrite<float> of the whole tensor, which takes the plane from Point.z (no per-plane object).
 //   rpp        RPP 3.2.0, HIP back-end, its own buffers and no FKL object. One handle (rppCreate, batch N) and every buffer, ROI and parameter
 //              array made once (they depend on the crop size only). Every call: N hipMemcpy2DAsync of the crops (from the detection table)
@@ -97,8 +97,7 @@
 #include <fused_kernel/algorithms/basic_ops/memory_operations.h>
 #include <fused_kernel/algorithms/basic_ops/cast.h>
 #include <fused_kernel/algorithms/image_processing/color_conversion.h>
-#include <fused_kernel/algorithms/image_processing/linear_filter.h>
-#include <fused_kernel/algorithms/image_processing/morphology.h>
+#include <fused_kernel/algorithms/image_processing/stencil.h>
 #include <fused_kernel/core/data/ptr_nd.h>
 #include <fused_kernel/core/data/rect.h>
 
@@ -425,8 +424,8 @@ int runCrops() {
         }
     }
     using FklGrey = fk::ColorConversion<fk::ColorConversionCodes::COLOR_RGB2GRAY, uchar3, float>;
-    // fkl_loop: per crop, one LinearFilterDPP execution; every call builds the N crop views, the IOps and the details
-    using LoopDetails = fk::LinearFilterDPPDetails<float>;   // the default tile (16 x 8) and largest kernel (7 x 7)
+    // fkl_loop: per crop, one StencilDPP execution; every call builds the N crop views, the IOps and the details
+    using LoopDetails = fk::StencilDPPDetails<fk::StencilWeights::READ>;   // the default tile (16 x 8) and largest window (7 x 7)
     using LoopMultiply = fk::Mul<float, float, float, fk::UnaryType>;
     using LoopAccumulate = fk::Add<float, float, float, fk::UnaryType>;
     const auto callLoop = [&] {
@@ -434,32 +433,32 @@ int runCrops() {
             const fk::Ptr2D<uchar3> crop = fkFrame.crop2D(fk::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
             const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crop).then(FklGrey::build()).then(fk::RoundCast<float, uchar>::build()).then(fk::Cast<uchar, float>::build());
             const LoopDetails details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
-            const float n = static_cast<float>(details.kernelWidth * details.kernelHeight);
+            const float n = static_cast<float>(details.windowWidth * details.windowHeight);
             const auto coefficient = fk::ConstantFilterRead<float>::build(SCALE / n);
             const fk::Ptr<fk::ND::_3D, float> plane = loopTensor.crop(fk::Point{0, 0, i}, fk::PtrDims<fk::ND::_3D>(CROP_W, CROP_H, 1));
             const auto output = fk::Div<float>::build(255.f)
                                     .then(fk::Sub<float>::build(0.45f))
                                     .then(fk::Div<float>::build(0.225f))
                                     .then(fk::PerThreadWrite<fk::ND::_3D, float>::build(plane));
-            fk::executeOperations<fk::LinearFilterDPP<fk::ParArch::GPU_AMD, LoopDetails>>(fkStream, details, fk::make_tuple(image, coefficient),
-                LoopMultiply::build(), LoopAccumulate::build(), output);
+            fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_AMD, LoopDetails>>(fkStream, details, image, coefficient,
+                fk::make_tuple(fk::make_tuple(LoopMultiply::build(), LoopAccumulate::build(), fk::Cast<float, float>::build())), output);
         }
     };
     rows.push_back({"fkl_loop", fklStream, callLoop, [&] { FKLB_HIP_CHECK(hipMemset(loopTensor.ptr().data, 0xFF, VALUES * sizeof(float))); },
                     [&](std::vector<float>& t) { FKLB_HIP_CHECK(hipMemcpy(t.data(), loopTensor.ptr().data, VALUES * sizeof(float), hipMemcpyDeviceToHost)); }});
-    // fkl_batch: one MorphologyDPP box blur per frame on the batch of the N crop views; every call builds the views, the BatchRead and the IOps
-    using BatchDetails = fk::MorphologyDPPDetails<float>;   // the default tile (16 x 8) and largest mask (7 x 7)
+    // fkl_batch: one StencilDPP box blur per frame on the batch of the N crop views; every call builds the views, the BatchRead and the IOps
+    using BatchDetails = fk::StencilDPPDetails<fk::StencilWeights::NONE>;   // the default tile (16 x 8) and largest window (7 x 7)
     const auto callBatch = [&] {
         std::array<fk::Ptr2D<uchar3>, CROPS> crops;
         for (int i = 0; i < CROPS; ++i) crops[i] = fkFrame.crop2D(fk::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
         const auto input = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crops).then(FklGrey::build()).then(fk::RoundCast<float, uchar>::build()).then(fk::Cast<uchar, float>::build());
-        const BatchDetails details{CROP_W, CROP_H, BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
+        const BatchDetails details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
         const auto output = fk::Div<float>::build(255.f)
                                 .then(fk::Sub<float>::build(0.45f))
                                 .then(fk::Div<float>::build(0.225f))
                                 .then(fk::TensorWrite<float>::build(batchTensor));
-        fk::executeOperations<fk::MorphologyDPP<fk::ParArch::GPU_AMD, BatchDetails>>(fkStream, details, input, output,
-            fk::boxBlurReducers<float, 1>(details));
+        fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_AMD, BatchDetails>>(fkStream, details, input,
+            fk::boxBlurPasses<float, 1>(details), output);
     };
     rows.push_back({"fkl_batch", fklStream, callBatch, [&] { FKLB_HIP_CHECK(hipMemset(batchTensor.ptr().data, 0xFF, VALUES * sizeof(float))); },
                     [&](std::vector<float>& t) { FKLB_HIP_CHECK(hipMemcpy(t.data(), batchTensor.ptr().data, VALUES * sizeof(float), hipMemcpyDeviceToHost)); }});
