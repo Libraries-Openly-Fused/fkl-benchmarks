@@ -592,7 +592,8 @@ int launch() {
             // host compiler, a function-pointer variable of it does not compile; both runtime calls below take a const void*)
             using Image = std::decay_t<decltype(fk::get<0>(a.reads))>;
             using Weights = std::decay_t<decltype(fk::get<1>(a.reads))>;
-            using Passes = fk::Tuple<fk::Tuple<decltype(A::multiply), decltype(A::accumulate), fk::Cast<float3, float3>>>;
+            // the passes as launchPrepared builds them (the same expression), so that the named kernel is the launched one
+            using Passes = std::decay_t<decltype(fk::make_tuple(fk::make_tuple(a.multiply, a.accumulate, fk::Cast<float3, float3>::build())))>;
             const void* const kernel = reinterpret_cast<const void*>(&fk::launchDPP_Kernel<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, Details>,
                                                                                            Details, Image, Weights, Passes,
                                                                                            decltype(A::output)>);
