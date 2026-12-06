@@ -21,7 +21,7 @@
 //            host-cuda-cuda_capability_89) at run time, before the first call, and called with Func::realize into the output buffer.
 //            Algorithm: FKL's default ASYMMETRIC bilinear arithmetic written out as hand_cuda's preprocess has it (the source position = the
 //            pixel times the factor 1.25 in float; the four neighbours, the second ones not beyond the last pixel of the crop; the four
-//            products in FKL's order), then RGB to BGR and * 0.3, - sub, / div per output channel (Halide's mux), into out(x, y, c, n),
+//            products in FKL's order: the Func resized), then RGB to BGR and * 0.3, - sub, / div per output channel (Halide's mux), into out(x, y, c, n),
 //            whose buffer is the N x 3 x 224 x 224 planes. The frame's coordinates are clamped to the frame (Halide's bounds inference
 //            needs finite bounds for a read at data-dependent coordinates; every crop lies inside the frame, so the clamp changes no value):
 //            code the Halide row has and the other rows do not.
@@ -46,7 +46,7 @@
 // call, for which Halide reuses the compiled module. After every N's timing, compile_jit is called once more with the same target and its time
 // written (Halide returns at once when it reuses the module). The evidence that no compilation happens inside the timed calls is the nsys
 // runs' count of CUDA module loads per timed call (e21_nsys_calls.py, api_module_loads): a new compilation loads a new module.
-// Intermediate memory: the pipeline has no intermediate Func (the input Func is inlined), so Halide allocates no intermediate buffer (the
+// Intermediate memory: the pipeline's intermediate Funcs (in, resized) are inlined (Halide's default), so Halide allocates no intermediate buffer (the
 // lowered statement, E21_HALIDE_STMT, holds no allocation); the column intermediate_bytes is 0 by construction.
 //   E21_FRAME=<file> (required), E21_FRAME_SHA256 (optional); E21_CROPS=10,150; E21_ONLY=halide; E21_DUMP_DIR=<folder>; E21_NO_TIMING=1
 //   E21_TEST_CPU=1   a test on the CPU: the same algorithm with the host target and the schedule without its GPU part (no GPU is touched;
@@ -227,11 +227,12 @@ struct HalideRow {
         Expr x2_read = min(x2, CROP - 1), y2_read = min(y2, CROP - 1);
         Expr w00 = (cast<float>(x2) - src_x) * (cast<float>(y2) - src_y), w10 = (src_x - cast<float>(x1)) * (cast<float>(y2) - src_y);
         Expr w01 = (cast<float>(x2) - src_x) * (src_y - cast<float>(y1)), w11 = (src_x - cast<float>(x1)) * (src_y - cast<float>(y1));
-        const auto v = [&](const int ch) {   // the resized value of source channel ch, the four products in FKL's order
-            return (in(ch, x1, y1, n) * w00) + (in(ch, x2_read, y1, n) * w10) + (in(ch, x1, y2_read, n) * w01) + (in(ch, x2_read, y2_read, n) * w11);
-        };
+        // the resized value of source channel ic, the four products in FKL's order (a Func with Halide's default schedule: inlined)
+        Func resized("resized");
+        resized(ic, x, y, n) = (in(ic, x1, y1, n) * w00) + (in(ic, x2_read, y1, n) * w10) + (in(ic, x1, y2_read, n) * w01) + (in(ic, x2_read, y2_read, n) * w11);
         // RGB to BGR (output channel c is source channel 2 - c), then * alpha, - sub, / div of the output channel
-        out(x, y, c, n) = mux(c, {((v(2) * ALPHA) - SUBV[0]) / DIVV[0], ((v(1) * ALPHA) - SUBV[1]) / DIVV[1], ((v(0) * ALPHA) - SUBV[2]) / DIVV[2]});
+        out(x, y, c, n) = mux(c, {((resized(2, x, y, n) * ALPHA) - SUBV[0]) / DIVV[0], ((resized(1, x, y, n) * ALPHA) - SUBV[1]) / DIVV[1],
+                                  ((resized(0, x, y, n) * ALPHA) - SUBV[2]) / DIVV[2]});
         // the schedule: GPU lesson 12's (the channels innermost, bounded and unrolled; 8 x 8 tiles of x and y on the GPU), plus the crops as
         // the third block dimension (one kernel per call)
         out.reorder(c, x, y, n).bound(c, 0, 3).unroll(c);

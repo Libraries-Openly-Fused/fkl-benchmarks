@@ -43,7 +43,8 @@ integers, and their upload is inside the call (as thrust_batch_table and torch_g
   `host-cuda-cuda_capability_89`, before the first call) and called with `Func::realize` into the pre-allocated output buffer. Halide's
   compiler (LLVM and its NVPTX back end, inside libHalide.so) runs at run time, before the timing: about 750 ms per process in the
   development run (`compile_jit before the first call` in `e21_halide_compiles.csv`).
-- Algorithm: `out(x, y, c, n)`, with the per-channel constants through `mux`. **The frame's coordinates are clamped to the frame:** Halide's
+- Algorithm: the Func `resized(ic, x, y, n)` (the four products in FKL's order) and `out(x, y, c, n)`, with the per-channel constants
+  through `mux`; the Funcs `in` and `resized` keep Halide's default schedule (inlined). **The frame's coordinates are clamped to the frame:** Halide's
   bounds inference needs finite bounds for a read at data-dependent coordinates. Every crop lies inside the frame, so the clamp changes no
   value; it is code that the Halide row has and the other rows do not.
 - **Schedule:** the lesson's, `out.reorder(c, x, y, n).bound(c, 0, 3).unroll(c)` and `out.gpu_tile(x, y, xo, yo, xi, yi, 8, 8)`, plus
@@ -132,6 +133,11 @@ counts, pairs, compile counters, the clock, and old / new against #94 for fkl an
   positions), 1 wait; fkl 1 kernel, no copy, 1 wait; 0 module loads in every timed call. Compiles: Triton's cache 1 kernel before and
   after every timing, at both N; Halide's `compile_jit` again after the timing returns in under 0.001 ms. Intermediate memory: triton 512 B
   (N = 10) and 1,536 B (N = 150), the positions' tensor in torch's allocator; halide 0.
+- **the Func `resized`** (the coordinator's review of #103: the bilinear Expr was first built by a C++ lambda around calls of the Func `in`;
+  it is now the Func `resized`, the same four products in FKL's order): the CUDA lowering of the new binary (E21_HALIDE_STMT, CPU only) is
+  byte-identical to the development run's in its assembly (host code and PTX), and its lowered statement is identical apart from the
+  numbering of Halide's temporaries (t1620 -> t1616 and the like; identical once they are renumbered in order of first use). The CPU test
+  gives the same 2.28e-6 at N = 10 and 150. So the development run d1 holds for this code, and no new development run was made.
 - **after.sh on the mock window**: provenance, pairs (triton 7.6e-6 and halide 4.8e-7 against the stub's fkl, which is the double
   reference in float32), the Halide lowering summary. As expected in a mock: the stub writes no notes and no NVTX, the CPU processes launch
   no kernel (nsys steps exit 1), triton has no N = 150 (pairs exit 1), so the summary has no nsys input.
