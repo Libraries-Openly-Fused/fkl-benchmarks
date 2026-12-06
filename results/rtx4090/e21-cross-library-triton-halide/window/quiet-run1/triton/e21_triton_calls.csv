@@ -1,0 +1,253 @@
+# experiment: E21 cross-library pre-processing: Triton
+# notes: E21 cross-library pre-processing, the Triton row (cross-library/e21_triton.py); frame /home/oscar/tfkl-bench/scratch/e21th/window/frame/e21_frame_3840x2160_u8c3.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82; P0 = E20's table, P1 = P0 + (-7, -5), the first call at every N on P2 = P0 + (-3, -2) (not checked, not timed); whole_call: time.perf_counter_ns around one call (the positions uploaded, the kernel launched) plus torch.cuda.synchronize(), 100 calls alternating P0 and P1 after at least 0.5 s of untimed calls; NVTX range per timed call pushed before the clock and popped after it; Triton's JIT at its defaults; the float '/' is Triton's div.full.f32
+# repo: fkl-benchmarks 798897546f457eec6dc0ee9b969a70bf5fc9fbd0
+# script: /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_triton.py sha256 769b3dcc45f41a2e235c53cd808442243f54e98946a821aaada695fbbb7f7bc0
+# harness: /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_harness.py sha256 0b288e8865fd269e887349c610b500d08d2ef2152db52d56944c8405ea625002
+# python: 3.12.13 (/home/oscar/tfkl-bench/venv-torch/bin/python)
+# cuda driver api: 13.3 (13030)
+# cpu: AMD Ryzen 9 5950X 16-Core Processor; os: Linux-7.0.0-43-generic-x86_64-with-glibc2.43
+# triton: 3.8.0
+# torch: 2.14.1+cu130
+# numpy: 2.5.4
+# torch.version.cuda: 13.0
+# device: NVIDIA GeForce RTX 4090, cc 8.9
+# launch: grid (cdiv(224 * 224, 1024), N), BLOCK_SIZE 1024, num_warps and num_stages Triton's defaults
+# caches: TRITON_CACHE_DIR /home/oscar/tfkl-bench/scratch/e21th/window/caches/quiet-run1/triton/triton, TRITON_HOME /home/oscar/tfkl-bench/scratch/e21th/window/caches/quiet-run1/triton/triton-home, TMPDIR /home/oscar/tfkl-bench/scratch/e21th/window/caches/quiet-run1/triton/tmp
+# pip freeze: cuda-bindings==13.4.4
+# pip freeze: cuda-pathfinder==1.8.4
+# pip freeze: cuda-toolkit==13.0.3.0
+# pip freeze: einops==0.8.2
+# pip freeze: filelock==4.2.4
+# pip freeze: flash_attn==2.8.3.post2
+# pip freeze: fsspec==2026.9.0
+# pip freeze: Jinja2==3.1.6
+# pip freeze: MarkupSafe==3.0.3
+# pip freeze: mpmath==1.3.0
+# pip freeze: networkx==3.7
+# pip freeze: ninja==1.13.2
+# pip freeze: numpy==2.5.4
+# pip freeze: nvidia-cublas==13.1.1.3
+# pip freeze: nvidia-cuda-cccl==13.3.4.3.1
+# pip freeze: nvidia-cuda-cupti==13.0.85
+# pip freeze: nvidia-cuda-nvrtc==13.0.88
+# pip freeze: nvidia-cuda-runtime==13.0.96
+# pip freeze: nvidia-cudnn-cu13==9.24.0.43
+# pip freeze: nvidia-cufft==12.0.0.61
+# pip freeze: nvidia-cufile==1.15.1.6
+# pip freeze: nvidia-curand==10.4.0.35
+# pip freeze: nvidia-cusolver==12.0.4.66
+# pip freeze: nvidia-cusparse==12.6.3.3
+# pip freeze: nvidia-cusparselt-cu13==0.8.1
+# pip freeze: nvidia-nccl-cu13==2.30.7
+# pip freeze: nvidia-nvjitlink==13.4.92
+# pip freeze: nvidia-nvshmem-cu13==3.4.5
+# pip freeze: nvidia-nvtx==13.0.85
+# pip freeze: packaging==24.1
+# pip freeze: psutil==7.2.2
+# pip freeze: setuptools==78.1.0
+# pip freeze: sympy==1.14.0
+# pip freeze: torch==2.14.1+cu130
+# pip freeze: triton==3.8.0
+# pip freeze: typing_extensions==4.16.0
+# pip freeze: wheel==0.48.0
+n,row,call,positions,whole_call_us
+10,triton,0,0,40.09
+10,triton,1,1,49.39
+10,triton,2,0,46.769
+10,triton,3,1,45.119
+10,triton,4,0,45.03
+10,triton,5,1,44.889
+10,triton,6,0,44.949
+10,triton,7,1,45.07
+10,triton,8,0,44.729
+10,triton,9,1,45.59
+10,triton,10,0,44.66
+10,triton,11,1,44.589
+10,triton,12,0,45.08
+10,triton,13,1,52.05
+10,triton,14,0,45.569
+10,triton,15,1,44.349
+10,triton,16,0,44.18
+10,triton,17,1,44.089
+10,triton,18,0,44.07
+10,triton,19,1,43.71
+10,triton,20,0,43.569
+10,triton,21,1,43.62
+10,triton,22,0,43.149
+10,triton,23,1,43.779
+10,triton,24,0,43.58
+10,triton,25,1,44.039
+10,triton,26,0,44.08
+10,triton,27,1,49.99
+10,triton,28,0,43.959
+10,triton,29,1,43.95
+10,triton,30,0,52.229
+10,triton,31,1,49.439
+10,triton,32,0,45.39
+10,triton,33,1,44.54
+10,triton,34,0,44.419
+10,triton,35,1,44.08
+10,triton,36,0,44.299
+10,triton,37,1,44.659
+10,triton,38,0,44.59
+10,triton,39,1,44.389
+10,triton,40,0,44.289
+10,triton,41,1,44.8
+10,triton,42,0,43.999
+10,triton,43,1,47.229
+10,triton,44,0,44.77
+10,triton,45,1,44.249
+10,triton,46,0,44.27
+10,triton,47,1,44.25
+10,triton,48,0,58.739
+10,triton,49,1,47.919
+10,triton,50,0,45.54
+10,triton,51,1,44.449
+10,triton,52,0,44.969
+10,triton,53,1,44.84
+10,triton,54,0,44.369
+10,triton,55,1,44.109
+10,triton,56,0,44.26
+10,triton,57,1,44.809
+10,triton,58,0,44.04
+10,triton,59,1,44.05
+10,triton,60,0,44.019
+10,triton,61,1,43.66
+10,triton,62,0,44.099
+10,triton,63,1,44.169
+10,triton,64,0,43.68
+10,triton,65,1,43.779
+10,triton,66,0,51.349
+10,triton,67,1,46.44
+10,triton,68,0,44.62
+10,triton,69,1,44.849
+10,triton,70,0,44.03
+10,triton,71,1,43.559
+10,triton,72,0,44.149
+10,triton,73,1,43.9
+10,triton,74,0,43.699
+10,triton,75,1,43.819
+10,triton,76,0,43.9
+10,triton,77,1,45.059
+10,triton,78,0,45.05
+10,triton,79,1,44.23
+10,triton,80,0,43.659
+10,triton,81,1,43.83
+10,triton,82,0,43.9
+10,triton,83,1,69.789
+10,triton,84,0,51.929
+10,triton,85,1,52.35
+10,triton,86,0,45.41
+10,triton,87,1,44.169
+10,triton,88,0,45.12
+10,triton,89,1,44.8
+10,triton,90,0,44.489
+10,triton,91,1,44.65
+10,triton,92,0,44.559
+10,triton,93,1,44.549
+10,triton,94,0,44.69
+10,triton,95,1,44.089
+10,triton,96,0,44.599
+10,triton,97,1,44.62
+10,triton,98,0,44.659
+10,triton,99,1,44.32
+150,triton,0,0,170.708
+150,triton,1,1,178.528
+150,triton,2,0,171.498
+150,triton,3,1,178.368
+150,triton,4,0,174.478
+150,triton,5,1,174.888
+150,triton,6,0,177.448
+150,triton,7,1,175.588
+150,triton,8,0,173.738
+150,triton,9,1,174.228
+150,triton,10,0,189.578
+150,triton,11,1,182.798
+150,triton,12,0,177.498
+150,triton,13,1,174.568
+150,triton,14,0,174.518
+150,triton,15,1,176.618
+150,triton,16,0,182.218
+150,triton,17,1,178.188
+150,triton,18,0,172.368
+150,triton,19,1,172.908
+150,triton,20,0,176.238
+150,triton,21,1,174.928
+150,triton,22,0,179.028
+150,triton,23,1,175.578
+150,triton,24,0,175.588
+150,triton,25,1,171.528
+150,triton,26,0,175.778
+150,triton,27,1,178.188
+150,triton,28,0,172.538
+150,triton,29,1,173.938
+150,triton,30,0,173.958
+150,triton,31,1,173.188
+150,triton,32,0,183.368
+150,triton,33,1,174.638
+150,triton,34,0,175.238
+150,triton,35,1,172.238
+150,triton,36,0,174.418
+150,triton,37,1,173.778
+150,triton,38,0,175.368
+150,triton,39,1,174.168
+150,triton,40,0,171.038
+150,triton,41,1,174.718
+150,triton,42,0,174.418
+150,triton,43,1,177.358
+150,triton,44,0,172.068
+150,triton,45,1,174.138
+150,triton,46,0,174.008
+150,triton,47,1,175.218
+150,triton,48,0,181.027
+150,triton,49,1,176.048
+150,triton,50,0,175.228
+150,triton,51,1,173.598
+150,triton,52,0,172.568
+150,triton,53,1,176.178
+150,triton,54,0,174.328
+150,triton,55,1,175.068
+150,triton,56,0,173.418
+150,triton,57,1,175.148
+150,triton,58,0,172.708
+150,triton,59,1,175.698
+150,triton,60,0,178.858
+150,triton,61,1,173.238
+150,triton,62,0,171.928
+150,triton,63,1,173.918
+150,triton,64,0,181.168
+150,triton,65,1,177.258
+150,triton,66,0,172.818
+150,triton,67,1,175.098
+150,triton,68,0,176.618
+150,triton,69,1,172.458
+150,triton,70,0,177.568
+150,triton,71,1,174.568
+150,triton,72,0,172.008
+150,triton,73,1,171.358
+150,triton,74,0,197.247
+150,triton,75,1,185.868
+150,triton,76,0,178.238
+150,triton,77,1,176.778
+150,triton,78,0,174.438
+150,triton,79,1,173.738
+150,triton,80,0,181.068
+150,triton,81,1,178.918
+150,triton,82,0,170.418
+150,triton,83,1,176.648
+150,triton,84,0,171.548
+150,triton,85,1,173.918
+150,triton,86,0,176.418
+150,triton,87,1,175.058
+150,triton,88,0,171.498
+150,triton,89,1,175.038
+150,triton,90,0,172.648
+150,triton,91,1,179.338
+150,triton,92,0,173.358
+150,triton,93,1,170.978
+150,triton,94,0,172.778
+150,triton,95,1,176.398
+150,triton,96,0,212.727
+150,triton,97,1,177.438
+150,triton,98,0,171.848
+150,triton,99,1,175.708

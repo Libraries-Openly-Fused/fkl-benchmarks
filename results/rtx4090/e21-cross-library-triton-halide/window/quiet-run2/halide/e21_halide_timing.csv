@@ -1,0 +1,17 @@
+# experiment: E21 cross-library pre-processing: whole_call of the Halide row
+# notes: E21 cross-library pre-processing, the Halide row (cross-library/e21_halide.cpp); frame /home/oscar/tfkl-bench/scratch/e21th/window/frame/e21_frame_3840x2160_u8c3.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82 (E4's seeded noise, verified byte for byte); positions P0 = E20's table, P1 = P0 + (-7, -5), the first call at every N on P2 = P0 + (-3, -2) (not checked, not timed); Halide 22.1.0 (/home/oscar/tfkl-bench/venv-xlib-halide/lib/python3.12/site-packages/halide), JIT (Func::compile_jit, then Func::realize into the output buffer), target x86-64-linux-tune_znver3-avx-avx2-cuda-cuda_capability_89-f16c-fma-sse41, schedule out.reorder(c, x, y, n).bound(c, 0, 3).unroll(c); out.gpu_tile(x, y, xo, yo, xi, yi, 8, 8).gpu_blocks(n); whole_call: host steady clock around one call (the positions written, realize) plus the output's device_sync, 100 calls alternating P0 and P1 after at least 500 ms of untimed calls; NVTX range per timed call pushed before the clock and popped after it
+# repo: fkl-benchmarks 798897546f457eec6dc0ee9b969a70bf5fc9fbd0
+# fkl: 94fd215ea83d1c598b0b0a05d1c68db3f27aa55a
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-43-generic
+# gpu: none (CPU back-end)
+n,row,pair,sampling,timed_calls,mean_us,min_us,max_us,warmup_calls,warmup_ms,compile_jit_again_ms_after_timing,recompiled_during_timing,intermediate_bytes
+10,halide,fkl,ASYMMETRIC,100,11.29957,10.94,22.5,45744,500.000155,0.00044,- (nsys: api_module_loads per timed call),0
+150,halide,fkl,ASYMMETRIC,100,126.15845,124.129,147.918,3974,500.007565,0.00044,- (nsys: api_module_loads per timed call),0
