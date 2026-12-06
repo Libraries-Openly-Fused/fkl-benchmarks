@@ -24,7 +24,7 @@ Files:
 - `counts.csv`: per row the file, the regions (`label=first-last` lines), the C++ function-definition lines, the statements, the physical
   lines, the GPU-code and own-compiler columns, and the lines each yes rests on.
 - `alternatives.csv`: the region choices (a)-(d) below, each with its alternative count; the script counts them too.
-- `output-4e04658.txt`: the script's output at main 4e04658 (all nine rows; made again by this PR, where only halide's GPU-code line changes).
+- `output-4e04658.txt`: the script's output at main 4e04658 (all nine rows; made again by #108, where only halide's GPU-code line changes).
 - `output-1fff3de.txt`, `output-1b04233.txt`: the script's output at the source commit of the first seven rows and at #98's base, made
   with #98's seven-row CSVs (the nine-row CSVs need a commit that holds e21_triton.py and e21_halide.cpp: 7988975 or later).
 
@@ -106,7 +106,7 @@ The user writes the algorithm in Halide's language (the Funcs `in`, `resized` an
 schedule (238-239: `reorder`, `bound`, `unroll`, `gpu_tile`, `gpu_blocks`); Halide generates the CUDA kernel from them. The paper agent
 proposed yes for that reason: the user writes the pixel arithmetic and a GPU schedule. Oscar's decision (2026-12-06, relayed by the
 coordinator): "yes to all". The script checks that these lines hold those words. It does not ask them for `__device__` or `__global__`:
-that check applies to the CUDA C++ rows (`.cu`). #106 left this cell open; this PR sets it to yes.
+that check applies to the CUDA C++ rows (`.cu`). #106 left this cell open; #108 sets it to yes.
 
 Own compiler: the paper's header is "Own compiler", and "no" means no compiler beyond the vendor's C++ toolchain that FKL, C++ CUDA and
 Thrust share. yes rests on `e21_tvm.py:134` (`relax.build`), `e21_torch.py:101` (`torch.compile`) and `e21_jax.py:81` (`@jax.jit`); triton
@@ -140,7 +140,7 @@ Thrust share. yes rests on `e21_tvm.py:134` (`relax.build`), `e21_torch.py:101` 
 
 ## Tests
 
-Halide's GPU-code cell (this PR):
+Halide's GPU-code cell (#108):
 - `count_statements.py` changes in two places:
   - gpu_code must be yes or no, with no open;
   - the `__device__`/`__global__` check of a yes line applies to `.cu` files only.
