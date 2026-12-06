@@ -1,0 +1,46 @@
+E21 code counts at 1fff3de39d98ab4d5b0f8c0f48eedbf3df328cc2 (cross-library/, read with git show; regions and expected counts: counts.csv, alternatives.csv)
+fkl                 e21_cross_library.cu: statements 4 [counts.csv 4], physical lines 7 [counts.csv 7]
+    call                         412-418:   4 statements (4 by ';', for and if; 0 definition(s)), 7 physical lines
+    GPU code: no; own compiler: no
+hand_cuda           e21_cross_library.cu: statements 54 (call 8, host 8, gpu 38) [counts.csv 54], physical lines 65 [counts.csv 65]
+    call                         441-442:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         444-448:   6 statements (6 by ';', for and if; 0 definition(s)), 5 physical lines
+    host CropRect                261-263:   2 statements (2 by ';', for and if; 0 definition(s)), 3 physical lines
+    host handRoiParameters       275-284:   6 statements (5 by ';', for and if; 1 definition(s): 276), 10 physical lines
+    gpu loadPixel                225-228:   3 statements (2 by ';', for and if; 1 definition(s): 225), 4 physical lines
+    gpu preprocess               231-258:  21 statements (20 by ';', for and if; 1 definition(s): 231), 27 physical lines
+    gpu CropRois                 266-270:   6 statements (6 by ';', for and if; 0 definition(s)), 5 physical lines
+    gpu handPreprocRoi           286-294:   8 statements (7 by ';', for and if; 1 definition(s): 287), 9 physical lines
+    GPU code: yes (e21_cross_library.cu:225 __device__ loadPixel; e21_cross_library.cu:231 __device__ preprocess; e21_cross_library.cu:287 __global__ handPreprocRoi); own compiler: no
+thrust_batch_table  e21_cross_library.cu: statements 32 (call 7, gpu 25) [counts.csv 32], physical lines 36 [counts.csv 36]
+    call                         480-487:   7 statements (7 by ';', for and if; 0 definition(s)), 8 physical lines
+    gpu FACTOR                   301-301:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    gpu pixelToPlanes            303-321:  17 statements (16 by ';', for and if; 1 definition(s): 303), 17 physical lines
+    gpu TableToTensor            343-352:   7 statements (6 by ';', for and if; 1 definition(s): 347), 10 physical lines
+    GPU code: yes (e21_cross_library.cu:303 __host__ __device__ pixelToPlanes; e21_cross_library.cu:347 __device__ TableToTensor::operator()); own compiler: no
+tvm                 e21_tvm.py: statements 18 [counts.csv 18], physical lines 19 [counts.csv 19]
+    build                        120-135:  15 statements, 16 physical lines
+    boxes_of                     65-67:   3 statements, 3 physical lines
+    GPU code: no; own compiler: yes (e21_tvm.py:134 relax.build)
+compile_slices      e21_torch.py: statements 7 [counts.csv 7], physical lines 7 [counts.csv 7]
+    torch_slices                 82-87:   6 statements, 6 physical lines
+    torch.compile                101-101:   1 statements, 1 physical lines
+    GPU code: no; own compiler: yes (e21_torch.py:101 torch.compile)
+jax                 e21_jax.py: statements 7 [counts.csv 7], physical lines 7 [counts.csv 7]
+    jax_row                      83-88:   6 statements, 6 physical lines
+    @jax.jit                     81-81:   1 statements, 1 physical lines
+    GPU code: no; own compiler: yes (e21_jax.py:81 @jax.jit)
+torch_slices        e21_torch.py: statements 6 [counts.csv 6], physical lines 6 [counts.csv 6]
+    torch_slices                 82-87:   6 statements, 6 physical lines
+    GPU code: no; own compiler: no
+
+The alternatives (alternatives.csv): the row's regions with these added or removed, counted by the same rule
+  (a) tvm                 the call line counted (e21_tvm.py:172: the call; it also makes and uploads the boxes): 18 -> 19 [alternatives.csv 19]
+  (a) compile_slices      the call line counted (e21_torch.py:180: the timed call fn(frame, p, sub, div)): 7 -> 8 [alternatives.csv 8]
+  (a) jax                 the call line counted (e21_jax.py:91: the call of the jitted function): 7 -> 8 [alternatives.csv 8]
+  (a) torch_slices        the call line counted (e21_torch.py:180: the timed call fn(frame, p, sub, div)): 6 -> 7 [alternatives.csv 7]
+  (b) thrust_batch_table  line 456 counted (the device position table's allocation): 32 -> 33 [alternatives.csv 33]
+  (c) hand_cuda           line 440 counted (the output's pitch and image stride): 54 -> 55 [alternatives.csv 55]
+  (c) hand_cuda           lines 440 and 222-223 counted (the pitch and stride; the scalar copies of the constants for device code): 54 -> 57 [alternatives.csv 57]
+
+every count and check equals counts.csv and alternatives.csv

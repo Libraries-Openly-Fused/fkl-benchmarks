@@ -1,0 +1,8 @@
+row,file,regions,function_definition_lines,statements,physical_lines,gpu_code,gpu_code_at,own_compiler,own_compiler_at
+fkl,e21_cross_library.cu,call=412-418,,4,7,no,,no,
+hand_cuda,e21_cross_library.cu,call=441-442; call=444-448; host CropRect=261-263; host handRoiParameters=275-284; gpu loadPixel=225-228; gpu preprocess=231-258; gpu CropRois=266-270; gpu handPreprocRoi=286-294,225; 231; 276; 287,54,65,yes,e21_cross_library.cu:225 __device__ loadPixel; e21_cross_library.cu:231 __device__ preprocess; e21_cross_library.cu:287 __global__ handPreprocRoi,no,
+thrust_batch_table,e21_cross_library.cu,call=480-487; gpu FACTOR=301; gpu pixelToPlanes=303-321; gpu TableToTensor=343-352,303; 347,32,36,yes,e21_cross_library.cu:303 __host__ __device__ pixelToPlanes; e21_cross_library.cu:347 __device__ TableToTensor::operator(),no,
+tvm,e21_tvm.py,build=120-135; boxes_of=65-67,,18,19,no,,yes,e21_tvm.py:134 relax.build
+compile_slices,e21_torch.py,torch_slices=82-87; torch.compile=101,,7,7,no,,yes,e21_torch.py:101 torch.compile
+jax,e21_jax.py,jax_row=83-88; @jax.jit=81,,7,7,no,,yes,e21_jax.py:81 @jax.jit
+torch_slices,e21_torch.py,torch_slices=82-87,,6,6,no,,no,
