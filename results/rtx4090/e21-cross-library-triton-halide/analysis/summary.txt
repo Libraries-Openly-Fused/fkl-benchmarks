@@ -1,0 +1,37 @@
+E21 window /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/results/rtx4090/e21-cross-library-triton-halide/window: whole_call runs ['quiet-run1', 'quiet-run2', 'quiet-run3'], kernel_only runs ['nsys-run1', 'nsys-run2', 'nsys-run3']
+
+N  10 fkl                 whole_call median      8.345 us (spread 0.20 %), kernel_only median      4.262 us, kernels 1, vs pair - / -, diff -, recompiled no, module loads 0, old 8.329 us (+0.19 %), kernel_only old 4.254 us (+0.19 %)
+N  10 fkl_half_pixel      whole_call median      8.394 us (spread 1.82 %), kernel_only median      4.277 us, kernels 1, vs pair - / -, diff -, recompiled no, module loads 0, old 8.337 us (+0.68 %), kernel_only old 4.261 us (+0.38 %)
+N  10 triton              whole_call median     45.379 us (spread 7.18 %), kernel_only median      5.137 us, kernels 1, vs pair 5.4381 / 1.2053, diff 7.629e-06, recompiled no, module loads 0
+N  10 halide              whole_call median     11.300 us (spread 3.70 %), kernel_only median      5.556 us, kernels 1, vs pair 1.3541 / 1.3036, diff 7.629e-06, recompiled no, module loads 0
+N 150 fkl                 whole_call median    130.878 us (spread 0.50 %), kernel_only median    124.202 us, kernels 1, vs pair - / -, diff -, recompiled no, module loads 0, old 130.942 us (-0.05 %), kernel_only old 123.788 us (+0.33 %)
+N 150 fkl_half_pixel      whole_call median    130.508 us (spread 0.56 %), kernel_only median    124.240 us, kernels 1, vs pair - / -, diff -, recompiled no, module loads 0, old 130.846 us (-0.26 %), kernel_only old 124.367 us (-0.10 %)
+N 150 triton              whole_call median    175.973 us (spread 0.40 %), kernel_only median    122.619 us, kernels 1, vs pair 1.3446 / 0.9873, diff 7.629e-06, recompiled no, module loads 0
+N 150 halide              whole_call median    126.158 us (spread 0.37 %), kernel_only median    119.614 us, kernels 1, vs pair 0.9639 / 0.9631, diff 7.629e-06, recompiled no, module loads 0
+
+clock (gpu_clocks.csv inside every process):
+check-pass   cpp        30 readings, SM clock min 210 median 2550 max 2550 MHz,   0.0 % at 2685 MHz
+check-pass   triton     30 readings, SM clock min 2550 median 2550 max 2550 MHz,   0.0 % at 2685 MHz
+check-pass   halide     20 readings, SM clock min 2550 median 2550 max 2550 MHz,   0.0 % at 2685 MHz
+nsys-run1    cpp       109 readings, SM clock min 210 median 2550 max 2685 MHz,  45.9 % at 2685 MHz
+nsys-run1    triton    100 readings, SM clock min 210 median 2550 max 2685 MHz,  21.0 % at 2685 MHz
+nsys-run1    halide     80 readings, SM clock min 285 median 2550 max 2685 MHz,  37.5 % at 2685 MHz
+nsys-run2    cpp       120 readings, SM clock min 210 median 2550 max 2685 MHz,  41.7 % at 2685 MHz
+nsys-run2    triton    100 readings, SM clock min 210 median 2550 max 2685 MHz,  17.0 % at 2685 MHz
+nsys-run2    halide     90 readings, SM clock min 270 median 2550 max 2685 MHz,  38.9 % at 2685 MHz
+nsys-run3    cpp       110 readings, SM clock min 210 median 2550 max 2685 MHz,  35.5 % at 2685 MHz
+nsys-run3    triton    110 readings, SM clock min 210 median 2550 max 2685 MHz,  18.2 % at 2685 MHz
+nsys-run3    halide     80 readings, SM clock min 315 median 2550 max 2685 MHz,  27.5 % at 2685 MHz
+quiet-run1   cpp        30 readings, SM clock min 210 median 2685 max 2685 MHz,  56.7 % at 2685 MHz
+quiet-run1   triton     40 readings, SM clock min 2550 median 2550 max 2685 MHz,  45.0 % at 2685 MHz
+quiet-run1   halide     30 readings, SM clock min 2550 median 2685 max 2685 MHz,  90.0 % at 2685 MHz
+quiet-run2   cpp        40 readings, SM clock min 210 median 2685 max 2685 MHz,  67.5 % at 2685 MHz
+quiet-run2   triton     40 readings, SM clock min 2550 median 2685 max 2685 MHz,  57.5 % at 2685 MHz
+quiet-run2   halide     30 readings, SM clock min 2685 median 2685 max 2685 MHz, 100.0 % at 2685 MHz
+quiet-run3   cpp        40 readings, SM clock min 210 median 2685 max 2685 MHz,  55.0 % at 2685 MHz
+quiet-run3   triton     50 readings, SM clock min 2550 median 2685 max 2685 MHz,  56.0 % at 2685 MHz
+quiet-run3   halide     30 readings, SM clock min 2550 median 2685 max 2685 MHz,  90.0 % at 2685 MHz
+unused       cpp        40 readings, SM clock min 210 median 2550 max 2685 MHz,  42.5 % at 2685 MHz
+unused       triton     40 readings, SM clock min 2550 median 2550 max 2685 MHz,  45.0 % at 2685 MHz
+unused       halide     30 readings, SM clock min 2550 median 2685 max 2685 MHz,  90.0 % at 2685 MHz
+problems: none

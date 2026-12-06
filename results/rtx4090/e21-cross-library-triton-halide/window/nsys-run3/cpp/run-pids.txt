@@ -1,0 +1,9 @@
+187727 root: timeout 2700 taskset -c 0-3,16-19 /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-cross-library-triton-halide-window-nsys/nsys-run3/cpp /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/build/local-rtx4090/bin/e21_cross_library_cu
+187729 descendant: 187729  187727 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-cross-library-triton-halide-window-nsys/nsys-run3/cpp /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/build/local-rtx4090/bin/e21_cross_library_cu
+187776 nsys agent of 187729: 187776    2548 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-agent --session-name profile-187729 --shm-name NSys-create-agent-a0b7c5a4-5986-429b-938a-e506672087fd-4026531836-2026.3.2
+187786 descendant: 187786  187729 nsys-launcher   /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys-launcher /home/oscar/tfkl-bench/scratch/e21th/window/caches/nsys-run3/cpp/tmp/8b25-44a5-d824-e9a1 38
+187787 descendant: 187787  187786 e21_cross_libra /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/build/local-rtx4090/bin/e21_cross_library_cu
+187788 descendant: 187788  187786 nsys-tee        nsys-tee 3 4 5 6
+187828 descendant: 187828  187787 sh              sh -c -- nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version 2>/dev/null
+187837 descendant: 187837  187828 nvidia-smi      nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version
+187927 descendant: 187927  187787 sh              sh -c -- uname -sr 2>/dev/null

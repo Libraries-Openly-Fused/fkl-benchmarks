@@ -1,0 +1,8 @@
+187133 root: timeout 2700 taskset -c 0-3,16-19 /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-cross-library-triton-halide-window-nsys/nsys-run2/halide /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/build/local-rtx4090/bin/e21_halide_cpp
+187135 descendant: 187135  187133 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys profile --trace=cuda,nvtx --cuda-graph-trace=node --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/archive/e21-cross-library-triton-halide-window-nsys/nsys-run2/halide /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/build/local-rtx4090/bin/e21_halide_cpp
+187182 nsys agent of 187135: 187182    2548 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-agent --session-name profile-187135 --shm-name NSys-create-agent-ceb04bcb-9847-4d6f-a9ea-7a4c8cef3e4f-4026531836-2026.3.2
+187192 descendant: 187192  187135 nsys-launcher   /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys-launcher /home/oscar/tfkl-bench/scratch/e21th/window/caches/nsys-run2/halide/tmp/7f2c-33c7-ca19-857a 38
+187193 descendant: 187193  187192 e21_halide_cpp  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/build/local-rtx4090/bin/e21_halide_cpp
+187194 descendant: 187194  187192 nsys-tee        nsys-tee 3 4 5 6
+187309 descendant: 187309  187193 sh              sh -c -- uname -sr 2>/dev/null
+187315 descendant: 187315  187309 uname           uname -sr

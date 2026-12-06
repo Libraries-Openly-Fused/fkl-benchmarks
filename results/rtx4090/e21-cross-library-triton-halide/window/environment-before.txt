@@ -1,0 +1,36 @@
+2026-12-06T20:04:34+01:00
+0.59 0.82 0.81 2/1243 180451
+    PID %CPU PSR COMMAND         COMMAND
+   7844  3.6  17 localsearch-3   /usr/libexec/localsearch-3
+ 180279  1.2  11 bash            bash results/rtx4090/e21-cross-library-triton-halide/window-script.sh
+   9312  0.8  20 ptyxis          /usr/bin/ptyxis --gapplication-service
+ 416267  0.7   1 claude          claude
+   9705  0.3   0 claude          claude --resume
+ 180216  0.3   5 localsearch-ext /usr/libexec/localsearch-extractor-3 --socket-fd 3
+   9594  0.3   5 claude          claude --resume
+   9459  0.2   0 claude          claude --resume
+   7485  0.1   4 gnome-shell     /usr/bin/gnome-shell --mode=ubuntu
+   3037  0.1  16 hermes          /home/oscar/.hermes/hermes-agent/venv/bin/python -m hermes_cli.main gateway run
+   1592  0.1   2 nvidia-modeset/ [nvidia-modeset/kthread_q]
+3531686  0.0  20 dropbox         /home/oscar/.dropbox-dist/dropbox-lnx.x86_64-280.4.5198/dropbox
+   2409  0.0  12 wpa_supplicant  /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev
+   7442  0.0  18 gnome-remote-de /usr/libexec/gnome-remote-desktop-daemon
+ 173527  0.0   1 kworker/u129:3- [kworker/u129:3-flush-8:0]
+compute contexts on the RTX 4090: 9312, /usr/bin/ptyxis;
+/home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main 798897546f457eec6dc0ee9b969a70bf5fc9fbd0
+/home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/build/local-rtx4090/bin/e21_cross_library_cu: 142bd792872b2687553a2090da42c57bc30fafbba1743a3770c28bbffab7427a; commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c 798897546f457eec6dc0ee9b969a70bf5fc9fbd0 94fd215ea83d1c598b0b0a05d1c68db3f27aa55a a1b5e245d7dd70fba23dcb51a0aea80495dbc61d 
+/home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/build/local-rtx4090/bin/e21_halide_cpp: 27ee880f96ae8953db62f35d751e3e92e2edd3c22370671d3f374343c44e5322; commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c 798897546f457eec6dc0ee9b969a70bf5fc9fbd0 94fd215ea83d1c598b0b0a05d1c68db3f27aa55a a1b5e245d7dd70fba23dcb51a0aea80495dbc61d 
+libraries:
+	libcudart.so.13 => /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/lib64/libcudart.so.13 (0x000076e4cd600000)
+	libHalide.so => /home/oscar/tfkl-bench/venv-xlib-halide/lib/python3.12/site-packages/halide/lib64/libHalide.so (0x00007ca289a00000)
+2b09f31d7087f8d3c8d31aa74eb6930c440c509222f7ad9f4692b8414dacbe6b  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_compare_outputs.py
+0b288e8865fd269e887349c610b500d08d2ef2152db52d56944c8405ea625002  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_harness.py
+54cfb28a1887321beee1fbd2249b90bc5e56d3581745a968fb59e7fd44a3304d  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_jax.py
+971d653bb73af7996e0c4c8d1b8a1b52abda3c6fe5735a05376752c32a175104  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_nsys_calls.py
+90f564270c719a3c2a87b8d6b080bfd6d43513ea9ac3c811a77e07cb98b6f1d7  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_torch.py
+769b3dcc45f41a2e235c53cd808442243f54e98946a821aaada695fbbb7f7bc0  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_triton.py
+0401b5cb74c4b595cc7735be303023783912a756232151319048b81e74a3065e  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_tvm.py
+612475c716673e60d2ce554a3c5403efe78ed8aa453901785a1ae9aa60bb6466  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21th-main/cross-library/e21_halide.cpp
+b0644ed52e4c897a37d959ad919a51599efe467492a11e00ad0cb4563a366267  results/rtx4090/e21-cross-library-triton-halide/window-script.sh
+venv torch: /home/oscar/tfkl-bench/venv-torch/bin/python
+venv halide: /home/oscar/tfkl-bench/venv-xlib-halide/bin/python

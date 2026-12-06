@@ -1,9 +1,9 @@
 # E21 cross-library pre-processing on the RTX 4090: the Triton and Halide rows
 
-**Status: the programs and scripts only. The window has not run yet.** This folder will become the record of the RTX 4090 window of E21's
-two hand-written rows that Oscar ordered on 2026-12-06 ("ask for the Triton comparison and Halide if it can run on GPU"; then "Halide on
-C++, not python"), task E21-TRITON-HALIDE. It runs from fkl-benchmarks main after this branch merges, only after the coordinator's GRANTED.
-The E21 record is `../e21-cross-library/` (#94); its rows, sequence, harness and protocol are unchanged.
+**Status: the record.** The window of E21's two hand-written rows that Oscar ordered on 2026-12-06 ("ask for the Triton comparison and
+Halide if it can run on GPU"; then "Halide on C++, not python"), task E21-TRITON-HALIDE, ran on 2026-12-06 from fkl-benchmarks main 7988975
+(#103's merge) after the coordinator's GRANTED. The sections up to "How the programs and scripts were tested" are #103's, unchanged; the
+results are at the end. The E21 record is `../e21-cross-library/` (#94); its rows, sequence, harness and protocol are unchanged.
 
 ## The sequence (E21's)
 
@@ -141,3 +141,101 @@ counts, pairs, compile counters, the clock, and old / new against #94 for fkl an
 - **after.sh on the mock window**: provenance, pairs (triton 7.6e-6 and halide 4.8e-7 against the stub's fkl, which is the double
   reference in float32), the Halide lowering summary. As expected in a mock: the stub writes no notes and no NVTX, the CPU processes launch
   no kernel (nsys steps exit 1), triton has no N = 150 (pairs exit 1), so the summary has no nsys input.
+
+## Results
+
+Data only. **No cause is claimed for any difference in time.**
+
+### Provenance and the window as it ran
+
+- **The binaries:** built by `scripts-used/build.sh 798897546f457eec6dc0ee9b969a70bf5fc9fbd0` (record in `compile/`), from
+  `worktrees/fkl-benchmarks-e21th-main` at main 7988975, clean, with its submodules at their gitlinks (FKL 94fd215, cvGS 6d26c65, FastNPP
+  a1b5e24), `binaries.sha256`:
+  - `e21_cross_library_cu` sha256 `142bd792872b2687553a2090da42c57bc30fafbba1743a3770c28bbffab7427a`;
+  - `e21_halide_cpp` sha256 `27ee880f96ae8953db62f35d751e3e92e2edd3c22370671d3f374343c44e5322`, loading `libHalide.so` from the halide
+    22.1.0 wheel of venv-xlib-halide.
+  - Both carry main 7988975 and FKL 94fd215, with no -dirty commit. The FKLB_* options are the reference build's, plus
+    FKLB_BUILD_CROSS_LIBRARY and FKLB_VFHF_POINTS (their defaults) and FKLB_HALIDE_DIR (given).
+  - With and without FKLB_HALIDE_DIR, the 94 other targets' flags.make and link.txt are identical (`compile/flags-compare.txt`).
+  - The device code of `e21_cross_library_cu` against the E21 record's binary (#94, 145e6f0 with FKL aa5a538, sha256 6d3172ac...): 13 of 13
+    kernels identical in SASS, 6 of them paired by their masked names (scratch/e21th/sass-cpp-94-vs-main, out of the record).
+- **Provenance** (`analysis/provenance.txt`): the 91 CSV files of the window all name repository commit 7988975, with no -dirty. The 58 CSV
+  files of the C++ and Halide processes name FKL 94fd215. Every CSV's notes name the frame's sha256 `ccfcf631...`, and none is INCOMPLETE.
+  The Halide CSVs' header line `# gpu: none (CPU back-end)` comes from fkl-benchmarks' build information of a cpp back-end target; the row's
+  device is its Halide target, `x86-64-linux-...-cuda-cuda_capability_89-...`, in `e21_halide_compiles.csv`.
+- **The versions** (CSV headers): triton 3.8.0 and torch 2.14.1+cu130 (torch.version.cuda 13.0); Halide 22.1.0; nvcc 13.4.92 for
+  `e21_cross_library_cu`; the RTX 4090 (cc 8.9).
+- **The window** (`window/window-console.txt`): started 20:04:34; GPU steps ended 20:12:56; nsys exports 20:12:56-20:13:01; exit 0.
+  - The runs started at: check-pass 20:04:49, unused 20:05:29, quiet-run1 20:06:02, quiet-run2 20:06:44, quiet-run3 20:07:56, nsys-run1
+    20:09:04, nsys-run2 20:10:40, nsys-run3 20:12:22 (wait_idle 15-71 s before each).
+  - All 24 processes (8 runs x 3) exited 0, with their final line, complete CSV files, no nan, the C++ and Halide checks ok, and **0 monitor
+    lines**. In every one, the root's process group and session are its PID (`session.txt`, 24 of 24).
+  - triton's `stderr.txt` (the same 1,004 bytes in all 8 runs) holds only gcc's `_POSIX_C_SOURCE redefined` warning from compiling Triton's
+    `backends/nvidia/driver.c`; the cpp and halide processes wrote nothing to stderr.
+  - The nsys reports are kept outside the record, in `archive/e21-cross-library-triton-halide-window-nsys/` (16.6 to 16.7 MiB per run:
+    cpp 10.2-10.3, halide 4.3-4.4, triton 2.1). The check pass's outputs, the caches and the SQLite exports are in `scratch/e21th/window/` (905 MiB).
+
+### Checks and the pairs
+
+- **The checks** (every run, N = 10 and 150, P0 and P1), largest |output - reference| over every run, against the ASYMMETRIC double reference:
+  - triton **9.91e-6** (not flagged; the flag is above 1e-4);
+  - halide **2.28e-6** (ok = yes, tolerance 1e-4);
+  - the control rows fkl and fkl_half_pixel 5.35e-6 each, against the reference of their own sampling.
+- **The pairs** (the check pass, `analysis/pairs.csv`; problems: none): triton and halide against fkl, **7.629e-6** at both N and both P, with
+  0 elements above 1e-4; not bitwise.
+
+### Timing, GPU work and counts
+
+**N = 10** (whole_call: the median of the three quiet runs' means and their spread; kernel_only and span: the median of the three nsys runs; the counts per call, the same in every call of every nsys run; "vs pair": the row's median over fkl's)
+
+| row | pair | whole_call (us) | spread | kernel_only (us) | span (us) | kernels | memcpy | API launches (kernel + graph) | API memcpy | API waits | module loads | whole_call vs pair | kernel_only vs pair | max abs diff vs pair |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| fkl | - | 8.35 | 0.20 % | 4.26 | 4.26 | 1 | 0 | 1 + 0 | 0 | 1 | 0 | - | - | - |
+| fkl_half_pixel | - | 8.39 | 1.82 % | 4.28 | 4.28 | 1 | 0 | 1 + 0 | 0 | 1 | 0 | - | - | - |
+| triton | fkl | 45.38 | 7.18 % | 5.14 | 32.25 | 1 | 1 | 1 + 0 | 1 | 2 | 0 | 5.4381 | 1.2053 | 7.629e-06 |
+| halide | fkl | 11.30 | 3.70 % | 5.56 | 8.88 | 1 | 1 | 1 + 0 | 1 | 1 | 0 | 1.3541 | 1.3036 | 7.629e-06 |
+
+**N = 150** (whole_call: the median of the three quiet runs' means and their spread; kernel_only and span: the median of the three nsys runs; the counts per call, the same in every call of every nsys run; "vs pair": the row's median over fkl's)
+
+| row | pair | whole_call (us) | spread | kernel_only (us) | span (us) | kernels | memcpy | API launches (kernel + graph) | API memcpy | API waits | module loads | whole_call vs pair | kernel_only vs pair | max abs diff vs pair |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| fkl | - | 130.88 | 0.50 % | 124.20 | 124.20 | 1 | 0 | 1 + 0 | 0 | 1 | 0 | - | - | - |
+| fkl_half_pixel | - | 130.51 | 0.56 % | 124.24 | 124.24 | 1 | 0 | 1 + 0 | 0 | 1 | 0 | - | - | - |
+| triton | fkl | 175.97 | 0.40 % | 122.62 | 150.14 | 1 | 1 | 1 + 0 | 1 | 2 | 0 | 1.3446 | 0.9873 | 7.629e-06 |
+| halide | fkl | 126.16 | 0.37 % | 119.61 | 122.48 | 1 | 1 | 1 + 0 | 1 | 1 | 0 | 0.9639 | 0.9631 | 7.629e-06 |
+
+- **triton's whole_call spread at N = 10** is 7.18 %: its three quiet runs' means are 45.379, 45.359 and 48.617 us, and its largest single
+  call was 97.96 us (data; no cause is claimed).
+- **Compilation:**
+  - triton: Triton's cache holds 1 compiled kernel before and after every timing (14 of 14: 7 timed runs x 2 N; `recompiled_during_timing`
+    no). The kernel, compiled at the first launch of the first N: 126 registers, 0 spills, num_warps 4, 0 shared bytes
+    (`e21_triton_compiles.csv`).
+  - halide: `compile_jit` before the first call took 743.7 to 758.0 ms (8 processes); `compile_jit` again after every timing took 0.00037 to
+    0.00088 ms (14 of 14) (`e21_halide_compiles.csv`).
+  - Every row: 0 module loads in every timed call (nsys, `api_module_loads`).
+- **The waits per call:** fkl and fkl_half_pixel 1 (`cudaDeviceSynchronize`); halide 1 (`cuStreamSynchronize`, the output's `device_sync`);
+  triton 2 (torch's `cudaStreamSynchronize` after the positions' copy, and `torch.cuda.synchronize`).
+- **The copies per call:** triton and halide 1 host-to-device copy each, the positions (80 B at N = 10, 1,200 B at N = 150); fkl none.
+- **Intermediate memory per call** (quiet-run1): triton 512 B (N = 10) and 1,536 B (N = 150), the positions' tensor in torch's allocator;
+  halide 0 (its lowered statement has no allocation); fkl 0.
+- **Halide's CUDA lowering** (`analysis/halide-cuda.stmt` and `halide-cuda-ptx.txt`, by the window's binary): one kernel,
+  `_kernel_out_s0_n_block_id_z__1`, `.maxntid 8, 8, 1`; 0 allocations; in the PTX 29 fma.rn.f32, 17 mul.f32, 2 sub.f32 and no division.
+
+**The control against the E21 record (#94)**, the medians and spreads of #94's `analysis/summary.csv` against this window's (no flag; only
+fkl_half_pixel's N = 10 kernel_only, +0.38 %, exceeds the larger of the two spreads, 0.23 %):
+
+| N | row | whole_call: #94 (spread) | new (spread) | new vs #94 | kernel_only: #94 (spread) | new (spread) | new vs #94 |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 10 | fkl | 8.329 (0.80 %) | 8.345 (0.20 %) | +0.19 % | 4.254 (0.24 %) | 4.262 (0.16 %) | +0.19 % |
+| 10 | fkl_half_pixel | 8.337 (0.38 %) | 8.394 (1.82 %) | +0.68 % | 4.261 (0.12 %) | 4.277 (0.23 %) | +0.38 % |
+| 150 | fkl | 130.942 (0.37 %) | 130.878 (0.50 %) | -0.05 % | 123.788 (0.45 %) | 124.202 (0.21 %) | +0.33 % |
+| 150 | fkl_half_pixel | 130.846 (0.29 %) | 130.508 (0.56 %) | -0.26 % | 124.367 (0.11 %) | 124.240 (0.09 %) | -0.10 % |
+
+
+- **The clock** (`analysis/summary.txt`, the readings of gpu_clocks.csv inside every process, which include its compile phases):
+  - In the quiet runs the median SM clock was 2,685 MHz in every process but quiet-run1's triton (2,550 MHz); the share of readings at
+    2,685 MHz was 55.0-67.5 % (cpp), 45.0-57.5 % (triton) and 90.0-100 % (halide).
+  - In the check pass and the nsys runs the median was 2,550 MHz in every process.
+  - The window's highest reading was 2,685 MHz. The clock is not fixed in this window, as in the E19, E20 and E21 records.
+
+No cause is claimed for any difference in time.
