@@ -18,9 +18,9 @@ REGIONS (counts.csv, column regions): "label=A-B" or "label=A", separated by "; 
   Python: a function's name (its body must span A-B), "@<decorator>" (that decorator on line A, e.g. @jax.jit, @triton.jit),
       "torch.compile" (the assignment on line A whose value calls torch.compile), or "line" (the statements that start on line A; used by
       alternatives.csv).
-CHECKS: gpu_code is yes, no or open (open: the column is left to the paper; the lines say what the user writes). Every gpu_code_at line lies in
-  the row's regions and holds its words; a C++ yes line also holds __device__ or __global__; a C++ row without GPU code has neither word in
-  its regions. Every own_compiler_at line holds its token. yes/open and no agree with these columns.
+CHECKS: gpu_code is yes or no. Every gpu_code_at line lies in the row's regions and holds its words; a CUDA C++ (.cu) yes line also holds
+  __device__ or __global__ (halide's yes lines are Halide code, the Funcs and the GPU schedule from which Halide generates the kernel); a C++
+  row without GPU code has neither word in its regions. Every own_compiler_at line holds its token. yes and no agree with these columns.
 """
 import argparse
 import ast
@@ -234,7 +234,7 @@ for r in rows:
     print("\n".join(lines))
     # the GPU-code and own-compiler columns
     gpu_at = [x.strip() for x in r["gpu_code_at"].split(";") if x.strip()]
-    if r["gpu_code"] not in ("yes", "no", "open") or (r["gpu_code"] in ("yes", "open")) != bool(gpu_at):
+    if r["gpu_code"] not in ("yes", "no") or (r["gpu_code"] == "yes") != bool(gpu_at):
         problems.append(f"{r['row']}: gpu_code {r['gpu_code']} with gpu_code_at '{r['gpu_code_at']}'")
     for g in gpu_at:
         m = re.match(r"(\S+):(\d+) (.+)$", g)
@@ -242,7 +242,7 @@ for r in rows:
         t = line_text(f, k)
         if f != name or not any(lo <= k <= hi for _, lo, hi in regions) or not all(w in t for w in words[:-1]) \
                 or words[-1].split("::")[-1] not in t \
-                or (r["gpu_code"] == "yes" and is_cpp(f) and not any(w in t for w in ("__device__", "__global__"))):
+                or (r["gpu_code"] == "yes" and f.endswith(".cu") and not any(w in t for w in ("__device__", "__global__"))):
             problems.append(f"{r['row']}: gpu_code_at {g}: the line is '{t.strip()[:100]}'")
     if r["gpu_code"] == "no" and is_cpp(name):
         _, code, _ = load(name)
