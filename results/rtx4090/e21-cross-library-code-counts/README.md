@@ -15,7 +15,7 @@ included), whether the user writes GPU code, and whether the row needs its own c
 | jax | 7 | 7 | no | yes |
 | torch_slices | 6 | 6 | no | no |
 | triton | 32 | 35 | yes | yes |
-| halide | 25 | 27 | open: the paper decides (below) | yes |
+| halide | 25 | 27 | yes | yes |
 
 Files:
 - `count_statements.py <commit>`: reads the six sources with `git show <commit>:cross-library/<file>`, counts every region of
@@ -24,7 +24,7 @@ Files:
 - `counts.csv`: per row the file, the regions (`label=first-last` lines), the C++ function-definition lines, the statements, the physical
   lines, the GPU-code and own-compiler columns, and the lines each yes rests on.
 - `alternatives.csv`: the region choices (a)-(d) below, each with its alternative count; the script counts them too.
-- `output-4e04658.txt`: the script's output at main 4e04658 (all nine rows).
+- `output-4e04658.txt`: the script's output at main 4e04658 (all nine rows; made again by this PR, where only halide's GPU-code line changes).
 - `output-1fff3de.txt`, `output-1b04233.txt`: the script's output at the source commit of the first seven rows and at #98's base, made
   with #98's seven-row CSVs (the nine-row CSVs need a commit that holds e21_triton.py and e21_halide.cpp: 7988975 or later).
 
@@ -32,7 +32,7 @@ Files:
 
 The sources are those of the E21 record: fkl-benchmarks `1fff3de39d98ab4d5b0f8c0f48eedbf3df328cc2` (the merge of #94). The four files the
 counts read, `cross-library/e21_cross_library.cu`, `e21_tvm.py`, `e21_torch.py` and `e21_jax.py`, are unchanged at main
-`1b042339944c6baf0a8ddead4e18f4978e1dc5fd` (this PR's base): `git diff --quiet 1fff3de 1b04233 -- <the four files>` exits 0, and the script
+`1b042339944c6baf0a8ddead4e18f4978e1dc5fd` (#98's base): `git diff --quiet 1fff3de 1b04233 -- <the four files>` exits 0, and the script
 prints the same counts at both commits. (At 1b04233 `cross-library/` also holds `e21_host_split.cu` and four more lines of `CMakeLists.txt`,
 E21-DIAG's program, #95; no row of the table reads them.) Line numbers below are those of 1fff3de.
 
@@ -101,11 +101,12 @@ thrust_batch_table 303 (`pixelToPlanes`), 347 (`TableToTensor::operator()`). hal
 GPU code: yes where the user's regions hold device code, `e21_cross_library.cu` 225 (`__device__ loadPixel`), 231 (`__device__
 preprocess`) and 287 (`__global__ handPreprocRoi`) for hand_cuda, 303 (`__host__ __device__ pixelToPlanes`) and 347 (`__device__
 TableToTensor::operator()`) for thrust_batch_table; the script checks these lines and that no other C++ row's regions hold `__device__` or
-`__global__`. triton: yes, `e21_triton.py:70`, the `@triton.jit` kernel (Oscar: "Triton device code is still device code"). halide: **open**,
-for the paper agent and Oscar to decide. What the user writes is the algorithm in Halide's language (the Funcs `in`, `resized` and `out`,
-`e21_halide.cpp` 222, 232 and 234) and a GPU schedule (238-239: `reorder`, `bound`, `unroll`, `gpu_tile`, `gpu_blocks`); Halide generates
-the CUDA kernel from them. The script checks that these lines hold those words. The paper agent has asked Oscar; if he answers, this column
-and `counts.csv` are updated in a later change.
+`__global__`. triton: yes, `e21_triton.py:70`, the `@triton.jit` kernel (Oscar: "Triton device code is still device code"). halide: yes.
+The user writes the algorithm in Halide's language (the Funcs `in`, `resized` and `out`, `e21_halide.cpp` 222, 232 and 234) and a GPU
+schedule (238-239: `reorder`, `bound`, `unroll`, `gpu_tile`, `gpu_blocks`); Halide generates the CUDA kernel from them. The paper agent
+proposed yes for that reason: the user writes the pixel arithmetic and a GPU schedule. Oscar's decision (2026-12-06, relayed by the
+coordinator): "yes to all". The script checks that these lines hold those words. It does not ask them for `__device__` or `__global__`:
+that check applies to the CUDA C++ rows (`.cu`). #106 left this cell open; this PR sets it to yes.
 
 Own compiler: the paper's header is "Own compiler", and "no" means no compiler beyond the vendor's C++ toolchain that FKL, C++ CUDA and
 Thrust share. yes rests on `e21_tvm.py:134` (`relax.build`), `e21_torch.py:101` (`torch.compile`) and `e21_jax.py:81` (`@jax.jit`); triton
@@ -139,7 +140,19 @@ Thrust share. yes rests on `e21_tvm.py:134` (`relax.build`), `e21_torch.py:101` 
 
 ## Tests
 
-The triton and halide rows (this PR):
+Halide's GPU-code cell (this PR):
+- `count_statements.py` changes in two places:
+  - gpu_code must be yes or no, with no open;
+  - the `__device__`/`__global__` check of a yes line applies to `.cu` files only.
+- `python3 count_statements.py 4e04658`: exit 0, all nine rows and the alternatives (`output-4e04658.txt`). Against #106's output, the only
+  changed line is halide's `GPU code: yes (...)`.
+- Mutations (copies of `counts.csv`; exit 1 each, with the difference named):
+  - halide's GPU code no in place of yes;
+  - halide's GPU code open in place of yes;
+  - hand_cuda's `e21_cross_library.cu:287 __global__ handPreprocRoi` replaced by line 448 `handPreprocRoi` (the launch, without
+    `__global__`): the `.cu` check still applies to the CUDA rows.
+
+The triton and halide rows (#106):
 - `python3 count_statements.py 4e04658`: exit 0, all nine rows and the alternatives (`output-4e04658.txt`).
 - At 1fff3de the nine-row CSVs stop with a message (e21_triton.py does not exist there); #98's seven-row CSVs at 1fff3de give
   `output-1fff3de.txt` again, line for line apart from the CSV names in its first line.
@@ -148,7 +161,7 @@ The triton and halide rows (this PR):
   272 in place of 271; triton's alternative 35 in place of 36; halide's first-count alternative 25 in place of 24.
 
 The first seven rows (#98):
-- `python3 count_statements.py 1fff3de` and `python3 count_statements.py 1b04233` (this PR's base): exit 0, the counts above
+- `python3 count_statements.py 1fff3de` and `python3 count_statements.py 1b04233` (#98's base): exit 0, the counts above
   (`output-*.txt`).
 - Mutations (copies of the CSVs; exit 1 each, with the difference named): thrust_batch_table 33 in place of 32; fkl's physical lines 8 in
   place of 7; thrust_batch_table's definition line 347 left out; hand_cuda's GPU code set to no; jax_row's region 83-89 in place of 83-88;
