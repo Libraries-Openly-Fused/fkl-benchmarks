@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""E21 cross-library pre-processing: the harness of the Python programs (e21_torch.py, e21_jax.py, e21_tvm.py).
+"""E21 cross-library pre-processing: the harness of the Python programs (e21_torch.py, e21_jax.py, e21_tvm.py, e21_triton.py).
 
 It holds what every Python program of E21 does the same way, and NO call of a library that a row measures:
   - the frame: the file of the run (E21_FRAME, written by e21_cross_library_cu), read as bytes, checked against E21_FRAME_SHA256 (required);
@@ -19,6 +19,7 @@ It holds what every Python program of E21 does the same way, and NO call of a li
     and P2 = P0 moved by (-3, -2), the first call of every row at every N (never checked or timed: torch.compile's graph specialised on
     the first positions is then specialised on P2, whose guards fail for P0 and P1);
   - the host references in double (numpy): the half-pixel bilinear resize of every crop (fklb::resizeBilinear's HALF_PIXEL), then the chain;
+    and the same with ASYMMETRIC sampling (fklb::resizeBilinear's ASYMMETRIC, FKL's default; the rows paired with fkl, e21_triton.py);
   - the timing loop of rule 6: untimed calls of the row for at least 0.5 s, then 100 calls alternating P0 and P1 (P0 first), each the host
     steady clock (time.perf_counter_ns) around ONE call plus the row's full synchronisation; the NVTX range of the call is pushed BEFORE the
     clock starts and popped AFTER it stops;
@@ -211,13 +212,37 @@ def half_pixel_reference(frame, pos):
     return out
 
 
+def asymmetric_reference(frame, pos):
+    """The scalar ASYMMETRIC bilinear resize of every crop in double (fklb::resizeBilinear with ASYMMETRIC: x * 1.25, not less than 0; the
+    second neighbour not beyond the last pixel), then RGB to BGR, * 0.3, - sub, / div in double with the float32 constants (the C++ program's
+    reference of the rows paired with fkl). Returns N x 3 x 224 x 224 float64."""
+    scale = CROP / OUT
+    f = np.maximum(np.arange(OUT) * scale, 0.0)
+    i1 = np.floor(f).astype(np.int64)
+    a = f - i1
+    last = i1 >= CROP - 1
+    i1[last], a[last] = CROP - 1, 0.0
+    i2 = np.minimum(i1 + 1, CROP - 1)
+    alpha = float(np.float32(ALPHA))
+    sub = np.array(SUBV, np.float32).astype(np.float64)
+    div = np.array(DIVV, np.float32).astype(np.float64)
+    out = np.empty((len(pos), 3, OUT, OUT))
+    for n, (x, y) in enumerate(pos):
+        c = frame[y:y + CROP, x:x + CROP].astype(np.float64)
+        rows = c[i1] * (1 - a)[:, None, None] + c[i2] * a[:, None, None]
+        r = rows[:, i1] * (1 - a)[None, :, None] + rows[:, i2] * a[None, :, None]   # 224 x 224 x 3, RGB
+        out[n] = ((r[..., ::-1] * alpha - sub) / div).transpose(2, 0, 1)
+    return out
+
+
 def max_abs_diff(out, ref):
     d = np.abs(out.astype(np.float64) - ref)
     return float("nan") if np.isnan(d).any() else float(d.max())
 
 
-def dump_output(dump_dir, row, n, s, pair, out, dump_csv):
-    """The check pass: one output as <dump_dir>/<row>_N<n>_P<s>.f32 (float32, N x 3 x 224 x 224) and its line in the dump CSV."""
+def dump_output(dump_dir, row, n, s, pair, out, dump_csv, sampling="HALF_PIXEL"):
+    """The check pass: one output as <dump_dir>/<row>_N<n>_P<s>.f32 (float32, N x 3 x 224 x 224) and its line in the dump CSV (with the
+    row's sampling: HALF_PIXEL for the rows paired with fkl_half_pixel, ASYMMETRIC for those paired with fkl)."""
     path = os.path.join(dump_dir, f"{row}_N{n}_P{s}.f32")
     if os.path.exists(path):
         raise SystemExit(f"{path} exists: nothing is overwritten")
@@ -225,7 +250,7 @@ def dump_output(dump_dir, row, n, s, pair, out, dump_csv):
     if a.shape != (n, 3, OUT, OUT):
         raise SystemExit(f"{row}: the output has the shape {a.shape}, not {(n, 3, OUT, OUT)}")
     a.tofile(path)
-    dump_csv.row(n, s, row, "HALF_PIXEL", pair, path, a.nbytes, hashlib.sha256(open(path, "rb").read()).hexdigest())
+    dump_csv.row(n, s, row, sampling, pair, path, a.nbytes, hashlib.sha256(open(path, "rb").read()).hexdigest())
 
 
 def time_row(name, n, call, sync, positions, nvtx, calls_csv):

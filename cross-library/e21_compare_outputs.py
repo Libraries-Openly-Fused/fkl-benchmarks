@@ -14,15 +14,18 @@
 # limitations under the License.
 """E21 cross-library pre-processing: the pair comparison of the check pass (CPU only).
 
-  e21_compare_outputs.py <dump CSV>... --csv <pairs CSV> --out <report>
+  e21_compare_outputs.py <dump CSV>... --csv <pairs CSV> --out <report> [--expect <row>,<row>...]
 
-The dump CSVs are the check pass's e21_cpp_dump.csv, e21_torch_dump.csv, e21_jax_dump.csv and e21_tvm_dump.csv: one line per output (N, P,
+The dump CSVs are the check pass's e21_cpp_dump.csv, e21_torch_dump.csv, e21_jax_dump.csv and e21_tvm_dump.csv (and e21_triton_dump.csv,
+e21_halide_dump.csv of the Triton and Halide rows, E21-TRITON-HALIDE): one line per output (N, P,
 row, sampling, pair, file, bytes, sha256). Every file is read, its sha256 checked against its line, and every row that has a pair is compared
 element by element with its pair's output of the same N and P (float32 -> float64): the largest |difference| in output units, whether the
 two files are bitwise equal, the number of elements whose difference is above the flag threshold (1e-4, E4's tolerance), and the flag.
 A flag is not a verdict (the coordinator, 2026-12-04: the paper decides what is comparable). The pairs: hand_cuda, thrust_per_crop,
-thrust_batch and thrust_batch_table with fkl (ASYMMETRIC); torch_slices, torch_gather, compile_slices, compile_gather, jax and tvm with
-fkl_half_pixel (HALF_PIXEL).
+thrust_batch, thrust_batch_table, triton and halide with fkl (ASYMMETRIC); torch_slices, torch_gather, compile_slices, compile_gather, jax
+and tvm with fkl_half_pixel (HALF_PIXEL).
+--expect: the rows whose outputs must be there (default: the ten rows of the E21 record, hand_cuda ... tvm); a window that runs only some
+rows names them.
 Exit 1 if a file is missing or its sha256 differs, if a pair's output is missing, if the samplings of a pair differ, or if an output has NaN.
 """
 import argparse
@@ -35,13 +38,20 @@ import numpy as np
 FLAG = 1e-4
 EXPECTED_PAIRS = {"hand_cuda": "fkl", "thrust_per_crop": "fkl", "thrust_batch": "fkl", "thrust_batch_table": "fkl", "torch_slices": "fkl_half_pixel",
                   "torch_gather": "fkl_half_pixel", "compile_slices": "fkl_half_pixel", "compile_gather": "fkl_half_pixel",
-                  "jax": "fkl_half_pixel", "tvm": "fkl_half_pixel"}
+                  "jax": "fkl_half_pixel", "tvm": "fkl_half_pixel", "triton": "fkl", "halide": "fkl"}
+RECORD_ROWS = ("hand_cuda", "thrust_per_crop", "thrust_batch", "thrust_batch_table", "torch_slices", "torch_gather", "compile_slices",
+               "compile_gather", "jax", "tvm")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("dumps", nargs="+")
 ap.add_argument("--csv", required=True)
 ap.add_argument("--out", required=True)
+ap.add_argument("--expect", help="comma-separated rows whose outputs must be there (default: the ten rows of the E21 record)")
 a = ap.parse_args()
+expect = a.expect.split(",") if a.expect else list(RECORD_ROWS)
+for r in expect:
+    if r not in EXPECTED_PAIRS:
+        raise SystemExit(f"--expect: {r} has no pair")
 
 entries = {}   # (row, n, p) -> (sampling, pair, file, bytes, sha256)
 problems = []
@@ -87,7 +97,7 @@ for (row, n, p) in sorted(entries, key=lambda k: (k[1], k[2], list(EXPECTED_PAIR
     rows_out.append((n, p, row, pair, entries[(row, n, p)][0], m, "yes" if bitwise else "no", above, d.size, FLAG, flagged))
     report.append(f"N {n:3d} P{p}  {row:16s} vs {pair:15s}: max |diff| {m:.3e} output units, bitwise {'yes' if bitwise else 'no '}, "
                   f"{above} of {d.size} elements above {FLAG:g}{'  FLAGGED' if flagged == 'yes' else ''}")
-for row, pair in EXPECTED_PAIRS.items():
+for row in expect:
     for n in sorted({k[1] for k in entries}):
         for p in (0, 1):
             if (row, n, p) not in entries:
