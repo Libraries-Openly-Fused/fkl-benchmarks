@@ -1,0 +1,24 @@
+# experiment: E19 batched box (AMD): whole-call and kernel-only times
+# notes: clock warm-up: one gpuSpin of 2000 ms after this file's header and right before the timing (the sclk before and after it is in the console)
+# repo: fkl-benchmarks 8baf54a0434a46b19ac2b07c87a68d57153348ec
+# fkl: 94fd215ea83d1c598b0b0a05d1c68db3f27aa55a
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-44-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 57, 96, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.2.3.31700000 | ionic version: N/A
+crops,version,interval,mean_ms,min_ms,host_prepare_mean_ms,host_prepare_min_ms,iterations,spin_us,sclk_before_mhz,sclk_after_mhz
+110,fkl_loop,whole_call,1.10790909,1.09061205,,,100,,3365,3074
+110,fkl_loop,kernel_only,1.09399652,1.08761203,6.18e-05,4e-05,100,5000,3074,3434
+110,fkl_batch,whole_call,0.383297719,0.359483987,,,100,,3434,3043
+110,fkl_batch,kernel_only,0.360603029,0.357284009,6.1e-05,4e-05,100,5000,3043,3425
+110,rpp,whole_call,1.14295746,1.13201201,,,100,,3425,3427
+110,rpp,kernel_only,1.13187534,1.12441194,6.42e-05,4e-05,100,5000,3427,3483

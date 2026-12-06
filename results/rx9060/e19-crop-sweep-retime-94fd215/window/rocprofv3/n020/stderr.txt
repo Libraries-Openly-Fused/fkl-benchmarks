@@ -1,0 +1,83 @@
+W1206 19:42:50.344425 1146002 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003941 sec
+W1206 19:42:50.345410 1146002 simple_timer.cpp:55] [rocprofv3] '/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/8baf54a/bins/e19_crop_sweep_hip' ::     0.000000 sec
+W1206 19:42:50.360770 1146002 tool.cpp:3671] HIP (runtime) version 7.16.0 initialized (instance=0)
+W1206 19:42:50.371666 1146002 tool.cpp:3671] HSA version 1.21.0 initialized (instance=0)
+W1206 19:42:50.462865 1146002 queue_controller.cpp:213] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 109386644262352 (priority and CU-mask from the descriptor are not preserved)
+W1206 19:42:50.501045 1146002 queue_controller.cpp:213] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 109386644262352 (priority and CU-mask from the descriptor are not preserved)
+W1206 19:42:50.525921 1146002 queue_controller.cpp:213] [queue-intercept] device-memory ring-buffer requested but profiling requires system-memory InterceptQueue; falling back to system-memory ring for agent 109386644262352 (priority and CU-mask from the descriptor are not preserved)
+W1206 19:42:50.623745 1146053 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003888 sec
+W1206 19:42:50.623959 1146053 simple_timer.cpp:55] [rocprofv3] 'sh -c -- grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//' 2>/dev/null' ::     0.000000 sec
+W1206 19:42:50.671620 1146077 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.004104 sec
+W1206 19:42:50.671700 1146083 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003943 sec
+W1206 19:42:50.671861 1146077 simple_timer.cpp:55] [rocprofv3] 'grep -m1 model name /proc/cpuinfo' ::     0.000000 sec
+W1206 19:42:50.671903 1146083 simple_timer.cpp:55] [rocprofv3] 'cut -d: -f2-' ::     0.000000 sec
+W1206 19:42:50.672418 1146077 simple_timer.cpp:55] [rocprofv3] 'grep -m1 model name /proc/cpuinfo' ::     0.000557 sec
+W1206 19:42:50.680723 1146077 simple_timer.cpp:55] [rocprofv3] output generation ::     0.007618 sec
+W1206 19:42:50.680744 1146077 simple_timer.cpp:55] [rocprofv3] tool finalization ::     0.008300 sec
+W1206 19:42:50.680969 1146122 tool.cpp:4559] [PPID=1146053][PID=1146077][TID=1146122][signal_finalization_worker] rocprofv3 finalizing after signal 0...
+W1206 19:42:50.681023 1146122 tool.cpp:4484] [PPID=1146053][PID=1146077][TID=1146122][signal_finalization_worker] rocprofv3 waiting for 0 children to exit
+W1206 19:42:50.689738 1146083 simple_timer.cpp:55] [rocprofv3] output generation ::     0.008461 sec
+W1206 19:42:50.689759 1146083 simple_timer.cpp:55] [rocprofv3] tool finalization ::     0.008644 sec
+W1206 19:42:50.689962 1146123 tool.cpp:4559] [PPID=1146053][PID=1146083][TID=1146123][signal_finalization_worker] rocprofv3 finalizing after signal 0...
+W1206 19:42:50.690008 1146123 tool.cpp:4484] [PPID=1146053][PID=1146083][TID=1146123][signal_finalization_worker] rocprofv3 waiting for 0 children to exit
+W1206 19:42:50.751069 1146129 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003896 sec
+W1206 19:42:50.751266 1146129 simple_timer.cpp:55] [rocprofv3] 'sh -c -- (. /etc/os-release && echo "$PRETTY_NAME") 2>/dev/null' ::     0.000000 sec
+W1206 19:42:50.802201 1146164 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.004940 sec
+W1206 19:42:50.802425 1146164 simple_timer.cpp:55] [rocprofv3] 'sh -c -- uname -sr 2>/dev/null' ::     0.000000 sec
+W1206 19:42:50.905343 1146183 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003955 sec
+W1206 19:42:50.905531 1146183 simple_timer.cpp:55] [rocprofv3] 'sh -c -- (amd-smi metric -g 0000:0d:00.0 --clock | awk '/^ +[A-Z]+_[0-9]+:$/ {s = ($1 == "GFX_0:") ? 1 : (($1 == "MEM_0:") ? 2 : 0)} $1 == "CLK:" {if (s == 1) gc = $2; if (s == 2) mc = $2} $1 == "MAX_CLK:" {if (s == 1) gm = $2; if (s == 2) mm = $2} END {if (gc == "") exit 1; print gc ", " mc ", " gm ", " mm}') 2>/dev/null' ::     0.000000 sec
+W1206 19:42:51.153652 1146277 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003957 sec
+W1206 19:42:51.153845 1146277 simple_timer.cpp:55] [rocprofv3] 'sh -c -- amd-smi version | head -1 2>/dev/null' ::     0.000000 sec
+W1206 19:42:51.204106 1146286 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003969 sec
+W1206 19:42:51.204333 1146286 simple_timer.cpp:55] [rocprofv3] '/usr/bin/env python3 /usr/bin/amd-smi version' ::     0.000000 sec
+W1206 19:42:51.252545 1146286 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.004528 sec
+W1206 19:42:51.252817 1146286 simple_timer.cpp:55] [rocprofv3] 'python3 /usr/bin/amd-smi version' ::     0.000000 sec
+W1206 19:42:51.324795 1146286 simple_timer.cpp:55] [rocprofv3] 'python3 /usr/bin/amd-smi version' ::     0.071978 sec
+W1206 19:42:51.332410 1146286 simple_timer.cpp:55] [rocprofv3] output generation ::     0.007407 sec
+W1206 19:42:51.332429 1146286 simple_timer.cpp:55] [rocprofv3] tool finalization ::     0.007597 sec
+W1206 19:42:51.332643 1146345 tool.cpp:4559] [PPID=1146277][PID=1146286][TID=1146345][signal_finalization_worker] rocprofv3 finalizing after signal 0...
+W1206 19:42:51.332690 1146345 tool.cpp:4484] [PPID=1146277][PID=1146286][TID=1146345][signal_finalization_worker] rocprofv3 waiting for 0 children to exit
+W1206 19:42:51.418714 1146364 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003932 sec
+W1206 19:42:51.418924 1146364 simple_timer.cpp:55] [rocprofv3] 'sh -c -- grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//' 2>/dev/null' ::     0.000000 sec
+W1206 19:42:51.465932 1146373 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003946 sec
+W1206 19:42:51.466164 1146373 simple_timer.cpp:55] [rocprofv3] 'grep -m1 model name /proc/cpuinfo' ::     0.000000 sec
+W1206 19:42:51.466714 1146373 simple_timer.cpp:55] [rocprofv3] 'grep -m1 model name /proc/cpuinfo' ::     0.000551 sec
+W1206 19:42:51.467987 1146380 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003916 sec
+W1206 19:42:51.468184 1146380 simple_timer.cpp:55] [rocprofv3] 'cut -d: -f2-' ::     0.000000 sec
+W1206 19:42:51.474480 1146373 simple_timer.cpp:55] [rocprofv3] output generation ::     0.007599 sec
+W1206 19:42:51.474500 1146373 simple_timer.cpp:55] [rocprofv3] tool finalization ::     0.007764 sec
+W1206 19:42:51.474690 1146418 tool.cpp:4559] [PPID=1146364][PID=1146373][TID=1146418][signal_finalization_worker] rocprofv3 finalizing after signal 0...
+W1206 19:42:51.474738 1146418 tool.cpp:4484] [PPID=1146364][PID=1146373][TID=1146418][signal_finalization_worker] rocprofv3 waiting for 0 children to exit
+W1206 19:42:51.483419 1146380 simple_timer.cpp:55] [rocprofv3] output generation ::     0.008427 sec
+W1206 19:42:51.483439 1146380 simple_timer.cpp:55] [rocprofv3] tool finalization ::     0.008616 sec
+W1206 19:42:51.483634 1146424 tool.cpp:4559] [PPID=1146364][PID=1146380][TID=1146424][signal_finalization_worker] rocprofv3 finalizing after signal 0...
+W1206 19:42:51.483682 1146424 tool.cpp:4484] [PPID=1146364][PID=1146380][TID=1146424][signal_finalization_worker] rocprofv3 waiting for 0 children to exit
+W1206 19:42:51.543207 1146437 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.004061 sec
+W1206 19:42:51.543387 1146437 simple_timer.cpp:55] [rocprofv3] 'sh -c -- (. /etc/os-release && echo "$PRETTY_NAME") 2>/dev/null' ::     0.000000 sec
+W1206 19:42:51.590075 1146459 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003869 sec
+W1206 19:42:51.590256 1146459 simple_timer.cpp:55] [rocprofv3] 'sh -c -- uname -sr 2>/dev/null' ::     0.000000 sec
+W1206 19:42:51.694480 1146492 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003867 sec
+W1206 19:42:51.694660 1146492 simple_timer.cpp:55] [rocprofv3] 'sh -c -- (amd-smi metric -g 0000:0d:00.0 --clock | awk '/^ +[A-Z]+_[0-9]+:$/ {s = ($1 == "GFX_0:") ? 1 : (($1 == "MEM_0:") ? 2 : 0)} $1 == "CLK:" {if (s == 1) gc = $2; if (s == 2) mc = $2} $1 == "MAX_CLK:" {if (s == 1) gm = $2; if (s == 2) mm = $2} END {if (gc == "") exit 1; print gc ", " mc ", " gm ", " mm}') 2>/dev/null' ::     0.000000 sec
+W1206 19:42:51.938860 1146573 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003831 sec
+W1206 19:42:51.939055 1146573 simple_timer.cpp:55] [rocprofv3] 'sh -c -- amd-smi version | head -1 2>/dev/null' ::     0.000000 sec
+W1206 19:42:51.987607 1146589 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003868 sec
+W1206 19:42:51.987814 1146589 simple_timer.cpp:55] [rocprofv3] '/usr/bin/env python3 /usr/bin/amd-smi version' ::     0.000000 sec
+W1206 19:42:52.034279 1146589 simple_timer.cpp:55] [rocprofv3] tool initialization ::     0.003872 sec
+W1206 19:42:52.034511 1146589 simple_timer.cpp:55] [rocprofv3] 'python3 /usr/bin/amd-smi version' ::     0.000000 sec
+W1206 19:42:52.106274 1146589 simple_timer.cpp:55] [rocprofv3] 'python3 /usr/bin/amd-smi version' ::     0.071763 sec
+W1206 19:42:52.113964 1146589 simple_timer.cpp:55] [rocprofv3] output generation ::     0.007488 sec
+W1206 19:42:52.113984 1146589 simple_timer.cpp:55] [rocprofv3] tool finalization ::     0.007672 sec
+W1206 19:42:52.114193 1146640 tool.cpp:4559] [PPID=1146573][PID=1146589][TID=1146640][signal_finalization_worker] rocprofv3 finalizing after signal 0...
+W1206 19:42:52.114243 1146640 tool.cpp:4484] [PPID=1146573][PID=1146589][TID=1146640][signal_finalization_worker] rocprofv3 waiting for 0 children to exit
+W1206 19:42:54.124716 1146002 tool.cpp:3671] MARKER (ROCTx) version 1.4.1 initialized (instance=0)
+W1206 19:42:55.781308 1146002 simple_timer.cpp:55] [rocprofv3] '/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/8baf54a/bins/e19_crop_sweep_hip' ::     5.435898 sec
+E1206 19:42:55.804740 1146002 output_stream.cpp:110] Opened result file: trace/e19_kernel_trace.csv
+E1206 19:42:55.850358 1146002 output_stream.cpp:110] Opened result file: trace/e19_hip_api_trace.csv
+E1206 19:42:55.891924 1146002 output_stream.cpp:110] Opened result file: trace/e19_memory_copy_trace.csv
+E1206 19:42:55.902683 1146002 output_stream.cpp:110] Opened result file: trace/e19_memory_allocation_trace.csv
+E1206 19:42:55.909968 1146002 output_stream.cpp:110] Opened result file: trace/e19_marker_api_trace.csv
+E1206 19:42:55.920417 1146002 output_stream.cpp:110] Opened result file: trace/e19_agent_info.csv
+W1206 19:42:55.927448 1146002 simple_timer.cpp:55] [rocprofv3] output generation ::     0.141476 sec
+W1206 19:42:55.927555 1146002 simple_timer.cpp:55] [rocprofv3] tool finalization ::     0.141735 sec
+W1206 19:42:55.927997 1146027 tool.cpp:4559] [PPID=1146001][PID=1146002][TID=1146027][signal_finalization_worker] rocprofv3 finalizing after signal 0...
+W1206 19:42:55.928046 1146027 tool.cpp:4484] [PPID=1146001][PID=1146002][TID=1146027][signal_finalization_worker] rocprofv3 waiting for 0 children to exit
