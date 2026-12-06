@@ -6,18 +6,21 @@ below, prints the counts per region and row, and exits non-zero if a count or a 
   count_statements.py <commit> [--csv counts.csv] [--alternatives alternatives.csv] [--repo <git checkout>]
 
 THE RULE (unit: statements)
-  C++ (e21_cross_library.cu): in the comment- and string-free text of a region, every ';' at parenthesis depth 0, plus every `for` and
-      every `if`, plus every function definition. The function definitions are listed in counts.csv (the line of the function's name); the
-      script also finds them (a name, its parameter list, then '{') and stops if the two lists differ.
-  Python (e21_tvm.py, e21_torch.py, e21_jax.py): every statement of the function's body (ast; nested statements included), without the
-      def line and the docstring. The jax.jit decorator and the torch.compile line count 1 statement each.
+  C++ (e21_cross_library.cu, e21_halide.cpp): in the comment- and string-free text of a region, every ';' at parenthesis depth 0, plus
+      every `for` and every `if`, plus every function definition. The function definitions are listed in counts.csv (the line of the
+      function's name); the script also finds them (a name, its parameter list, then '{') and stops if the two lists differ. A region whose
+      label ends in "!noif" does not count its `if` (the Halide row's `if (gpu)`, the switch of its CPU test, which a user does not write).
+  Python (e21_tvm.py, e21_torch.py, e21_jax.py, e21_triton.py): every statement of the function's body (ast; nested statements included),
+      without the def line and the docstring. A decorator (@jax.jit, @triton.jit) and the torch.compile line count 1 statement each.
   Physical lines: the lines of the regions that are neither blank nor comment-only.
 REGIONS (counts.csv, column regions): "label=A-B" or "label=A", separated by "; ".
   C++: the label is the region's part (call, host <name>, gpu <name>); the lines A-B are counted as above.
-  Python: a function's name (its body must span A-B), "@jax.jit" (the decorator on line A), "torch.compile" (the assignment on line A whose
-      value calls torch.compile), or "line" (the statements that start on line A; used by alternatives.csv).
-CHECKS: every gpu_code_at line holds __device__ or __global__ and lies in the row's regions, and a row without GPU code has neither word in
-  its regions; every own_compiler_at line holds its token; yes/no agree with these columns.
+  Python: a function's name (its body must span A-B), "@<decorator>" (that decorator on line A, e.g. @jax.jit, @triton.jit),
+      "torch.compile" (the assignment on line A whose value calls torch.compile), or "line" (the statements that start on line A; used by
+      alternatives.csv).
+CHECKS: gpu_code is yes, no or open (open: the column is left to the paper; the lines say what the user writes). Every gpu_code_at line lies in
+  the row's regions and holds its words; a C++ yes line also holds __device__ or __global__; a C++ row without GPU code has neither word in
+  its regions. Every own_compiler_at line holds its token. yes/open and no agree with these columns.
 """
 import argparse
 import ast
@@ -38,7 +41,11 @@ problems = []
 
 
 def source(name):
-    return subprocess.run(["git", "-C", a.repo, "show", f"{a.commit}:cross-library/{name}"], check=True, capture_output=True, text=True).stdout
+    r = subprocess.run(["git", "-C", a.repo, "show", f"{a.commit}:cross-library/{name}"], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f"cross-library/{name} does not exist at {a.commit}: the rows of {os.path.basename(a.csv)} need a commit that holds all "
+                         f"their files (the triton and halide rows: main 7988975 or later)")
+    return r.stdout
 
 
 def strip_cpp(text):
@@ -101,13 +108,14 @@ def cpp_definitions(code_lines, lo, hi):
     return found
 
 
-def count_cpp(code_lines, lo, hi):
-    """(statements without the definitions, physical lines) of lines lo..hi: ';' at parenthesis depth 0, plus for and if."""
+def count_cpp(code_lines, lo, hi, count_if=True):
+    """(statements without the definitions, physical lines) of lines lo..hi: ';' at parenthesis depth 0, plus for and (unless count_if is
+    False) if."""
     depth, semis, kw, phys = 0, 0, 0, 0
     for ln in code_lines[lo - 1:hi]:
         if ln.strip():
             phys += 1
-        kw += len(re.findall(r"\b(for|if)\b", ln))
+        kw += len(re.findall(r"\b(for|if)\b" if count_if else r"\bfor\b", ln))
         for ch in ln:
             if ch == "(":
                 depth += 1
@@ -132,10 +140,10 @@ def parse_regions(s):
 def count_python(src, tree, label, lo, hi):
     """(statements, physical lines) of one Python region."""
     lines = src.splitlines()
-    if label == "@jax.jit":
-        ok = any(isinstance(f, ast.FunctionDef) and any(ast.unparse(d) == "jax.jit" and d.lineno == lo for d in f.decorator_list) for f in ast.walk(tree))
+    if label.startswith("@"):
+        ok = any(isinstance(f, ast.FunctionDef) and any(ast.unparse(d) == label[1:] and d.lineno == lo for d in f.decorator_list) for f in ast.walk(tree))
         if not ok:
-            problems.append(f"line {lo}: no @jax.jit decorator")
+            problems.append(f"line {lo}: no {label} decorator")
         return 1, 1
     if label == "torch.compile":
         ok = any(isinstance(s, ast.Assign) and s.lineno == lo and isinstance(s.value, ast.Call) and ast.unparse(s.value.func) == "torch.compile"
@@ -167,10 +175,14 @@ def count_python(src, tree, label, lo, hi):
 cache = {}
 
 
+def is_cpp(name):
+    return name.endswith((".cu", ".cpp"))
+
+
 def load(name):
     if name not in cache:
         src = source(name)
-        cache[name] = (src, strip_cpp(src).split("\n") if name.endswith(".cu") else None, ast.parse(src) if name.endswith(".py") else None)
+        cache[name] = (src, strip_cpp(src).split("\n") if is_cpp(name) else None, ast.parse(src) if name.endswith(".py") else None)
     return cache[name]
 
 
@@ -178,10 +190,10 @@ def count_row(name, regions, defs_listed, out_lines, label):
     src, code, tree = load(name)
     total = phys = 0
     parts = {}
-    if name.endswith(".cu"):
+    if is_cpp(name):
         found = set()
         for lab, lo, hi in regions:
-            s, p = count_cpp(code, lo, hi)
+            s, p = count_cpp(code, lo, hi, count_if=not lab.endswith("!noif"))
             d = cpp_definitions(code, lo, hi)
             found |= d
             total += s + len(d); phys += p
@@ -209,7 +221,7 @@ rows = list(csv.DictReader(open(a.csv)))
 results = {}
 for r in rows:
     name, regions = r["file"], parse_regions(r["regions"])
-    defs = {int(x) for x in r["function_definition_lines"].split(";") if x.strip()} if name.endswith(".cu") else None
+    defs = {int(x) for x in r["function_definition_lines"].split(";") if x.strip()} if is_cpp(name) else None
     lines = []
     total, phys, parts = count_row(name, regions, defs, lines, r["row"])
     results[r["row"]] = (r, regions)
@@ -222,16 +234,17 @@ for r in rows:
     print("\n".join(lines))
     # the GPU-code and own-compiler columns
     gpu_at = [x.strip() for x in r["gpu_code_at"].split(";") if x.strip()]
-    if (r["gpu_code"] == "yes") != bool(gpu_at):
+    if r["gpu_code"] not in ("yes", "no", "open") or (r["gpu_code"] in ("yes", "open")) != bool(gpu_at):
         problems.append(f"{r['row']}: gpu_code {r['gpu_code']} with gpu_code_at '{r['gpu_code_at']}'")
     for g in gpu_at:
         m = re.match(r"(\S+):(\d+) (.+)$", g)
         f, k, words = m.group(1), int(m.group(2)), m.group(3).split()
         t = line_text(f, k)
         if f != name or not any(lo <= k <= hi for _, lo, hi in regions) or not all(w in t for w in words[:-1]) \
-                or not any(w in t for w in ("__device__", "__global__")) or words[-1].split("::")[-1] not in t:
+                or words[-1].split("::")[-1] not in t \
+                or (r["gpu_code"] == "yes" and is_cpp(f) and not any(w in t for w in ("__device__", "__global__"))):
             problems.append(f"{r['row']}: gpu_code_at {g}: the line is '{t.strip()[:100]}'")
-    if r["gpu_code"] == "no" and name.endswith(".cu"):
+    if r["gpu_code"] == "no" and is_cpp(name):
         _, code, _ = load(name)
         if any(re.search(r"__(device|global)__", code[k - 1]) for _, lo, hi in regions for k in range(lo, hi + 1)):
             problems.append(f"{r['row']}: no GPU code in counts.csv, but its regions hold __device__ or __global__")
