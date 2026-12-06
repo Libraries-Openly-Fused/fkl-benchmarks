@@ -15,7 +15,7 @@
 """E21 cross-library pre-processing: the GPU work of every timed call, from the nsys trace of one process exported to SQLite (CPU only; the
 database is opened read-only).
 
-  e21_nsys_calls.py <process.sqlite> --program <cpp|torch|jax|tvm> --calls-csv <per-call CSV> --rows-csv <per-row CSV> [--expect <timing CSV>]
+  e21_nsys_calls.py <process.sqlite> --program <cpp|torch|jax|tvm|triton|halide> --calls-csv <per-call CSV> --rows-csv <per-row CSV> [--expect <timing CSV>]
 
 The calls: every NVTX range "call:<row>:<N>:P<p>" (the programs push one around every timed call, before the clock starts, and pop it after
 the clock stops; the call ends with the row's full synchronisation, so the calls do not overlap). A host API call (CUDA runtime or driver,
@@ -30,6 +30,8 @@ Per call:
                    cuLaunch*), launch graphs (cudaGraphLaunch*, cuGraphLaunch*), copy (cudaMemcpy*, cuMemcpy*), set (cudaMemset*, cuMemset*) or
                    wait (cudaDeviceSynchronize, cudaStreamSynchronize, cudaEventSynchronize, cuCtxSynchronize, cuStreamSynchronize,
                    cuEventSynchronize; the call's own final synchronisation included)
+  api_module_loads the host API calls that load device code (cuModuleLoad*, cuLibraryLoad*, cudaLibraryLoad*): a compilation inside a
+                   timed call loads its new code (Triton's and Halide's JIT load their kernels this way; E21-TRITON-HALIDE)
 Per row and N: the number of calls, the mean, minimum and maximum of kernel_only_us and span_us, and the minimum and maximum of every count.
 Exit 1 if --expect names a (row, N) whose ranges are not all in the trace (TIMED_CALLS, 100), if a call has no GPU operation, if a GPU
 operation of a call starts before the call's range or ends after it, or if the export reports dropped records (DIAGNOSTIC_EVENT).
@@ -87,10 +89,12 @@ def api_kind(name):
         return "memset"
     if re.match(r"^(cudaDeviceSynchronize|cudaStreamSynchronize|cudaEventSynchronize|cuCtxSynchronize|cuStreamSynchronize|cuEventSynchronize)", n):
         return "wait"
+    if re.match(r"^(cuModuleLoad|cuLibraryLoad|cudaLibraryLoad)", n):
+        return "module_load"
     return None
 
 
-per_call = collections.defaultdict(lambda: {"kernel": 0, "graph": 0, "memcpy": 0, "memset": 0, "wait": 0, "ops": [], "gpu": collections.Counter()})
+per_call = collections.defaultdict(lambda: {"kernel": 0, "graph": 0, "memcpy": 0, "memset": 0, "wait": 0, "module_load": 0, "ops": [], "gpu": collections.Counter()})
 corr_call = {}
 for tab in ("CUPTI_ACTIVITY_KIND_RUNTIME", "CUPTI_ACTIVITY_KIND_DRIVER"):
     if tab not in tables:
@@ -126,7 +130,7 @@ if "DIAGNOSTIC_EVENT" in tables:
                 problems.append(f"the export's DIAGNOSTIC_EVENT reports: {txt[:200]}")
                 break
 
-COUNTS = ("kernels", "memcpy", "memset", "api_kernel_launches", "api_graph_launches", "api_memcpy", "api_memset", "api_waits")
+COUNTS = ("kernels", "memcpy", "memset", "api_kernel_launches", "api_graph_launches", "api_memcpy", "api_memset", "api_waits", "api_module_loads")
 rows = collections.defaultdict(list)
 with open(a.calls_csv, "w", newline="") as f:
     f.write(f"# experiment: E21 cross-library pre-processing: the GPU work of every timed call, from {a.db}\n")
@@ -141,7 +145,8 @@ with open(a.calls_csv, "w", newline="") as f:
         busy = sum(oe - os_ for os_, oe in pc["ops"]) / 1e3
         span = (max(oe for _, oe in pc["ops"]) - min(os_ for os_, _ in pc["ops"])) / 1e3
         v = {"kernels": pc["gpu"]["kernels"], "memcpy": pc["gpu"]["memcpy"], "memset": pc["gpu"]["memset"], "api_kernel_launches": pc["kernel"],
-             "api_graph_launches": pc["graph"], "api_memcpy": pc["memcpy"], "api_memset": pc["memset"], "api_waits": pc["wait"]}
+             "api_graph_launches": pc["graph"], "api_memcpy": pc["memcpy"], "api_memset": pc["memset"], "api_waits": pc["wait"],
+             "api_module_loads": pc["module_load"]}
         w.writerow([a.program, n, row, seen[(row, n)], p, f"{busy:.3f}", f"{span:.3f}"] + [v[k] for k in COUNTS])
         seen[(row, n)] += 1
         rows[(row, n)].append((busy, span, v))
