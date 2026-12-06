@@ -6,11 +6,13 @@ a,torch_slices,"the call line counted (e21_torch.py:180: the timed call fn(frame
 b,thrust_batch_table,line 456 counted (the device position table's allocation),call=456,,33
 c,hand_cuda,line 440 counted (the output's pitch and image stride),call=440,,55
 c,hand_cuda,lines 440 and 222-223 counted (the pitch and stride; the scalar copies of the constants for device code),call=440; constants=222-223,,57
-a,triton,"the call counted (e21_triton.py:160 the launch grid; 163-165 the positions' upload, the launch and the return)",line=160; line=163; line=164; line=165,,36
-d,halide,line 218 counted (using namespace Halide; inside the pipeline's constructor),pipeline=218,,25
-d,halide,the if of line 239 counted (the CPU test's switch),schedule=239,schedule!noif=239,25
-d,halide,line 241 counted (the closing }; of the struct that holds the pipeline),pipeline=241,,25
-d,halide,line 267 counted (the target; with the CPU test's choice),target=267,,25
-d,halide,lines 279 and 315 counted (the ImageParams bound to the frame and the positions buffers),bind=279; bind=315,,26
-d,halide,line 314 counted (the positions buffer's allocation),alloc=314,,25
-d,halide,"all of 218, the if of 239, 241, 267, 279, 314 and 315 counted",pipeline=218; schedule=239; pipeline=241; target=267; bind=279; alloc=314; bind=315,schedule!noif=239,31
+a,triton,"the grid and the positions' upload counted (e21_triton.py:160 the launch grid; 163 torch.tensor(..., device=dev))",line=160; line=163,,34
+a,triton,"the whole call counted (e21_triton.py:160 the launch grid; 163-165 the positions' upload, the launch and the return)",line=160; line=163; line=164; line=165,,36
+d,halide,"#106's first count: the constructor's definition 217 counted, the target 267 and the binding 315 not",pipeline HalideRow=217,target=267; bind=315,24
+d,halide,"line 314 counted (the positions buffer, allocated once outside the call, as (b))",alloc=314,,26
+d,halide,"line 217 counted (the definition of the benchmark's constructor HalideRow, which holds the pipeline)",pipeline HalideRow=217,,26
+d,halide,line 218 counted (using namespace Halide; inside that constructor),pipeline=218,,26
+d,halide,the if of line 239 counted (the program's CPU-test switch),schedule=239,schedule!noif=239,26
+d,halide,line 241 counted (the closing }; of the struct that holds the pipeline),pipeline=241,,26
+d,halide,"line 279 counted (the frame's ImageParam bound to its buffer, with the frame's upload)",bind=279,,26
+d,halide,"every doubtful line counted: 217, 218, the if of 239, 241, 279 and 314",pipeline HalideRow=217; pipeline=218; schedule=239; pipeline=241; bind=279; alloc=314,schedule!noif=239,31

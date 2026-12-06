@@ -15,7 +15,7 @@ included), whether the user writes GPU code, and whether the row needs its own c
 | jax | 7 | 7 | no | yes |
 | torch_slices | 6 | 6 | no | no |
 | triton | 32 | 35 | yes | yes |
-| halide | 24 | 26 | open: the paper decides (below) | yes |
+| halide | 25 | 27 | open: the paper decides (below) | yes |
 
 Files:
 - `count_statements.py <commit>`: reads the six sources with `git show <commit>:cross-library/<file>`, counts every region of
@@ -39,7 +39,9 @@ E21-DIAG's program, #95; no row of the table reads them.) Line numbers below are
 The triton and halide rows (E21-TRITON-HALIDE, Oscar 2026-12-06) read `cross-library/e21_triton.py` and `e21_halide.cpp` of main
 `4e04658dd9f805172f51d689d3c7ea42fd0561e2` (#105's merge, the record of their window); both files are unchanged since #103's merge,
 `798897546f457eec6dc0ee9b969a70bf5fc9fbd0`, and the four older files are unchanged 1fff3de..4e04658 (`git diff --quiet` exits 0 for each).
-The script run at 4e04658 gives all nine rows (`output-4e04658.txt`). Their line numbers are those of 4e04658.
+The script run at 4e04658 gives all nine rows (`output-4e04658.txt`). Their line numbers are those of 4e04658. The counts of the two
+rows are the ones the paper prints: the paper agent chose triton 32 and halide 25 among the counts below (relayed by the coordinator,
+2026-12-06); the other counts are the alternatives (a) and (d).
 
 ## The rule
 
@@ -85,14 +87,16 @@ statements include its call, because for FKL the call is the pipeline.
 | triton (at 4e04658) | e21_triton.py | `@triton.jit` | 70 | 1 | 1 |
 | | | `preprocess_kernel` (the kernel) | 72-106 | 31 | 34 |
 | halide (at 4e04658) | e21_halide.cpp | the pipeline's members: the two ImageParams, the Func `out`, the Vars | 212-215 | 4 | 4 |
-| | | the pipeline's constructor (its definition line) | 217 | 1 | 1 |
 | | | the algorithm: the Func `in`, its Vars, `in(...)`, the bilinear Exprs, the Func `resized`, `out(...)` | 219-220, 222, 224-229, 231-232, 234-235 | 12 | 13 |
 | | | the schedule: `reorder(c, x, y, n).bound(c, 0, 3).unroll(c)`; `gpu_tile(x, y, xo, yo, xi, yi, 8, 8).gpu_blocks(n)` (its `if (gpu)` not counted) | 238, 239 | 2 | 2 |
+| | | the target: `Halide::Target(TARGET)` (the line also holds the CPU test's choice) | 267 | 1 | 1 |
 | | | the compilation: `compile_jit(target)` | 271 | 1 | 1 |
+| | | the positions' ImageParam bound to its buffer: `row.pos.set(posBuf)` | 315 | 1 | 1 |
 | | | the call: the positions written from the host integers (the loop), `realize` | 318-322 | 4 | 5 |
 
 The function definitions counted: hand_cuda 225 (`loadPixel`), 231 (`preprocess`), 276 (`handRoiParameters`), 287 (`handPreprocRoi`);
-thrust_batch_table 303 (`pixelToPlanes`), 347 (`TableToTensor::operator()`); halide 217 (the pipeline's constructor `HalideRow`).
+thrust_batch_table 303 (`pixelToPlanes`), 347 (`TableToTensor::operator()`). halide has none: the definition of the constructor
+`HalideRow` (217), the benchmark's wrapper of the pipeline, is not counted (choice (d)).
 
 GPU code: yes where the user's regions hold device code, `e21_cross_library.cu` 225 (`__device__ loadPixel`), 231 (`__device__
 preprocess`) and 287 (`__global__ handPreprocRoi`) for hand_cuda, 303 (`__host__ __device__ pixelToPlanes`) and 347 (`__device__
@@ -100,7 +104,8 @@ TableToTensor::operator()`) for thrust_batch_table; the script checks these line
 `__global__`. triton: yes, `e21_triton.py:70`, the `@triton.jit` kernel (Oscar: "Triton device code is still device code"). halide: **open**,
 for the paper agent and Oscar to decide. What the user writes is the algorithm in Halide's language (the Funcs `in`, `resized` and `out`,
 `e21_halide.cpp` 222, 232 and 234) and a GPU schedule (238-239: `reorder`, `bound`, `unroll`, `gpu_tile`, `gpu_blocks`); Halide generates
-the CUDA kernel from them. The script checks that these lines hold those words.
+the CUDA kernel from them. The script checks that these lines hold those words. The paper agent has asked Oscar; if he answers, this column
+and `counts.csv` are updated in a later change.
 
 Own compiler: the paper's header is "Own compiler", and "no" means no compiler beyond the vendor's C++ toolchain that FKL, C++ CUDA and
 Thrust share. yes rests on `e21_tvm.py:134` (`relax.build`), `e21_torch.py:101` (`torch.compile`) and `e21_jax.py:81` (`@jax.jit`); triton
@@ -116,16 +121,21 @@ Thrust share. yes rests on `e21_tvm.py:134` (`relax.build`), `e21_torch.py:101` 
   which the rule excludes for every row. Counting it gives 33.
 - (c) hand_cuda leaves out 440 (the output's pitch and image stride) and 222-223 (scalar copies of the constants for device code). Counting
   440 gives 55; counting 440 and 222-223 gives 57.
-- (a) for triton, as for the other Python rows: the call is not counted. Counting it (`e21_triton.py:160`, the launch grid; 163, the
-  positions' upload `torch.tensor(..., device="cuda")`; 164, the launch `preprocess_kernel[grid](...)`; 165, `return out`) gives 36.
-- (d) halide leaves out these doubtful lines (the principle above). Counting each gives:
-  - 218, `using namespace Halide;` inside the constructor: 25;
-  - the `if (gpu)` of 239, the switch of the program's CPU test, which a user does not write: 25;
-  - 241, the closing `};` of the struct that holds the pipeline: 25;
-  - 267, the target `Halide::Target(TARGET)` (with the CPU test's choice): 25;
-  - 279 and 315, the ImageParams bound to the frame's and the positions' buffers (`set`): 26;
-  - 314, the positions buffer's allocation (a buffer allocation, as (b)): 25;
-  - all of them: 31.
+- (a) for triton, as for the other Python rows: the call is not counted. Counting the launch grid (`e21_triton.py:160`) and the positions'
+  upload (163, `torch.tensor(..., device=dev)`) gives 34; counting the whole call (160; 163; 164, the launch `preprocess_kernel[grid](...)`;
+  165, `return out`) gives 36.
+- (d) halide counts the target (267) and the binding of the positions' ImageParam to its buffer (315, `row.pos.set(posBuf)`): both are
+  Halide code the row requires. It leaves out these doubtful lines (the principle above); counting each gives:
+  - 217, the definition of the constructor `HalideRow`, the benchmark's wrapper that holds the pipeline (like the struct): 26;
+  - 218, `using namespace Halide;` inside that constructor: 26;
+  - the `if (gpu)` of 239, the switch of the program's CPU test, which a user does not write: 26;
+  - 241, the closing `};` of the struct that holds the pipeline: 26;
+  - 279, `row.frame.set(frameBuf)`, the frame's ImageParam bound to its buffer (with the frame's upload, which no row counts): 26;
+  - 314, `Halide::Buffer<int32_t> posBuf(2, N)`, the positions buffer, allocated once outside the call (a buffer allocation, as (b)): 26;
+  - all six: 31.
+  - #106's first count, 24, counted 217 and neither 267 nor 315.
+  Not counted under the rule, for any choice: the output and frame buffers (`outBuf`, `frameBuf`), their device allocation and upload, and
+  the call lambda's header and closing line (317, 323).
 
 ## Tests
 
@@ -133,9 +143,9 @@ The triton and halide rows (this PR):
 - `python3 count_statements.py 4e04658`: exit 0, all nine rows and the alternatives (`output-4e04658.txt`).
 - At 1fff3de the nine-row CSVs stop with a message (e21_triton.py does not exist there); #98's seven-row CSVs at 1fff3de give
   `output-1fff3de.txt` again, line for line apart from the CSV names in its first line.
-- Mutations (copies of the CSVs; exit 1 each, with the difference named): triton 33 in place of 32; halide's GPU code no in place of open;
-  halide's `!noif` removed (25 counted); triton's decorator line 69 in place of 70; halide's own-compiler line 272 in place of 271; triton's
-  alternative 35 in place of 36.
+- Mutations (copies of the CSVs; exit 1 each, with the difference named): triton 33 in place of 32; halide 24 in place of 25; halide's GPU
+  code no in place of open; halide's `!noif` removed (26 counted); triton's decorator line 69 in place of 70; halide's own-compiler line
+  272 in place of 271; triton's alternative 35 in place of 36; halide's first-count alternative 25 in place of 24.
 
 The first seven rows (#98):
 - `python3 count_statements.py 1fff3de` and `python3 count_statements.py 1b04233` (this PR's base): exit 0, the counts above
