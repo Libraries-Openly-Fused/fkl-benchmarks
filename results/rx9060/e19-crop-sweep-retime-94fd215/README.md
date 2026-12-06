@@ -3,8 +3,11 @@
 The re-time of the E19 crop sweep after the pin move to FKL 94fd215 (#97).
 - 94fd215 is LTS-C++17 with FKL #446 merged (`StencilDPP`, one window DPP whose operations are IOps, replacing `LinearFilterDPP` and
   `MorphologyDPP`). Its tree equals that of #446's head, e963d96.
-- In the fkl rows the 3 x 3 box is now a `StencilDPP`; at aa5a538 it was a `LinearFilterDPP`. The rest of the chain (the crop, the grey,
-  `RoundCast<float, uchar>`, the normalisation) is unchanged.
+- In the fkl rows the 3 x 3 box is now a `StencilDPP` (rpp/e19_crop_sweep.h):
+  - fkl_batch: at aa5a538 a `MorphologyDPP` box blur (`fk::boxBlurReducers<float, 1>`); now a `StencilDPP` with `fk::boxBlurPasses<float, 1>`;
+  - fkl_loop: at aa5a538 a `LinearFilterDPP`; now a `StencilDPP` with `StencilWeights::READ`.
+
+  The rest of the chain (the crop, the grey, `RoundCast<float, uchar>`, the normalisation) is unchanged.
 
 ## Decisions
 
