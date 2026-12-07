@@ -17,6 +17,11 @@
 // Inputs: the file e16_input_d<D>_s<S>_bh<BH>.bin of E16_INPUT_DIR (see readInputs), written by whichever FKL program runs first and read by pytorch-attention/e16_baselines.py,
 // so that both compute on the same bytes: Q, K, V and the int8 and e4m3 K and V with their fp32 per-token scales, generated on the host. The notes of the CSV record
 // the size and SHA-256 of every input file.
+// FKL #448: the DPPs receive every operation on the data as an IOp (Oscar's decision of 2026-12-05), and every call below passes them, built where they are used:
+// the reads (makeAttentionRead<__nv_bfloat16>, makeAttentionRead<int8_t> for the int8 and e4m3 bytes), the stages (NoStage, or TokenDequantStage<int8_t> / <__nv_fp8_e4m3>
+// with the per-token scales), the two products (MmaM16N8K16Bf16), the 14 IOps of the online softmax (attention_operations.h; the scale 1/sqrt(D) times log2(e) held by
+// the IOps that use it; the epilogue fused after the final IOp) and the output (Float2ToBf16x2 then PerThreadWrite<ND::_3D, uint> over the bf16 output); the SIMT DPP the
+// same with its own 9 softmax IOps and FloatToBf16 then PerThreadWrite<ND::_3D, ushort>.
 // Variants (all with the library as it is: no tuning, the tile sizes are the ones the library picks):
 //   mma_raw                  FlashAttentionMmaDPP, Q, K, V as raw bf16 reads (the bf16 cp.async schedule)
 //   mma_int8kv_fused         K and V as int8 with one fp32 scale per token, dequantised inside the kernel: the library's quantised schedule copies the raw bytes with cp.async and dequantises shared memory to shared memory
@@ -42,8 +47,10 @@
 
 #include <fused_kernel/fused_kernel.h>
 #include <fused_kernel/algorithms/basic_ops/arithmetic.h>
+#include <fused_kernel/algorithms/attention/attention_operations.h>
 #include <fused_kernel/algorithms/attention/flash_attention.h>
 #include <fused_kernel/algorithms/attention/flash_attention_mma.h>
+#include <fused_kernel/algorithms/basic_ops/memory_operations.h>
 
 #include <cuda_bf16.h>
 #include <cuda_fp8.h>
@@ -331,24 +338,26 @@ void parseAttentionKernel(const std::string& mangled, KernelFacts& f) {
     std::free(d);
     const auto has = [](const std::string& s, const char* what) { return s.find(what) != std::string::npos; };
     // FKL #435: every kernel is fk::launchDPP_Kernel<DPP, ...>; its DPP's template arguments start with the ParArch. The split-KV producer is
-    // the DPP fk::FlashAttentionMmaSplitKVDPP (the same arguments as fk::FlashAttentionMmaDPP), so SPLIT_KV is the name of the DPP
+    // the DPP fk::FlashAttentionMmaSplitKVDPP (the arguments of fk::FlashAttentionMmaDPP with the base of its partials after HEAD_DIM and without the output),
+    // so SPLIT_KV is the name of the DPP. The schedule is the DPP's KV_STAGING: 0 COPY, 1 COPY_THEN_STAGE, 2 REGISTERS (demangled as (fk::AttentionStaging)N)
     const std::vector<std::string> split = templateArgs(dem, "fk::FlashAttentionMmaSplitKVDPP");
-    const std::vector<std::string> mma = split.empty() ? templateArgs(dem, "fk::FlashAttentionMmaDPP") : split;
-    if (mma.size() >= 10) {   // ParArch, OT, HEAD_DIM, QIOp, KIOp, VIOp, EpilogueIOp, BLOCK_Q, BLOCK_KV, NUM_WARPS, ScoreModOp
-        f.blockQ = std::atoi(mma[7].c_str());
-        f.blockKV = std::atoi(mma[8].c_str());
-        f.numWarps = std::atoi(mma[9].c_str());
+    const std::vector<std::string> mma = templateArgs(dem, "fk::FlashAttentionMmaDPP");
+    if (split.size() >= 14 || mma.size() >= 14) {   // ParArch, HEAD_DIM, Q_STAGING, KV_STAGING, QIOp, KIOp, VIOp, Stages, Products, Softmax, OutputIOp, BLOCK_Q, BLOCK_KV, NUM_WARPS
+        const std::vector<std::string>& a = split.empty() ? mma : split;
+        const size_t kvs = split.empty() ? 3 : 4;   // the split DPP has LOG2D after HEAD_DIM, and no OutputIOp
+        f.blockQ = std::atoi(a[11].c_str());
+        f.blockKV = std::atoi(a[12].c_str());
+        f.numWarps = std::atoi(a[13].c_str());
         f.splitKV = split.empty() ? "false" : "true";
-        const bool kRaw = has(mma[4], "Bf16AttentionRead") && has(mma[5], "Bf16AttentionRead");
-        const bool kQuant = (has(mma[4], "Int8TokenDequantRead") && has(mma[5], "Int8TokenDequantRead")) || (has(mma[4], "Fp8TokenDequantRead") && has(mma[5], "Fp8TokenDequantRead"));
-        f.schedule = kRaw ? "cp.async bf16" : (kQuant ? "cp.async quantised bytes + smem dequant" : "register prefetch");
+        const std::string staging = a[kvs];
+        f.schedule = has(staging, ")0") ? "cp.async bf16" : (has(staging, ")1") ? "cp.async quantised bytes + smem dequant" : "register prefetch");
         return;
     }
     const std::vector<std::string> simt = templateArgs(dem, "fk::FlashAttentionDPP");
-    if (simt.size() >= 9) {   // ParArch, OT, HEAD_DIM, QIOp, KIOp, VIOp, EpilogueIOp, BLOCK_N, WARPS_PER_BLOCK
-        f.blockQ = std::atoi(simt[8].c_str());
-        f.blockKV = std::atoi(simt[7].c_str());
-        f.numWarps = std::atoi(simt[8].c_str());
+    if (simt.size() >= 10) {   // ParArch, HEAD_DIM, QIOp, KIOp, VIOp, Products, Softmax, OutputIOp, BLOCK_N, WARPS_PER_BLOCK
+        f.blockQ = std::atoi(simt[9].c_str());
+        f.blockKV = std::atoi(simt[8].c_str());
+        f.numWarps = std::atoi(simt[9].c_str());
         f.splitKV = "false";
         f.schedule = "simt (thread-staged shared tiles)";
     }
@@ -574,6 +583,10 @@ struct Runner {
 
         const dim3 dqGrid((tokens * D + 255) / 256, 1, 2);
 
+        // The logit scale 1/sqrt(D), as the library computed it before its operations were IOps, and the scale of the IOps of the tensor-core softmax, which
+        // work in base 2: the same float product the kernel computed (scale * log2(e))
+        const float scale = rsqrtf(static_cast<float>(D));
+        const float scale2 = scale * 1.4426950408889634f;
         // The variants: each builds the argument set of one call (prepare: the operations it launches) and launches it (launch: the library call written out).
         // timeCall gives every call its own set; once is one call, for the error check, the graph capture and the profile run.
         struct V {
@@ -593,88 +606,102 @@ struct Runner {
         };
         const int simtIters = std::max(3, iters / 6);
         add("mma_raw",
-            [&] { return std::make_tuple(fk::makeAttentionRead(q, pt.bh, pt.seq, D), fk::makeAttentionRead(k, pt.bh, pt.seq, D), fk::makeAttentionRead(v, pt.bh, pt.seq, D)); },
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+                                         fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+                                         fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+                                                        fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+                                                        fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
             [&](const auto& set) {
-                const auto& [qr, kr, vr] = set;
+                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 // the library's automatic choice (FKL #435: the caller makes it): fk::flashAttentionMmaTiles names the FlashAttentionMmaDPP, and
                 // fk::flashAttentionMmaSplits decides the split-KV (then FlashAttentionMmaSplitKVDPP and its CombineDPP, two kernels)
                 using QIOp = std::decay_t<decltype(qr)>;
                 using KIOp = std::decay_t<decltype(kr)>;
                 using VIOp = std::decay_t<decltype(vr)>;
-                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KIOp, VIOp>(pt.bh, pt.seq, pt.causal);
-                if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp> && D <= 64) {
+                using Stages = std::decay_t<decltype(stages)>;
+                using Products = std::decay_t<decltype(products)>;
+                using Softmax = std::decay_t<decltype(softmax)>;
+                using Output = std::decay_t<decltype(output)>;
+                constexpr fk::AttentionStaging KVS = fk::AttentionStaging::COPY;
+                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KVS>(pt.bh, pt.seq, pt.causal);
+                if constexpr (KVS == fk::AttentionStaging::COPY && D <= 64) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 128 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 128, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 128, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
                         throw std::logic_error("flashAttentionMmaTiles returned tiles this variant does not name");
                     }
-                } else if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp>) {
+                } else if constexpr (KVS == fk::AttentionStaging::COPY) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 128 && tiles.numWarps == 8) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 128, 8>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 128, 8>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -682,17 +709,17 @@ struct Runner {
                     }
                 } else {
                     if (tiles.blockQ == (D <= 64 ? 128 : 64) && tiles.blockKV == 32 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, (D <= 64 ? 128 : 64), 32, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, (D <= 64 ? 128 : 64), 32, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -701,88 +728,102 @@ struct Runner {
                 }
             }, kRef, vRef, 1.f, 0.f, iters, 0);
         add("mma_int8kv_fused",
-            [&] { return std::make_tuple(fk::makeAttentionRead(q, pt.bh, pt.seq, D), fk::makeInt8KVRead(k8, k8s, pt.bh, pt.seq, D), fk::makeInt8KVRead(v8, v8s, pt.bh, pt.seq, D)); },
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(k8, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(v8, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::TokenDequantStage<int8_t>::build({k8s, pt.seq}), fk::TokenDequantStage<int8_t>::build({v8s, pt.seq})),
+                                         fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+                                         fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+                                                        fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+                                                        fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
             [&](const auto& set) {
-                const auto& [qr, kr, vr] = set;
+                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 // the library's automatic choice (FKL #435: the caller makes it): fk::flashAttentionMmaTiles names the FlashAttentionMmaDPP, and
                 // fk::flashAttentionMmaSplits decides the split-KV (then FlashAttentionMmaSplitKVDPP and its CombineDPP, two kernels)
                 using QIOp = std::decay_t<decltype(qr)>;
                 using KIOp = std::decay_t<decltype(kr)>;
                 using VIOp = std::decay_t<decltype(vr)>;
-                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KIOp, VIOp>(pt.bh, pt.seq, pt.causal);
-                if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp> && D <= 64) {
+                using Stages = std::decay_t<decltype(stages)>;
+                using Products = std::decay_t<decltype(products)>;
+                using Softmax = std::decay_t<decltype(softmax)>;
+                using Output = std::decay_t<decltype(output)>;
+                constexpr fk::AttentionStaging KVS = fk::AttentionStaging::COPY_THEN_STAGE;
+                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KVS>(pt.bh, pt.seq, pt.causal);
+                if constexpr (KVS == fk::AttentionStaging::COPY && D <= 64) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 128 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 128, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 128, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
                         throw std::logic_error("flashAttentionMmaTiles returned tiles this variant does not name");
                     }
-                } else if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp>) {
+                } else if constexpr (KVS == fk::AttentionStaging::COPY) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 128 && tiles.numWarps == 8) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 128, 8>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 128, 8>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -790,17 +831,17 @@ struct Runner {
                     }
                 } else {
                     if (tiles.blockQ == (D <= 64 ? 128 : 64) && tiles.blockKV == 32 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, (D <= 64 ? 128 : 64), 32, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, (D <= 64 ? 128 : 64), 32, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -809,89 +850,103 @@ struct Runner {
                 }
             }, kRefI8, vRefI8, 1.f, 0.f, iters, 1);
         add("mma_int8kv_unfused",
-            [&] { return std::make_tuple(fk::makeAttentionRead(q, pt.bh, pt.seq, D), fk::makeAttentionRead(kd, pt.bh, pt.seq, D), fk::makeAttentionRead(vd, pt.bh, pt.seq, D)); },
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(kd, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(vd, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+                                         fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+                                         fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+                                                        fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+                                                        fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
             [&](const auto& set) {
-                const auto& [qr, kr, vr] = set;
+                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 dequantKV<D, false><<<dqGrid, 256, 0, stream.getCUDAStream()>>>(k8, k8s, v8, v8s, kd, vd, tokens);
                 // the library's automatic choice (FKL #435: the caller makes it): fk::flashAttentionMmaTiles names the FlashAttentionMmaDPP, and
                 // fk::flashAttentionMmaSplits decides the split-KV (then FlashAttentionMmaSplitKVDPP and its CombineDPP, two kernels)
                 using QIOp = std::decay_t<decltype(qr)>;
                 using KIOp = std::decay_t<decltype(kr)>;
                 using VIOp = std::decay_t<decltype(vr)>;
-                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KIOp, VIOp>(pt.bh, pt.seq, pt.causal);
-                if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp> && D <= 64) {
+                using Stages = std::decay_t<decltype(stages)>;
+                using Products = std::decay_t<decltype(products)>;
+                using Softmax = std::decay_t<decltype(softmax)>;
+                using Output = std::decay_t<decltype(output)>;
+                constexpr fk::AttentionStaging KVS = fk::AttentionStaging::COPY;
+                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KVS>(pt.bh, pt.seq, pt.causal);
+                if constexpr (KVS == fk::AttentionStaging::COPY && D <= 64) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 128 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 128, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 128, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
                         throw std::logic_error("flashAttentionMmaTiles returned tiles this variant does not name");
                     }
-                } else if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp>) {
+                } else if constexpr (KVS == fk::AttentionStaging::COPY) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 128 && tiles.numWarps == 8) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 128, 8>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 128, 8>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -899,17 +954,17 @@ struct Runner {
                     }
                 } else {
                     if (tiles.blockQ == (D <= 64 ? 128 : 64) && tiles.blockKV == 32 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, (D <= 64 ? 128 : 64), 32, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, (D <= 64 ? 128 : 64), 32, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -918,88 +973,102 @@ struct Runner {
                 }
             }, kRefI8, vRefI8, 1.f, 0.f, iters, 1);
         add("mma_fp8kv_fused",
-            [&] { return std::make_tuple(fk::makeAttentionRead(q, pt.bh, pt.seq, D), fk::makeFp8KVRead(kf8, kf8s, pt.bh, pt.seq, D), fk::makeFp8KVRead(vf8, vf8s, pt.bh, pt.seq, D)); },
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(kf8, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(vf8, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::TokenDequantStage<__nv_fp8_e4m3>::build({kf8s, pt.seq}), fk::TokenDequantStage<__nv_fp8_e4m3>::build({vf8s, pt.seq})),
+                                         fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+                                         fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+                                                        fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+                                                        fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
             [&](const auto& set) {
-                const auto& [qr, kr, vr] = set;
+                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 // the library's automatic choice (FKL #435: the caller makes it): fk::flashAttentionMmaTiles names the FlashAttentionMmaDPP, and
                 // fk::flashAttentionMmaSplits decides the split-KV (then FlashAttentionMmaSplitKVDPP and its CombineDPP, two kernels)
                 using QIOp = std::decay_t<decltype(qr)>;
                 using KIOp = std::decay_t<decltype(kr)>;
                 using VIOp = std::decay_t<decltype(vr)>;
-                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KIOp, VIOp>(pt.bh, pt.seq, pt.causal);
-                if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp> && D <= 64) {
+                using Stages = std::decay_t<decltype(stages)>;
+                using Products = std::decay_t<decltype(products)>;
+                using Softmax = std::decay_t<decltype(softmax)>;
+                using Output = std::decay_t<decltype(output)>;
+                constexpr fk::AttentionStaging KVS = fk::AttentionStaging::COPY_THEN_STAGE;
+                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KVS>(pt.bh, pt.seq, pt.causal);
+                if constexpr (KVS == fk::AttentionStaging::COPY && D <= 64) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 128 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 128, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 128, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
                         throw std::logic_error("flashAttentionMmaTiles returned tiles this variant does not name");
                     }
-                } else if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp>) {
+                } else if constexpr (KVS == fk::AttentionStaging::COPY) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 128 && tiles.numWarps == 8) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 128, 8>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 128, 8>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -1007,17 +1076,17 @@ struct Runner {
                     }
                 } else {
                     if (tiles.blockQ == (D <= 64 ? 128 : 64) && tiles.blockKV == 32 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, (D <= 64 ? 128 : 64), 32, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, (D <= 64 ? 128 : 64), 32, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -1026,89 +1095,103 @@ struct Runner {
                 }
             }, kRefF8, vRefF8, 1.f, 0.f, iters, 2);
         add("mma_fp8kv_unfused",
-            [&] { return std::make_tuple(fk::makeAttentionRead(q, pt.bh, pt.seq, D), fk::makeAttentionRead(kd, pt.bh, pt.seq, D), fk::makeAttentionRead(vd, pt.bh, pt.seq, D)); },
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(kd, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(vd, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+                                         fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+                                         fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+                                                        fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+                                                        fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
             [&](const auto& set) {
-                const auto& [qr, kr, vr] = set;
+                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 dequantKV<D, true><<<dqGrid, 256, 0, stream.getCUDAStream()>>>(kf8, kf8s, vf8, vf8s, kd, vd, tokens);
                 // the library's automatic choice (FKL #435: the caller makes it): fk::flashAttentionMmaTiles names the FlashAttentionMmaDPP, and
                 // fk::flashAttentionMmaSplits decides the split-KV (then FlashAttentionMmaSplitKVDPP and its CombineDPP, two kernels)
                 using QIOp = std::decay_t<decltype(qr)>;
                 using KIOp = std::decay_t<decltype(kr)>;
                 using VIOp = std::decay_t<decltype(vr)>;
-                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KIOp, VIOp>(pt.bh, pt.seq, pt.causal);
-                if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp> && D <= 64) {
+                using Stages = std::decay_t<decltype(stages)>;
+                using Products = std::decay_t<decltype(products)>;
+                using Softmax = std::decay_t<decltype(softmax)>;
+                using Output = std::decay_t<decltype(output)>;
+                constexpr fk::AttentionStaging KVS = fk::AttentionStaging::COPY;
+                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KVS>(pt.bh, pt.seq, pt.causal);
+                if constexpr (KVS == fk::AttentionStaging::COPY && D <= 64) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 128 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 128, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 128, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
                         throw std::logic_error("flashAttentionMmaTiles returned tiles this variant does not name");
                     }
-                } else if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp>) {
+                } else if constexpr (KVS == fk::AttentionStaging::COPY) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 128 && tiles.numWarps == 8) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 128, 8>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 128, 8>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -1116,17 +1199,17 @@ struct Runner {
                     }
                 } else {
                     if (tiles.blockQ == (D <= 64 ? 128 : 64) && tiles.blockKV == 32 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, (D <= 64 ? 128 : 64), 32, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, (D <= 64 ? 128 : 64), 32, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -1135,90 +1218,104 @@ struct Runner {
                 }
             }, kRefF8, vRefF8, 1.f, 0.f, iters, 2);
         add("mma_epilogue_fused",
-            [&] { return std::make_tuple(fk::makeAttentionRead(q, pt.bh, pt.seq, D), fk::makeAttentionRead(k, pt.bh, pt.seq, D), fk::makeAttentionRead(v, pt.bh, pt.seq, D),
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+                                         fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+                                         fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+                                                        fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+                                                        fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build().then(fk::Mul<float>::build(epiA)).then(fk::Add<float>::build(epiB))),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))})),
                                          fk::Mul<float>::build(epiA).then(fk::Add<float>::build(epiB))); },
             [&](const auto& set) {
-                const auto& [qr, kr, vr, epilogue] = set;
+                const auto& [qr, kr, vr, stages, products, softmax, output, epilogue] = set;
                 // the library's automatic choice (FKL #435: the caller makes it): fk::flashAttentionMmaTiles names the FlashAttentionMmaDPP, and
                 // fk::flashAttentionMmaSplits decides the split-KV (then FlashAttentionMmaSplitKVDPP and its CombineDPP, two kernels)
                 using QIOp = std::decay_t<decltype(qr)>;
                 using KIOp = std::decay_t<decltype(kr)>;
                 using VIOp = std::decay_t<decltype(vr)>;
+                using Stages = std::decay_t<decltype(stages)>;
+                using Products = std::decay_t<decltype(products)>;
+                using Softmax = std::decay_t<decltype(softmax)>;
+                using Output = std::decay_t<decltype(output)>;
+                constexpr fk::AttentionStaging KVS = fk::AttentionStaging::COPY;
                 using EpiIOp = std::decay_t<decltype(epilogue)>;
-                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KIOp, VIOp>(pt.bh, pt.seq, pt.causal);
-                if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp> && D <= 64) {
+                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KVS>(pt.bh, pt.seq, pt.causal);
+                if constexpr (KVS == fk::AttentionStaging::COPY && D <= 64) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 128, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 128, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16, EpiIOp>>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 128 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 64, 128, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 128, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 64, 128, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 128, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16, EpiIOp>>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16, EpiIOp>>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
                         throw std::logic_error("flashAttentionMmaTiles returned tiles this variant does not name");
                     }
-                } else if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp>) {
+                } else if constexpr (KVS == fk::AttentionStaging::COPY) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 128 && tiles.numWarps == 8) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 128, 128, 8>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 128, 8>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 128, 128, 8>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 128, 8>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16, EpiIOp>>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16, EpiIOp>>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -1226,17 +1323,17 @@ struct Runner {
                     }
                 } else {
                     if (tiles.blockQ == (D <= 64 ? 128 : 64) && tiles.blockKV == 32 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, (D <= 64 ? 128 : 64), 32, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, (D <= 64 ? 128 : 64), 32, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, EpiIOp, (D <= 64 ? 128 : 64), 32, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, (D <= 64 ? 128 : 64), 32, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal, -1.f, epilogue);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16, EpiIOp>>(stream, partial, o, pt.bh, pt.seq, splits, epilogue);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -1245,88 +1342,102 @@ struct Runner {
                 }
             }, kRef, vRef, epiA, epiB, iters, 3);
         add("mma_epilogue_separate",
-            [&] { return std::make_tuple(fk::makeAttentionRead(q, pt.bh, pt.seq, D), fk::makeAttentionRead(k, pt.bh, pt.seq, D), fk::makeAttentionRead(v, pt.bh, pt.seq, D)); },
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+                                         fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+                                         fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+                                                        fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+                                                        fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
             [&](const auto& set) {
-                const auto& [qr, kr, vr] = set;
+                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 // the library's automatic choice (FKL #435: the caller makes it): fk::flashAttentionMmaTiles names the FlashAttentionMmaDPP, and
                 // fk::flashAttentionMmaSplits decides the split-KV (then FlashAttentionMmaSplitKVDPP and its CombineDPP, two kernels)
                 using QIOp = std::decay_t<decltype(qr)>;
                 using KIOp = std::decay_t<decltype(kr)>;
                 using VIOp = std::decay_t<decltype(vr)>;
-                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KIOp, VIOp>(pt.bh, pt.seq, pt.causal);
-                if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp> && D <= 64) {
+                using Stages = std::decay_t<decltype(stages)>;
+                using Products = std::decay_t<decltype(products)>;
+                using Softmax = std::decay_t<decltype(softmax)>;
+                using Output = std::decay_t<decltype(output)>;
+                constexpr fk::AttentionStaging KVS = fk::AttentionStaging::COPY;
+                const fk::FlashAttentionMmaTiles tiles = fk::flashAttentionMmaTiles<D, KVS>(pt.bh, pt.seq, pt.causal);
+                if constexpr (KVS == fk::AttentionStaging::COPY && D <= 64) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 128 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 128, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 128, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 128, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
                         throw std::logic_error("flashAttentionMmaTiles returned tiles this variant does not name");
                     }
-                } else if constexpr (fk::isRawBf16Read<KIOp> && fk::isRawBf16Read<VIOp>) {
+                } else if constexpr (KVS == fk::AttentionStaging::COPY) {
                     if (tiles.blockQ == 128 && tiles.blockKV == 128 && tiles.numWarps == 8) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 128, 128, 8>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 128, 128, 8>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 128, 128, 8>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else if (tiles.blockQ == 64 && tiles.blockKV == 64 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, 64, 64, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, 64, 64, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, 64, 64, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -1334,17 +1445,17 @@ struct Runner {
                     }
                 } else {
                     if (tiles.blockQ == (D <= 64 ? 128 : 64) && tiles.blockKV == 32 && tiles.numWarps == 4) {
-                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                        using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, (D <= 64 ? 128 : 64), 32, 4>;
                         const int splits = fk::flashAttentionMmaSplits<MmaDPP>(pt.bh, pt.seq, pt.seq, pt.causal);
                         if (splits == 1) {
-                            fk::executeOperations<MmaDPP>(stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                            fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                         } else {
-                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, QIOp, KIOp, VIOp, fk::AttentionIdentityEpilogue, (D <= 64 ? 128 : 64), 32, 4>;
+                            using SplitDPP = fk::FlashAttentionMmaSplitKVDPP<fk::ParArch::GPU_NVIDIA, D, true, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, (D <= 64 ? 128 : 64), 32, 4>;
                             float* partial = nullptr;
                             FKLB_CUDA_CHECK(cudaMallocAsync(reinterpret_cast<void**>(&partial),
                                                             fk::flashAttentionMmaPartialFloats(pt.bh, pt.seq, splits, D) * sizeof(float), stream.getCUDAStream()));
-                            fk::executeOperations<SplitDPP>(stream, qr, kr, vr, partial, splits, pt.bh, pt.seq, pt.seq, pt.causal);
-                            fk::executeOperations<typename SplitDPP::CombineDPP>(stream, partial, o, pt.bh, pt.seq, splits);
+                            fk::executeOperations<SplitDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal, fk::BlockSparsity{}, partial, splits}, qr, kr, vr, stages, products, softmax);
+                            fk::executeOperations<typename SplitDPP::template CombineDPP<__nv_bfloat16>>(stream, partial, o, pt.bh, pt.seq, splits);
                             FKLB_CUDA_CHECK(cudaFreeAsync(partial, stream.getCUDAStream()));
                         }
                     } else {
@@ -1355,12 +1466,20 @@ struct Runner {
             }, kRef, vRef, epiA, epiB, iters, 3);
         if (pt.seq <= simtMaxSeq) {
             add("simt_raw",
-                [&] { return std::make_tuple(fk::makeAttentionRead(q, pt.bh, pt.seq, D), fk::makeAttentionRead(k, pt.bh, pt.seq, D), fk::makeAttentionRead(v, pt.bh, pt.seq, D)); },
+                [&] { return std::make_tuple(fk::makeAttentionRead(q, pt.bh, pt.seq, D), fk::makeAttentionRead(k, pt.bh, pt.seq, D), fk::makeAttentionRead(v, pt.bh, pt.seq, D),
+                                             fk::make_tuple(fk::MulAccumulate::build(), fk::MulAccumulate::build()),
+                                             fk::make_tuple(fk::AttentionInit::build(), fk::ScaleScore::build(scale), fk::AttnMax::build(), fk::ExpDifference::build(),
+                                                            fk::ExpDifference::build(), fk::Add<float, float, float, fk::UnaryType>::build(),
+                                                            fk::Mul<float, float, float, fk::UnaryType>::build(), fk::InvSum::build(),
+                                                            fk::Mul<float, float, float, fk::UnaryType>::build()),
+                                             fk::FloatToBf16::build().then(fk::PerThreadWrite<fk::ND::_3D, ushort>::build(fk::RawPtr<fk::ND::_3D, ushort>{
+                                                 reinterpret_cast<ushort*>(o), fk::PtrDims<fk::ND::_3D>(D, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
                 [&](const auto& set) {
-                    const auto& [qr, kr, vr] = set;
-                    fk::executeOperations<fk::FlashAttentionDPP<fk::ParArch::GPU_NVIDIA, __nv_bfloat16, D, std::decay_t<decltype(qr)>,
-                                                              std::decay_t<decltype(kr)>, std::decay_t<decltype(vr)>>>(
-                        stream, qr, kr, vr, o, pt.bh, pt.seq, pt.seq, pt.causal);
+                    const auto& [qr, kr, vr, products, softmax, output] = set;
+                    fk::executeOperations<fk::FlashAttentionDPP<fk::ParArch::GPU_NVIDIA, D, std::decay_t<decltype(qr)>, std::decay_t<decltype(kr)>,
+                                                              std::decay_t<decltype(vr)>, std::decay_t<decltype(products)>, std::decay_t<decltype(softmax)>,
+                                                              std::decay_t<decltype(output)>>>(
+                        stream, fk::FlashAttentionDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, products, softmax, output);
                 }, kRef, vRef, 1.f, 0.f, simtIters, 4);
         }
         // ORDER: the groups {raw}, {int8 pair}, {fp8 pair}, {epilogue pair} are rotated by (configuration index + E16_ROTATE) mod 4 and the two members of a pair are swapped when that shift is odd, so that over the
