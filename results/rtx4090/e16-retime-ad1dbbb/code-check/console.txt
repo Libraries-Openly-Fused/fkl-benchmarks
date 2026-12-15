@@ -1,0 +1,28 @@
+# 2026-12-14T21:09:23+01:00 ATTN-OFFICIAL builds and code checks start (CPU only); script sha256 7dee49d6cad0869b9bfaa33bb94a915bd5324bd6e689251227546f7f37e0e96f
+# 2026-12-14T21:09:24+01:00 A: worktree /home/oscar/tfkl-bench/scratch/attn-official/main-1eba1bd at 1eba1bde82bd09669b758a7c6105b98951231c79, FKL 94fd215ea83d1c598b0b0a05d1c68db3f27aa55a, clean
+# 2026-12-14T21:09:26+01:00 A: configuration options equal to ATTN-PRETIME's A; build of e16_attention_cu
+# 2026-12-14T21:09:41+01:00 A: built (14.73 s wall, largest resident set 563908 KiB)
+A commits 1eba1bde82bd09669b758a7c6105b98951231c79 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c 94fd215ea83d1c598b0b0a05d1c68db3f27aa55a a1b5e245d7dd70fba23dcb51a0aea80495dbc61d 
+# 2026-12-14T21:09:41+01:00 A carries 1eba1bde82bd09669b758a7c6105b98951231c79 and FKL 94fd215ea83d1c598b0b0a05d1c68db3f27aa55a, no -dirty or unknown; libcudart of cuda-13.4.3
+# 2026-12-14T21:09:41+01:00 B: worktree /home/oscar/tfkl-bench/scratch/attn-official/main-c255433 at c2554338d52d702ac9f3dbf63e377d0d024e8cfd, FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3, clean
+# 2026-12-14T21:09:43+01:00 B: configuration options equal to ATTN-PRETIME's B; build of e16_attention_cu
+# 2026-12-14T21:10:00+01:00 B: built (17.10 s wall, largest resident set 687880 KiB)
+B commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d ad1dbbb481e5964d91ae60105d815eaeec0a3db3 c2554338d52d702ac9f3dbf63e377d0d024e8cfd 
+# 2026-12-14T21:10:00+01:00 B carries c2554338d52d702ac9f3dbf63e377d0d024e8cfd and FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3, no -dirty or unknown; libcudart of cuda-13.4.3
+7a5ee759d189e3e786912996593869af5b6c5e20a80ed28e38fcd0cc4f088799  /home/oscar/tfkl-bench/scratch/attn-official/build-A/bin/e16_attention_cu
+089338f3c6b7728a6936cfa3851f9fd25d659c6671b3582b2f5f921bc222b372  /home/oscar/tfkl-bench/scratch/attn-official/build-B/bin/e16_attention_cu
+tool sha256 ea4da45677f4c4569391b7c3ff1822b9a9e5f4f0ad1836a6f8ed00a1e659a006  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/sass_identity_norename.py
+tool sha256 c9cedd90cf9e42b9beaccd9ad1966bf26f9117eb3bd3c28cd48941cdc4a44b1e  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/pr435_sass_identity.py
+tool sha256 79b8317c5998fba4143a69a4d9eb6b1b1372fdf4d7275d3a79e889f7d46c175f  /home/oscar/tfkl-bench/scratch/pin-435/host_compare435.py
+tool sha256 c9cedd90cf9e42b9beaccd9ad1966bf26f9117eb3bd3c28cd48941cdc4a44b1e  /home/oscar/tfkl-bench/scratch/pr435/analysis/pr435_sass_identity.py
+tool sha256 dce27491d51524207ac8917471bfebe8b8a4a2c371c60016d350e60711f1147c  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-attn-base/scripts/sass_tools.py
+# 2026-12-14T21:10:04+01:00 SASS pretimeA-vs-A: exit 0 | kernels: A 43, B 43; pairs 43 (renamed 9); identical 43, different 0, only in A 0, only in B 0
+# 2026-12-14T21:10:05+01:00 host pretimeA-vs-A: exit 0 | TOTAL: functions A 346, B 346; pairs 346; identical 346, different 0; only in A 0, only in B 0; name collisions A 3, B 3 |   TOTAL: [clock] interval identical, callees identical: 38; [event] interval identical, callees identical: 38
+# 2026-12-14T21:10:09+01:00 SASS pretimeB-vs-B: exit 0 | kernels: A 43, B 43; pairs 43 (renamed 9); identical 43, different 0, only in A 0, only in B 0
+# 2026-12-14T21:10:11+01:00 host pretimeB-vs-B: exit 0 | TOTAL: functions A 352, B 352; pairs 352; identical 352, different 0; only in A 0, only in B 0; name collisions A 5, B 5 |   TOTAL: [clock] interval identical, callees identical: 39; [event] interval identical, callees identical: 39
+# 2026-12-14T21:10:14+01:00 SASS old-vs-A: exit 0 | kernels: A 43, B 43; pairs 43 (renamed 9); identical 43, different 0, only in A 0, only in B 0
+# 2026-12-14T21:10:15+01:00 host old-vs-A: exit 1 | TOTAL: functions A 346, B 346; pairs 346; identical 332, different 14; only in A 0, only in B 0; name collisions A 3, B 3 |   TOTAL: [clock] interval identical, callees identical: 29; [clock] interval identical, callees line/path: 9; [event] interval identical, callees identical: 9; [event] interval identical, callees line/path: 29
+# 2026-12-14T21:10:19+01:00 SASS A-vs-B: exit 1 | kernels: A 43, B 43; pairs 13 (renamed 9); identical 13, different 0, only in A 30, only in B 30
+# 2026-12-14T21:10:19+01:00 res-usage pretimeA vs A: 11 lines differ; after masking the identifier and the module id: 0 lines
+# 2026-12-14T21:10:19+01:00 res-usage pretimeB vs B: 11 lines differ; after masking the identifier and the module id: 0 lines
+# 2026-12-14T21:10:19+01:00 ATTN-OFFICIAL builds and code checks end

@@ -1,0 +1,44 @@
+2026-12-15T19:59:13+01:00
+0.16 0.05 0.01 2/1184 35783
+    PID %CPU PSR COMMAND         COMMAND
+   7511  1.1   1 localsearch-3   /usr/libexec/localsearch-3
+   9221  0.7   1 ptyxis          /usr/bin/ptyxis --gapplication-service
+    608  0.1  28 nvidia-modeset/ [nvidia-modeset/kthread_q]
+   3181  0.1   2 hermes          /home/oscar/.hermes/hermes-agent/venv/bin/python -m hermes_cli.main gateway run
+   9664  0.1  24 claude          claude --resume
+   9584  0.1  16 claude          claude --resume
+   7540  0.0  30 dropbox         /home/oscar/.dropbox-dist/dropbox-lnx.x86_64-280.4.5198/dropbox
+   9785  0.0   2 claude          claude --resume
+   2611  0.0   2 wpa_supplicant  /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev
+   7127  0.0  28 gnome-shell     /usr/bin/gnome-shell --mode=ubuntu
+   7084  0.0   0 gnome-remote-de /usr/libexec/gnome-remote-desktop-daemon
+    790  0.0   2 systemd-oomd    /usr/lib/systemd/systemd-oomd
+   2419  0.0   9 dbus-daemon     @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+   2607  0.0  18 NetworkManager  /usr/sbin/NetworkManager --no-daemon
+   5248  0.0   0 geoclue         /usr/libexec/geoclue
+compute contexts on the RTX 4090: 9221, /usr/bin/ptyxis;
+manifest:
+/home/oscar/tfkl-bench/scratch/attn-official/build-A/bin/e16_attention_cu: OK
+/home/oscar/tfkl-bench/scratch/attn-official/build-B/bin/e16_attention_cu: OK
+/home/oscar/tfkl-bench/scratch/attn-official/main-1eba1bd/pytorch-attention/e16_baselines.py: OK
+/home/oscar/tfkl-bench/scratch/attn-official/main-1eba1bd/scripts/triton_env.sh: OK
+/home/oscar/tfkl-bench/scratch/attn-official/main-1eba1bd 1eba1bde82bd09669b758a7c6105b98951231c79
+/home/oscar/tfkl-bench/scratch/attn-official/main-1eba1bd/external/fkl 94fd215ea83d1c598b0b0a05d1c68db3f27aa55a
+/home/oscar/tfkl-bench/scratch/attn-official/main-c255433 c2554338d52d702ac9f3dbf63e377d0d024e8cfd
+/home/oscar/tfkl-bench/scratch/attn-official/main-c255433/external/fkl ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+inputs (/home/oscar/tfkl-bench/e16-work/inputs):
+e16_input_d128_s1024_bh256.bin: OK
+e16_input_d128_s2048_bh128.bin: OK
+e16_input_d128_s4096_bh64.bin: OK
+e16_input_d128_s512_bh512.bin: OK
+e16_input_d128_s8192_bh32.bin: OK
+e16_input_d64_s1024_bh256.bin: OK
+e16_input_d64_s2048_bh128.bin: OK
+e16_input_d64_s4096_bh64.bin: OK
+e16_input_d64_s512_bh512.bin: OK
+e16_input_d64_s8192_bh32.bin: OK
+/home/oscar/tfkl-bench/scratch/attn-official/build-A/bin/e16_attention_cu: commits 1eba1bde82bd09669b758a7c6105b98951231c79 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c 94fd215ea83d1c598b0b0a05d1c68db3f27aa55a a1b5e245d7dd70fba23dcb51a0aea80495dbc61d 
+	libcudart.so.13 => /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/lib64/libcudart.so.13 (0x0000703f38800000)
+/home/oscar/tfkl-bench/scratch/attn-official/build-B/bin/e16_attention_cu: commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d ad1dbbb481e5964d91ae60105d815eaeec0a3db3 c2554338d52d702ac9f3dbf63e377d0d024e8cfd 
+	libcudart.so.13 => /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/lib64/libcudart.so.13 (0x00007f48fe000000)
+python: Python 3.12.13; torch 2.14.1+cu130 cuda 13.0 cudnn 92400 triton 3.8.0 flash-attn 2.8.3.post2
