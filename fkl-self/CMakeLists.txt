@@ -63,3 +63,7 @@ endif()
 
 # benchmark_vfhf_max_speedup (fkl-self/vfhf/): the maximum vertical + horizontal fusion speedup, one generated translation unit per point
 add_subdirectory(vfhf)
+
+# vf_max_speedup (fkl-self/vfmax/): the maximum vertical fusion speedup, N one-operation kernels against one kernel with the N operations,
+# one generated translation unit per point
+add_subdirectory(vfmax)
