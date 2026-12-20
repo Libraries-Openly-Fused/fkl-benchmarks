@@ -1,0 +1,29 @@
+# 2026-12-20T12:44:39+01:00 e3-lineinfo compiles start (compile only, no program runs); load before: 0.14 0.12 0.09
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# 2026-12-20T12:44:39+01:00 before 1000-L: load 0.14 0.12 0.09; free 95982 MiB, available 119186 MiB, used 5175 MiB, shared 217 MiB; TMPDIR holds 0.0 MiB
+# 2026-12-20T12:44:39+01:00 start 1000-L: taskset -c 4-7,20-23 nice -n 19 /home/oscar/tfkl-bench/venv-torch/bin/python scripts/e3_sweep.py --variants A --core 8 --tree ad1dbbb --include /home/oscar/tfkl-bench/scratch/e3-lineinfo/fkl-bench-aa78865/external/fkl/include --out /home/oscar/tfkl-bench/scratch/e3-lineinfo/out/L --work /home/oscar/tfkl-bench/scratch/e3-lineinfo/work-L --keep-time-files --ns 1000 --reps 1 --csv e3_lineinfo_1000_L.csv
+A N= 1000 rep 0: ok                       nvcc    22.74 s,    1477 MB  regs 17 spills 0 cmem0 4408 SASS 3640
+# 2026-12-20T12:45:03+01:00 end 1000-L (exit 0)
+# 2026-12-20T12:45:03+01:00 after 1000-L: load 0.68 0.26 0.14; free 95644 MiB, available 118863 MiB, used 5497 MiB, shared 217 MiB; TMPDIR holds 0.0 MiB
+# 2026-12-20T12:45:03+01:00 before 1000-N: load 0.68 0.26 0.14; free 95651 MiB, available 118870 MiB, used 5490 MiB, shared 217 MiB; TMPDIR holds 0.0 MiB
+# 2026-12-20T12:45:03+01:00 start 1000-N: taskset -c 4-7,20-23 nice -n 19 /home/oscar/tfkl-bench/venv-torch/bin/python scripts/e3_sweep_nolineinfo.py --variants A --core 8 --tree ad1dbbb --include /home/oscar/tfkl-bench/scratch/e3-lineinfo/fkl-bench-aa78865/external/fkl/include --out /home/oscar/tfkl-bench/scratch/e3-lineinfo/out/N --work /home/oscar/tfkl-bench/scratch/e3-lineinfo/work-N --keep-time-files --ns 1000 --reps 1 --csv e3_lineinfo_1000_N.csv
+A N= 1000 rep 0: ok                       nvcc    22.66 s,    1478 MB  regs 17 spills 0 cmem0 4408 SASS 3640
+# 2026-12-20T12:45:28+01:00 end 1000-N (exit 0)
+# 2026-12-20T12:45:28+01:00 after 1000-N: load 0.91 0.35 0.17; free 95592 MiB, available 118811 MiB, used 5549 MiB, shared 217 MiB; TMPDIR holds 0.0 MiB
+# 2026-12-20T12:45:28+01:00 before 4000-L: load 0.91 0.35 0.17; free 95592 MiB, available 118811 MiB, used 5550 MiB, shared 217 MiB; TMPDIR holds 0.0 MiB
+# 2026-12-20T12:45:28+01:00 memory check before 4000-L passed: free 95592 MiB, available 118811 MiB (each >= 16384)
+# 2026-12-20T12:45:28+01:00 start 4000-L: taskset -c 4-7,20-23 nice -n 19 /home/oscar/tfkl-bench/venv-torch/bin/python scripts/e3_sweep.py --variants A --core 8 --tree ad1dbbb --include /home/oscar/tfkl-bench/scratch/e3-lineinfo/fkl-bench-aa78865/external/fkl/include --out /home/oscar/tfkl-bench/scratch/e3-lineinfo/out/L --work /home/oscar/tfkl-bench/scratch/e3-lineinfo/work-L --keep-time-files --ns 4000 --reps 1 --csv e3_lineinfo_4000_L.csv
+A N= 4000 rep 0: ok                       nvcc   586.74 s,   13477 MB  regs 17 spills 0 cmem0 22840 SASS 14144
+# 2026-12-20T12:55:18+01:00 end 4000-L (exit 0)
+# 2026-12-20T12:55:18+01:00 after 4000-L: load 1.10 0.99 0.62; free 95607 MiB, available 118829 MiB, used 5531 MiB, shared 217 MiB; TMPDIR holds 0.0 MiB
+# 2026-12-20T12:55:18+01:00 before 4000-N: load 1.10 0.99 0.62; free 95606 MiB, available 118828 MiB, used 5532 MiB, shared 217 MiB; TMPDIR holds 0.0 MiB
+# 2026-12-20T12:55:18+01:00 memory check before 4000-N passed: free 95607 MiB, available 118829 MiB (each >= 16384)
+# 2026-12-20T12:55:18+01:00 start 4000-N: taskset -c 4-7,20-23 nice -n 19 /home/oscar/tfkl-bench/venv-torch/bin/python scripts/e3_sweep_nolineinfo.py --variants A --core 8 --tree ad1dbbb --include /home/oscar/tfkl-bench/scratch/e3-lineinfo/fkl-bench-aa78865/external/fkl/include --out /home/oscar/tfkl-bench/scratch/e3-lineinfo/out/N --work /home/oscar/tfkl-bench/scratch/e3-lineinfo/work-N --keep-time-files --ns 4000 --reps 1 --csv e3_lineinfo_4000_N.csv
+A N= 4000 rep 0: ok                       nvcc   589.28 s,   13476 MB  regs 17 spills 0 cmem0 22840 SASS 14144
+# 2026-12-20T13:05:09+01:00 end 4000-N (exit 0)
+# 2026-12-20T13:05:09+01:00 after 4000-N: load 1.01 1.03 0.84; free 95706 MiB, available 118932 MiB, used 5429 MiB, shared 217 MiB; TMPDIR holds 0.0 MiB
+# 2026-12-20T13:05:09+01:00 the four compiles are done
+# 2026-12-20T13:05:20+01:00 e3-lineinfo compiles ended
+e3-lineinfo compiles end 2026-12-20T13:05:20+01:00 (ended)
+run.sh exit=0

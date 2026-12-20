@@ -1,0 +1,20 @@
+--- scripts/e3_sweep.py
++++ scripts/e3_sweep_nolineinfo.py
+@@ -122,7 +122,7 @@
+     nvcc = os.path.join(cuda_home, "bin", "nvcc")
+     include = args.include or os.path.join(ROOT, "external", "fkl", "include")
+     gen = os.path.join(ROOT, "fkl-self", "compiletime", "gen_chain.py")
+-    notes = (f"one core ({args.core}), nvcc --threads 1, -O3 -DNDEBUG -std=c++17 {args.arch} +PTX -ftemplate-depth=1000 -lineinfo; GNU time for the peak RSS; "
++    notes = (f"one core ({args.core}), nvcc --threads 1, -O3 -DNDEBUG -std=c++17 {args.arch} +PTX -ftemplate-depth=1000; GNU time for the peak RSS; "
+              f"timeout {args.timeout} s per compile; the programs are not executed; fkl include {include}")
+     cols = ["tree", "variant", "n", "rep", "status", "why", "cuda_wall_s", "cuda_user_s", "cuda_sys_s", "cuda_peak_rss_mb", "phase_cudafe_s", "phase_cicc_s", "phase_ptxas_s",
+             "phase_gcc_s", "phase_other_s", "registers", "spill_stores", "spill_loads", "stack_bytes", "cmem0_bytes", "sass_instructions", "text_bytes", "cubin_bytes",
+@@ -141,7 +141,7 @@
+                 while rep < args.reps:
+                     timefile = os.path.join(args.work, label + ".time.csv")
+                     cmd = [nvcc, "-std=c++17", "-O3", "-DNDEBUG", f"--generate-code=arch=compute_{args.arch[3:]},code=[compute_{args.arch[3:]},{args.arch}]", "--threads", "1",
+-                           "-ftemplate-depth=1000", "-lineinfo", "--resource-usage", "--time", timefile, "-I", include, src, "-o", binary]
++                           "-ftemplate-depth=1000", "--resource-usage", "--time", timefile, "-I", include, src, "-o", binary]
+                     if os.path.exists(timefile):
+                         os.remove(timefile)      # nvcc --time appends to an existing file
+                     status, wall, user, sys_, rss, err = run_measured(cmd, args.core, args.timeout)
