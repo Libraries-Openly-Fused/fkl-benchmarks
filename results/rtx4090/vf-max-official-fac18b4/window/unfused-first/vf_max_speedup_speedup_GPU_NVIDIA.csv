@@ -1,0 +1,41 @@
+# experiment: vf_max_speedup
+# notes: FKL vertical fusion, maximum speedup: two float buffers of 3840x2160x8 (66,355,200 values), every input element 30 and the chain Mul(v), Add(v) in turn, v = 0.54 (a kernel parameter), the 2025 program's numbers (opencv-cuda/verticalfusion/vertical_fusion_kernel_instances/mul_add/launcher.cu:44); sides: fused, unfused, opencv_unfused; unfused = NUM_OPS executeOperations calls of one operation each (read, op, write), ping-pong between the buffers, thread fusion off; fused = one executeOperations (read, fk::StaticLoop of the pair nested as in the 2025 program, write), thread fusion off; opencv_unfused = NUM_OPS calls, cv::cuda::multiply and cv::cuda::add by the scalar v in turn, in place on one 17280x3840 CV_32FC1 GpuMat, its own cv::cuda::Stream; GPU events on each side's stream around all calls of one repetition; 1 warm-up and 5 timed repetitions per side; order: unfused sides first; VFMAX_TIME=1; points (NUM_OPS): 2 102 502 1002 2002 3002 5002 7002 9002 12002 15002; gbps_median = calls x 8 B x 66,355,200 / median time; sclk and mclk: graphics and memory clock of an AMD GPU, MHz, -1 = not readable; against: the unfused side; speedup_median = its median / median fused; low = its min / max fused; high = its max / min fused
+# repo: fkl-benchmarks fac18b4a7932ad17dc713f4f6b3de1de3069a0de
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2550 MHz, 10251 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 43
+num_ops,against,speedup_median,speedup_low,speedup_high,fused_median_ms,unfused_median_ms
+2,unfused,2.00889687,2.00238988,2.0606059,0.575487971,1.15609598
+2,opencv_unfused,2,1.99699894,2.01069506,0.575487971,1.15097594
+102,unfused,102.495541,102.24183,102.513696,0.574464023,58.8800011
+102,opencv_unfused,102.429588,102.199016,102.48663,0.574464023,58.8421135
+502,unfused,502.500893,501.640122,503.293567,0.576511979,289.697784
+502,opencv_unfused,502.312604,501.457473,503.114538,0.576511979,289.589233
+1002,unfused,662.014064,661.971859,662.821609,0.873471975,578.250732
+1002,opencv_unfused,661.763138,661.710381,662.733531,0.873471975,578.031555
+2002,unfused,710.886724,710.481213,711.062315,1.62521601,1155.34448
+2002,opencv_unfused,710.595747,710.200976,710.808422,1.62521601,1154.87158
+3002,unfused,726.710009,726.379554,726.856758,2.38387203,1732.38367
+3002,opencv_unfused,726.420077,726.106893,726.570899,2.38387203,1731.6925
+5002,unfused,739.26831,739.249351,739.530729,3.90451193,2886.48193
+5002,opencv_unfused,739.012008,738.97861,739.317703,3.90451193,2885.4812
+7002,unfused,744.436702,744.404454,744.596989,5.42822409,4040.96924
+7002,opencv_unfused,744.132978,744.082785,744.338372,5.42822409,4039.32056
+9002,unfused,745.73618,709.705673,745.751837,6.96627188,5195.00098
+9002,opencv_unfused,745.444386,709.424427,745.459619,6.96627188,5192.96826
+12002,unfused,733.252604,694.10673,748.543097,9.44639969,6926.59717
+12002,opencv_unfused,732.949289,693.816322,748.279958,9.44639969,6923.73193
+15002,unfused,732.114442,731.939807,748.937655,11.8253117,8657.48145
+15002,opencv_unfused,731.82499,731.652072,748.663774,11.8253117,8654.05859

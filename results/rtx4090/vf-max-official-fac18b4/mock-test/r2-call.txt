@@ -1,0 +1,15 @@
+# 2026-12-20T15:39:54+01:00 mock round r2; window.sh sha256 5fb96e9b4f290e7aab0711d8ed6c3a816da3f4aa07571eb6f4316dd5292b36b3
+PASS ok: exit 0, '# 2026-12-20T15:40:05+01:00 GPU window vf-max-official ended (GPU steps)'
+PASS ok-details: tagged child seen by busy_processes 14 x and tagged GPU entry 18 x, monitor lines 0; run checks: ok: fused-first; checks 33 pass + 22 data, 0 fail; timing 33 rows (positions of fused-first); speedup 22 rows; reps 165 | ok: unfused-first; checks 33 pass + 22 data, 0 fail; timing 33 rows (positions of unfused-first); speedup 22 rows; reps 165; gpu_clocks.csv 99 lines
+PASS foreign-busy: exit 1, '# 2026-12-20T15:40:12+01:00 GPU window vf-max-official STOPPED after fused-first (another job appeared during it; fused-first is affected)'
+PASS foreign-gpu: exit 1, '# 2026-12-20T15:40:18+01:00 GPU window vf-max-official STOPPED after fused-first (another job appeared during it; fused-first is affected)'
+PASS not-idle: exit 1, '# 2026-12-20T15:40:29+01:00 GPU window vf-max-official STOPPED before fused-first (not idle)'
+PASS exit1: exit 1, '# 2026-12-20T15:40:35+01:00 GPU window vf-max-official STOPPED after fused-first (exit 1; run check: ok: fused-first; checks 33 pass + 22 data, 0 fail; timing 33 rows (positions of fused-first); speed'
+PASS badpos: exit 1, '# 2026-12-20T15:40:47+01:00 GPU window vf-max-official STOPPED after unfused-first (exit 0; run check: FAIL: timing: N 2 fused at position 1, expected 3 (unfused-first))'
+PASS nan: exit 1, '# 2026-12-20T15:40:53+01:00 GPU window vf-max-official STOPPED after fused-first (exit 0; run check: FAIL: vf_max_speedup_GPU_NVIDIA.csv: nan in median_ms)'
+PASS dirty: exit 1, '/home/oscar/tfkl-bench/scratch/vf-max-official/mock/bin/dirty/build/bin/vf_max_speedup_cu carries a -dirty or unknown commit: not starting'
+PASS tamper: exit 1, 'a file differs from the manifest: not starting'
+PASS busy-at-start: exit 1, 'a measurement, a build or a compile job runs, or a program uses the RTX 4090: not starting'
+PASS guard-only: exit 0, 'guard ok at 15:40:54: 4 files match the manifest 8ed2a64e4f4f1e4d0c9ca5f0335f136fc001e08b81ae42e429cbf2ca53f00284; /home/oscar/tfkl-bench/scratch/vf-max-official/mock/bin/ok/build/bin/vf_max_speedup_c'
+PASS real-script: exit 1, 'MOCK is set, but this is the window's own script /home/oscar/tfkl-bench/scratch/vf-max-official/window.sh: not starting'
+# 2026-12-20T15:40:54+01:00 mock round r2: 13 pass, 0 fail
