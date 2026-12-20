@@ -1,0 +1,29 @@
+# experiment: vf_max_speedup
+# notes: FKL vertical fusion, maximum speedup: two float buffers of 3840x2160x8 (66,355,200 values), every input element 30 and the chain Mul(v), Add(v) in turn, v = 0.54 (a kernel parameter), the 2025 program's numbers (opencv-cuda/verticalfusion/vertical_fusion_kernel_instances/mul_add/launcher.cu:44); sides: fused, unfused (this build has no OpenCV side); unfused = NUM_OPS executeOperations calls of one operation each (read, op, write), ping-pong between the buffers, thread fusion off; fused = one executeOperations (read, fk::StaticLoop of the pair nested as in the 2025 program, write), thread fusion off; opencv_unfused = NUM_OPS calls, cv::cuda::multiply and cv::cuda::add by the scalar v in turn, in place on one 17280x3840 CV_32FC1 GpuMat, its own cv::cuda::Stream; GPU events on each side's stream around all calls of one repetition; 1 warm-up and 5 timed repetitions per side; order: unfused sides first; VFMAX_TIME=1; points (NUM_OPS): 2 102 502 1002 2002 3002 5002 7002 9002 12002 15002; gbps_median = calls x 8 B x 66,355,200 / median time; sclk and mclk: graphics and memory clock of an AMD GPU, MHz, -1 = not readable; against: the unfused side; speedup_median = its median / median fused; low = its min / max fused; high = its max / min fused
+# repo: fkl-benchmarks fac18b4a7932ad17dc713f4f6b3de1de3069a0de
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-44-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 78, 96, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.2.3.31700000 | ionic version: N/A
+num_ops,against,speedup_median,speedup_low,speedup_high,fused_median_ms,unfused_median_ms
+2,unfused,1.99574206,1.99508828,2.00707182,1.95373797,3.89915705
+102,unfused,99.1579677,98.9298369,99.3349686,1.99357903,197.679245
+502,unfused,171.278587,170.298184,172.660488,5.68289709,973.358582
+1002,unfused,176.615019,174.580057,177.166612,11.0008774,1942.92017
+2002,unfused,178.957758,178.627101,178.986645,21.6927242,3882.0813
+3002,unfused,179.52123,178.25851,179.55531,32.4257355,5821.10791
+5002,unfused,179.475324,178.771897,179.519629,54.0400391,9698.85352
+7002,unfused,179.73793,179.191034,179.773582,75.5366592,13576.8027
+9002,unfused,180.08259,179.674677,180.111009,96.9311218,17455.6074
+12002,unfused,179.840935,179.557217,179.931058,129.408661,23272.9746
+15002,unfused,179.745373,179.281513,179.870924,161.840897,29090.1523
