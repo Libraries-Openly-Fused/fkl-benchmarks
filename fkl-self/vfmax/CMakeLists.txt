@@ -43,6 +43,16 @@ foreach(BACKEND cu hip)
         target_include_directories(vf_max_speedup_${BACKEND} PRIVATE "${VFMAX_GEN}")
     endif()
 endforeach()
+# The OpenCV-CUDA unfused side (opencv_unfused in vf_max_speedup.h): the _cu build only, when OpenCV with CUDA is found (fklb_opencv,
+# cmake/fklb_libs.cmake); VFMAX_OPENCV compiles it in. Without OpenCV the _cu build has the fused and unfused sides only.
+if(TARGET vf_max_speedup_cu)
+    if(TARGET fklb_opencv)
+        target_link_libraries(vf_max_speedup_cu PRIVATE fklb_opencv)
+        target_compile_definitions(vf_max_speedup_cu PRIVATE VFMAX_OPENCV)
+    else()
+        message(STATUS "fkl-benchmarks: vf_max_speedup_cu without its OpenCV side (OpenCV with CUDA not found)")
+    endif()
+endif()
 # The host references of the checks round every multiplication and addition (no contraction into an FMA): -ffp-contract=off for the host
 # code only, so that the device code (the fused kernel contracts each pair into one FMA) is compiled as everywhere else
 if(TARGET vf_max_speedup_cu)
