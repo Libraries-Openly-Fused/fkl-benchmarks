@@ -1,0 +1,41 @@
+# experiment: E3 compile-time sweep
+# notes: one core (8), nvcc --threads 1, -O3 -DNDEBUG -std=c++17 sm_89 +PTX -ftemplate-depth=1000; GNU time for the peak RSS; timeout 3600 s per compile; the programs are not executed; fkl include /home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/external/fkl/include
+# repo: f737e522d7a3fa77b316d89723995eb04c2406b9
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# python: 3.12.13, torch: 2.14.1+cu130, torch.version.cuda: 13.0
+# triton: 3.8.0; ptxas /home/oscar/tfkl-bench/venv-torch/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas (release 12.9); ptxas_blackwell /home/oscar/tfkl-bench/venv-torch/lib/python3.12/site-packages/triton/backends/nvidia/bin/ptxas-blackwell (release 13.3); cuobjdump /home/oscar/tfkl-bench/venv-torch/lib/python3.12/site-packages/triton/backends/nvidia/bin/cuobjdump (release 13.1); nvdisasm /home/oscar/tfkl-bench/venv-torch/lib/python3.12/site-packages/triton/backends/nvidia/bin/nvdisasm (release 13.1)
+# flash_attn: 2.8.3.post2
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB
+# cuda_visible_devices: 1 (device 0, pci 00000000:05:00.0)
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 180 MHz, 405 MHz, 3090 MHz, 10001 MHz
+# power limit, temperature at start: 130.00 W, 30
+tree,variant,n,rep,status,why,cuda_wall_s,cuda_user_s,cuda_sys_s,cuda_peak_rss_mb,phase_cudafe_s,phase_cicc_s,phase_ptxas_s,phase_gcc_s,phase_other_s,registers,spill_stores,spill_loads,stack_bytes,cmem0_bytes,sass_instructions,text_bytes,cubin_bytes,host_status,host_wall_s,host_peak_rss_mb
+ad1dbbb,A,1,0,ok,,2.705,2.240,0.450,297,0.875,0.710,0.012,1.089,0.007,10,0,0,0,416,32,512,7456,,,
+ad1dbbb,A,1,1,ok,,2.714,2.260,0.440,297,0.883,0.710,0.012,1.090,0.007,10,0,0,0,416,32,512,7456,,,
+ad1dbbb,A,1,2,ok,,2.709,2.280,0.420,298,0.875,0.714,0.012,1.089,0.007,10,0,0,0,416,32,512,7456,,,
+ad1dbbb,A,100,0,ok,,3.198,2.680,0.500,351,0.881,1.018,0.027,1.250,0.009,17,0,0,0,808,488,7808,24608,,,
+ad1dbbb,A,100,1,ok,,3.198,2.710,0.470,350,0.881,1.017,0.028,1.249,0.009,17,0,0,0,808,488,7808,24608,,,
+ad1dbbb,A,100,2,ok,,3.214,2.680,0.520,351,0.887,1.027,0.028,1.250,0.009,17,0,0,0,808,488,7808,24608,,,
+ad1dbbb,A,500,0,ok,,7.757,6.890,0.850,698,0.887,3.810,0.135,2.876,0.031,17,0,0,0,2408,1880,30080,81312,,,
+ad1dbbb,A,500,1,ok,,7.780,6.970,0.800,698,0.887,3.812,0.135,2.897,0.032,17,0,0,0,2408,1880,30080,81312,,,
+ad1dbbb,A,500,2,ok,,9.164,8.230,0.920,698,0.889,4.501,0.194,3.511,0.048,17,0,0,0,2408,1880,30080,81312,,,
+ad1dbbb,A,1000,0,ok,,22.731,21.040,1.670,1477,0.894,12.800,0.405,8.507,0.096,17,0,0,0,4408,3640,58240,152480,,,
+ad1dbbb,A,1000,1,ok,,22.714,21.070,1.620,1476,0.905,12.781,0.400,8.503,0.095,17,0,0,0,4408,3640,58240,152480,,,
+ad1dbbb,A,1000,2,ok,,22.700,20.930,1.760,1476,0.894,12.759,0.402,8.520,0.095,17,0,0,0,4408,3640,58240,152480,,,
+ad1dbbb,A,1500,0,ok,,51.191,48.230,2.930,2608,0.898,32.488,0.826,16.733,0.199,17,0,0,0,12840,5384,86144,229792,,,
+ad1dbbb,A,1500,1,ok,,51.402,48.480,2.910,2607,0.894,32.696,0.830,16.736,0.200,17,0,0,0,12840,5384,86144,229792,,,
+ad1dbbb,A,1500,2,ok,,51.278,48.320,2.940,2608,0.892,32.592,0.830,16.719,0.198,17,0,0,0,12840,5384,86144,229792,,,
+ad1dbbb,A,2000,0,ok,,97.776,93.230,4.520,4084,0.907,67.644,1.576,27.240,0.351,17,0,0,0,14840,7136,114176,300832,,,
+ad1dbbb,A,2000,1,ok,,97.358,92.790,4.540,4083,0.910,67.158,1.586,27.296,0.350,17,0,0,0,14840,7136,114176,300832,,,
+ad1dbbb,A,2000,2,ok,,97.249,92.620,4.600,4083,0.930,67.044,1.578,27.289,0.349,17,0,0,0,14840,7136,114176,300832,,,
+ad1dbbb,A,3000,0,ok,,265.926,256.830,9.050,8080,0.940,197.432,4.663,62.022,0.756,17,0,0,0,18840,10640,170240,442912,,,
+ad1dbbb,A,3000,1,ok,,266.720,257.690,8.980,8081,0.916,197.517,4.658,62.767,0.755,17,0,0,0,18840,10640,170240,442912,,,
+ad1dbbb,A,3000,2,ok,,267.419,258.260,9.110,8080,0.920,198.675,4.677,62.278,0.758,17,0,0,0,18840,10640,170240,442912,,,
+ad1dbbb,A,4000,0,ok,,585.379,569.740,15.570,13477,0.937,432.631,11.058,139.232,1.349,17,0,0,0,22840,14144,226304,584864,,,
+ad1dbbb,A,4000,1,ok,,588.151,572.310,15.770,13478,0.928,433.592,11.046,141.052,1.358,17,0,0,0,22840,14144,226304,584864,,,
+ad1dbbb,A,4000,2,ok,,586.301,570.560,15.660,13478,0.932,433.219,11.365,139.261,1.352,17,0,0,0,22840,14144,226304,584864,,,

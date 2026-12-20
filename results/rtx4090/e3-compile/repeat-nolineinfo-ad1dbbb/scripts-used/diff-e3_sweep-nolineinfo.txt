@@ -1,0 +1,30 @@
+--- scripts/e3_sweep.py	2026-12-20 13:40:55.602923470 +0100
++++ scripts/e3_sweep_nolineinfo.py	2026-12-20 13:41:17.068675949 +0100
+@@ -122,7 +122,7 @@
+     nvcc = os.path.join(cuda_home, "bin", "nvcc")
+     include = args.include or os.path.join(ROOT, "external", "fkl", "include")
+     gen = os.path.join(ROOT, "fkl-self", "compiletime", "gen_chain.py")
+-    notes = (f"one core ({args.core}), nvcc --threads 1, -O3 -DNDEBUG -std=c++17 {args.arch} +PTX -ftemplate-depth=1000 -lineinfo; GNU time for the peak RSS; "
++    notes = (f"one core ({args.core}), nvcc --threads 1, -O3 -DNDEBUG -std=c++17 {args.arch} +PTX -ftemplate-depth=1000; GNU time for the peak RSS; "
+              f"timeout {args.timeout} s per compile; the programs are not executed; fkl include {include}")
+     cols = ["tree", "variant", "n", "rep", "status", "why", "cuda_wall_s", "cuda_user_s", "cuda_sys_s", "cuda_peak_rss_mb", "phase_cudafe_s", "phase_cicc_s", "phase_ptxas_s",
+             "phase_gcc_s", "phase_other_s", "registers", "spill_stores", "spill_loads", "stack_bytes", "cmem0_bytes", "sass_instructions", "text_bytes", "cubin_bytes",
+@@ -141,7 +141,7 @@
+                 while rep < args.reps:
+                     timefile = os.path.join(args.work, label + ".time.csv")
+                     cmd = [nvcc, "-std=c++17", "-O3", "-DNDEBUG", f"--generate-code=arch=compute_{args.arch[3:]},code=[compute_{args.arch[3:]},{args.arch}]", "--threads", "1",
+-                           "-ftemplate-depth=1000", "-lineinfo", "--resource-usage", "--time", timefile, "-I", include, src, "-o", binary]
++                           "-ftemplate-depth=1000", "--resource-usage", "--time", timefile, "-I", include, src, "-o", binary]
+                     if os.path.exists(timefile):
+                         os.remove(timefile)      # nvcc --time appends to an existing file
+                     status, wall, user, sys_, rss, err = run_measured(cmd, args.core, args.timeout)
+@@ -165,6 +165,9 @@
+                         tmp = tempfile.mkdtemp(prefix="e3cubin")
+                         subprocess.run(["cuobjdump", "-arch", args.arch, "-xelf", "all", binary], cwd=tmp, capture_output=True)
+                         cubins = [f for f in os.listdir(tmp) if f.endswith(".cubin")]
++                        cubins = [f for f in cubins if e1_table.text_section_sizes(os.path.join(tmp, f))]   # the cubin with the kernel: without -lineinfo there are two
++                        if len(cubins) != 1:
++                            sys.exit(f"{label} rep {rep}: {len(cubins)} extracted cubins have a .text section, expected exactly 1 (in {tmp})")
+                         if cubins:
+                             path = os.path.join(tmp, cubins[0])
+                             row["cubin_bytes"] = os.path.getsize(path)
