@@ -1,0 +1,31 @@
+fkl-benchmarks fac18b4a7932ad17dc713f4f6b3de1de3069a0de, external/fkl ad1dbbb481e5964d91ae60105d815eaeec0a3db3; cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=/opt/rocm/core-10.1/bin/amdclang++ -DCMAKE_HIP_COMPILER=/opt/rocm/core-10.1/bin/amdclang++ -DCMAKE_HIP_ARCHITECTURES=gfx1200 -DFKLB_ENABLE_CUDA=OFF -DFKLB_BUILD_OPENCV_CUDA=OFF -DFKLB_BUILD_NPP=OFF -DFKLB_BUILD_OPENCV_CPU=OFF -DFKLB_BUILD_HANDWRITTEN=OFF -DFKLB_BUILD_RPP=OFF
+compiler: AMD clang version 24.0.0git (https://github.com/ROCm/llvm-project.git d6f6cb691863e9258034ab48c1dfce21689d5606)
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_CXX_COMPILER:STRING=/opt/rocm/core-10.1/bin/amdclang++
+CMAKE_CXX_FLAGS:STRING=
+CMAKE_HIP_ARCHITECTURES:UNINITIALIZED=gfx1200
+CMAKE_HIP_COMPILER:STRING=/opt/rocm/core-10.1/bin/amdclang++
+CMAKE_HIP_FLAGS:STRING=
+FKLB_BUILD_CROSS_LIBRARY:BOOL=ON
+FKLB_BUILD_FKL_SELF:BOOL=ON
+FKLB_BUILD_HANDWRITTEN:BOOL=OFF
+FKLB_BUILD_NPP:BOOL=OFF
+FKLB_BUILD_OPENCV_CPU:BOOL=OFF
+FKLB_BUILD_OPENCV_CUDA:BOOL=OFF
+FKLB_BUILD_RPP:BOOL=OFF
+FKLB_CPU_ARCH:STRING=native
+FKLB_CUDA_ARCH:STRING=native
+FKLB_ENABLE_CPU:BOOL=ON
+FKLB_ENABLE_CUDA:BOOL=OFF
+FKLB_ENABLE_HIP:BOOL=ON
+FKLB_FMAD_OFF:BOOL=OFF
+FKLB_HALIDE_DIR:PATH=
+FKLB_LINEINFO:BOOL=ON
+FKLB_REQUIRED_NVCC:STRING=13.4
+FKLB_TEMPLATE_DEPTH:STRING=1000
+FKLB_VFHF_POINTS:STRING=2;102;502;1002;2002;3002;4002;5002;6002;7002;8002;9002;10002;12002;14002;16002;18002;19902
+FKLB_VFMAX_POINTS:STRING=2;102;502;1002;2002;3002;5002;7002;9002;12002;15002
+--- the compile and link commands (launcher and one point):
+/opt/rocm/core-10.1/bin/amdclang++  -DENABLE_BENCHMARK -DUSE_PROF_API=1 -D__HIP_PLATFORM_AMD__=1 -D__HIP_ROCclr__=1 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-fac18b4/fkl-self/vfmax -I/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/fac18b4/build/fkl-self/vfmax/generated -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-fac18b4 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/fac18b4/build/generated -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-fac18b4/external/fkl/include -O3 -DNDEBUG -std=c++17 --offload-arch=gfx1200 -Werror=c++20-extensions -ftemplate-depth=1000 -Xarch_host -ffp-contract=off -MD -MT fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/vf_max_speedup_hip/launcher.hip.o -MF fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/vf_max_speedup_hip/launcher.hip.o.d -o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/vf_max_speedup_hip/launcher.hip.o -x hip -c /home/cudeiro/rocm-fkl-benchmarks/tmp/windows/fac18b4/build/fkl-self/vfmax/vf_max_speedup_hip/launcher.hip
+/opt/rocm/core-10.1/bin/amdclang++  -DENABLE_BENCHMARK -DUSE_PROF_API=1 -D__HIP_PLATFORM_AMD__=1 -D__HIP_ROCclr__=1 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-fac18b4/fkl-self/vfmax -I/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/fac18b4/build/fkl-self/vfmax/generated -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-fac18b4 -I/home/cudeiro/rocm-fkl-benchmarks/tmp/windows/fac18b4/build/generated -I/home/cudeiro/rocm-fkl-benchmarks/tmp/wt-windows-fac18b4/external/fkl/include -O3 -DNDEBUG -std=c++17 --offload-arch=gfx1200 -Werror=c++20-extensions -ftemplate-depth=1000 -Xarch_host -ffp-contract=off -MD -MT fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_15002.hip.o -MF fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_15002.hip.o.d -o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_15002.hip.o -x hip -c /home/cudeiro/rocm-fkl-benchmarks/tmp/windows/fac18b4/build/fkl-self/vfmax/generated/vfmax_point_15002.hip
+: && /opt/rocm/core-10.1/bin/amdclang++ -O3 -DNDEBUG --offload-arch=gfx1200 --hip-link --rtlib=compiler-rt -unwindlib=libgcc -Xlinker --dependency-file=fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/link.d fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/__/__/common/main.cpp.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/vf_max_speedup_hip/launcher.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_2.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_102.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_502.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_1002.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_2002.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_3002.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_5002.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_7002.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_9002.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_12002.hip.o fkl-self/vfmax/CMakeFiles/vf_max_speedup_hip.dir/generated/vfmax_point_15002.hip.o -o bin/vf_max_speedup_hip  /opt/rocm/core-10.1/lib/libamdhip64.so.7.16.26385-0000000  /opt/rocm/core-10.1/lib/llvm/lib/clang/24/lib/linux/libclang_rt.builtins-x86_64.a  /opt/rocm/core-10.1/lib/libamdhip64.so.7.16.26385-0000000  -lstdc++  -lm  -lgcc_s  -lc  -lgcc_s && :

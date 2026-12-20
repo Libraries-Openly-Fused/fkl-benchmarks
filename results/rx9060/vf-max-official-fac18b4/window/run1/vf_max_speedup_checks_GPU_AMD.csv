@@ -1,0 +1,51 @@
+# experiment: vf_max_speedup
+# notes: FKL vertical fusion, maximum speedup: two float buffers of 3840x2160x8 (66,355,200 values), every input element 30 and the chain Mul(v), Add(v) in turn, v = 0.54 (a kernel parameter), the 2025 program's numbers (opencv-cuda/verticalfusion/vertical_fusion_kernel_instances/mul_add/launcher.cu:44); sides: fused, unfused (this build has no OpenCV side); unfused = NUM_OPS executeOperations calls of one operation each (read, op, write), ping-pong between the buffers, thread fusion off; fused = one executeOperations (read, fk::StaticLoop of the pair nested as in the 2025 program, write), thread fusion off; opencv_unfused = NUM_OPS calls, cv::cuda::multiply and cv::cuda::add by the scalar v in turn, in place on one 17280x3840 CV_32FC1 GpuMat, its own cv::cuda::Stream; GPU events on each side's stream around all calls of one repetition; 1 warm-up and 5 timed repetitions per side; order: fused first; VFMAX_TIME=1; points (NUM_OPS): 2 102 502 1002 2002 3002 5002 7002 9002 12002 15002; gbps_median = calls x 8 B x 66,355,200 / median time; sclk and mclk: graphics and memory clock of an AMD GPU, MHz, -1 = not readable; bitwise comparisons of the whole buffer; pass -1 = data, not a check; reference_value: the value every element must have (%.9g)
+# repo: fkl-benchmarks fac18b4a7932ad17dc713f4f6b3de1de3069a0de
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-44-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 76, 96, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.2.3.31700000 | ionic version: N/A
+num_ops,comparison,elements,mismatches,first_mismatch_index,first_mismatch_value,first_mismatch_expected,max_abs_diff,pass,reference_value
+2,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,16.7399998
+2,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,16.7400017
+2,fused vs unfused,66355200,66355200,-,-,-,1.90734863e-06,-1,-
+102,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+102,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+102,fused vs unfused,66355200,0,-,-,-,0,-1,-
+502,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+502,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+502,fused vs unfused,66355200,0,-,-,-,0,-1,-
+1002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+1002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+1002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+2002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+2002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+2002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+3002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+3002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+3002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+5002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+5002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+5002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+7002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+7002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+7002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+9002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+9002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+9002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+12002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+12002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+12002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+15002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+15002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+15002,fused vs unfused,66355200,0,-,-,-,0,-1,-

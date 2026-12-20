@@ -1,0 +1,40 @@
+# experiment: vf_max_speedup
+# notes: FKL vertical fusion, maximum speedup: two float buffers of 3840x2160x8 (66,355,200 values), every input element 30 and the chain Mul(v), Add(v) in turn, v = 0.54 (a kernel parameter), the 2025 program's numbers (opencv-cuda/verticalfusion/vertical_fusion_kernel_instances/mul_add/launcher.cu:44); sides: fused, unfused (this build has no OpenCV side); unfused = NUM_OPS executeOperations calls of one operation each (read, op, write), ping-pong between the buffers, thread fusion off; fused = one executeOperations (read, fk::StaticLoop of the pair nested as in the 2025 program, write), thread fusion off; opencv_unfused = NUM_OPS calls, cv::cuda::multiply and cv::cuda::add by the scalar v in turn, in place on one 17280x3840 CV_32FC1 GpuMat, its own cv::cuda::Stream; GPU events on each side's stream around all calls of one repetition; 1 warm-up and 5 timed repetitions per side; order: fused first; VFMAX_TIME=1; points (NUM_OPS): 2 102 502 1002 2002 3002 5002 7002 9002 12002 15002; gbps_median = calls x 8 B x 66,355,200 / median time; sclk and mclk: graphics and memory clock of an AMD GPU, MHz, -1 = not readable; spread = (max - min) / median
+# repo: fkl-benchmarks fac18b4a7932ad17dc713f4f6b3de1de3069a0de
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-44-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 74, 96, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.2.3.31700000 | ionic version: N/A
+num_ops,side,calls_per_rep,position,reps,median_ms,mean_ms,min_ms,max_ms,spread,gbps_median,sclk_timed_start_mhz,sclk_end_mhz,mclk_timed_start_mhz,mclk_end_mhz
+2,fused,1,1,5,1.996176,1.9972394,1.99349594,2.00581503,0.00617134359,265.929256,97,1895,1124,1124
+2,unfused,2,2,5,3.96863103,3.97047081,3.96710992,3.97903109,0.00300384875,267.518747,1897,1895,1124,1124
+102,fused,1,1,5,2.78534198,2.77990165,2.75114107,2.79174209,0.0145766715,190.583994,952,1880,1124,1124
+102,unfused,102,2,5,197.74646,198.135666,197.722229,199.725067,0.0101283135,273.814475,1896,3174,1124,1124
+502,fused,1,1,5,8.04982376,7.37281017,6.09920788,8.15862465,0.255833771,65.9444996,1176,2583,1124,1124
+502,unfused,502,2,5,973.485413,973.330518,973.000244,973.528381,0.000542521953,273.740602,3217,3461,1124,1124
+1002,fused,1,1,5,11.4035769,12.297897,11.0637751,15.8173351,0.416848163,46.550447,2093,3034,1124,1124
+1002,unfused,1002,2,5,1943.16699,1943.15354,1943.05554,1943.20056,7.46305036e-05,273.730094,3460,3450,1124,1124
+2002,fused,1,1,5,21.8445339,22.1777294,21.6946526,23.304388,0.0736905395,24.3008893,1195,3419,875,1124
+2002,unfused,2002,2,5,3882.2063,3882.19609,3882.14917,3882.24927,2.57837035e-05,273.747658,3449,3449,1124,1124
+3002,fused,1,1,5,32.4693642,32.7350006,32.4591255,33.6690598,0.0372638721,16.3489989,2087,3443,875,875
+3002,unfused,3002,2,5,5821.38916,5821.39375,5821.22021,5821.53174,5.35135908e-05,273.746771,3448,3447,1124,1124
+5002,fused,1,1,5,54.0002251,54.0717369,53.971302,54.3566284,0.00713564406,9.83035903,2340,3442,875,875
+5002,unfused,5002,2,5,9699.62793,9699.61699,9699.53223,9699.66797,1.39945767e-05,273.749643,3449,3446,1124,1124
+7002,fused,1,1,5,75.6405716,75.5852982,75.4580078,75.7020493,0.00322632997,7.01794802,2227,3435,875,772
+7002,unfused,7002,2,5,13577.9375,13577.973,13577.8252,13578.1973,2.74025648e-05,273.749447,3448,3449,1124,1124
+9002,fused,1,1,5,97.0615463,97.0678574,96.9435043,97.2133865,0.0027805265,5.46912367,3377,3444,772,772
+9002,unfused,9002,2,5,17456.4395,17456.4715,17456.4023,17456.582,1.02934794e-05,273.746321,3450,3449,1124,1124
+12002,fused,1,1,5,129.481598,129.53002,129.377396,129.855881,0.00369539081,4.09974551,3431,3437,772,456
+12002,unfused,12002,2,5,23273.8477,23273.9078,23273.6816,23274.2871,2.6014983e-05,273.747641,3448,3448,1124,1124
+15002,fused,1,1,5,161.925583,161.954575,161.777054,162.091583,0.00194243191,3.27830594,3425,3435,772,456
+15002,unfused,15002,2,5,29091.0195,29090.9367,29090.5918,29091.1289,1.84630647e-05,273.750656,3448,3438,1124,1124
