@@ -1,0 +1,45 @@
+# 2026-12-20T14:50:47+01:00 before the compiles
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+ 14:50:47 up 5 days, 18:05,  1 user,  load average: 0.46, 0.62, 0.82
+0.46 0.62 0.82 1/1178 195819
+               total        used        free      shared  buff/cache   available
+Mem:          124361        5313       93546         223       26838      119047
+scaling governor, core 8: performance; boost: 1
+TMPDIR: /home/oscar/tfkl-bench/scratch/e3-nolineinfo/limit/tmp (ext4  106G /); nice of the sweep and nvcc: 0; timeout per compile: 5400 s
+    PID %CPU PSR  NI COMMAND         COMMAND
+   9221  0.7   1   0 ptyxis          /usr/bin/ptyxis --gapplication-service
+   7511  0.5   4   - localsearch-3   /usr/libexec/localsearch-3
+   9785  0.1   1   0 claude          claude --resume
+    608  0.1  29   0 nvidia-modeset/ [nvidia-modeset/kthread_q]
+   3181  0.1  21   0 hermes          /home/oscar/.hermes/hermes-agent/venv/bin/python -m hermes_cli.main gateway run
+   9664  0.1  25   0 claude          claude --resume
+   9584  0.0   1   0 claude          claude --resume
+ 145268  0.0  18   0 dropbox         /home/oscar/.dropbox-dist/dropbox-lnx.x86_64-282.4.9093/dropbox
+   2611  0.0   0   0 wpa_supplicant  /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev
+   7127  0.0   0   0 gnome-shell     /usr/bin/gnome-shell --mode=ubuntu
+   7084  0.0   0   0 gnome-remote-de /usr/libexec/gnome-remote-desktop-daemon
+ 181058  0.0   4   0 kworker/u130:0- [kworker/u130:0-flush-8:0]
+    790  0.0   1   0 systemd-oomd    /usr/lib/systemd/systemd-oomd
+   2419  0.0   6   0 dbus-daemon     @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+ 155403  0.0  11   0 kworker/u130:2- [kworker/u130:2-events_unbound]
+fkl-benchmarks: /home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52 f737e522d7a3fa77b316d89723995eb04c2406b9; untracked: ?? scripts/e3_sweep_nolineinfo.py 
+external/fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+scripts (window manifest):
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/scripts/e3_sweep_nolineinfo.py: OK
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/scripts/e3_sweep.py: OK
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/scripts/e1_table.py: OK
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/scripts/sass_tools.py: OK
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/fkl-self/compiletime/gen_chain.py: OK
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/common/fklb_csv.py: OK
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/scripts/load_logger.py: OK
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/scripts/quiet_check.sh: OK
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/fkl-bench-f737e52/scripts/os_kernel_lines.sh: OK
+/home/oscar/tfkl-bench/scratch/e3-nolineinfo/nolineinfo_sections.py: OK
+/home/oscar/tfkl-bench/toolchains/env-cuda13.4.sh: OK
+d111f692a538adc493ebbe481b585b57a7a1b1d172f762fd2eac2ad42732b898  /home/oscar/tfkl-bench/scratch/e3-nolineinfo/limit/limit_driver.py
+47d81974466b799b84ad84edac0f1f6c2a2a82ad0956490edb1da94c16d9a6a7  /home/oscar/tfkl-bench/scratch/e3-nolineinfo/limit/limit.sh
+CUDA_VISIBLE_DEVICES=1; nvcc: /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc
+Cuda compilation tools, release 13.4, V13.4.92
+Build cuda_13.4.r13.4/compiler.38855100_0
+g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
