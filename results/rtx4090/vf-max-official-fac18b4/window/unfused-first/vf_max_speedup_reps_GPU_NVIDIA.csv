@@ -1,0 +1,184 @@
+# experiment: vf_max_speedup
+# notes: FKL vertical fusion, maximum speedup: two float buffers of 3840x2160x8 (66,355,200 values), every input element 30 and the chain Mul(v), Add(v) in turn, v = 0.54 (a kernel parameter), the 2025 program's numbers (opencv-cuda/verticalfusion/vertical_fusion_kernel_instances/mul_add/launcher.cu:44); sides: fused, unfused, opencv_unfused; unfused = NUM_OPS executeOperations calls of one operation each (read, op, write), ping-pong between the buffers, thread fusion off; fused = one executeOperations (read, fk::StaticLoop of the pair nested as in the 2025 program, write), thread fusion off; opencv_unfused = NUM_OPS calls, cv::cuda::multiply and cv::cuda::add by the scalar v in turn, in place on one 17280x3840 CV_32FC1 GpuMat, its own cv::cuda::Stream; GPU events on each side's stream around all calls of one repetition; 1 warm-up and 5 timed repetitions per side; order: unfused sides first; VFMAX_TIME=1; points (NUM_OPS): 2 102 502 1002 2002 3002 5002 7002 9002 12002 15002; gbps_median = calls x 8 B x 66,355,200 / median time; sclk and mclk: graphics and memory clock of an AMD GPU, MHz, -1 = not readable; a row per timed repetition, in the order they ran
+# repo: fkl-benchmarks fac18b4a7932ad17dc713f4f6b3de1de3069a0de
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2550 MHz, 10251 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 43
+num_ops,side,position,rep,ms
+2,unfused,1,0,1.15292799
+2,unfused,1,1,1.18374395
+2,unfused,1,2,1.15539205
+2,unfused,1,3,1.15609598
+2,unfused,1,4,1.15609598
+2,opencv_unfused,2,0,1.15507197
+2,opencv_unfused,2,1,1.15302396
+2,opencv_unfused,2,2,1.15097594
+2,opencv_unfused,2,3,1.14982402
+2,opencv_unfused,2,4,1.14985597
+2,fused,3,0,0.575487971
+2,fused,3,1,0.575775981
+2,fused,3,2,0.574464023
+2,fused,3,3,0.575487971
+2,fused,3,4,0.575232029
+102,unfused,1,0,58.8820496
+102,unfused,1,1,58.8421135
+102,unfused,1,2,58.8800011
+102,unfused,1,3,58.8389435
+102,unfused,1,4,58.8904305
+102,opencv_unfused,2,0,58.8718071
+102,opencv_unfused,2,1,58.8143044
+102,opencv_unfused,2,2,58.8748817
+102,opencv_unfused,2,3,58.8421135
+102,opencv_unfused,2,4,58.8328972
+102,fused,3,0,0.574464023
+102,fused,3,1,0.574464023
+102,fused,3,2,0.575487971
+102,fused,3,3,0.574464023
+102,fused,3,4,0.574464023
+502,unfused,1,0,289.667084
+502,unfused,1,1,289.71994
+502,unfused,1,2,289.684326
+502,unfused,1,3,289.703949
+502,unfused,1,4,289.697784
+502,opencv_unfused,2,0,289.616882
+502,opencv_unfused,2,1,289.589233
+502,opencv_unfused,2,2,289.590271
+502,opencv_unfused,2,3,289.588226
+502,opencv_unfused,2,4,289.561615
+502,fused,3,0,0.577440023
+502,fused,3,1,0.576511979
+502,fused,3,2,0.57564801
+502,fused,3,3,0.576384008
+502,fused,3,4,0.576511979
+1002,unfused,1,0,578.227966
+1002,unfused,1,1,578.277405
+1002,unfused,1,2,578.25177
+1002,unfused,1,3,578.213867
+1002,unfused,1,4,578.250732
+1002,opencv_unfused,2,0,577.985474
+1002,opencv_unfused,2,1,578.031555
+1002,opencv_unfused,2,2,578.031616
+1002,opencv_unfused,2,3,578.012146
+1002,opencv_unfused,2,4,578.200562
+1002,fused,3,0,0.872448027
+1002,fused,3,1,0.873471975
+1002,fused,3,2,0.873088002
+1002,fused,3,3,0.873471975
+1002,fused,3,4,0.873471975
+2002,unfused,1,0,1155.34448
+2002,unfused,1,1,1155.29932
+2002,unfused,1,2,1155.53882
+2002,unfused,1,3,1155.32703
+2002,unfused,1,4,1155.34644
+2002,opencv_unfused,2,0,1155.12622
+2002,opencv_unfused,2,1,1154.84363
+2002,opencv_unfused,2,2,1155.04858
+2002,opencv_unfused,2,3,1154.84753
+2002,opencv_unfused,2,4,1154.87158
+2002,fused,3,0,1.62608004
+2002,fused,3,1,1.62508798
+2002,fused,3,2,1.62515199
+2002,fused,3,3,1.62604797
+2002,fused,3,4,1.62521601
+3002,unfused,1,0,1732.36121
+3002,unfused,1,1,1732.38892
+3002,unfused,1,2,1732.38367
+3002,unfused,1,3,1732.59399
+3002,unfused,1,4,1732.33972
+3002,opencv_unfused,2,0,1731.69153
+3002,opencv_unfused,2,1,1731.9126
+3002,opencv_unfused,2,2,1731.69556
+3002,opencv_unfused,2,3,1731.68945
+3002,opencv_unfused,2,4,1731.6925
+3002,fused,3,0,2.38368011
+3002,fused,3,1,2.38463998
+3002,fused,3,2,2.38387203
+3002,fused,3,3,2.38489604
+3002,fused,3,4,2.38387203
+5002,unfused,1,0,2886.45532
+5002,unfused,1,1,2886.48193
+5002,unfused,1,2,2886.74927
+5002,unfused,1,3,2886.47266
+5002,unfused,1,4,2886.698
+5002,opencv_unfused,2,0,2885.39819
+5002,opencv_unfused,2,1,2885.91772
+5002,opencv_unfused,2,2,2885.45386
+5002,opencv_unfused,2,3,2885.74048
+5002,opencv_unfused,2,4,2885.4812
+5002,fused,3,0,3.90348792
+5002,fused,3,1,3.90451193
+5002,fused,3,2,3.90457606
+5002,fused,3,3,3.9043839
+5002,fused,3,4,3.90451193
+7002,unfused,1,0,4040.79419
+7002,unfused,1,1,4041.07666
+7002,unfused,1,2,4040.96924
+7002,unfused,1,3,4040.84497
+7002,unfused,1,4,4040.98755
+7002,opencv_unfused,2,0,4039.43311
+7002,opencv_unfused,2,1,4039.18237
+7002,opencv_unfused,2,2,4039.6731
+7002,opencv_unfused,2,3,4039.32056
+7002,opencv_unfused,2,4,4039.0481
+7002,fused,3,0,5.42822409
+7002,fused,3,1,5.42719984
+7002,fused,3,2,5.42822409
+7002,fused,3,3,5.42822409
+7002,fused,3,4,5.42822409
+9002,unfused,1,0,5194.98877
+9002,unfused,1,1,5195.03369
+9002,unfused,1,2,5195.00098
+9002,unfused,1,3,5194.72754
+9002,unfused,1,4,5195.03857
+9002,opencv_unfused,2,0,5193.00293
+9002,opencv_unfused,2,1,5192.9834
+9002,opencv_unfused,2,2,5192.96826
+9002,opencv_unfused,2,3,5192.95996
+9002,opencv_unfused,2,4,5192.66895
+9002,fused,3,0,6.96617603
+9002,fused,3,1,6.96627188
+9002,fused,3,2,6.96627188
+9002,fused,3,3,7.29494381
+9002,fused,3,4,7.31955194
+12002,unfused,1,0,6926.93408
+12002,unfused,1,1,6926.69727
+12002,unfused,1,2,6926.59717
+12002,unfused,1,3,6926.44043
+12002,unfused,1,4,6926.40771
+12002,opencv_unfused,2,0,6923.66211
+12002,opencv_unfused,2,1,6923.7373
+12002,opencv_unfused,2,2,6923.73193
+12002,opencv_unfused,2,3,6924.49902
+12002,opencv_unfused,2,4,6923.50977
+12002,fused,3,0,9.25388813
+12002,fused,3,1,9.25491238
+12002,fused,3,2,9.44639969
+12002,fused,3,3,9.84912014
+12002,fused,3,4,9.97887993
+15002,unfused,1,0,8657.36035
+15002,unfused,1,1,8657.41992
+15002,unfused,1,2,8657.48145
+15002,unfused,1,3,8657.59961
+15002,unfused,1,4,8657.58594
+15002,opencv_unfused,2,0,8653.95703
+15002,opencv_unfused,2,1,8654.03125
+15002,opencv_unfused,2,2,8654.28125
+15002,opencv_unfused,2,3,8654.05859
+15002,opencv_unfused,2,4,8654.43359
+15002,fused,3,0,11.5598402
+15002,fused,3,1,11.7954559
+15002,fused,3,2,11.8279676
+15002,fused,3,3,11.8270397
+15002,fused,3,4,11.8253117

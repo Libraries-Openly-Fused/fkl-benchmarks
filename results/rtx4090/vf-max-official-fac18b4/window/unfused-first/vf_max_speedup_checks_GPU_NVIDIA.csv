@@ -1,0 +1,74 @@
+# experiment: vf_max_speedup
+# notes: FKL vertical fusion, maximum speedup: two float buffers of 3840x2160x8 (66,355,200 values), every input element 30 and the chain Mul(v), Add(v) in turn, v = 0.54 (a kernel parameter), the 2025 program's numbers (opencv-cuda/verticalfusion/vertical_fusion_kernel_instances/mul_add/launcher.cu:44); sides: fused, unfused, opencv_unfused; unfused = NUM_OPS executeOperations calls of one operation each (read, op, write), ping-pong between the buffers, thread fusion off; fused = one executeOperations (read, fk::StaticLoop of the pair nested as in the 2025 program, write), thread fusion off; opencv_unfused = NUM_OPS calls, cv::cuda::multiply and cv::cuda::add by the scalar v in turn, in place on one 17280x3840 CV_32FC1 GpuMat, its own cv::cuda::Stream; GPU events on each side's stream around all calls of one repetition; 1 warm-up and 5 timed repetitions per side; order: unfused sides first; VFMAX_TIME=1; points (NUM_OPS): 2 102 502 1002 2002 3002 5002 7002 9002 12002 15002; gbps_median = calls x 8 B x 66,355,200 / median time; sclk and mclk: graphics and memory clock of an AMD GPU, MHz, -1 = not readable; bitwise comparisons of the whole buffer; pass -1 = data, not a check; reference_value: the value every element must have (%.9g)
+# repo: fkl-benchmarks fac18b4a7932ad17dc713f4f6b3de1de3069a0de
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2550 MHz, 10501 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 41
+num_ops,comparison,elements,mismatches,first_mismatch_index,first_mismatch_value,first_mismatch_expected,max_abs_diff,pass,reference_value
+2,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,16.7399998
+2,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,16.7400017
+2,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,16.7400017
+2,fused vs unfused,66355200,66355200,-,-,-,1.90734863e-06,-1,-
+2,fused vs opencv_unfused,66355200,66355200,-,-,-,1.90734863e-06,-1,-
+102,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+102,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+102,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+102,fused vs unfused,66355200,0,-,-,-,0,-1,-
+102,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
+502,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+502,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+502,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+502,fused vs unfused,66355200,0,-,-,-,0,-1,-
+502,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
+1002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+1002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+1002,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+1002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+1002,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
+2002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+2002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+2002,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+2002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+2002,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
+3002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+3002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+3002,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+3002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+3002,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
+5002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+5002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+5002,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+5002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+5002,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
+7002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+7002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+7002,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+7002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+7002,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
+9002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+9002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+9002,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+9002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+9002,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
+12002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+12002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+12002,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+12002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+12002,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
+15002,fused vs host fmaf per pair,66355200,0,-,-,-,0,1,1.17391324
+15002,unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+15002,opencv_unfused vs host rounded Mul and Add,66355200,0,-,-,-,0,1,1.17391324
+15002,fused vs unfused,66355200,0,-,-,-,0,-1,-
+15002,fused vs opencv_unfused,66355200,0,-,-,-,0,-1,-
