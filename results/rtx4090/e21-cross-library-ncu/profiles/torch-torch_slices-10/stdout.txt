@@ -1,0 +1,15 @@
+==PROF== Connected to process 295262 (/home/oscar/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12)
+N 10 P0  torch_slices: max |output - half-pixel reference| 5.351172546852467e-06
+N 10 P1  torch_slices: max |output - half-pixel reference| 5.351172546852467e-06
+==PROF== Profiling "CatArrayBatchedCopy" - 0 (1/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "unrolled_elementwise_kernel" - 1 (2/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "upsample_bilinear2d_out_frame" - 2 (3/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "index_elementwise_kernel" - 3 (4/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "vectorized_elementwise_kernel" - 4 (5/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "elementwise_kernel" - 5 (6/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "elementwise_kernel" - 6 (7/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "elementwise_kernel" - 7 (8/8): 0%....50%....100% - 1 pass
+N 10  torch_slices: whole_call mean 7021.69 us (min 773.90, max 623681.39), 643 warm-up calls in 500 ms, intermediate 14950400 B
+E21 PyTorch rows: done, timing done
+==PROF== Disconnected from process 295262
+==PROF== Report: /home/oscar/tfkl-bench/scratch/e21ncu/profiles/torch-torch_slices-10/report.ncu-repz
