@@ -48,3 +48,14 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/external/fkl/include/fused_kernel/core/execution_
 else()
     message(STATUS "fkl-benchmarks: e20_reductions (AMD) skipped (external/fkl has no reduce_dpp.h)")
 endif()
+
+# E21 cross-library pre-processing (AMD): the AMD side of cross-library/e21_cross_library.cu, FKL's two rows (ASYMMETRIC and HALF_PIXEL
+# sampling) against RPP's batched resize, normalize and channel permute, at E21's sizes (N = 10 and 150 crops of 280 x 280 to 224 x 224).
+# ROCTx names every timed call for rocprofv3 (scripts/e21_rocprof_calls.py).
+fklb_add_benchmark(e21_rpp
+    BACKENDS hip LIBS fkl rpp
+    LAUNCHER_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/e21_rpp.h")
+if(TARGET e21_rpp_hip)
+    find_package(rocprofiler-sdk-roctx CONFIG REQUIRED)
+    target_link_libraries(e21_rpp_hip PRIVATE rocprofiler-sdk-roctx::rocprofiler-sdk-roctx)
+endif()
