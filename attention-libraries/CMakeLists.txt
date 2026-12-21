@@ -15,7 +15,8 @@ foreach(FILE "${FKLB_CUDNN_ROOT}/include/cudnn.h" "${FKLB_CUDNN_ROOT}/lib/libcud
 endforeach()
 
 # cuDNN through cudnn-frontend's graph API. The libraries are linked by their full paths and found at run time through the build RPATH (the folders of
-# libcudnn.so.9 and of the NVRTC): the same files that cuDNN's own RUNPATH loads, so the process holds one NVRTC, the one cuDNN loads by itself.
+# libcudnn.so.9 and of the NVRTC): the NVRTC is the libnvrtc.so.13 of the folder that cuDNN's RUNPATH names. cuDNN itself compiles its run-time kernels
+# with the NVRTC built into libcudnn_graph.so.9 and loads libnvrtc.so.13 only when CUDNN_NVRTC_RUNTIME_LINKING is set (E16-COMPOSE probe, 2026-12-21).
 # The CUDA runtime of this target is the toolkit's STATIC one (nvcc's default; the same version as the shared one of the other targets): the shared one would put
 # the toolkit's lib folder into the run path, and that folder holds an NVRTC of its own (and the NVRTC folder of the pip wheel holds a CUDA runtime of its own).
 fklb_add_benchmark(e16_cudnn

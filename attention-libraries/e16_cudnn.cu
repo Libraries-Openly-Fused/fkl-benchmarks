@@ -16,8 +16,10 @@
 // No FKL object: the program owns its buffers, and every call is cuDNN's. Same configurations, inputs, timing, order rules, checks and CSV columns as
 // fkl-self/attention/e16_attention.cu (see e16_library_common.h). cuDNN: the library of FKLB_CUDNN_ROOT (the record: cuDNN 9.29.0 of the pip wheel
 // nvidia-cudnn-cu13 9.29.0.40); cudnn-frontend: FKLB_CUDNN_FRONTEND_DIR (v1.35.1, header-only). cudnn-frontend 1.35 calls NVRTC (its experimental sm_100
-// engines), so the program also links FKLB_NVRTC_LIB: the libnvrtc.so.13 that cuDNN's own RUNPATH loads (one NVRTC in the process). The notes of the CSV and the
-// file e16_cudnn_libraries.txt record the loaded cuDNN and NVRTC libraries with their SHA-256.
+// engines), so the program also links FKLB_NVRTC_LIB: the libnvrtc.so.13 of the folder that cuDNN's RUNPATH names (the record: the pip wheel
+// nvidia-cuda-nvrtc 13.5.37). cuDNN itself compiles its run-time kernels with the NVRTC built into libcudnn_graph.so.9 (cuDNN 9.29: release 13.5, V13.5.37,
+// the same compiler build) and loads libnvrtc.so.13 only when CUDNN_NVRTC_RUNTIME_LINKING is set, which the program does not set (E16-COMPOSE probe,
+// 2026-12-21). The notes of the CSV and the file e16_cudnn_libraries.txt record the loaded cuDNN and NVRTC libraries with their SHA-256.
 // Rows (each a composition of cuDNN calls; FKL's row of the same kind is in e16_attention.csv):
 //   cudnn_sdpa         the SDPA graph: bf16 Q, K, V (BH, 1, S, D) -> bf16 O; scale 1/sqrt(D); causal = top-left diagonal (right bound 0); no softmax statistics.
 //                      FKL's row of the same kind: mma_raw
