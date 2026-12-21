@@ -67,3 +67,7 @@ add_subdirectory(vfhf)
 # vf_max_speedup (fkl-self/vfmax/): the maximum vertical fusion speedup, N one-operation kernels against one kernel with the N operations,
 # one generated translation unit per point
 add_subdirectory(vfmax)
+
+# Part E (fkl-self/kernel-tus/): twelve one-kernel translation units of E19, E20 and E16, for the compile cost of one kernel (outside `all`;
+# target kernel_tus)
+add_subdirectory(kernel-tus)
