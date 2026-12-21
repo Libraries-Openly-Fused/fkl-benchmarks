@@ -27,10 +27,11 @@
 //                      (two executes). FKL's row: mma_fp8kv_fused (and mma_fp8kv_unfused)
 // The pointwise graphs describe the (BH, S, D) memory as dims (BH S, D, 1, 1), strides (D, 1, 1, 1) and the scales as (BH S, 1, 1, 1). In the BHSD form
 // (BH, 1, S, D), cuDNN 9.29 on sm_89 refuses the dequantisation graph ("tensor_desc->getDimA()[1] == 1"; cuDNN 9.24 refuses both graphs) and builds the
-// affine graph; it builds both in this form (probe on the RTX 4090, 2026-12-21, reported in the pull request that added this program). cuDNN on sm_89 has no
-// fused epilogue or fp8 prologue for its SDPA: one graph holding the SDPA and the
-// pointwise operations is refused ("Unified SDPA engine: unexpected op in graph"; the 2 configurations probed: D=64 S=1024 and D=128 S=4096 causal), so the
-// separate graphs are cuDNN's own form of this work.
+// affine graph; it builds both in this form. cuDNN 9.29 on sm_89 has no fused epilogue or fp8 prologue for its SDPA: one graph holding the SDPA and the
+// pointwise operations (the epilogue with O declared bf16, or the e4m3 dequantisation of K and V before the SDPA) is refused in all 20 configurations (probe
+// run 3), with heuristics A and with A and FALLBACK (no engine config; heuristics A's reason: "Unified SDPA engine: unexpected op in graph"; with O left at
+// the fp32 intermediate type the graph is refused earlier: "Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O"), so the separate graphs are cuDNN's own
+// form of this work. The probes (RTX 4090, 2026-12-21, runs 1-3) are in the record of E16-COMPOSE.
 // Plans: heuristics mode A, the first supported plan (BuildPlanPolicy_t::HEURISTICS_CHOICE), no autotuning; built once per configuration before the
 // measurements (the plan names go in the column schedule). Graph building is not timed (as the compile of FKL's kernels).
 // The program stops when the cuDNN or the NVRTC it loaded is not the configured one (E16_CUDNN_LIBRARY, E16_NVRTC_LIBRARY: set by CMake from FKLB_CUDNN_ROOT and
@@ -340,8 +341,13 @@ int launch() {
                                 "; cudnn_sdpa = the SDPA graph (bf16, BHSD dims (BH, 1, S, D), scale 1/sqrt(D), causal = top-left diagonal, no statistics); cudnn_epilogue = the SDPA graph into a "
                                 "bf16 buffer, then the pointwise graph o * " + envString("E16_EPI_A", "1.25") + " + " + envString("E16_EPI_B", "0.5") +
                                 " (MUL then ADD, fp32 compute, bf16 out) into the output (two executes); cudnn_fp8dequant = the pointwise graph e4m3 x fp32 per-token scale -> bf16 for K and V "
-                                "in one graph, then the SDPA graph (two executes); the pointwise graphs describe the memory as dims (BH S, D, 1, 1) (cuDNN's runtime-fusion engine refuses "
-                                "(BH, 1, S, D) on sm_89); cuDNN has no fused epilogue or fp8 prologue for its SDPA on sm_89 (one graph is refused: Unified SDPA engine: unexpected op in graph); "
+                                "in one graph, then the SDPA graph (two executes); the pointwise graphs describe the memory as dims (BH S, D, 1, 1), strides (D, 1, 1, 1), the scales as "
+                                "(BH S, 1, 1, 1): in the BHSD form (BH, 1, S, D), cuDNN 9.29 on sm_89 refuses the dequantisation graph (tensor_desc->getDimA()[1] == 1; cuDNN 9.24 refuses "
+                                "both graphs) and builds the affine graph; it builds both in this form; cuDNN 9.29 on sm_89 has no fused epilogue or fp8 prologue for its SDPA: one graph "
+                                "holding the SDPA and the pointwise operations (the epilogue with O declared bf16, or the e4m3 dequantisation of K and V before the SDPA) is refused in all "
+                                "20 configurations (probe run 3), with heuristics A and with A and FALLBACK (no engine config; heuristics A's reason: Unified SDPA engine: unexpected op "
+                                "in graph; with O left at the fp32 intermediate type the graph is refused earlier: Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O), so the "
+                                "separate graphs are cuDNN's own form of this work; the probes (RTX 4090, 2026-12-21, runs 1-3) are in the record of E16-COMPOSE; "
                                 "plans: heuristics A, the first supported plan, no autotuning, graph building not timed; the columns block_q, block_kv, num_warps and split_kv are not used "
                                 "(0, empty)" + inputNotes);
         for (const int d : dims) {

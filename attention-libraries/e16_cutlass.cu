@@ -12,7 +12,8 @@
    See the License for the specific language governing permissions and
    limitations under the License. */
 
-// E16 with CUTLASS (E16-COMPOSE): the work of E16's plain, epilogue and fp8 rows composed from CUTLASS's fused multi-head attention kernel and plain CUDA kernels.
+// E16 with CUTLASS (E16-COMPOSE): the work of E16's plain, epilogue and fp8 rows composed from CUTLASS's fused multi-head attention kernel and vectorised hand CUDA kernels
+// for the separate steps.
 // No FKL object: the program owns its buffers. Same configurations, inputs, timing, order rules, checks and CSV columns as fkl-self/attention/e16_attention.cu
 // (see e16_library_common.h). CUTLASS: FKLB_CUTLASS_DIR (the record: v4.9.0), its example 41 (examples/41_fused_multi_head_attention/kernel_forward.h, the
 // forward kernel of xFormers' memory-efficient attention), launched as the example launches it (fused_multihead_attention_fixed_seqlen.cu: the shared-memory
@@ -288,14 +289,17 @@ int launch() {
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkInputFiles(dims, seqs, tokens, minBh, fixedBh);
     {
-        fklb::CsvWriter csv("e16_cutlass.csv", "E16 with CUTLASS: the work of E16's plain, epilogue and fp8 rows composed from CUTLASS's fused attention kernel and plain CUDA kernels",
+        fklb::CsvWriter csv("e16_cutlass.csv", "E16 with CUTLASS: the work of E16's plain, epilogue and fp8 rows composed from CUTLASS's fused attention kernel and vectorised hand CUDA kernels for the separate steps",
                             E16_LIBRARY_COLUMNS,
                             std::string(E16_LIBRARY_COMMON_NOTES) + "; " + versions.str() +
                                 "; the attention kernel: example 41's AttentionKernel in bf16 (the example instantiates half_t only), Sm80, aligned, no dropout, no bias, tiles by PyTorch's rule for "
                                 "sm_80+ (D <= 64: 64 x 64, kMaxK 64; D = 128: 32 x 128, kMaxK 128), batches = BH, heads = 1, CausalFromTopLeft, scale 1/sqrt(D), launched as the example "
-                                "does; cutlass_fmha = the attention kernel; cutlass_epilogue = the attention kernel, then E16's affineBf16 (o * " + envString("E16_EPI_A", "1.25") + " + " +
-                                envString("E16_EPI_B", "0.5") + " in place, one element per thread); cutlass_fp8dequant = E16's dequantKV<D, true> (K and V in one kernel, one element per "
-                                "thread), then the attention kernel; CUTLASS has no stand-alone elementwise operator, so the separate steps are plain CUDA kernels (E16's own, copied); "
+                                "does; cutlass_fmha = the attention kernel; cutlass_epilogue = the attention kernel, then affineBf16x8 (o * " + envString("E16_EPI_A", "1.25") + " + " +
+                                envString("E16_EPI_B", "0.5") + " in place, 8 bf16 per thread, one 16-byte load and one 16-byte store); cutlass_fp8dequant = dequantKVe4m3x16<D> (e4m3 x "
+                                "fp32 per-token scale -> bf16, 16 e4m3 values of one token per thread, one 16-byte load and two 16-byte stores, K and V in one kernel), then the attention "
+                                "kernel; CUTLASS has no stand-alone elementwise operator, so the separate steps are vectorised hand CUDA kernels written in this program, with the per-element "
+                                "arithmetic of E16's separate kernels (affineBf16 of mma_epilogue_separate and dequantKV<D, true> of mma_fp8kv_unfused, one element per thread) and outputs "
+                                "bitwise equal to those kernels' outputs; FKL's separate rows keep E16's one-element-per-thread kernels; "
                                 "columns block_q, block_kv, num_warps = the kernel's kQueriesPerBlock, kKeysPerBlock, kNumWarpsPerBlock; split_kv = false" + inputNotes);
         for (const int d : dims) {
             if (d == 64) { runDim<64>(csv, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
