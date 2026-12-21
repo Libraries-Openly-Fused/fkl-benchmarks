@@ -1,0 +1,79 @@
+The source lines of every region of counts.csv and alternatives.csv, at cd26c2bd77261ff3d4a3314892b64a4dde9b49c2 (git show cd26c2b:cross-library/e21_cross_library.cu), with their line numbers.
+
+== opencv_percrop main region: call 569-578
+ 569          for (int i = 0; i < N; ++i) {
+ 570              const cv::cuda::GpuMat roi = cvSrc(cv::Rect(p[i].x, p[i].y, CROP, CROP));
+ 571              roi.convertTo(cvF32, CV_32FC3, 1.0, cvs);
+ 572              cv::cuda::resize(cvF32, cvRs, cvOutSize, 0., 0., cv::INTER_LINEAR, cvs);
+ 573              cv::cuda::multiply(cvRs, cvAlpha, cvA, 1.0, -1, cvs);
+ 574              cv::cuda::cvtColor(cvA, cvB, cv::COLOR_RGB2BGR, 0, cvs);
+ 575              cv::cuda::subtract(cvB, cvSub, cvA, cv::noArray(), -1, cvs);
+ 576              cv::cuda::divide(cvA, cvDiv, cvB, 1.0, -1, cvs);
+ 577              cv::cuda::split(cvB, cvPlanes[i].data(), cvs);
+ 578          }
+
+== opencv_percrop alternative (e) adds: stream 552
+ 552      cv::cuda::Stream cvs = cv::cuda::StreamAccessor::wrapStream(cs);
+
+== opencv_percrop alternative (e) adds: planes 559-562
+ 559      std::vector<std::array<cv::cuda::GpuMat, 3>> cvPlanes(N);
+ 560      for (int i = 0; i < N; ++i) {
+ 561          for (int c = 0; c < 3; ++c) cvPlanes[i][c] = cvOut.rowRange((i * 3 + c) * OUT, (i * 3 + c + 1) * OUT);
+ 562      }
+
+== npp main region: call 644-660
+ 644          for (int i = 0; i < N; ++i) {
+ 645              const Npp8u* srcCrop = nppSrc + static_cast<size_t>(p[i].y) * nppSrcStep + static_cast<size_t>(p[i].x) * 3;
+ 646              Npp32f* const crop = reinterpret_cast<Npp32f*>(cropStack + static_cast<size_t>(i) * CROP * cropStep);
+ 647              FKLB_NPP_CHECK(nppiConvert_8u32f_C3R_Ctx(srcCrop, static_cast<int>(nppSrcStep), crop, static_cast<int>(cropStep), cropSize, ctx));
+ 648          }
+ 649          FKLB_NPP_CHECK(nppiResizeBatch_32f_C3R_Advanced_Ctx(OUT, OUT, dSrc, dDst, dRoi, N, NPPI_INTER_LINEAR, ctx));
+ 650          for (int i = 0; i < N; ++i) {
+ 651              Npp32f* const planesOut[3] = {nppOut + (static_cast<size_t>(i) * 3 + 0) * OUT_PIXELS, nppOut + (static_cast<size_t>(i) * 3 + 1) * OUT_PIXELS,
+ 652                                            nppOut + (static_cast<size_t>(i) * 3 + 2) * OUT_PIXELS};
+ 653              Npp32f* const a = reinterpret_cast<Npp32f*>(stackA + static_cast<size_t>(i) * OUT * upStep);
+ 654              Npp32f* const b = reinterpret_cast<Npp32f*>(stackB + static_cast<size_t>(i) * OUT * upStep);
+ 655              FKLB_NPP_CHECK(nppiSwapChannels_32f_C3R_Ctx(a, stepUp, b, stepUp, upSize, nppOrder, ctx));
+ 656              FKLB_NPP_CHECK(nppiMulC_32f_C3R_Ctx(b, stepUp, nppMul, a, stepUp, upSize, ctx));
+ 657              FKLB_NPP_CHECK(nppiSubC_32f_C3R_Ctx(a, stepUp, nppSub, b, stepUp, upSize, ctx));
+ 658              FKLB_NPP_CHECK(nppiDivC_32f_C3R_Ctx(b, stepUp, nppDiv, a, stepUp, upSize, ctx));
+ 659              FKLB_NPP_CHECK(nppiCopy_32f_C3P3R_Ctx(a, stepUp, planesOut, OUT * static_cast<int>(sizeof(Npp32f)), upSize, ctx));
+ 660          }
+
+== npp alternative (f) adds: context 585-598
+ 585      int device = 0;
+ 586      FKLB_CUDA_CHECK(cudaGetDevice(&device));
+ 587      cudaDeviceProp props;
+ 588      FKLB_CUDA_CHECK(cudaGetDeviceProperties(&props, device));
+ 589      NppStreamContext ctx{};
+ 590      ctx.hStream = cs;
+ 591      ctx.nCudaDeviceId = device;
+ 592      ctx.nMultiProcessorCount = props.multiProcessorCount;
+ 593      ctx.nMaxThreadsPerMultiProcessor = props.maxThreadsPerMultiProcessor;
+ 594      ctx.nMaxThreadsPerBlock = props.maxThreadsPerBlock;
+ 595      ctx.nSharedMemPerBlock = props.sharedMemPerBlock;
+ 596      ctx.nCudaDevAttrComputeCapabilityMajor = props.major;
+ 597      ctx.nCudaDevAttrComputeCapabilityMinor = props.minor;
+ 598      FKLB_CUDA_CHECK(cudaStreamGetFlags(cs, &ctx.nStreamFlags));
+
+== npp alternative (f) adds: descriptors 622-636
+ 622          std::vector<NppiImageDescriptor> hSrc(N), hDst(N);
+ 623          std::vector<NppiResizeBatchROI_Advanced> hRoi(N);
+ 624          for (int i = 0; i < N; ++i) {
+ 625              hSrc[i].pData = cropStack + static_cast<size_t>(i) * CROP * cropStep;
+ 626              hSrc[i].nStep = static_cast<int>(cropStep);
+ 627              hSrc[i].oSize = cropSize;
+ 628              hDst[i].pData = stackA + static_cast<size_t>(i) * OUT * upStep;
+ 629              hDst[i].nStep = static_cast<int>(upStep);
+ 630              hDst[i].oSize = upSize;
+ 631              hRoi[i].oSrcRectROI = NppiRect{0, 0, CROP, CROP};
+ 632              hRoi[i].oDstRectROI = NppiRect{0, 0, OUT, OUT};
+ 633          }
+ 634          FKLB_CUDA_CHECK(cudaMemcpyAsync(dSrc, hSrc.data(), sizeof(NppiImageDescriptor) * N, cudaMemcpyHostToDevice, cs));
+ 635          FKLB_CUDA_CHECK(cudaMemcpyAsync(dDst, hDst.data(), sizeof(NppiImageDescriptor) * N, cudaMemcpyHostToDevice, cs));
+ 636          FKLB_CUDA_CHECK(cudaMemcpyAsync(dRoi, hRoi.data(), sizeof(NppiResizeBatchROI_Advanced) * N, cudaMemcpyHostToDevice, cs));
+
+== npp (not counted under the rule): the descriptors' device allocation 617-619
+ 617      FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&dSrc), sizeof(NppiImageDescriptor) * N));
+ 618      FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&dDst), sizeof(NppiImageDescriptor) * N));
+ 619      FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&dRoi), sizeof(NppiResizeBatchROI_Advanced) * N));

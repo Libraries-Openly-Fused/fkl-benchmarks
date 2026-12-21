@@ -1,0 +1,29 @@
+E21 window /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-e21ocv-main/results/rtx4090/e21-cross-library-ocv-npp/window: whole_call runs ['quiet-run1', 'quiet-run2', 'quiet-run3'], kernel_only runs ['nsys-run1', 'nsys-run2', 'nsys-run3']
+
+N  10 fkl                 whole_call median      8.367 us (spread 1.12 %), kernel_only median      4.255 us, kernels 1, vs pair - / -, diff -, recompiled no
+N  10 fkl_half_pixel      whole_call median      8.337 us (spread 0.49 %), kernel_only median      4.263 us, kernels 1, vs pair - / -, diff -, recompiled no
+N  10 hand_cuda           whole_call median      7.868 us (spread 0.39 %), kernel_only median      4.187 us, kernels 1, vs pair 0.9404 / 0.9840, diff 0.000e+00, recompiled no
+N  10 thrust_per_crop     whole_call median     52.272 us (spread 0.55 %), kernel_only median     14.536 us, kernels 10, vs pair 6.2476 / 3.4162, diff 0.000e+00, recompiled no
+N  10 thrust_batch        whole_call median     19.260 us (spread 0.42 %), kernel_only median     15.089 us, kernels 1, vs pair 2.3020 / 3.5462, diff 0.000e+00, recompiled no
+N  10 thrust_batch_table  whole_call median     12.596 us (spread 8.55 %), kernel_only median      4.647 us, kernels 1, vs pair 1.5055 / 1.0921, diff 0.000e+00, recompiled no
+N  10 opencv_percrop      whole_call median    130.180 us (spread 0.22 %), kernel_only median     87.749 us, kernels 70, vs pair 15.5592 / 20.6226, diff 7.629e-06, recompiled no
+N  10 npp                 whole_call median    153.270 us (spread 0.25 %), kernel_only median    113.376 us, kernels 81, vs pair 18.3832 / 26.5954, diff 7.629e-06, recompiled no
+N 150 fkl                 whole_call median    131.476 us (spread 0.50 %), kernel_only median    124.628 us, kernels 1, vs pair - / -, diff -, recompiled no
+N 150 fkl_half_pixel      whole_call median    131.640 us (spread 0.23 %), kernel_only median    124.557 us, kernels 1, vs pair - / -, diff -, recompiled no
+N 150 hand_cuda           whole_call median    130.194 us (spread 0.14 %), kernel_only median    123.085 us, kernels 1, vs pair 0.9903 / 0.9876, diff 0.000e+00, recompiled no
+N 150 thrust_per_crop     whole_call median    910.740 us (spread 0.05 %), kernel_only median    347.156 us, kernels 150, vs pair 6.9271 / 2.7855, diff 0.000e+00, recompiled no
+N 150 thrust_batch        whole_call median   6228.216 us (spread 0.52 %), kernel_only median   6233.349 us, kernels 1, vs pair 47.3716 / 50.0156, diff 0.000e+00, recompiled no
+N 150 thrust_batch_table  whole_call median    133.425 us (spread 0.40 %), kernel_only median    124.236 us, kernels 1, vs pair 1.0148 / 0.9969, diff 0.000e+00, recompiled no
+N 150 opencv_percrop      whole_call median   1950.051 us (spread 0.07 %), kernel_only median   1362.365 us, kernels 1050, vs pair 14.8320 / 10.9315, diff 7.629e-06, recompiled no
+N 150 npp                 whole_call median   2594.731 us (spread 0.03 %), kernel_only median   2018.058 us, kernels 1201, vs pair 19.7108 / 16.2019, diff 7.629e-06, recompiled no
+
+clock (gpu_clocks.csv inside every process):
+check-pass   cpp        70 readings, SM clock min 210 median 2550 max 2550 MHz,   0.0 % at 2700 MHz
+nsys-run1    cpp       349 readings, SM clock min 210 median 2550 max 2700 MHz,  22.9 % at 2700 MHz
+nsys-run2    cpp       339 readings, SM clock min 210 median 2550 max 2685 MHz,   0.0 % at 2700 MHz
+nsys-run3    cpp       339 readings, SM clock min 210 median 2550 max 2685 MHz,   0.0 % at 2700 MHz
+quiet-run1   cpp       130 readings, SM clock min 210 median 2685 max 2685 MHz,   0.0 % at 2700 MHz
+quiet-run2   cpp       130 readings, SM clock min 210 median 2685 max 2685 MHz,   0.0 % at 2700 MHz
+quiet-run3   cpp       129 readings, SM clock min 210 median 2685 max 2700 MHz,  11.6 % at 2700 MHz
+unused       cpp       129 readings, SM clock min 210 median 2685 max 2685 MHz,   0.0 % at 2700 MHz
+problems: none

@@ -1,0 +1,7 @@
+choice,row,change,add,remove,statements
+e,opencv_percrop,"line 552 counted (OpenCV's cv::cuda::Stream wrapping the program's stream, made once outside the call)",setup stream=552,,10
+e,opencv_percrop,"lines 559-562 counted (the output's per-crop plane views, set up once outside the call; they depend only on the output's layout)",setup planes=559-562,,13
+e,opencv_percrop,"lines 552 and 559-562 counted (the stream wrapper and the plane views)",setup stream=552; setup planes=559-562,,14
+f,npp,"lines 585-598 counted (the NPP stream context filled field by field, made once outside the call)",setup context=585-598,,28
+f,npp,"lines 622-636 counted (the batched resize's descriptors filled on the host and uploaded, once outside the call; their device allocation 617-619 is a buffer allocation, not counted under the rule)",setup descriptors=622-636,,28
+f,npp,"lines 585-598 and 622-636 counted (the stream context and the descriptors)",setup context=585-598; setup descriptors=622-636,,42

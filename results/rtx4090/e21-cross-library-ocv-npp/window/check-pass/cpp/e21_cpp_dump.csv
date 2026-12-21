@@ -1,0 +1,51 @@
+# experiment: E21 cross-library pre-processing: the check pass's outputs of the C++ rows
+# notes: E21 cross-library pre-processing, the C++ rows (cross-library/e21_cross_library.cu); frame /home/oscar/tfkl-bench/scratch/e21ocv/window/frame/e21_frame_3840x2160_u8c3.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82 (E4's seeded noise, LCG seed 12345, verified byte for byte); positions P0 = E20's table, P1 = P0 + (-7, -5), the first call of every row at every N on P2 = P0 + (-3, -2) (not checked, not timed); Thrust 3.4.3 (CCCL of the toolkit), policy thrust::cuda::par.on(stream); FKL thread fusion: TF::DISABLED (TransformDPP's default); OpenCV 4.14.0, Version control: 4.14.0, NVIDIA CUDA: YES (ver 13.4, CUFFT CUBLAS), NVIDIA GPU arch: 89, NVIDIA PTX archs: (empty) (cv::getBuildInformation); NPP headers 13.2.0.58, NPP library loaded 13.2.0 (nppGetLibVersion); whole_call: host steady clock around one call plus cudaDeviceSynchronize, 100 calls alternating P0 and P1 after at least 500 ms of untimed calls of the row; NVTX range per timed call pushed before the clock and popped after it; NOT TIMED (check pass or checks only)
+# repo: fkl-benchmarks 9be801d554ea6222459c43ab83d7007439a790a5
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2550 MHz, 10251 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 40
+n,positions,row,sampling,pair,file,bytes,sha256
+10,0,fkl,ASYMMETRIC,,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/fkl_N10_P0.f32,6021120,48029dbeaf7b3e9027c32f8300000897bd918a68836007050db1c4bae9bf225b
+10,0,fkl_half_pixel,HALF_PIXEL,,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/fkl_half_pixel_N10_P0.f32,6021120,4597f5d9796e7e1e17643e7d2fca0bf2e03a6e380fae2396f98148990cf7220f
+10,0,hand_cuda,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/hand_cuda_N10_P0.f32,6021120,48029dbeaf7b3e9027c32f8300000897bd918a68836007050db1c4bae9bf225b
+10,0,thrust_per_crop,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_per_crop_N10_P0.f32,6021120,48029dbeaf7b3e9027c32f8300000897bd918a68836007050db1c4bae9bf225b
+10,0,thrust_batch,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_batch_N10_P0.f32,6021120,48029dbeaf7b3e9027c32f8300000897bd918a68836007050db1c4bae9bf225b
+10,0,thrust_batch_table,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_batch_table_N10_P0.f32,6021120,48029dbeaf7b3e9027c32f8300000897bd918a68836007050db1c4bae9bf225b
+10,0,opencv_percrop,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/opencv_percrop_N10_P0.f32,6021120,ff253a9a5312ff013b088616fb0041f2557d522037484282f09cc85c07ef0a30
+10,0,npp,HALF_PIXEL,fkl_half_pixel,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/npp_N10_P0.f32,6021120,edfa33cb1b253fbc8a1dad46836e7bea2ea89565e083220142f42d9a0b1d510b
+10,1,fkl,ASYMMETRIC,,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/fkl_N10_P1.f32,6021120,ad8512f2cd5aa9d27aae2a531bce1108cb0a879a3f24f0aa6c2d1f5ac593719a
+10,1,fkl_half_pixel,HALF_PIXEL,,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/fkl_half_pixel_N10_P1.f32,6021120,3075206df4f032c6368ef5e6c24e2be656b1f23df61f180498e61680f5e65eac
+10,1,hand_cuda,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/hand_cuda_N10_P1.f32,6021120,ad8512f2cd5aa9d27aae2a531bce1108cb0a879a3f24f0aa6c2d1f5ac593719a
+10,1,thrust_per_crop,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_per_crop_N10_P1.f32,6021120,ad8512f2cd5aa9d27aae2a531bce1108cb0a879a3f24f0aa6c2d1f5ac593719a
+10,1,thrust_batch,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_batch_N10_P1.f32,6021120,ad8512f2cd5aa9d27aae2a531bce1108cb0a879a3f24f0aa6c2d1f5ac593719a
+10,1,thrust_batch_table,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_batch_table_N10_P1.f32,6021120,ad8512f2cd5aa9d27aae2a531bce1108cb0a879a3f24f0aa6c2d1f5ac593719a
+10,1,opencv_percrop,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/opencv_percrop_N10_P1.f32,6021120,95ec14193aa0e708ef0d07132adafa88b1a084ebe45f0fc6c04bb61d2596dbbd
+10,1,npp,HALF_PIXEL,fkl_half_pixel,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/npp_N10_P1.f32,6021120,b39450fc8748b47988e48f9fa81ef3d37666a5d1e5dda06bfe950e2762e4e6e5
+150,0,fkl,ASYMMETRIC,,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/fkl_N150_P0.f32,90316800,c80ae711a9c4c5480e7be484b5075d62f5e56db15b3338c8326e60d84655b0aa
+150,0,fkl_half_pixel,HALF_PIXEL,,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/fkl_half_pixel_N150_P0.f32,90316800,2bc1cdda4fd0c5cb4b80e78ad4189dfa100e24e167a6edbd4a8cf1c817594070
+150,0,hand_cuda,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/hand_cuda_N150_P0.f32,90316800,c80ae711a9c4c5480e7be484b5075d62f5e56db15b3338c8326e60d84655b0aa
+150,0,thrust_per_crop,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_per_crop_N150_P0.f32,90316800,c80ae711a9c4c5480e7be484b5075d62f5e56db15b3338c8326e60d84655b0aa
+150,0,thrust_batch,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_batch_N150_P0.f32,90316800,c80ae711a9c4c5480e7be484b5075d62f5e56db15b3338c8326e60d84655b0aa
+150,0,thrust_batch_table,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_batch_table_N150_P0.f32,90316800,c80ae711a9c4c5480e7be484b5075d62f5e56db15b3338c8326e60d84655b0aa
+150,0,opencv_percrop,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/opencv_percrop_N150_P0.f32,90316800,89b6c726578b0181a22326572a64fa5a21e8fae2ca1a0528c40bac320301eb11
+150,0,npp,HALF_PIXEL,fkl_half_pixel,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/npp_N150_P0.f32,90316800,0a9028ac75c9678d8a624148df991066d511093a7ced38add645956825fe05e8
+150,1,fkl,ASYMMETRIC,,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/fkl_N150_P1.f32,90316800,81807c47fe82251760aaa43308cc5a833d93ab22d2c9720aef8567485c827c16
+150,1,fkl_half_pixel,HALF_PIXEL,,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/fkl_half_pixel_N150_P1.f32,90316800,acbe4b2635308bcfae11b34fc1994a9ae9f597288f8cb6af3d098679f09fe400
+150,1,hand_cuda,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/hand_cuda_N150_P1.f32,90316800,81807c47fe82251760aaa43308cc5a833d93ab22d2c9720aef8567485c827c16
+150,1,thrust_per_crop,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_per_crop_N150_P1.f32,90316800,81807c47fe82251760aaa43308cc5a833d93ab22d2c9720aef8567485c827c16
+150,1,thrust_batch,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_batch_N150_P1.f32,90316800,81807c47fe82251760aaa43308cc5a833d93ab22d2c9720aef8567485c827c16
+150,1,thrust_batch_table,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/thrust_batch_table_N150_P1.f32,90316800,81807c47fe82251760aaa43308cc5a833d93ab22d2c9720aef8567485c827c16
+150,1,opencv_percrop,ASYMMETRIC,fkl,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/opencv_percrop_N150_P1.f32,90316800,f4de612a81b211ab01575ab54886de7b3311c2e2d1291108c54b0f7e6537cd20
+150,1,npp,HALF_PIXEL,fkl_half_pixel,/home/oscar/tfkl-bench/scratch/e21ocv/window/check-pass-outputs/cpp/npp_N150_P1.f32,90316800,5ca06597f3ee2ea65c3b2c3f29edbe394db91aea2c4a07372545e598d2495870
