@@ -1,0 +1,109 @@
+E21 code counts at 803d42ccef70d081dbe82ec5eec9cafc97ffc5f1 (read with git show; regions and expected counts: counts.csv, alternatives.csv)
+e19_fkl_batch       opencv-cuda/stencil/e19_crop_sweep.cu: statements 9 (alias 2, call 7) [counts.csv 9], physical lines 14 [counts.csv 14]
+    alias                        755-755:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    alias                        785-785:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    call                         789-800:   7 statements (7 by ';', for and if; 0 definition(s)), 12 physical lines
+    GPU code: no; own compiler: no
+e19_opencv_cuda     opencv-cuda/stencil/e19_crop_sweep.cu: statements 7 (filter 1, call 6) [counts.csv 7], physical lines 9 [counts.csv 9]
+    filter                       649-650:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         653-659:   6 statements (6 by ';', for and if; 0 definition(s)), 7 physical lines
+    GPU code: no; own compiler: no
+e19_npp             opencv-cuda/stencil/e19_crop_sweep.cu: statements 5 [counts.csv 5], physical lines 9 [counts.csv 9]
+    call                         714-722:   5 statements (5 by ';', for and if; 0 definition(s)), 9 physical lines
+    GPU code: no; own compiler: no
+e16_mma_raw         fkl-self/attention/e16_attention.cu: statements 84 (scale 2, operations 1, call 9, switch 62, branch 10) [counts.csv 84], physical lines 119 [counts.csv 119]
+    scale                        588-589:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    operations                   609-618:   1 statements (1 by ';', for and if; 0 definition(s)), 10 physical lines
+    call                         620-630:   9 statements (9 by ';', for and if; 0 definition(s)), 9 physical lines
+    switch                       631-633:   3 statements (3 by ';', for and if; 0 definition(s)), 3 physical lines
+    branch                       634-646:  10 statements (10 by ';', for and if; 0 definition(s)), 13 physical lines
+    switch                       647-728:  59 statements (59 by ';', for and if; 0 definition(s)), 82 physical lines
+    GPU code: no; own compiler: no
+e16_mma_epilogue_fused fkl-self/attention/e16_attention.cu: statements 85 (scale 2, operations 1, call 10, switch 62, branch 10) [counts.csv 85], physical lines 121 [counts.csv 121]
+    scale                        588-589:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    operations                   1221-1231:   1 statements (1 by ';', for and if; 0 definition(s)), 11 physical lines
+    call                         1233-1244:  10 statements (10 by ';', for and if; 0 definition(s)), 10 physical lines
+    switch                       1245-1247:   3 statements (3 by ';', for and if; 0 definition(s)), 3 physical lines
+    branch                       1248-1260:  10 statements (10 by ';', for and if; 0 definition(s)), 13 physical lines
+    switch                       1261-1342:  59 statements (59 by ';', for and if; 0 definition(s)), 82 physical lines
+    GPU code: no; own compiler: no
+e16_mma_fp8kv_fused fkl-self/attention/e16_attention.cu: statements 84 (scale 2, operations 1, call 9, switch 62, branch 10) [counts.csv 84], physical lines 119 [counts.csv 119]
+    scale                        588-589:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    operations                   976-985:   1 statements (1 by ';', for and if; 0 definition(s)), 10 physical lines
+    call                         987-997:   9 statements (9 by ';', for and if; 0 definition(s)), 9 physical lines
+    switch                       998-1078:  61 statements (61 by ';', for and if; 0 definition(s)), 81 physical lines
+    branch                       1079-1091:  10 statements (10 by ';', for and if; 0 definition(s)), 13 physical lines
+    switch                       1092-1095:   1 statements (1 by ';', for and if; 0 definition(s)), 4 physical lines
+    GPU code: no; own compiler: no
+cudnn_sdpa          attention-libraries/e16_cudnn.cu: statements 20 (handle 2, handle!noif 1, graph 15, call 2) [counts.csv 20], physical lines 21 [counts.csv 21]
+    handle                       315-316:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    handle!noif                  320-320:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    graph sdpa                   147-155:   9 statements (9 by ';', for and if; 0 definition(s)), 9 physical lines
+    graph sdpa                   157-163:   6 statements (6 by ';', for and if; 0 definition(s)), 7 physical lines
+    call                         241-242:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    GPU code: no; own compiler: no
+cudnn_epilogue      attention-libraries/e16_cudnn.cu: statements 32 (handle 2, handle!noif 1, graph 26, call 3) [counts.csv 32], physical lines 37 [counts.csv 37]
+    handle                       315-316:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    handle!noif                  320-320:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    graph sdpa                   147-155:   9 statements (9 by ';', for and if; 0 definition(s)), 9 physical lines
+    graph sdpa                   157-163:   6 statements (6 by ';', for and if; 0 definition(s)), 7 physical lines
+    graph affine                 166-180:  11 statements (11 by ';', for and if; 0 definition(s)), 15 physical lines
+    call                         245-245:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    call                         247-248:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    GPU code: no; own compiler: no
+cudnn_fp8dequant    attention-libraries/e16_cudnn.cu: statements 36 (handle 2, handle!noif 1, graph 30, call 3) [counts.csv 36], physical lines 40 [counts.csv 40]
+    handle                       315-316:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    handle!noif                  320-320:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    graph dequant                183-199:  15 statements (15 by ';', for and if; 0 definition(s)), 17 physical lines
+    graph sdpa                   147-155:   9 statements (9 by ';', for and if; 0 definition(s)), 9 physical lines
+    graph sdpa                   157-163:   6 statements (6 by ';', for and if; 0 definition(s)), 7 physical lines
+    call                         252-253:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         255-256:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    GPU code: no; own compiler: no
+cutlass_fmha        attention-libraries/e16_cutlass.cu: statements 32 (type 1, smem 3, params 27, call 1) [counts.csv 32], physical lines 31 [counts.csv 31]
+    type                         90-91:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    smem                         124-125:   3 statements (3 by ';', for and if; 0 definition(s)), 2 physical lines
+    params                       129-154:  27 statements (27 by ';', for and if; 0 definition(s)), 26 physical lines
+    call                         213-213:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    GPU code: no; own compiler: no
+cutlass_epilogue    attention-libraries/e16_cutlass.cu: statements 43 (type 1, smem 3, params 27, size 1, call 2, gpu 9) [counts.csv 43], physical lines 42 [counts.csv 42]
+    type                         90-91:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    smem                         124-125:   3 statements (3 by ';', for and if; 0 definition(s)), 2 physical lines
+    params                       129-154:  27 statements (27 by ';', for and if; 0 definition(s)), 26 physical lines
+    size                         188-188:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    call                         218-219:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    gpu affineBf16x8             77-85:   9 statements (8 by ';', for and if; 1 definition(s): 77), 9 physical lines
+    GPU code: yes (attention-libraries/e16_cutlass.cu:77 __global__ affineBf16x8); own compiler: no
+cutlass_fp8dequant  attention-libraries/e16_cutlass.cu: statements 52 (type 1, smem 3, params 27, grid 1, call 2, gpu 18) [counts.csv 52], physical lines 54 [counts.csv 54]
+    type                         90-91:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    smem                         124-125:   3 statements (3 by ';', for and if; 0 definition(s)), 2 physical lines
+    params                       157-182:  27 statements (27 by ';', for and if; 0 definition(s)), 26 physical lines
+    grid                         187-187:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    call                         225-226:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    gpu dequantKVe4m3x16         52-53:   1 statements (0 by ';', for and if; 1 definition(s): 53), 2 physical lines
+    gpu dequantKVe4m3x16         55-73:  17 statements (17 by ';', for and if; 0 definition(s)), 19 physical lines
+    GPU code: yes (attention-libraries/e16_cutlass.cu:53 __global__ dequantKVe4m3x16); own compiler: no
+
+The alternatives (alternatives.csv): the row's regions with these added or removed, counted by the same rule
+  (p) e19_fkl_batch       lines 755 and 785 not counted (FKL's type aliases FklGrey and FklBatchDetails, written outside the call; counted in the baseline against FKL): 9 -> 7 [alternatives.csv 7]
+  (p) e19_opencv_cuda     line 632 counted (OpenCV's cv::cuda::Stream wrapping the program's stream, made once outside the call): 7 -> 8 [alternatives.csv 8]
+  (p) e19_opencv_cuda     lines 649-650 not counted (the box filter object, made once outside the call): 7 -> 6 [alternatives.csv 6]
+  (p) e19_npp             lines 685-694 counted (the NPP stream context filled field by field, made once outside the call): 5 -> 15 [alternatives.csv 15]
+  (p) e19_npp             lines 710-711 counted (the crop and mask NppiSize and the tensor step, set once outside the call): 5 -> 7 [alternatives.csv 7]
+  (a) e16_mma_raw         one tile branch instead of the whole tile switch: lines 631-633 and 647-728 not counted (the flashAttentionMmaTiles call and every branch but 634-646, the tile of D64 S512 non-causal): 84 -> 22 [alternatives.csv 22]
+  (a) e16_mma_epilogue_fused one tile branch instead of the whole tile switch: lines 1245-1247 and 1261-1342 not counted (every branch but 1248-1260): 85 -> 23 [alternatives.csv 23]
+  (a) e16_mma_fp8kv_fused one tile branch instead of the whole tile switch: lines 998-1078 and 1092-1095 not counted (every branch but 1079-1091, the only branch this variant's COPY_THEN_STAGE staging reaches): 84 -> 22 [alternatives.csv 22]
+  (q) e16_mma_raw         lines 588-589 not counted (the logit scale and its base-2 product, computed once per configuration and shared by the FKL variants): 84 -> 82 [alternatives.csv 82]
+  (q) e16_mma_epilogue_fused lines 588-589 not counted (as above): 85 -> 83 [alternatives.csv 83]
+  (q) e16_mma_fp8kv_fused lines 588-589 not counted (as above): 84 -> 82 [alternatives.csv 82]
+  (r) cudnn_sdpa          lines 143-144 counted (the dims and strides vectors of the tensors, set once per configuration): 20 -> 22 [alternatives.csv 22]
+  (r) cudnn_sdpa          line 156 counted ((void)stats, which only silences an unused-variable warning): 20 -> 21 [alternatives.csv 21]
+  (r) cudnn_sdpa          lines 204, 208 and 211-212 counted (the SDPA graph's workspace: its size query and its allocation): 20 -> 25 [alternatives.csv 25]
+  (r) cudnn_epilogue      lines 204, 208-209, 211-213 counted (the two graphs' workspaces): 32 -> 40 [alternatives.csv 40]
+  (r) cudnn_fp8dequant    lines 204, 208, 210, 211-212, 214 counted (the two graphs' workspaces): 36 -> 44 [alternatives.csv 44]
+  (r) cudnn_sdpa          lines 315-316 and 320 not counted (the cuDNN handle and its stream, made once for the program): 20 -> 17 [alternatives.csv 17]
+  (s) cutlass_fmha        line 184 counted, its if not (check_supported on the two parameter sets, as example 41 calls it before its launches): 32 -> 33 [alternatives.csv 33]
+  (s) cutlass_fmha        lines 124-125 not counted (the kernel's shared-memory size and the attribute it needs above 48 KiB): 32 -> 29 [alternatives.csv 29]
+  (s) cutlass_fp8dequant  line 54 counted (the static_assert of the dequantisation kernel): 52 -> 53 [alternatives.csv 53]
+
+every count and check equals counts.csv and alternatives.csv

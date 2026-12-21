@@ -1,0 +1,24 @@
+==PROF== Connected to process 535303 (/home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_cutlass_cu)
+e16_cutlass: CUTLASS 4.9.0 (headers and examples/41_fused_multi_head_attention/kernel_forward.h of FKLB_CUTLASS_DIR)
+input /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s512_bh512.bin (read): 171966464 bytes, sha256 f585456e8a9f42b29770a978fbad4e755e0d2770bcac49eb670c3304985dadf1; e4m3 re-quantisation of the file's bf16 K and V: 0 of 33554432 bytes and 0 of 524288 scales differ
+input /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s8192_bh32.bin (read): 171966464 bytes, sha256 43036022ac84da59296155f32d981160a6c388287d339fd7639078bdcb5c410c; e4m3 re-quantisation of the file's bf16 K and V: 0 of 33554432 bytes and 0 of 524288 scales differ
+input /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d128_s512_bh512.bin (read): 339738624 bytes, sha256 4ed01cd81790aa9e043dd26a68d186e0c2458b784e9d5d0a7eb5b6cebee810ae; e4m3 re-quantisation of the file's bf16 K and V: 0 of 67108864 bytes and 0 of 524288 scales differ
+input /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d128_s8192_bh32.bin (read): 339738624 bytes, sha256 b871426457883fe1718d2633ec6d3f6aa2aafd6c54cf7c151f9fb19e42ecfae4; e4m3 re-quantisation of the file's bf16 K and V: 0 of 67108864 bytes and 0 of 524288 scales differ
+==PROF== Profiling "void <unnamed>::dequantKVe4m3x16<(int)64>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 1 pass
+cutlass_fp8dequant D=64 S=512 BH=512 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.0026049, mean err 0.000235338, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "void <unnamed>::dequantKVe4m3x16<(int)64>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 1 pass
+cutlass_fp8dequant D=64 S=512 BH=512 causal=1: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.0100569, mean err 0.000355919, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "void <unnamed>::dequantKVe4m3x16<(int)64>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 1 pass
+cutlass_fp8dequant D=64 S=8192 BH=32 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00121084, mean err 0.000134521, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "void <unnamed>::dequantKVe4m3x16<(int)64>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 1 pass
+cutlass_fp8dequant D=64 S=8192 BH=32 causal=1: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00848866, mean err 0.000163663, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "void <unnamed>::dequantKVe4m3x16<(int)128>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 1 pass
+cutlass_fp8dequant D=128 S=512 BH=512 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00236839, mean err 0.000213238, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "void <unnamed>::dequantKVe4m3x16<(int)128>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 1 pass
+cutlass_fp8dequant D=128 S=512 BH=512 causal=1: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00943005, mean err 0.000333631, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "void <unnamed>::dequantKVe4m3x16<(int)128>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 1 pass
+cutlass_fp8dequant D=128 S=8192 BH=32 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00114879, mean err 0.000109145, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "void <unnamed>::dequantKVe4m3x16<(int)128>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 1 pass
+cutlass_fp8dequant D=128 S=8192 BH=32 causal=1: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.0104194, mean err 0.000140548, kernels -1 | profile run: one call, not timed
+==PROF== Disconnected from process 535303
+==PROF== Report: /home/oscar/tfkl-bench/scratch/part-e/ncu/profiles/cutlass_fp8dequant/report.ncu-repz

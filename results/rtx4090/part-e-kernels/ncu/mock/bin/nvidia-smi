@@ -1,0 +1,3 @@
+#!/bin/bash
+# mock nvidia-smi: no compute programs; one GPU line for --query-gpu
+case "$*" in *--query-compute-apps*) exit 0;; *--query-gpu*) echo "name, pstate"; echo "MOCK GPU, P8";; esac

@@ -1,0 +1,18 @@
+# 2026-12-21T19:50:32+01:00 PART E prepare start (CPU only); script sha256 89b83897e513773ea163270a3cfc5d9c1136b5ca73ae7af3ec93a197d4e3f855; load 0.16 0.45 0.49
+# 2026-12-21T19:50:38+01:00 worktree /home/oscar/tfkl-bench/scratch/part-e/compile/fkl-bench-803d42c at 803d42ccef70d081dbe82ec5eec9cafc97ffc5f1, clean; FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3; paths changed f0551c4d6450cd0e2ef72edb304cb85955a94bbe..803d42ccef70d081dbe82ec5eec9cafc97ffc5f1: fkl-self/CMakeLists.txt fkl-self/kernel-tus/CMakeLists.txt fkl-self/kernel-tus/e16_mma_epilogue_fused_d128_q64_kv64_w4.cu fkl-self/kernel-tus/e16_mma_epilogue_fused_d64_q128_kv64_w4.cu fkl-self/kernel-tus/e16_mma_epilogue_fused_d64_q64_kv64_w4.cu fkl-self/kernel-tus/e16_mma_fp8kv_fused_d128_q64_kv32_w4.cu fkl-self/kernel-tus/e16_mma_fp8kv_fused_d64_q128_kv32_w4.cu fkl-self/kernel-tus/e16_mma_raw_d128_q64_kv64_w4.cu fkl-self/kernel-tus/e16_mma_raw_d64_q128_kv64_w4.cu fkl-self/kernel-tus/e16_mma_raw_d64_q64_kv64_w4.cu fkl-self/kernel-tus/e19_fkl_batch_n10.cu fkl-self/kernel-tus/e19_fkl_batch_n150.cu fkl-self/kernel-tus/e20_fkl_n10.cu fkl-self/kernel-tus/e20_fkl_n150.cu results/rtx4090/e16-compose/ 
+# 2026-12-21T19:50:41+01:00 build of e16_attention_cu e19_crop_sweep_cu e20_reductions_cu
+# 2026-12-21T19:51:44+01:00 built (63.79 s wall, largest resident set 1087848 KiB); nvcc 'warning #' lines: 0; g++ warning lines: 75
+# 2026-12-21T19:51:45+01:00 all three carry 803d42ccef70d081dbe82ec5eec9cafc97ffc5f1 and FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3; no -dirty or unknown
+c5a260d85ac599f8852772da2207aab7bad5a330420515fe9d2b9d683c382c61  /home/oscar/tfkl-bench/scratch/part-e/compile/progs-build/bin/e16_attention_cu
+d61189052bc11fb4ed0981cb2547ecd6fcd6baeb7178697d13eb67c1775b96f3  /home/oscar/tfkl-bench/scratch/part-e/compile/progs-build/bin/e19_crop_sweep_cu
+df81dbc439518ebe164d8ebee063c145ab41e5307d0e2bfa89f212fb015b10e3  /home/oscar/tfkl-bench/scratch/part-e/compile/progs-build/bin/e20_reductions_cu
+tool sha256 ea4da45677f4c4569391b7c3ff1822b9a9e5f4f0ad1836a6f8ed00a1e659a006  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/sass_identity_norename.py
+tool sha256 c9cedd90cf9e42b9beaccd9ad1966bf26f9117eb3bd3c28cd48941cdc4a44b1e  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/pr435_sass_identity.py
+tool sha256 dce27491d51524207ac8917471bfebe8b8a4a2c371c60016d350e60711f1147c  /home/oscar/tfkl-bench/scratch/part-e/compile/fkl-bench-803d42c/scripts/sass_tools.py
+# 2026-12-21T19:51:48+01:00 SASS e16_attention_cu, gate build vs fresh build: kernels: A 43, B 43; pairs 43 (renamed 9); identical 43, different 0, only in A 0, only in B 0
+# 2026-12-21T19:51:48+01:00 res-usage e16_attention_cu gate vs fresh, masked: 0 lines differ
+# 2026-12-21T19:51:49+01:00 SASS e19_crop_sweep_cu, gate build vs fresh build: kernels: A 18, B 18; pairs 18 (renamed 1); identical 18, different 0, only in A 0, only in B 0
+# 2026-12-21T19:51:49+01:00 res-usage e19_crop_sweep_cu gate vs fresh, masked: 0 lines differ
+# 2026-12-21T19:51:51+01:00 SASS e20_reductions_cu, gate build vs fresh build: kernels: A 40, B 40; pairs 40 (renamed 7); identical 40, different 0, only in A 0, only in B 0
+# 2026-12-21T19:51:51+01:00 res-usage e20_reductions_cu gate vs fresh, masked: 0 lines differ
+# 2026-12-21T19:51:51+01:00 PART E prepare: done; the fresh programs are identical to the gate build's

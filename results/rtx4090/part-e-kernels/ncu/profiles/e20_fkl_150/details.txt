@@ -1,0 +1,289 @@
+[533825] e20_reductions_cu@127.0.0.1
+  void launchDPP_Kernel<ReduceDPP<1, ReduceDPPPolicy>, ReduceDPPKernelDetails<Partial<float3, float3, double3, uint3, double3>>, ReadInstantiableOperation<BatchRead<0, 150, ResizeComplete<1, TernaryInstantiableOperation<InterpolateComplete<1, ReadInstantiableOperation<PerThreadRead<2, uchar3>>>>, 0>>>, Tuple<Tuple<UnaryInstantiableOperation<Cast<float3, float3>>, UnaryInstantiableOperation<Min<float3, float3, float3, UnaryType>>, UnaryInstantiableOperation<Cast<float3, double3>>>, Tuple<UnaryInstantiableOperation<Cast<float3, float3>>, UnaryInstantiableOperation<Max<float3, float3, float3, UnaryType>>, UnaryInstantiableOperation<Cast<float3, double3>>>, Tuple<UnaryInstantiableOperation<Cast<float3, double3>>, UnaryInstantiableOperation<Add<double3, double3, double3, UnaryType>>, UnaryInstantiableOperation<Cast<double3, double3>>>, Tuple<UnaryInstantiableOperation<IsNonZero>, UnaryInstantiableOperation<Add<uint3, uint3, uint3, UnaryType>>, UnaryInstantiableOperation<Cast<uint3, double3>>>, Tuple<UnaryInstantiableOperation<Square>, UnaryInstantiableOperation<Add<double3, double3, double3, UnaryType>>, UnaryInstantiableOperation<Cast<double3, double3>>>>, WriteInstantiableOperation<TensorWrite<double3>>>(T2, T3...) (13, 1, 150)x(128, 1, 1), Context 1, Stream 13, Device 0, CC 8.9
+
+    NVTX Push/Pop Stack for Thread 533825:
+      <default domain>
+        <0,fkl:150>
+        <1,fkl:call>
+    Section: Command line profiler metrics
+    ------------------------------------------------- --------------- ------------
+    Metric Name                                           Metric Unit Metric Value
+    ------------------------------------------------- --------------- ------------
+    launch__block_size                                                         128
+    launch__grid_size                                                        1,950
+    launch__occupancy_limit_blocks                              block           24
+    launch__occupancy_limit_registers                           block            8
+    launch__occupancy_limit_shared_mem                          block            7
+    launch__occupancy_limit_warps                               block           12
+    launch__registers_per_thread                      register/thread           64
+    launch__shared_mem_per_block_dynamic                  Kbyte/block        12.29
+    launch__shared_mem_per_block_static                    byte/block           64
+    sm__maximum_warps_per_active_cycle_pct                          %        58.33
+    sm__warps_active.avg.pct_of_peak_sustained_active               %        50.96
+    ------------------------------------------------- --------------- ------------
+
+    Section: Launch Statistics
+    -------------------------------- --------------- ---------------
+    Metric Name                          Metric Unit    Metric Value
+    -------------------------------- --------------- ---------------
+    Block Size                                                   128
+    Function Cache Configuration                     CachePreferNone
+    Grid Size                                                  1,950
+    Registers Per Thread             register/thread              64
+    Shared Memory Configuration Size           Kbyte          102.40
+    Driver Shared Memory Per Block       Kbyte/block            1.02
+    Dynamic Shared Memory Per Block      Kbyte/block           12.29
+    Static Shared Memory Per Block        byte/block              64
+    # SMs                                         SM             128
+    Stack Size                                                 1,024
+    Threads                                   thread         249,600
+    # TPCs                                                        64
+    Enabled TPC IDs                                              all
+    Uses Green Context                                             0
+    Waves Per SM                                                2.18
+    Theoretical Occupancy                          %           58.33
+    Achieved Occupancy                             %           50.96
+    -------------------------------- --------------- ---------------
+
+    OPT   Est. Speedup: 33.33%                                                                                          
+          A wave of thread blocks is defined as the maximum number of blocks that can be executed in parallel on the    
+          target GPU. The number of blocks in a wave depends on the number of multiprocessors and the theoretical       
+          occupancy of the kernel. This kernel launch results in 2 full waves and a partial wave of 158 thread blocks.  
+          Under the assumption of a uniform execution duration of all thread blocks, this partial wave may account for  
+          up to 33.3% of the total runtime of this kernel. Try launching a grid with no partial wave. The overall       
+          impact of this tail effect also lessens with the number of full waves executed for a grid. See the Hardware   
+          Model (https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#metrics-hw-model) description for     
+          more details on launch configurations.                                                                        
+
+    Section: Occupancy
+    ------------------------------- ----------- ------------
+    Metric Name                     Metric Unit Metric Value
+    ------------------------------- ----------- ------------
+    Block Limit SM                        block           24
+    Block Limit Registers                 block            8
+    Block Limit Shared Mem                block            7
+    Block Limit Warps                     block           12
+    Theoretical Active Warps per SM        warp           28
+    Theoretical Occupancy                     %        58.33
+    Achieved Occupancy                        %        50.96
+    Achieved Active Warps Per SM           warp        24.46
+    Theoretical Warps Per Scheduler        warp            7
+    GPU Maximum Warps Per Scheduler        warp           12
+    ------------------------------- ----------- ------------
+
+    % Occupancy Graphs
+    Table Name : Impact of Varying Register Count Per Thread
+    ------------------------------ --------------- ------------------------------
+    Metric Name                        Metric Unit                   Metric Value
+    ------------------------------ --------------- ------------------------------
+    % Occupancy Per Register Count      %/register     8,754 (58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 58; 58;
+                                                      58; 58; 58; 58; 58; 50; 50;
+                                                      50; 50; 50; 50; 50; 50; 41;
+                                                      41; 41; 41; 41; 41; 41; 41;
+                                                      41; 41; 41; 41; 41; 41; 41;
+                                                      41; 33; 33; 33; 33; 33; 33;
+                                                      33; 33; 33; 33; 33; 33; 33;
+                                                      33; 33; 33; 33; 33; 33; 33;
+                                                      33; 33; 33; 33; 33; 33; 33;
+                                                      33; 33; 33; 33; 33; 25; 25;
+                                                      25; 25; 25; 25; 25; 25; 25;
+                                                      25; 25; 25; 25; 25; 25; 25;
+                                                      25; 25; 25; 25; 25; 25; 25;
+                                                      25; 25; 25; 25; 25; 25; 25;
+                                                      25; 25; 25; 25; 25; 25; 25;
+                                                      25; 25; 25; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16;
+                                                      16; 16; 16; 16; 16; 16; 16)
+    Registers Per Thread           register/thread                             64
+    ------------------------------ --------------- ------------------------------
+
+    Table Name : Impact of Varying Block Size
+    -------------------------- ----------- ------------------------------
+    Metric Name                Metric Unit                   Metric Value
+    -------------------------- ----------- ------------------------------
+    % Occupancy Per Block Size           %     3,322 (14; 14; 14; 29; 29;
+                                              43; 43; 58; 58; 62; 62; 62;
+                                              62; 58; 58; 66; 66; 56; 56;
+                                              62; 62; 45; 45; 50; 50; 54;
+                                              54; 58; 58; 62; 62; 66; 66;
+                                              35; 35; 37; 37; 39; 39; 41;
+                                              41; 43; 43; 45; 45; 47; 47;
+                                              50; 50; 52; 52; 54; 54; 56;
+                                              56; 58; 58; 60; 60; 62; 62;
+                                                          64; 64; 66; 66)
+    Block Size                                                        128
+    -------------------------- ----------- ------------------------------
+
+    Table Name : Impact of Varying Shared Memory Usage Per Block
+    ------------------------------- ----------- ------------------------------
+    Metric Name                     Metric Unit                   Metric Value
+    ------------------------------- ----------- ------------------------------
+    % Occupancy Per Shared Mem Size     %/Kbyte  4.49 (0.07; 0.07; 0.07; 0.07;
+                                                       0.07; 0.07; 0.07; 0.07;
+                                                       0.07; 0.07; 0.07; 0.07;
+                                                       0.07; 0.07; 0.07; 0.07;
+                                                       0.07; 0.07; 0.07; 0.07;
+                                                       0.07; 0.07; 0.07; 0.07;
+                                                       0.07; 0.07; 0.06; 0.06;
+                                                       0.06; 0.05; 0.05; 0.05;
+                                                       0.05; 0.05; 0.04; 0.04;
+                                                       0.04; 0.04; 0.04; 0.04;
+                                                       0.04; 0.03; 0.03; 0.03;
+                                                       0.03; 0.03; 0.03; 0.03;
+                                                       0.03; 0.03; 0.03; 0.03;
+                                                       0.03; 0.03; 0.03; 0.03;
+                                                       0.03; 0.03; 0.03; 0.03;
+                                                       0.03; 0.03; 0.03; 0.03;
+                                                       0.03; 0.03; 0.03; 0.02;
+                                                       0.02; 0.02; 0.02; 0.02;
+                                                       0.02; 0.02; 0.02; 0.02;
+                                                       0.02; 0.02; 0.02; 0.02;
+                                                       0.02; 0.02; 0.02; 0.02;
+                                                       0.02; 0.02; 0.02; 0.02;
+                                                       0.02; 0.02; 0.02; 0.02;
+                                                       0.02; 0.02; 0.02; 0.02;
+                                                       0.02; 0.02; 0.02; 0.02;
+                                                       0.02; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                       0.01; 0.01; 0.01; 0.01;
+                                                          0.01; 0.01; 0.01; 0)
+    Shared Memory Per Block         Kbyte/block                          13.38
+    ------------------------------- ----------- ------------------------------
+
+    # Warps Graphs
+    Table Name : Impact of Varying Register Count Per Thread
+    -------------------------- --------------- ------------------------------
+    Metric Name                    Metric Unit                   Metric Value
+    -------------------------- --------------- ------------------------------
+    # Warps Per Register Count                     4,252 (28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 28; 28;
+                                                  28; 28; 28; 28; 28; 24; 24;
+                                                  24; 24; 24; 24; 24; 24; 20;
+                                                  20; 20; 20; 20; 20; 20; 20;
+                                                  20; 20; 20; 20; 20; 20; 20;
+                                                  20; 16; 16; 16; 16; 16; 16;
+                                                  16; 16; 16; 16; 16; 16; 16;
+                                                  16; 16; 16; 16; 16; 16; 16;
+                                                  16; 16; 16; 16; 16; 16; 16;
+                                                  16; 16; 16; 16; 16; 12; 12;
+                                                  12; 12; 12; 12; 12; 12; 12;
+                                                  12; 12; 12; 12; 12; 12; 12;
+                                                  12; 12; 12; 12; 12; 12; 12;
+                                                  12; 12; 12; 12; 12; 12; 12;
+                                                  12; 12; 12; 12; 12; 12; 12;
+                                                   12; 12; 12; 8; 8; 8; 8; 8;
+                                                   8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                   8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                   8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                   8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                   8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                   8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                   8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                   8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                   8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                                        8; 8)
+    Registers Per Thread       register/thread                             64
+    -------------------------- --------------- ------------------------------
+
+    Table Name : Impact of Varying Block Size
+    ---------------------- ----------- ------------------------------
+    Metric Name            Metric Unit                   Metric Value
+    ---------------------- ----------- ------------------------------
+    Block Size                                                    128
+    # Warps Per Block Size                1,609 (7; 7; 7; 14; 14; 21;
+                                          21; 28; 28; 30; 30; 30; 30;
+                                          28; 28; 32; 32; 27; 27; 30;
+                                          30; 22; 22; 24; 24; 26; 26;
+                                          28; 28; 30; 30; 32; 32; 17;
+                                          17; 18; 18; 19; 19; 20; 20;
+                                          21; 21; 22; 22; 23; 23; 24;
+                                          24; 25; 25; 26; 26; 27; 27;
+                                          28; 28; 29; 29; 30; 30; 31;
+                                                          31; 32; 32)
+    ---------------------- ----------- ------------------------------
+
+    Table Name : Impact of Varying Shared Memory Usage Per Block
+    --------------------------- ----------- ------------------------------
+    Metric Name                 Metric Unit                   Metric Value
+    --------------------------- ----------- ------------------------------
+    # Warps Per Shared Mem Size                 2,192 (32; 32; 32; 32; 32;
+                                               32; 32; 32; 32; 32; 32; 32;
+                                               32; 32; 32; 32; 32; 32; 32;
+                                               32; 32; 32; 32; 32; 32; 32;
+                                               28; 28; 28; 24; 24; 24; 24;
+                                               24; 20; 20; 20; 20; 20; 20;
+                                               20; 16; 16; 16; 16; 16; 16;
+                                               16; 16; 16; 16; 12; 12; 12;
+                                               12; 12; 12; 12; 12; 12; 12;
+                                                12; 12; 12; 12; 12; 12; 8;
+                                                8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                8; 8; 8; 8; 8; 8; 8; 8; 8;
+                                                8; 8; 8; 8; 8; 8; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                4; 4; 4; 4; 4; 4; 4; 4; 4;
+                                                         4; 4; 4; 4; 4; 0)
+    Shared Memory Per Block     Kbyte/block                          13.38
+    --------------------------- ----------- ------------------------------
+
+    OPT   Est. Local Speedup: 41.67%                                                                                    
+          The 7.00 theoretical warps per scheduler this kernel can issue according to its occupancy are below the       
+          hardware maximum of 12. This kernel's theoretical occupancy (58.3%) is limited by the required amount of      
+          shared memory.                                                                                                
+

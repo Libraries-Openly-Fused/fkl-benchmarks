@@ -1,0 +1,12 @@
+--- /home/oscar/tfkl-bench/scratch/part-e/counts/count_statements.rpp-original.py	2026-12-21 20:56:23.295210408 +0100
++++ /home/oscar/tfkl-bench/scratch/part-e/counts/count_statements.py	2026-12-21 20:56:23.303439961 +0100
+@@ -89,7 +89,8 @@
+ 
+ 
+ KEYWORDS = {"if", "for", "while", "switch", "return", "sizeof", "catch", "static_cast", "reinterpret_cast", "const_cast", "dynamic_cast",
+-            "decltype", "alignof", "static_assert", "noexcept"}
++            "decltype", "alignof", "static_assert", "noexcept",
++            "constexpr"}   # Part E: `if constexpr (...) {` (e16_attention.cu's tile switch) is not a function definition
+ 
+ 
+ def cpp_definitions(code_lines, lo, hi):

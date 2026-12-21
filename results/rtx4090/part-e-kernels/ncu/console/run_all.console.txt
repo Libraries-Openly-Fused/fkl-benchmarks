@@ -1,0 +1,67 @@
+# 2026-12-21T20:50:09+01:00 Part E ncu slot starts: 13 runs; run_all.sh sha256 6c907089f5229927f51c1c71861525e8ce0d56fe4726f59b821cee12c1986fac; manifest ddd166babb0e0bd14f56d00c9ad0f98e9af1fcbf17aaa1355f88b379321b505c; load 0.57 0.38 0.51
+# 2026-12-21T20:50:09+01:00 e16_mma_raw starts (K = 8); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:50:15+01:00 e16_mma_raw exit 0 after 6 s
+  e16_attention.csv: 8 rows, 0 timed, 0 with nan; configurations 64/512/0 64/512/1 64/8192/0 64/8192/1 128/512/0 128/512/1 128/8192/0 128/8192/1
+  profiled kernels: 8 (K = 8); names matching 'FlashAttentionMmaDPP': 8; grid sizes: 2,048 blocks x 128; 4,096 blocks x 128; 2,048 blocks x 128; 2,048 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128
+# 2026-12-21T20:50:16+01:00 e16_mma_raw ok
+# 2026-12-21T20:50:16+01:00 e16_mma_epilogue_fused starts (K = 8); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:50:22+01:00 e16_mma_epilogue_fused exit 0 after 6 s
+  e16_attention.csv: 8 rows, 0 timed, 0 with nan; configurations 64/512/0 64/512/1 64/8192/0 64/8192/1 128/512/0 128/512/1 128/8192/0 128/8192/1
+  profiled kernels: 8 (K = 8); names matching 'FlashAttentionMmaDPP': 8; grid sizes: 2,048 blocks x 128; 4,096 blocks x 128; 2,048 blocks x 128; 2,048 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128
+# 2026-12-21T20:50:23+01:00 e16_mma_epilogue_fused ok
+# 2026-12-21T20:50:23+01:00 e16_mma_fp8kv_fused starts (K = 8); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:50:29+01:00 e16_mma_fp8kv_fused exit 0 after 6 s
+  e16_attention.csv: 8 rows, 0 timed, 0 with nan; configurations 64/512/0 64/512/1 64/8192/0 64/8192/1 128/512/0 128/512/1 128/8192/0 128/8192/1
+  profiled kernels: 8 (K = 8); names matching 'FlashAttentionMmaDPP': 8; grid sizes: 2,048 blocks x 128; 2,048 blocks x 128; 2,048 blocks x 128; 2,048 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128
+# 2026-12-21T20:50:30+01:00 e16_mma_fp8kv_fused ok
+# 2026-12-21T20:50:30+01:00 e19_fkl_batch_10 starts (K = 1); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:50:31+01:00 e19_fkl_batch_10 exit 0 after 1 s
+  profiled kernels: 1 (K = 1); names matching 'launchDPP_Kernel': 1; grid sizes: 5,120 blocks x 128
+  NVTX stack entries in the details: fkl_batch 1, fkl_batch:call 1 (K = 1)
+# 2026-12-21T20:50:32+01:00 e19_fkl_batch_10 ok
+# 2026-12-21T20:50:32+01:00 e19_fkl_batch_150 starts (K = 1); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:50:34+01:00 e19_fkl_batch_150 exit 0 after 2 s
+  profiled kernels: 1 (K = 1); names matching 'launchDPP_Kernel': 1; grid sizes: 76,800 blocks x 128
+  NVTX stack entries in the details: fkl_batch 1, fkl_batch:call 1 (K = 1)
+# 2026-12-21T20:50:34+01:00 e19_fkl_batch_150 ok
+# 2026-12-21T20:50:35+01:00 e20_fkl_10 starts (K = 1); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:50:36+01:00 e20_fkl_10 exit 0 after 1 s
+  profiled kernels: 1 (K = 1); names matching 'launchDPP_Kernel': 1; grid sizes: 520 blocks x 128
+  NVTX stack entries in the details: fkl:10 1, fkl:call 1 (K = 1)
+# 2026-12-21T20:50:37+01:00 e20_fkl_10 ok
+# 2026-12-21T20:50:37+01:00 e20_fkl_150 starts (K = 1); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:50:38+01:00 e20_fkl_150 exit 0 after 1 s
+  profiled kernels: 1 (K = 1); names matching 'launchDPP_Kernel': 1; grid sizes: 1,950 blocks x 128
+  NVTX stack entries in the details: fkl:150 1, fkl:call 1 (K = 1)
+# 2026-12-21T20:50:39+01:00 e20_fkl_150 ok
+# 2026-12-21T20:50:39+01:00 cudnn_sdpa starts (K = 8); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:50:54+01:00 cudnn_sdpa exit 0 after 15 s
+  e16_cudnn.csv: 8 rows, 0 timed, 0 with nan; configurations 64/512/0 64/512/1 64/8192/0 64/8192/1 128/512/0 128/512/1 128/8192/0 128/8192/1
+  profiled kernels: 8 (K = 8); names matching 'cudnn_generated_fort_native_sdpa': 8; grid sizes: 1,024 blocks x 256; 1,024 blocks x 256; 1,024 blocks x 256; 1,024 blocks x 256; 2,048 blocks x 256; 2,048 blocks x 256; 2,048 blocks x 256; 2,048 blocks x 256
+# 2026-12-21T20:50:55+01:00 cudnn_sdpa ok
+# 2026-12-21T20:50:55+01:00 cudnn_fp8dequant starts (K = 8); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:51:11+01:00 cudnn_fp8dequant exit 0 after 16 s
+  e16_cudnn.csv: 8 rows, 0 timed, 0 with nan; configurations 64/512/0 64/512/1 64/8192/0 64/8192/1 128/512/0 128/512/1 128/8192/0 128/8192/1
+  profiled kernels: 8 (K = 8); names matching 'cudnn_generated_pointwise': 8; grid sizes: 8,192 blocks x 64; 8,192 blocks x 64; 8,192 blocks x 64; 8,192 blocks x 64; 8,192 blocks x 128; 8,192 blocks x 128; 8,192 blocks x 128; 8,192 blocks x 128
+# 2026-12-21T20:51:12+01:00 cudnn_fp8dequant ok
+# 2026-12-21T20:51:12+01:00 cudnn_epilogue starts (K = 8); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:51:27+01:00 cudnn_epilogue exit 0 after 15 s
+  e16_cudnn.csv: 8 rows, 0 timed, 0 with nan; configurations 64/512/0 64/512/1 64/8192/0 64/8192/1 128/512/0 128/512/1 128/8192/0 128/8192/1
+  profiled kernels: 8 (K = 8); names matching '^graph_': 8; grid sizes: 8,192 blocks x 128; 8,192 blocks x 128; 8,192 blocks x 128; 8,192 blocks x 128; 16,384 blocks x 128; 16,384 blocks x 128; 16,384 blocks x 128; 16,384 blocks x 128
+# 2026-12-21T20:51:28+01:00 cudnn_epilogue ok
+# 2026-12-21T20:51:28+01:00 cutlass_fmha starts (K = 8); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:51:36+01:00 cutlass_fmha exit 0 after 8 s
+  e16_cutlass.csv: 8 rows, 0 timed, 0 with nan; configurations 64/512/0 64/512/1 64/8192/0 64/8192/1 128/512/0 128/512/1 128/8192/0 128/8192/1
+  profiled kernels: 8 (K = 8); names matching 'attention_kernel_batched_impl': 8; grid sizes: 4,096 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128; 4,096 blocks x 128; 8,192 blocks x 128; 8,192 blocks x 128; 8,192 blocks x 128; 8,192 blocks x 128
+# 2026-12-21T20:51:37+01:00 cutlass_fmha ok
+# 2026-12-21T20:51:37+01:00 cutlass_epilogue starts (K = 8); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:51:45+01:00 cutlass_epilogue exit 0 after 8 s
+  e16_cutlass.csv: 8 rows, 0 timed, 0 with nan; configurations 64/512/0 64/512/1 64/8192/0 64/8192/1 128/512/0 128/512/1 128/8192/0 128/8192/1
+  profiled kernels: 8 (K = 8); names matching 'affineBf16x8': 8; grid sizes: 8,192 blocks x 256; 8,192 blocks x 256; 8,192 blocks x 256; 8,192 blocks x 256; 16,384 blocks x 256; 16,384 blocks x 256; 16,384 blocks x 256; 16,384 blocks x 256
+# 2026-12-21T20:51:46+01:00 cutlass_epilogue ok
+# 2026-12-21T20:51:46+01:00 cutlass_fp8dequant starts (K = 8); compute apps on GPU 1: 9221, /usr/bin/ptyxis;
+# 2026-12-21T20:51:54+01:00 cutlass_fp8dequant exit 0 after 8 s
+  e16_cutlass.csv: 8 rows, 0 timed, 0 with nan; configurations 64/512/0 64/512/1 64/8192/0 64/8192/1 128/512/0 128/512/1 128/8192/0 128/8192/1
+  profiled kernels: 8 (K = 8); names matching 'dequantKVe4m3x16': 8; grid sizes: 8,192 blocks x 256; 8,192 blocks x 256; 8,192 blocks x 256; 8,192 blocks x 256; 16,384 blocks x 256; 16,384 blocks x 256; 16,384 blocks x 256; 16,384 blocks x 256
+# 2026-12-21T20:51:55+01:00 cutlass_fp8dequant ok
+# 2026-12-21T20:51:56+01:00 Part E ncu slot ends: 13/13 runs ok

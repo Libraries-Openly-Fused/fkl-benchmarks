@@ -1,0 +1,17 @@
+E21 code counts at cd26c2bd77261ff3d4a3314892b64a4dde9b49c2 (read with git show; regions and expected counts: counts.csv, alternatives.csv)
+opencv_percrop      e21_cross_library.cu: statements 9 [counts.csv 9], physical lines 10 [counts.csv 10]
+    call                         569-578:   9 statements (9 by ';', for and if; 0 definition(s)), 10 physical lines
+    GPU code: no; own compiler: no
+npp                 e21_cross_library.cu: statements 14 [counts.csv 14], physical lines 17 [counts.csv 17]
+    call                         644-660:  14 statements (14 by ';', for and if; 0 definition(s)), 17 physical lines
+    GPU code: no; own compiler: no
+
+The alternatives (alternatives.csv): the row's regions with these added or removed, counted by the same rule
+  (e) opencv_percrop      line 552 counted (OpenCV's cv::cuda::Stream wrapping the program's stream, made once outside the call): 9 -> 10 [alternatives.csv 10]
+  (e) opencv_percrop      lines 559-562 counted (the output's per-crop plane views, set up once outside the call; they depend only on the output's layout): 9 -> 13 [alternatives.csv 13]
+  (e) opencv_percrop      lines 552 and 559-562 counted (the stream wrapper and the plane views): 9 -> 14 [alternatives.csv 14]
+  (f) npp                 lines 585-598 counted (the NPP stream context filled field by field, made once outside the call): 14 -> 28 [alternatives.csv 28]
+  (f) npp                 lines 622-636 counted (the batched resize's descriptors filled on the host and uploaded, once outside the call; their device allocation 617-619 is a buffer allocation, not counted under the rule): 14 -> 28 [alternatives.csv 28]
+  (f) npp                 lines 585-598 and 622-636 counted (the stream context and the descriptors): 14 -> 42 [alternatives.csv 42]
+
+every count and check equals counts.csv and alternatives.csv
