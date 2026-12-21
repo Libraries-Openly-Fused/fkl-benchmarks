@@ -1,0 +1,30 @@
+# experiment: E21 cross-library pre-processing (AMD): the checks of the rows
+# notes: E21 cross-library pre-processing on the AMD GPU, FKL and RPP (rpp/e21_rpp.h); RPP 3.2.0 (rpp_version.h), ROCm 10.1.0 (HIP runtime /opt/rocm/core-10.1/lib/libamdhip64.so.7.16.26385-0000000), hipRuntimeGetVersion 71626385, hipDriverGetVersion 71626385; frame /home/cudeiro/rocm-fkl-benchmarks/tmp/windows/e21rpp-a1a8174/window-out/frame.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82 (E4's seeded noise, LCG seed 12345, verified byte for byte); positions P0 = E20's table, P1 = P0 + (-7, -5), the first call of every row at every N on P2 = P0 + (-3, -2) (not checked, not timed); FKL thread fusion: TF::DISABLED (TransformDPP's default); rpp: E4's batched form (N hipMemcpy2DAsync into a dense U8 NHWC batch, rppt_resize_mirror_normalize BILINEAR to F32 NCHW, rppt_channel_permute), sampling HALF_PIXEL_RPP_EDGE; whole_call: host steady clock around one call plus hipDeviceSynchronize, 100 calls alternating P0 and P1 after at least 500 ms of untimed calls of the row; ROCTx range per timed call pushed before the clock and popped after it
+# repo: fkl-benchmarks a1a81744a18e5c549429ab4be74916bed1783aaf
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-44-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 62, 96, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.2.3.31700000 | ionic version: N/A
+n,positions,row,sampling,max_abs_diff_own_reference,tolerance,ok,other_sampling,max_abs_diff_other_sampling
+10,0,fkl,ASYMMETRIC,5.35117255e-06,0.0001,yes,HALF_PIXEL,28.4687499
+10,0,fkl_half_pixel,HALF_PIXEL,5.35117255e-06,0.0001,yes,ASYMMETRIC,28.4687504
+10,0,rpp,HALF_PIXEL_RPP_EDGE,2.27822198e-06,0.0001,yes,HALF_PIXEL,104.398438
+10,1,fkl,ASYMMETRIC,5.35117255e-06,0.0001,yes,HALF_PIXEL,28.2187523
+10,1,fkl_half_pixel,HALF_PIXEL,5.35117255e-06,0.0001,yes,ASYMMETRIC,28.2187554
+10,1,rpp,HALF_PIXEL_RPP_EDGE,2.27822198e-06,0.0001,yes,HALF_PIXEL,101.445315
+150,0,fkl,ASYMMETRIC,5.35117255e-06,0.0001,yes,HALF_PIXEL,28.8593773
+150,0,fkl_half_pixel,HALF_PIXEL,5.35117255e-06,0.0001,yes,ASYMMETRIC,28.8593727
+150,0,rpp,HALF_PIXEL_RPP_EDGE,2.27822198e-06,0.0001,yes,HALF_PIXEL,108.554688
+150,1,fkl,ASYMMETRIC,5.35117255e-06,0.0001,yes,HALF_PIXEL,28.6953071
+150,1,fkl_half_pixel,HALF_PIXEL,5.35117255e-06,0.0001,yes,ASYMMETRIC,28.6953102
+150,1,rpp,HALF_PIXEL_RPP_EDGE,2.27822198e-06,0.0001,yes,HALF_PIXEL,107.40625

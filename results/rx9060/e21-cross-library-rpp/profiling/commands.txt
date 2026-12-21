@@ -1,0 +1,39 @@
+# E21-RPP Part 2: the commands, 2026-12-21, after the official window ended (18:35:13 +01:00); no other GPU process (/sys/class/kfd/kfd/proc empty),
+# no Runner.Worker, load < 0.5. Binary: fkl-benchmarks cee624921bec0a962ebd8b1e0002990407ec0906 (the program PR head, #116), built with
+# cross-library/e21_rpp_build.sh into tmp/e21rpp/build-cee6249: e21_rpp_hip sha256 94611c259ddb8b975725db379a012d59f355ef394b4f19ad008ac6516cb4c63f.
+# FKL submodule ad1dbbb481e5964d91ae60105d815eaeec0a3db3. Frame: the window's frame.bin, sha256 ccfcf631...a6ad82.
+
+# 1. counters with one dispatch each (rocprofv3 1.4.1 serialises the dispatches when it collects counters): the whole program, checks and timing
+env -i HOME=$HOME PATH=/usr/bin:/bin TMPDIR=<scratch> E21_FRAME=<frame.bin> E21_FRAME_SHA256=ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82 \
+  /opt/rocm/core-10.1/bin/rocprofv3 --pmc SQ_WAVE_CYCLES SQ_BUSY_CYCLES GRBM_GUI_ACTIVE GRBM_COUNT SQ_WAVES --kernel-trace --hip-runtime-trace \
+  --marker-trace --output-format csv -d pmc1/trace -o e21rpp -- build-cee6249/bin/e21_rpp_hip
+# (its timings are not results: the counter collection serialises and slows every dispatch)
+
+# 2. the table: the first call:<row>:<N>:P0 range of each row and N
+python3 -I e21_rpp_profile.py pmc1/trace . --commit cee624921bec0a962ebd8b1e0002990407ec0906 \
+  --notes code-objects/e21_rpp_hip-cee6249-gfx1200.notes.txt --notes code-objects/librpp-bundle0-gfx1200.notes.txt \
+  --notes code-objects/librpp-bundle11-channel_permute-gfx1200.notes.txt --notes code-objects/librpp-bundle62-resize_mirror_normalize-gfx1200.notes.txt
+# sha256 of the trace files: pmc-trace.sha256 (the traces are not in the record: 221 MB; kernel-trace-profiled-calls.csv and
+# counters-profiled-calls.csv hold their rows of the profiled calls)
+
+# 3. counter probes (counter-probes/): the fkl row at N = 150, checks only, one counter set per process
+for set in "SQ_WAVE_CYCLES" "OccupancyPercent" "SQ_WAIT_ANY SQ_INST_CYCLES_VALU" "SQ_ACCUM_PREV" "SQ_INSTS_VALU SQ_INSTS_SALU" "SQ_INST_LEVEL_LDS"; do
+  env -i ... E21_ONLY=fkl E21_CROPS=150 E21_NO_TIMING=1 rocprofv3 --pmc $set --output-format csv -d <dir> -o c -- build-cee6249/bin/e21_rpp_hip
+done
+/opt/rocm/core-10.1/bin/rocprofv3 -L > counter-probes/rocprofv3-L-gfx1200.txt
+
+# 4. code objects
+#  e21_rpp_hip (cee6249): llvm-objcopy --dump-section .hip_fatbin, clang-offload-bundler --unbundle --targets=hipv4-amdgcn-amd-amdhsa--gfx1200,
+#    llvm-readelf --notes (cross-library/e21_rpp_build.sh, record/code-object/)
+#  the compiler's report: the e21_rpp_hip compile command of compile_commands.json with --cuda-device-only -Rpass-analysis=kernel-resource-usage
+#    -o /dev/null (code-objects/e21_rpp_hip-cee6249-resource-usage-remarks.txt)
+#  librpp.so.3.2.0 (code-objects/librpp.sha256): llvm-objcopy --dump-section .hip_fatbin; the section holds 84 offload bundles (one per source
+#    file); each is cut at its __CLANG_OFFLOAD_BUNDLE__ header, unbundled for gfx1200 and read with llvm-readelf --notes. Bundle 62 holds
+#    resize_mirror_normalize_bilinear_pkd3_pln3_hip_tensor and the roi_conversion_xywh_to_ltrb its host code launches, bundle 11
+#    channel_permute_pln_hip_tensor; roi_conversion_xywh_to_ltrb (a static function) is in all 84 with the same metadata (bundle 0 kept).
+#  ROCclr's blit kernels (__amd_rocclr_copyBufferRectAligned, __amd_rocclr_fillBufferUnAligned): libamdhip64.so holds no gfx1200 code
+#    object for them (they are built at run time), so their row has the kernel trace's values only.
+
+# 5. the occupancy model (occupancy-model/): kernels that use exactly v VGPRs (an asm clobber of v[v-1]), compiled for gfx1200 with
+#    -Rpass-analysis=kernel-resource-usage; the compiler's waves per SIMD for each v (remarks.txt), checked by e21_rpp_profile.py
+/opt/rocm/core-10.1/bin/amdclang++ -x hip --offload-arch=gfx1200 -O3 --cuda-device-only -c vgpr.hip -o /dev/null -Rpass-analysis=kernel-resource-usage

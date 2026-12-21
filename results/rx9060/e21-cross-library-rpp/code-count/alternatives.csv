@@ -1,0 +1,7 @@
+choice,row,change,add,remove,statements
+e,rpp,line 373 counted (cropBytes: the size of one crop in the batch; it sizes the allocation and the copies' offsets),sizes=373,,19
+e,rpp,lines 393 and 395 counted (the ROI array's padding against RPP 3.2.0's unchecked ROI conversion: its size and its zero fill),padding=393; padding=395,,20
+e,rpp,line 565 counted (rppDestroy: the handle's teardown),teardown=565,,19
+e,rpp,lines 602-603 counted (RPP's own stream; FKL's stream at 601 is not counted either),stream=602-603,,20
+f,rpp,"the parameter arrays' declarations and pinned allocations counted (383-389, 394, 396-399; buffer allocations, which the rule excludes for every row)",alloc=383-389; alloc=394; alloc=396-399,,30
+ef,rpp,"every line above counted: 373, 393, 395, 565, 602-603 and the parameter arrays' allocations",sizes=373; padding=393; padding=395; teardown=565; stream=602-603; alloc=383-389; alloc=394; alloc=396-399,,36

@@ -1,0 +1,23 @@
+E21 code counts at cee624921bec0a962ebd8b1e0002990407ec0906 (read with git show; regions and expected counts: counts.csv, alternatives.csv)
+fkl                 rpp/e21_rpp.h: statements 4 [counts.csv 4], physical lines 7 [counts.csv 7]
+    call                         340-346:   4 statements (4 by ';', for and if; 0 definition(s)), 7 physical lines
+    GPU code: no; own compiler: no
+fkl_half_pixel      rpp/e21_rpp.h: statements 4 [counts.csv 4], physical lines 8 [counts.csv 8]
+    call                         350-357:   4 statements (4 by ';', for and if; 0 definition(s)), 8 physical lines
+    GPU code: no; own compiler: no
+rpp                 rpp/e21_rpp.h: statements 18 (handle 2, descriptors 2, parameters 8, call 6) [counts.csv 18], physical lines 25 [counts.csv 25]
+    handle                       367-368:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    descriptors                  371-372:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    parameters                   400-411:   8 statements (8 by ';', for and if; 0 definition(s)), 10 physical lines
+    call                         436-447:   6 statements (6 by ';', for and if; 0 definition(s)), 11 physical lines
+    GPU code: no; own compiler: no
+
+The alternatives (alternatives.csv): the row's regions with these added or removed, counted by the same rule
+  (e) rpp                 line 373 counted (cropBytes: the size of one crop in the batch; it sizes the allocation and the copies' offsets): 18 -> 19 [alternatives.csv 19]
+  (e) rpp                 lines 393 and 395 counted (the ROI array's padding against RPP 3.2.0's unchecked ROI conversion: its size and its zero fill): 18 -> 20 [alternatives.csv 20]
+  (e) rpp                 line 565 counted (rppDestroy: the handle's teardown): 18 -> 19 [alternatives.csv 19]
+  (e) rpp                 lines 602-603 counted (RPP's own stream; FKL's stream at 601 is not counted either): 18 -> 20 [alternatives.csv 20]
+  (f) rpp                 the parameter arrays' declarations and pinned allocations counted (383-389, 394, 396-399; buffer allocations, which the rule excludes for every row): 18 -> 30 [alternatives.csv 30]
+  (ef) rpp                 every line above counted: 373, 393, 395, 565, 602-603 and the parameter arrays' allocations: 18 -> 36 [alternatives.csv 36]
+
+every count and check equals counts.csv and alternatives.csv
