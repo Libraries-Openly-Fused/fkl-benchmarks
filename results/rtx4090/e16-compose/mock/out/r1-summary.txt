@@ -1,0 +1,67 @@
+# 2026-12-21T17:46:11+01:00 mock tests r1 start (nice 19); window.sh sha256 4e7b240d2a53e279aecc5fb9d24f56c06185fdeb7d40d7fc195edbe8385abb55
+PASS r1-guard: exit 0 (expected 0), console line '^guard ok at '; 0 s
+PASS r1-ok: exit 0 (expected 0), console line 'GPU window e16-compose-official ended \(GPU steps\)'; 6 s
+PASS r1-fail-fkl: exit 1 (expected 1), console line 'STOPPED after timed/e16-attention/run2 \(exit 1\)'; 7 s
+PASS r1-fail-cudnn: exit 1 (expected 1), console line 'STOPPED after timed/e16-cudnn/run1 \(exit 1\)'; 1 s
+PASS r1-fail-compose: exit 1 (expected 1), console line 'STOPPED after timed/e16-baselines-compose/run2 \(exit 1\)'; 6 s
+PASS r1-incomplete: exit 1 (expected 1), console line 'STOPPED after timed/e16-cutlass/run3 \(exit 0\)'; 7 s
+PASS r1-nan: exit 1 (expected 1), console line 'STOPPED after timed/e16-baselines/run1 \(exit 0\)'; 1 s
+PASS r1-short: exit 1 (expected 1), console line 'STOPPED after timed/e16-baselines-compose/run1 \(exit 0\)'; 1 s
+PASS r1-untimed: exit 1 (expected 1), console line 'STOPPED after timed/e16-cudnn/run2 \(exit 0\)'; 6 s
+PASS r1-probe-py: exit 1 (expected 1), console line 'STOPPED after timed/e16-baselines/run3 \(exit 0\)'; 7 s
+PASS r1-probe-compose: exit 1 (expected 1), console line 'STOPPED after timed/e16-baselines-compose/run1 \(exit 0\)'; 1 s
+PASS r1-nsys-fail: exit 1 (expected 1), console line 'STOPPED after nsys/e16-cutlass \(exit 1\)'; 6 s
+PASS r1-nsys-noreport: exit 1 (expected 1), console line 'STOPPED after nsys/e16-baselines \(exit 0\)'; 7 s
+PASS r1-nsys-short: exit 1 (expected 1), console line 'STOPPED after nsys/e16-baselines-compose \(exit 0\)'; 6 s
+PASS r1-ncu-fail: exit 1 (expected 1), console line 'STOPPED after ncu/cudnn-tensorir \(exit 1\)'; 6 s
+PASS r1-ncu-error: exit 1 (expected 1), console line 'STOPPED after ncu/cudnn-tensorir \(exit 0\)'; 6 s
+PASS r1-ncu-nokernels: exit 1 (expected 1), console line 'STOPPED after ncu/cudnn-tensorir \(exit 0\)'; 7 s
+PASS r1-ncu-noreport: exit 1 (expected 1), console line 'STOPPED after ncu/cudnn-tensorir \(exit 0\)'; 6 s
+PASS r1-ncu-timed: exit 1 (expected 1), console line 'STOPPED after ncu/cudnn-tensorir \(exit 0\)'; 6 s
+PASS r1-dirty: exit 1 (expected 1), console line 'dirty/e16_cudnn_cu carries a -dirty or unknown commit: not starting'; 0 s
+PASS r1-wrongmain: exit 1 (expected 1), console line 'wrongmain/e16_cutlass_cu does not carry d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16: not starting'; 1 s
+PASS r1-nofkl: exit 1 (expected 1), console line 'nofkl/e16_attention_cu does not carry FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3: not starting'; 0 s
+PASS r1-manifest: exit 1 (expected 1), console line 'is not the prepared one: not starting'; 0 s
+PASS r1-filechanged: exit 1 (expected 1), console line 'a file differs from the manifest: not starting'; 0 s
+PASS r1-manifest4: exit 1 (expected 1), console line 'the manifest does not name 5 files: not starting'; 0 s
+PASS r1-tmpfull: exit 1 (expected 1), console line 'is not empty: not starting'; 0 s
+PASS r1-foreign: exit 1 (expected 1), console line 'a program uses the RTX 4090: not starting'; 0 s
+PASS r1-exists: exit 1 (expected 1), console line 'window exists: not starting'; 0 s
+PASS r1-nameless-own: exit 0 (expected 0), console line 'GPU window e16-compose-official ended \(GPU steps\)'; 17 s
+PASS r1-nameless-other: exit 1 (expected 1), console line 'STOPPED after timed/e16-attention/run1 \(another job appeared during it'; 6 s
+PASS r1-nameless-other-envi: exit 1 (expected 1), console line 'STOPPED after timed/e16-cutlass/run1 \(another job appeared during it'; 6 s
+PASS r1-ptxas-own: exit 0 (expected 0), console line 'GPU window e16-compose-official ended \(GPU steps\)'; 27 s
+PASS r1-ptxas-other: exit 1 (expected 1), console line 'STOPPED after timed/e16-baselines/run1 \(another job appeared during it'; 11 s
+PASS r1-ptxas-other-nsys: exit 1 (expected 1), console line 'STOPPED after nsys/e16-cudnn \(another job appeared during it'; 11 s
+PASS r1-sampler: exit 1 (expected 1), console line 'STOPPED before timed/e16-cudnn/run1 \(the sampler or the logger died\)'; 11 s
+PASS r1-term: exit 1 (expected 1), console line 'STOPPED \(interrupted\)'; 12 s
+PASS r1-realscript: exit 1 (expected 1), refuses MOCK
+PASS ok: the 21 runs in order: holds '^order ok: 21 runs'
+PASS ok: 3 clean FKL runs: 3 lines match
+PASS ok: 3 clean cuDNN runs: 3 lines match
+PASS ok: 3 clean CUTLASS runs: 3 lines match
+PASS ok: 3 clean Python runs: 3 lines match
+PASS ok: 3 clean COMPOSE runs: 3 lines match
+PASS ok: 5 clean nsys runs: 5 lines match
+PASS ok: 1 clean ncu run: 1 lines match
+PASS ok: nsys report e16-attention: holds 'MOCK nsys report'
+PASS ok: nsys report e16-cudnn: holds 'MOCK nsys report'
+PASS ok: nsys report e16-cutlass: holds 'MOCK nsys report'
+PASS ok: nsys report e16-baselines: holds 'MOCK nsys report'
+PASS ok: nsys report e16-baselines-compose: holds 'MOCK nsys report'
+PASS ok: the ncu report: holds 'MOCK ncu report'
+PASS ok: env -i of timed cuDNN: holds '^CUDA_CACHE_PATH CUDA_VISIBLE_DEVICES E16_INPUT_DIR E16_ROTATE HOME LANG PATH TMPDIR XDG_CACHE_HOME$'
+PASS ok: env -i of nsys CUTLASS: holds '^CUDA_CACHE_PATH CUDA_VISIBLE_DEVICES E16_INPUT_DIR E16_ROTATE HOME LANG MOCK_UNDER PATH TMPDIR XDG_CACHE_HOME$'
+PASS ok: env -i of ncu cuDNN: holds '^CUDA_CACHE_PATH CUDA_VISIBLE_DEVICES E16_INPUT_DIR E16_PROFILE E16_ROTATE HOME LANG MOCK_UNDER PATH TMPDIR XDG_CACHE_HOME$'
+PASS ok: FKL in the window's environment: holds ' MOCK .* TEST '
+PASS ok: Python with triton_env.sh: holds ' MOCK_TRITON_ENV '
+PASS ok: the clock log: holds 'MHz'
+PASS ok: e0-run.log start: holds 'GPU window e16-compose-official starts'
+PASS ok: e0-run.log end: holds 'GPU window e16-compose-official ended \(GPU steps\)'
+PASS nameless-own: the nameless PID is the run's: holds '^386420 (root|descendant): '
+PASS nameless-other: the monitor saw PID 1: holds 'GPU: 1, \[No data\]'
+PASS ptxas-own: ptxas children were started: holds '^[1-9][0-9]+$'
+PASS ptxas-own: a reading saw one: holds 'descendant: .* ptxas '
+PASS ptxas-other: the monitor saw it: holds 'busy: .* ptxas '
+PASS ptxas-other-nsys: the monitor saw it: holds 'busy: .* ptxas '
+# 2026-12-21T17:49:26+01:00 mock tests r1 end: 65 passed, 0 failed

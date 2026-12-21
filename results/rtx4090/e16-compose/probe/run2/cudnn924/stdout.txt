@@ -1,0 +1,367 @@
+probe_cudnn: GPU NVIDIA GeForce RTX 4090 sm_89; cuDNN header CUDNN_VERSION 92400, cudnnGetVersion() 92400, cudnnGetCudartVersion() 13030, library /home/oscar/tfkl-bench/venv-torch/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn.so.9; cudnn-frontend 1.35.1
+probe_cudnn: NVRTC 13.0 from /home/oscar/tfkl-bench/venv-torch/lib/python3.12/site-packages/nvidia/cudnn/../cu13/lib/libnvrtc.so.13
+== affine_cl | D=64 S=512 BH=512 causal=0 | heuristics A | built | build 0.303674 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0215104
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=512 BH=512 causal=0 | heuristics A | built | build 0.130464 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0224256
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=512 BH=512 causal=0 | heuristics A | built | build 0.231614 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.135578
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=512 BH=512 causal=0 | heuristics A | built | build 0.12362 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.13865
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=512 BH=512 causal=0 done in 1.66514 s
+== affine_cl | D=64 S=512 BH=512 causal=1 | heuristics A | built | build 0.130523 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0225792
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=512 BH=512 causal=1 | heuristics A | built | build 0.128283 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.022528
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=512 BH=512 causal=1 | heuristics A | built | build 0.120099 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.139307
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=512 BH=512 causal=1 | heuristics A | built | build 0.120211 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.13588
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=512 BH=512 causal=1 done in 1.35657 s
+== affine_cl | D=64 S=1024 BH=256 causal=0 | heuristics A | built | build 0.126938 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0220848
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=1024 BH=256 causal=0 | heuristics A | built | build 0.126277 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0363008
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=1024 BH=256 causal=0 | heuristics A | built | build 0.118331 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.135987
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=1024 BH=256 causal=0 | heuristics A | built | build 0.119124 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.135424
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== sdpa_affine_fused_bf16o | D=64 S=1024 BH=256 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.000628783 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== sdpa_affine_fused_bf16o | D=64 S=1024 BH=256 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.000512354 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":9,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only Hopper is supported for this engine at: !(900 <= deviceVer && deviceVer < 1000)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":10,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only Blackwell is supported for this engine at: !(1000 <= deviceVer && deviceVer < 1200)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":11,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only sm12x is supported for this engine at: !(900 <= deviceVer)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant_kv_one_graph_cl | D=64 S=1024 BH=256 causal=0 | heuristics A | built | build 0.321484 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 1, dev ms/call 0.147354
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 36 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_kv_one_graph_tok | D=64 S=1024 BH=256 causal=0 | heuristics A | built | build 0.12512 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 1, dev ms/call 0.145032
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 36 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=1024 BH=256 causal=0 done in 2.35253 s
+== affine_cl | D=64 S=1024 BH=256 causal=1 | heuristics A | built | build 0.129702 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0219088
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=1024 BH=256 causal=1 | heuristics A | built | build 0.127103 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0239104
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=1024 BH=256 causal=1 | heuristics A | built | build 0.117454 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.135288
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=1024 BH=256 causal=1 | heuristics A | built | build 0.118987 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.136291
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=1024 BH=256 causal=1 done in 1.34673 s
+== affine_cl | D=64 S=2048 BH=128 causal=0 | heuristics A | built | build 0.127651 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.022016
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=2048 BH=128 causal=0 | heuristics A | built | build 0.126788 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.02304
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=2048 BH=128 causal=0 | heuristics A | built | build 0.119887 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.135731
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=2048 BH=128 causal=0 | heuristics A | built | build 0.120105 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.136189
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=2048 BH=128 causal=0 done in 1.34637 s
+== affine_cl | D=64 S=2048 BH=128 causal=1 | heuristics A | built | build 0.126851 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0213504
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=2048 BH=128 causal=1 | heuristics A | built | build 0.127038 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0227792
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=2048 BH=128 causal=1 | heuristics A | built | build 0.119966 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.139264
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=2048 BH=128 causal=1 | heuristics A | built | build 0.120653 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.135355
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=2048 BH=128 causal=1 done in 1.34905 s
+== affine_cl | D=64 S=4096 BH=64 causal=0 | heuristics A | built | build 0.128422 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0229888
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=4096 BH=64 causal=0 | heuristics A | built | build 0.127262 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0225792
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=4096 BH=64 causal=0 | heuristics A | built | build 0.119221 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.138752
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=4096 BH=64 causal=0 | heuristics A | built | build 0.120702 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.135526
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=4096 BH=64 causal=0 done in 1.34674 s
+== affine_cl | D=64 S=4096 BH=64 causal=1 | heuristics A | built | build 0.126829 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0230912
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=4096 BH=64 causal=1 | heuristics A | built | build 0.127011 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0229376
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=4096 BH=64 causal=1 | heuristics A | built | build 0.120486 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.13609
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=4096 BH=64 causal=1 | heuristics A | built | build 0.120458 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.138957
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=4096 BH=64 causal=1 done in 1.34773 s
+== affine_cl | D=64 S=8192 BH=32 causal=0 | heuristics A | built | build 0.128001 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0224256
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=8192 BH=32 causal=0 | heuristics A | built | build 0.127518 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0231936
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=8192 BH=32 causal=0 | heuristics A | built | build 0.119884 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.135731
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=8192 BH=32 causal=0 | heuristics A | built | build 0.120521 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.136042
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=8192 BH=32 causal=0 done in 1.35005 s
+== affine_cl | D=64 S=8192 BH=32 causal=1 | heuristics A | built | build 0.129108 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.200243
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=64 S=8192 BH=32 causal=1 | heuristics A | built | build 0.126366 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0223232
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=64 S=8192 BH=32 causal=1 | heuristics A | built | build 0.119018 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.140186
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=64 S=8192 BH=32 causal=1 | heuristics A | built | build 0.121711 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 16777216 differ, kernels 2, dev ms/call 0.136294
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x1x1 block 64x1x1 (CUfunction) regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=64 S=8192 BH=32 causal=1 done in 1.35798 s
+== affine_cl | D=128 S=512 BH=512 causal=0 | heuristics A | built | build 0.127549 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.163677
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=512 BH=512 causal=0 | heuristics A | built | build 0.127263 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.16369
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=512 BH=512 causal=0 | heuristics A | built | build 0.211657 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.240947
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=512 BH=512 causal=0 | heuristics A | built | build 0.122755 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.240939
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=512 BH=512 causal=0 done in 2.36679 s
+== affine_cl | D=128 S=512 BH=512 causal=1 | heuristics A | built | build 0.127929 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.164045
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=512 BH=512 causal=1 | heuristics A | built | build 0.126634 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.1638
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=512 BH=512 causal=1 | heuristics A | built | build 0.119567 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.399718
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=512 BH=512 causal=1 | heuristics A | built | build 0.120399 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.241306
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=512 BH=512 causal=1 done in 2.26253 s
+== affine_cl | D=128 S=1024 BH=256 causal=0 | heuristics A | built | build 0.127132 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.163789
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=1024 BH=256 causal=0 | heuristics A | built | build 0.125841 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.163379
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=1024 BH=256 causal=0 | heuristics A | built | build 0.120136 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.243558
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=1024 BH=256 causal=0 | heuristics A | built | build 0.120351 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.240486
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=1024 BH=256 causal=0 done in 2.25194 s
+== affine_cl | D=128 S=1024 BH=256 causal=1 | heuristics A | built | build 0.127403 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.164147
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=1024 BH=256 causal=1 | heuristics A | built | build 0.12661 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.163686
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=1024 BH=256 causal=1 | heuristics A | built | build 0.11955 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.243558
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=1024 BH=256 causal=1 | heuristics A | built | build 0.119414 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.241101
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=1024 BH=256 causal=1 done in 2.25534 s
+== affine_cl | D=128 S=2048 BH=128 causal=0 | heuristics A | built | build 0.127259 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.164147
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=2048 BH=128 causal=0 | heuristics A | built | build 0.127355 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.163946
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=2048 BH=128 causal=0 | heuristics A | built | build 0.120007 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.27008
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=2048 BH=128 causal=0 | heuristics A | built | build 0.119682 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.258355
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=2048 BH=128 causal=0 done in 2.24984 s
+== affine_cl | D=128 S=2048 BH=128 causal=1 | heuristics A | built | build 0.127311 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.163891
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=2048 BH=128 causal=1 | heuristics A | built | build 0.126935 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.163482
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=2048 BH=128 causal=1 | heuristics A | built | build 0.119437 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.257485
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=2048 BH=128 causal=1 | heuristics A | built | build 0.120074 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.240845
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=2048 BH=128 causal=1 done in 2.2468 s
+== affine_cl | D=128 S=4096 BH=64 causal=0 | heuristics A | built | build 0.127485 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.164539
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=4096 BH=64 causal=0 | heuristics A | built | build 0.126762 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.163789
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=4096 BH=64 causal=0 | heuristics A | built | build 0.120321 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.240077
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=4096 BH=64 causal=0 | heuristics A | built | build 0.120074 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.241562
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=4096 BH=64 causal=0 done in 2.25534 s
+== affine_cl | D=128 S=4096 BH=64 causal=1 | heuristics A | built | build 0.126871 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.164333
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=4096 BH=64 causal=1 | heuristics A | built | build 0.126652 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.164198
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=4096 BH=64 causal=1 | heuristics A | built | build 0.119281 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.240291
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=4096 BH=64 causal=1 | heuristics A | built | build 0.120426 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.242594
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== sdpa_affine_fused_bf16o | D=128 S=4096 BH=64 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00089113 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== sdpa_affine_fused_bf16o | D=128 S=4096 BH=64 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.000884301 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":9,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only Hopper is supported for this engine at: !(900 <= deviceVer && deviceVer < 1000)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":10,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only Blackwell is supported for this engine at: !(1000 <= deviceVer && deviceVer < 1200)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":11,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only sm12x is supported for this engine at: !(900 <= deviceVer)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant_kv_one_graph_cl | D=128 S=4096 BH=64 causal=1 | heuristics A | built | build 0.284322 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 1, dev ms/call 0.244941
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 56 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_kv_one_graph_tok | D=128 S=4096 BH=64 causal=1 | heuristics A | built | build 0.124229 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 1, dev ms/call 0.241357
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 56 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=4096 BH=64 causal=1 done in 3.82155 s
+== affine_cl | D=128 S=8192 BH=32 causal=0 | heuristics A | built | build 0.12815 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.164403
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=8192 BH=32 causal=0 | heuristics A | built | build 0.126253 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.164045
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=8192 BH=32 causal=0 | heuristics A | built | build 0.119928 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.240179
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=8192 BH=32 causal=0 | heuristics A | built | build 0.120245 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.24064
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=8192 BH=32 causal=0 done in 2.25812 s
+== affine_cl | D=128 S=8192 BH=32 causal=1 | heuristics A | built | build 0.126795 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.163994
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== affine_tok | D=128 S=8192 BH=32 causal=1 | heuristics A | built | build 0.129389 s
+   plan eng1_k24=37, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.16395
+   kernels: cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0 grid 8192x2x1 block 64x1x1 (CUfunction) regs 23 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_cl | D=128 S=8192 BH=32 causal=1 | heuristics A | built | build 0.119261 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.240077
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant_tok | D=128 S=8192 BH=32 causal=1 | heuristics A | built | build 0.121739 s
+   plan eng1_k24=38, workspace 0 B, execute: ok, max err nan, mean err nan, K bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ; V bitwise vs bf16(float(e4m3) * scale): 0 of 33554432 differ, kernels 2, dev ms/call 0.241152
+   kernels: cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0 | cudnn_generated_pointwise_cutlass_sm80_knob_38_32x128x1_8x128x1_1_kernel0_0 grid 8192x1x1 block 128x1x1 (CUfunction) regs 32 local_B 0 static_smem_B 0 dynamic_smem_B 0
+-- D=128 S=8192 BH=32 causal=1 done in 2.25537 s
+probe_cudnn: end

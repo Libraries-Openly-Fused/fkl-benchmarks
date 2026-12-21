@@ -1,0 +1,6 @@
+420156 root: timeout 1800 taskset -c 0-3,16-19 env E16_ROTATE=0 E16_INPUT_DIR=/home/oscar/tfkl-bench/e16-work/inputs /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/scratch/e16-compose/official/window/nsys/e16-attention/e16-attention /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_attention_cu
+420158 descendant: 420158  420156 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys profile --trace=cuda --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/scratch/e16-compose/official/window/nsys/e16-attention/e16-attention /home/o
+420204 descendant: 420204  420158 nsys-launcher   /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys-launcher /home/oscar/tfkl-bench/scratch/e16-compose/official/window-tmp/0bc9-f293-4ae6-522a 38
+420205 descendant: 420205  420204 e16_attention_c /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_attention_cu
+420206 descendant: 420206  420204 nsys-tee        nsys-tee 3 4 5 6
+420324 descendant: 420324  420205 sh              sh -c -- nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version 2>/dev/null

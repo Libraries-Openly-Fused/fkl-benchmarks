@@ -1,0 +1,20 @@
+source: /home/oscar/tfkl-bench/scratch/e16-compose/probe/run-shim/S0-shim-builtin/S0-shim-builtin.csv (14 rows)
+# probe_cudnn (E16-COMPOSE, scratch, not a record): cuDNN 92900 (/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn.so.9), cudnn-frontend 1.35.1, GPU NVIDIA GeForce RTX 4090
+
+sdpa_composite: heuristics A in 2 configuration(s): built 2
+  D=64 S=1024 BH=256 causal=0: A built plan eng1_k24=1_k27=0_k38=0_k40=3_k41=1
+  D=128 S=4096 BH=64 causal=1: A built plan eng1_k24=1_k27=0_k38=0_k40=2_k41=1
+sdpa_affine_fused_bf16o_composite: heuristics A in 2 configuration(s): build_plans 2; A+FALLBACK in 2: build_plans 2
+  MISSING heuristics-A rows: ['D=64 S=512 BH=512 causal=0', 'D=64 S=512 BH=512 causal=1', 'D=64 S=1024 BH=256 causal=1', 'D=64 S=2048 BH=128 causal=0', 'D=64 S=2048 BH=128 causal=1', 'D=64 S=4096 BH=64 causal=0', 'D=64 S=4096 BH=64 causal=1', 'D=64 S=8192 BH=32 causal=0', 'D=64 S=8192 BH=32 causal=1', 'D=128 S=512 BH=512 causal=0', 'D=128 S=512 BH=512 causal=1', 'D=128 S=1024 BH=256 causal=0', 'D=128 S=1024 BH=256 causal=1', 'D=128 S=2048 BH=128 causal=0', 'D=128 S=2048 BH=128 causal=1', 'D=128 S=4096 BH=64 causal=0', 'D=128 S=8192 BH=32 causal=0', 'D=128 S=8192 BH=32 causal=1']
+  D=64 S=1024 BH=256 causal=0: A build_plans | ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built. | A+FALLBACK build_plans
+  D=128 S=4096 BH=64 causal=1: A build_plans | ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built. | A+FALLBACK build_plans
+sdpa_affine_fused_composite: heuristics A in 2 configuration(s): build_plans 2; A+FALLBACK in 2: build_plans 2
+  MISSING heuristics-A rows: ['D=64 S=512 BH=512 causal=0', 'D=64 S=512 BH=512 causal=1', 'D=64 S=1024 BH=256 causal=1', 'D=64 S=2048 BH=128 causal=0', 'D=64 S=2048 BH=128 causal=1', 'D=64 S=4096 BH=64 causal=0', 'D=64 S=4096 BH=64 causal=1', 'D=64 S=8192 BH=32 causal=0', 'D=64 S=8192 BH=32 causal=1', 'D=128 S=512 BH=512 causal=0', 'D=128 S=512 BH=512 causal=1', 'D=128 S=1024 BH=256 causal=0', 'D=128 S=1024 BH=256 causal=1', 'D=128 S=2048 BH=128 causal=0', 'D=128 S=2048 BH=128 causal=1', 'D=128 S=4096 BH=64 causal=0', 'D=128 S=8192 BH=32 causal=0', 'D=128 S=8192 BH=32 causal=1']
+  D=64 S=1024 BH=256 causal=0: A build_plans | ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built. | A+FALLBACK build_plans
+  D=128 S=4096 BH=64 causal=1: A build_plans | ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built. | A+FALLBACK build_plans
+sdpa_fp8kv_fused_composite: heuristics A in 2 configuration(s): create_execution_plans 2; A+FALLBACK in 2: create_execution_plans 2
+  MISSING heuristics-A rows: ['D=64 S=512 BH=512 causal=0', 'D=64 S=512 BH=512 causal=1', 'D=64 S=1024 BH=256 causal=1', 'D=64 S=2048 BH=128 causal=0', 'D=64 S=2048 BH=128 causal=1', 'D=64 S=4096 BH=64 causal=0', 'D=64 S=4096 BH=64 causal=1', 'D=64 S=8192 BH=32 causal=0', 'D=64 S=8192 BH=32 causal=1', 'D=128 S=512 BH=512 causal=0', 'D=128 S=512 BH=512 causal=1', 'D=128 S=1024 BH=256 causal=0', 'D=128 S=1024 BH=256 causal=1', 'D=128 S=2048 BH=128 causal=0', 'D=128 S=2048 BH=128 causal=1', 'D=128 S=4096 BH=64 causal=0', 'D=128 S=8192 BH=32 causal=0', 'D=128 S=8192 BH=32 causal=1']
+  D=64 S=1024 BH=256 causal=0: A create_execution_plans | ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _____ | A+FALLBACK create_execution_plans
+  D=128 S=4096 BH=64 causal=1: A create_execution_plans | ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _____ | A+FALLBACK create_execution_plans
+
+RESULT: MISSING rows (see above)

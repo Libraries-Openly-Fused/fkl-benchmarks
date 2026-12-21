@@ -1,0 +1,157 @@
+Every distinct cuDNN refusal in D3-cudnn924-nvrtc130/D3-cudnn924-nvrtc130.csv, verbatim, per (graph, heuristics, step, message), with the configurations that gave it.
+The message is the frontend's error_t (code, then message) as returned by the failed step.
+
+################ sdpa_affine_fused_bf16o_composite | heuristics A | step build_plans | 1 configuration(s): D=64 S=1024 BH=256 causal=0
+["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 1: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 2: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+
+################ sdpa_affine_fused_bf16o_composite | heuristics A+FALLBACK | step build_plans | 1 configuration(s): D=64 S=1024 BH=256 causal=0
+["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 1: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 2: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+
+################ sdpa_affine_fused_composite | heuristics A | step build_plans | 1 configuration(s): D=64 S=1024 BH=256 causal=0
+["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 1: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 2: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+
+################ sdpa_affine_fused_composite | heuristics A+FALLBACK | step build_plans | 1 configuration(s): D=64 S=1024 BH=256 causal=0
+["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 1: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 2: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+
+################ sdpa_fp8kv_fused_composite | heuristics A | step create_execution_plans | 1 configuration(s): D=64 S=1024 BH=256 causal=0
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _____
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: in_ports[0].first.isVirtual != true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_pointwise_ops_fort(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_native_op_tree_for_node(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_flash_fprop_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: construct_fort_tree()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: kernelGeneration()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: in_ports[0].first.isVirtual != true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_pointwise_ops_fort(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_native_op_tree_for_node(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_flash_fprop_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: construct_fort_tree()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: kernelGeneration()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: in_ports[0].first.isVirtual != true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_pointwise_ops_fort(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_native_op_tree_for_node(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_flash_fprop_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: construct_fort_tree()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: kernelGeneration()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+################ sdpa_fp8kv_fused_composite | heuristics A+FALLBACK | step create_execution_plans | 2 configuration(s): D=64 S=1024 BH=256 causal=0; D=128 S=4096 BH=64 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _____
+{"engineId":0,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only Hopper is supported for this engine at: !(900 <= deviceVer && deviceVer < 1000)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only Blackwell is supported for this engine at: !(1000 <= deviceVer && deviceVer < 1200)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":4,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only sm12x is supported for this engine at: !(900 <= deviceVer)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":5,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_STAGES":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only Blackwell is supported for this engine at: !(1000 <= deviceVer && deviceVer < 1200)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":6,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_STAGES":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only Hopper is supported for this engine at: !(900 <= deviceVer && deviceVer < 1000)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":7,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_STAGES":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(knobs, opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":20,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_STAGES":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: only sm12x is supported for this engine at: !(900 <= deviceVer)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+################ sdpa_affine_fused_bf16o_composite | heuristics A | step build_plans | 1 configuration(s): D=128 S=4096 BH=64 causal=1
+["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+
+################ sdpa_affine_fused_bf16o_composite | heuristics A+FALLBACK | step build_plans | 1 configuration(s): D=128 S=4096 BH=64 causal=1
+["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+
+################ sdpa_affine_fused_composite | heuristics A | step build_plans | 1 configuration(s): D=128 S=4096 BH=64 causal=1
+["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+
+################ sdpa_affine_fused_composite | heuristics A+FALLBACK | step build_plans | 1 configuration(s): D=128 S=4096 BH=64 causal=1
+["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+
+################ sdpa_fp8kv_fused_composite | heuristics A | step create_execution_plans | 1 configuration(s): D=128 S=4096 BH=64 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _____
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: in_ports[0].first.isVirtual != true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_pointwise_ops_fort(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_native_op_tree_for_node(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_flash_fprop_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: construct_fort_tree()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: kernelGeneration()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+

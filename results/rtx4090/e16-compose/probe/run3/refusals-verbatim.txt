@@ -1,0 +1,210 @@
+Every distinct cuDNN refusal in run3/cudnn929/cudnn929.csv, verbatim, per (graph, heuristics, step, message), with the configurations that gave it.
+The message is the frontend's error_t (code, then message) as returned by the failed step.
+
+################ sdpa_affine_fused | heuristics A | step build_operation_graph | 20 configuration(s): D=64 S=512 BH=512 causal=0; D=64 S=512 BH=512 causal=1; D=64 S=1024 BH=256 causal=0; D=64 S=1024 BH=256 causal=1; D=64 S=2048 BH=128 causal=0; D=64 S=2048 BH=128 causal=1; D=64 S=4096 BH=64 causal=0; D=64 S=4096 BH=64 causal=1; D=64 S=8192 BH=32 causal=0; D=64 S=8192 BH=32 causal=1; D=128 S=512 BH=512 causal=0; D=128 S=512 BH=512 causal=1; D=128 S=1024 BH=256 causal=0; D=128 S=1024 BH=256 causal=1; D=128 S=2048 BH=128 causal=0; D=128 S=2048 BH=128 causal=1; D=128 S=4096 BH=64 causal=0; D=128 S=4096 BH=64 causal=1; D=128 S=8192 BH=32 causal=0; D=128 S=8192 BH=32 causal=1
+["GRAPH_NOT_SUPPORTED"]: Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O; the requested I/O data type is not supported by the unified implementation. (FP32 I/O is available via the composite implementation, e.g. AttentionImplementation_t::AUTO.)
+
+################ sdpa_affine_fused | heuristics A+FALLBACK | step build_operation_graph | 20 configuration(s): D=64 S=512 BH=512 causal=0; D=64 S=512 BH=512 causal=1; D=64 S=1024 BH=256 causal=0; D=64 S=1024 BH=256 causal=1; D=64 S=2048 BH=128 causal=0; D=64 S=2048 BH=128 causal=1; D=64 S=4096 BH=64 causal=0; D=64 S=4096 BH=64 causal=1; D=64 S=8192 BH=32 causal=0; D=64 S=8192 BH=32 causal=1; D=128 S=512 BH=512 causal=0; D=128 S=512 BH=512 causal=1; D=128 S=1024 BH=256 causal=0; D=128 S=1024 BH=256 causal=1; D=128 S=2048 BH=128 causal=0; D=128 S=2048 BH=128 causal=1; D=128 S=4096 BH=64 causal=0; D=128 S=4096 BH=64 causal=1; D=128 S=8192 BH=32 causal=0; D=128 S=8192 BH=32 causal=1
+["GRAPH_NOT_SUPPORTED"]: Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O; the requested I/O data type is not supported by the unified implementation. (FP32 I/O is available via the composite implementation, e.g. AttentionImplementation_t::AUTO.)
+
+################ sdpa_fp8kv_fused | heuristics A | step create_execution_plans | 10 configuration(s): D=64 S=512 BH=512 causal=0; D=64 S=512 BH=512 causal=1; D=64 S=1024 BH=256 causal=0; D=64 S=1024 BH=256 causal=1; D=64 S=2048 BH=128 causal=0; D=64 S=2048 BH=128 causal=1; D=64 S=4096 BH=64 causal=0; D=64 S=4096 BH=64 causal=1; D=64 S=8192 BH=32 causal=0; D=64 S=8192 BH=32 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+################ sdpa_fp8kv_fused | heuristics A+FALLBACK | step create_execution_plans | 20 configuration(s): D=64 S=512 BH=512 causal=0; D=64 S=512 BH=512 causal=1; D=64 S=1024 BH=256 causal=0; D=64 S=1024 BH=256 causal=1; D=64 S=2048 BH=128 causal=0; D=64 S=2048 BH=128 causal=1; D=64 S=4096 BH=64 causal=0; D=64 S=4096 BH=64 causal=1; D=64 S=8192 BH=32 causal=0; D=64 S=8192 BH=32 causal=1; D=128 S=512 BH=512 causal=0; D=128 S=512 BH=512 causal=1; D=128 S=1024 BH=256 causal=0; D=128 S=1024 BH=256 causal=1; D=128 S=2048 BH=128 causal=0; D=128 S=2048 BH=128 causal=1; D=128 S=4096 BH=64 causal=0; D=128 S=4096 BH=64 causal=1; D=128 S=8192 BH=32 causal=0; D=128 S=8192 BH=32 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0 && !defaults.has_value()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":9,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_9X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":10,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_10X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":11,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_12X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":18,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_107_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+################ dequant_kv_one_graph | heuristics A | step create_execution_plans | 20 configuration(s): D=64 S=512 BH=512 causal=0; D=64 S=512 BH=512 causal=1; D=64 S=1024 BH=256 causal=0; D=64 S=1024 BH=256 causal=1; D=64 S=2048 BH=128 causal=0; D=64 S=2048 BH=128 causal=1; D=64 S=4096 BH=64 causal=0; D=64 S=4096 BH=64 causal=1; D=64 S=8192 BH=32 causal=0; D=64 S=8192 BH=32 causal=1; D=128 S=512 BH=512 causal=0; D=128 S=512 BH=512 causal=1; D=128 S=1024 BH=256 causal=0; D=128 S=1024 BH=256 causal=1; D=128 S=2048 BH=128 causal=0; D=128 S=2048 BH=128 causal=1; D=128 S=4096 BH=64 causal=0; D=128 S=4096 BH=64 causal=1; D=128 S=8192 BH=32 causal=0; D=128 S=8192 BH=32 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+################ dequant_kv_one_graph | heuristics A+FALLBACK | step create_execution_plans | 20 configuration(s): D=64 S=512 BH=512 causal=0; D=64 S=512 BH=512 causal=1; D=64 S=1024 BH=256 causal=0; D=64 S=1024 BH=256 causal=1; D=64 S=2048 BH=128 causal=0; D=64 S=2048 BH=128 causal=1; D=64 S=4096 BH=64 causal=0; D=64 S=4096 BH=64 causal=1; D=64 S=8192 BH=32 causal=0; D=64 S=8192 BH=32 causal=1; D=128 S=512 BH=512 causal=0; D=128 S=512 BH=512 causal=1; D=128 S=1024 BH=256 causal=0; D=128 S=1024 BH=256 causal=1; D=128 S=2048 BH=128 causal=0; D=128 S=2048 BH=128 causal=1; D=128 S=4096 BH=64 causal=0; D=128 S=4096 BH=64 causal=1; D=128 S=8192 BH=32 causal=0; D=128 S=8192 BH=32 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+################ sdpa_affine_fused_bf16o | heuristics A | step create_execution_plans | 10 configuration(s): D=64 S=512 BH=512 causal=0; D=64 S=512 BH=512 causal=1; D=64 S=1024 BH=256 causal=0; D=64 S=1024 BH=256 causal=1; D=64 S=2048 BH=128 causal=0; D=64 S=2048 BH=128 causal=1; D=64 S=4096 BH=64 causal=0; D=64 S=4096 BH=64 causal=1; D=64 S=8192 BH=32 causal=0; D=64 S=8192 BH=32 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+################ sdpa_affine_fused_bf16o | heuristics A+FALLBACK | step create_execution_plans | 20 configuration(s): D=64 S=512 BH=512 causal=0; D=64 S=512 BH=512 causal=1; D=64 S=1024 BH=256 causal=0; D=64 S=1024 BH=256 causal=1; D=64 S=2048 BH=128 causal=0; D=64 S=2048 BH=128 causal=1; D=64 S=4096 BH=64 causal=0; D=64 S=4096 BH=64 causal=1; D=64 S=8192 BH=32 causal=0; D=64 S=8192 BH=32 causal=1; D=128 S=512 BH=512 causal=0; D=128 S=512 BH=512 causal=1; D=128 S=1024 BH=256 causal=0; D=128 S=1024 BH=256 causal=1; D=128 S=2048 BH=128 causal=0; D=128 S=2048 BH=128 causal=1; D=128 S=4096 BH=64 causal=0; D=128 S=4096 BH=64 causal=1; D=128 S=8192 BH=32 causal=0; D=128 S=8192 BH=32 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0 && !defaults.has_value()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":9,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_9X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":10,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_10X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":11,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_12X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":18,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_107_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+################ sdpa_fp8kv_fused | heuristics A | step create_execution_plans | 10 configuration(s): D=128 S=512 BH=512 causal=0; D=128 S=512 BH=512 causal=1; D=128 S=1024 BH=256 causal=0; D=128 S=1024 BH=256 causal=1; D=128 S=2048 BH=128 causal=0; D=128 S=2048 BH=128 causal=1; D=128 S=4096 BH=64 causal=0; D=128 S=4096 BH=64 causal=1; D=128 S=8192 BH=32 causal=0; D=128 S=8192 BH=32 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+################ sdpa_affine_fused_bf16o | heuristics A | step create_execution_plans | 10 configuration(s): D=128 S=512 BH=512 causal=0; D=128 S=512 BH=512 causal=1; D=128 S=1024 BH=256 causal=0; D=128 S=1024 BH=256 causal=1; D=128 S=2048 BH=128 causal=0; D=128 S=2048 BH=128 causal=1; D=128 S=4096 BH=64 causal=0; D=128 S=4096 BH=64 causal=1; D=128 S=8192 BH=32 causal=0; D=128 S=8192 BH=32 causal=1
+["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+

@@ -1,0 +1,65 @@
+/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/graph_interface.h(3393): warning #2810-D: ignoring return value type with "nodiscard" attribute
+          status = collect_tensor_attributes_subtree(tensors_in_graph);
+                 ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/graph_interface.h(3745): warning #128-D: loop is not reachable
+      do { if (detail::get_backend_version() < 92900) { if (error_code_t::GRAPH_NOT_SUPPORTED == error_code_t::OK) { do { if (isLoggingEnabled()) { getLogger() << "[cudnn_frontend] " << "INFO: "; } } while (0);; } else { do { if (isLoggingEnabled()) { getLogger() << "[cudnn_frontend] " << "ERROR: "; } } while (0);; } do { if (isLoggingEnabled()) { getLogger() << "Custom reduction requires cuDNN v9.29.0" << ". " << error_code_t::GRAPH_NOT_SUPPORTED << " because (" << "detail::get_backend_version() < 92900" ") at " << "/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/graph_interface.h" << ":" << 3745 << "\n"; } } while (0);; return {error_code_t::GRAPH_NOT_SUPPORTED, "Custom reduction requires cuDNN v9.29.0"}; } } while (0)
+      ^
+
+/home/oscar/tfkl-bench/scratch/e16-compose/probe/probe_cudnn.cu(137): warning #3004-D: type of discarded object has "nodiscard" attribute
+          g->get_plan_name(r.plan);
+                          ^
+
+/home/oscar/tfkl-bench/scratch/e16-compose/probe/probe_cudnn.cu(138): warning #3004-D: type of discarded object has "nodiscard" attribute
+          g->get_workspace_size(r.ws);
+                               ^
+
+/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/graph_interface.h(3393): warning #2810-D: ignoring return value type with "nodiscard" attribute
+          status = collect_tensor_attributes_subtree(tensors_in_graph);
+                 ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/graph_interface.h(3745): warning #128-D: loop is not reachable
+      do { if (detail::get_backend_version() < 92900) { if (error_code_t::GRAPH_NOT_SUPPORTED == error_code_t::OK) { do { if (isLoggingEnabled()) { getLogger() << "[cudnn_frontend] " << "INFO: "; } } while (0);; } else { do { if (isLoggingEnabled()) { getLogger() << "[cudnn_frontend] " << "ERROR: "; } } while (0);; } do { if (isLoggingEnabled()) { getLogger() << "Custom reduction requires cuDNN v9.29.0" << ". " << error_code_t::GRAPH_NOT_SUPPORTED << " because (" << "detail::get_backend_version() < 92900" ") at " << "/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/graph_interface.h" << ":" << 3745 << "\n"; } } while (0);; return {error_code_t::GRAPH_NOT_SUPPORTED, "Custom reduction requires cuDNN v9.29.0"}; } } while (0)
+      ^
+
+/home/oscar/tfkl-bench/scratch/e16-compose/probe/probe_cudnn.cu(137): warning #3004-D: type of discarded object has "nodiscard" attribute
+          g->get_plan_name(r.plan);
+                          ^
+
+/home/oscar/tfkl-bench/scratch/e16-compose/probe/probe_cudnn.cu(138): warning #3004-D: type of discarded object has "nodiscard" attribute
+          g->get_workspace_size(r.ws);
+                               ^
+
+/home/oscar/tfkl-bench/scratch/e16-compose/probe/probe_cudnn.cu: In function ‘bool _GLOBAL__N__d00325ed_14_probe_cudnn_cu_9c867583::build(const GraphP&, cudnnHandle_t, const std::vector<cudnn_frontend::HeurMode_t>&, Row&)’:
+/home/oscar/tfkl-bench/scratch/e16-compose/probe/probe_cudnn.cu:137:17: warning: ignoring returned value of type ‘cudnn_frontend::error_t’ {aka ‘cudnn_frontend::error_object’}, declared with attribute ‘nodiscard’ [-Wunused-result]
+  137 |         g->get_plan_name(r.plan);
+      |         ~~~~~~~~^~~~~~~~
+/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/graph_interface.h:1490:9: note: in call to ‘cudnn_frontend::error_t cudnn_frontend::graph::Graph::get_plan_name(std::string&) const’, declared here
+ 1490 |     get_plan_name(std::string &name) const {
+      |         ^~~~~~~~~~~~~
+/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/backend/../graph_helpers.h:75:3: note: ‘cudnn_frontend::error_t’ {aka ‘cudnn_frontend::error_object’} declared here
+   75 | } error_t;
+      |   ^~~~~~~
+/home/oscar/tfkl-bench/scratch/e16-compose/probe/probe_cudnn.cu:138:22: warning: ignoring returned value of type ‘cudnn_frontend::error_t’ {aka ‘cudnn_frontend::error_object’}, declared with attribute ‘nodiscard’ [-Wunused-result]
+  138 |         g->get_workspace_size(r.ws);
+      |         ~~~~~~~~~~~~~^~~~~~
+/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/graph_interface.h:1511:9: note: in call to ‘cudnn_frontend::error_t cudnn_frontend::graph::Graph::get_workspace_size(int64_t&) const’, declared here
+ 1511 |     get_workspace_size(int64_t &cudnn_workspace_size) const {
+      |         ^~~~~~~~~~~~~~~~~~
+/home/oscar/tfkl-bench/deps/cudnn-frontend-v1.35.1/include/cudnn_frontend/backend/../graph_helpers.h:75:3: note: ‘cudnn_frontend::error_t’ {aka ‘cudnn_frontend::error_object’} declared here
+   75 | } error_t;
+      |   ^~~~~~~
+/usr/bin/x86_64-linux-gnu-ld.bfd: /home/oscar/tfkl-bench/scratch/e16-compose/tmp/tmpxft_00051e61_00000000-11_probe_cudnn.o: in function `cudnn_frontend::experimental::Sm100RmsNormSiluEngine::build()':
+tmpxft_00051e61_00000000-6_probe_cudnn.cudafe1.cpp:(.text._ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv[_ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv]+0x878): undefined reference to `nvrtcCreateProgram'
+/usr/bin/x86_64-linux-gnu-ld.bfd: tmpxft_00051e61_00000000-6_probe_cudnn.cudafe1.cpp:(.text._ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv[_ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv]+0x89d): undefined reference to `nvrtcCompileProgram'
+/usr/bin/x86_64-linux-gnu-ld.bfd: tmpxft_00051e61_00000000-6_probe_cudnn.cudafe1.cpp:(.text._ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv[_ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv]+0x8c3): undefined reference to `nvrtcGetProgramLogSize'
+/usr/bin/x86_64-linux-gnu-ld.bfd: tmpxft_00051e61_00000000-6_probe_cudnn.cudafe1.cpp:(.text._ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv[_ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv]+0x92e): undefined reference to `nvrtcGetProgramLog'
+/usr/bin/x86_64-linux-gnu-ld.bfd: tmpxft_00051e61_00000000-6_probe_cudnn.cudafe1.cpp:(.text._ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv[_ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv]+0x96f): undefined reference to `nvrtcDestroyProgram'
+/usr/bin/x86_64-linux-gnu-ld.bfd: tmpxft_00051e61_00000000-6_probe_cudnn.cudafe1.cpp:(.text._ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv[_ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv]+0xaac): undefined reference to `nvrtcGetCUBINSize'
+/usr/bin/x86_64-linux-gnu-ld.bfd: tmpxft_00051e61_00000000-6_probe_cudnn.cudafe1.cpp:(.text._ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv[_ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv]+0xe29): undefined reference to `nvrtcGetCUBIN'
+/usr/bin/x86_64-linux-gnu-ld.bfd: tmpxft_00051e61_00000000-6_probe_cudnn.cudafe1.cpp:(.text._ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv[_ZN14cudnn_frontend12experimental22Sm100RmsNormSiluEngine5buildEv]+0xe39): undefined reference to `nvrtcDestroyProgram'
+collect2: error: ld returned 1 exit status

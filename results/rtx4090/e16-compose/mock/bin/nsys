@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+# MOCK of nsys: "profile <the window's options> -o <path> <command...>" starts a detached agent (below), runs the command as its child with
+# MOCK_UNDER=nsys, then writes <path>.nsys-rep
+# (not with the flag nsys-noreport-<run>) and exits with the command's status
+import os, subprocess, sys, time
+sys.path.insert(0, "/home/oscar/tfkl-bench/scratch/e16-compose/official/mock"); sys.dont_write_bytecode = True
+import stub_common
+a = sys.argv[1:]
+assert a[:6] == ["profile", "--trace=cuda", "--sample=none", "--cpuctxsw=none", "--force-overwrite=false", "-o"], a
+test, rel, has, flags = stub_common.where()
+path = a[6]; assert path == f"{os.getcwd()}/{rel.split('/')[1]}" and not os.path.exists(path + ".nsys-rep"), path
+# as the real nsys (2026.3.2), an agent outside the run's process tree (setsid -f: its parent is the user's systemd), alive during the command and
+# 3 s after it: bin/agent/target-linux-x64/nsys (a link to python3, so its comm is nsys) --start-agent --session-name profile-<this PID>; with the
+# flag foreign-agent-<run>, the session names PID 1 (an agent that is not the run's). (The method of scratch/win4090/mock/bin/nsys.)
+sess = 1 if has("foreign-agent") else os.getpid(); shm = f"MOCK-{os.getpid()}"
+agent = os.path.join(stub_common.M, "bin", "agent", "target-linux-x64", "nsys")
+subprocess.check_call(["setsid", "-f", agent, "-c", "import time; time.sleep(600)", "--start-agent", "--session-name", f"profile-{sess}", "--shm-name", shm])
+rc = subprocess.call(a[7:], env=dict(os.environ, MOCK_UNDER="nsys"))
+time.sleep(3)
+subprocess.call(["pkill", "-f", "--", f"--shm-name {shm}$"])
+while subprocess.call(["pgrep", "-f", "--", f"--shm-name {shm}$"], stdout=subprocess.DEVNULL) == 0:
+    time.sleep(0.1)
+if not has("nsys-noreport"):
+    open(path + ".nsys-rep", "w").write("MOCK nsys report\n"); print(f"Generated:\n    {path}.nsys-rep")
+sys.exit(rc)

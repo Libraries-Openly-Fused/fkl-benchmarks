@@ -1,0 +1,17 @@
+- new against old: -0.98 % to +1.95 %; 22 of 152 exceed the larger spread, 32 apart; flags (above 3 %): 0
+- new against old: -1.16 % to +2.68 %; 51 of 176 exceed the larger spread, 85 apart; flags (above 3 %): 0
+- Not timed on either side (the scripts skip them): D=64 S=8192 BH=32 full math (skipped: S x S scores of 4.0 GiB); D=64 S=8192 BH=32 causal math (skipped: S x S scores of 4.0 GiB); D=128 S=8192 BH=32 full math (skipped: S x S scores of 4.0 GiB); D=128 S=8192 BH=32 causal math (skipped: S x S scores of 4.0 GiB)
+- The fraction moves by at most 0.0192 (new - old). Points above the best library (median of the runs): old 6 of 20, new 7 of 20.
+- e16_attention error columns (max_abs_err, mean_abs_err), new against old: equal in 456 of 456 rows (three rounds)
+- e16_baselines error columns (max_abs_err, mean_abs_err), new against old: equal in 533 of 540 rows (three rounds); the rows that differ are of: triton
+  - run1 D=64 S=512 BH=512 full triton: old 0.00183594 / 0.000181272, new 0.00183594 / 0.000181683
+  - run1 D=64 S=512 BH=512 causal triton: old 0.00542438 / 0.000257714, new 0.00542438 / 0.000256174
+  - run1 D=128 S=4096 BH=64 causal triton: old 0.00517488 / 0.000131916, new 0.00517488 / 0.000131636
+  - run2 D=128 S=8192 BH=32 causal triton: old 0.00766397 / 0.000117555, new 0.00766397 / 0.000117687
+  - run3 D=64 S=512 BH=512 full triton: old 0.00183594 / 0.000181272, new 0.00183594 / 0.000181683
+  - run3 D=64 S=8192 BH=32 causal triton: old 0.00453222 / 0.000143408, new 0.00453222 / 0.000143307
+  - run3 D=128 S=4096 BH=64 causal triton: old 0.00517488 / 0.000131916, new 0.00517488 / 0.000131636
+- e16_attention: the position of every variant in every round, new against old: the same
+- e16_baselines: the position of every variant in every round, new against old: the same
+- e16_attention columns schedule, block_q, block_kv, num_warps, split_kv, kernels, new against old: equal in 456 of 456 rows (three rounds)
+- every run of both sides has the expected rows (152 FKL, 180 Python) and the rows of old

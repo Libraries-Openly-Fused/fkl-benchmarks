@@ -1,0 +1,15 @@
+# MOCK definition of the E16-COMPOSE official window script (sourced by it when MOCK=<this file>): every path absolute and under
+# scratch/e16-compose/official/mock/; the runs on build cores. TEST names the test (exported by run_mock_tests.sh); the binary set is the test's flag
+# binset (default ok); the manifest and its expected sha256 are the test's (mock/rec/<test>/).
+M=/home/oscar/tfkl-bench/scratch/e16-compose/official/mock
+F=$M/out/${TEST:?}/flags
+SET=$(cat $F/binset 2> /dev/null || echo ok)
+BFKL=$M/bin/$SET/e16_attention_cu; BCUDNN=$M/bin/$SET/e16_cudnn_cu; BCUTLASS=$M/bin/$SET/e16_cutlass_cu
+MANIFEST=$M/rec/$TEST/window-files.sha256; MANIFEST_SHA256=$(cat $M/rec/$TEST/manifest-sha256.txt)
+PY=$M/bin/venv/python; PY16=$M/pytorch-attention/e16_baselines.py; TRITON_ENV=$M/triton_env.sh; INPUTS=$M/inputs
+OUT=$M/out/$TEST/window; S=$M/out/$TEST/scratch; NVSMI=$M/bin/nvidia-smi; LOG=$M/out/$TEST/e0-run.log; SCRIPTS=$M/scripts
+NSYS=$M/bin/nsys; NCU=$M/bin/ncu
+CORES=8-15,24-31; SAMPLER_CORE=15; LOGGER_CORE=13
+IDLE_LOAD=${IDLE_LOAD_MOCK:-64}; IDLE_MAX=${IDLE_MAX_MOCK:-30}
+# window2.sh: the folder of the mock nsys agent (bin/agent/target-linux-x64/nsys, a link to python3, so its comm is nsys)
+AGENT_DIR=$M/bin/agent/target-linux-x64

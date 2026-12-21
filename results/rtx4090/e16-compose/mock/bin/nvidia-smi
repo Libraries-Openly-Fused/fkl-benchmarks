@@ -1,0 +1,18 @@
+#!/bin/bash
+# MOCK of nvidia-smi for the test of the E16-COMPOSE official window script (copied from attn-official/mock) (from scratch/stencil-pretime/mock/bin): it never touches the GPU. --query-compute-apps prints nothing, or a foreign
+# program when the flag mock/out/$TEST/flags/foreign-gpu exists; -lms prints a reading every 100 ms until it is killed; anything else prints a header and
+# one reading.
+F=$(dirname $(readlink -f $0))/../out/${TEST:?}/flags   # the test's own flags
+case " $* " in
+  *--query-compute-apps*)
+    [ -e $F/foreign-gpu ] && echo "4242, /home/oscar/some/other/program"
+    # a GPU entry without a name, as nvidia-smi gave one on 2026-11-29: the PID in the flag file nameless-pid (written by a binary stub),
+    # while that process lives and up to 6 s after the file was written
+    if [ -s $F/nameless-pid ]; then
+      p=$(cat $F/nameless-pid)
+      if kill -0 $p 2> /dev/null || [ $(( $(date +%s) - $(stat -c %Y $F/nameless-pid) )) -le 6 ]; then echo "$p, [No data]"; fi
+    fi
+    exit 0;;
+  *" -lms "*) [ -e $F/sampler-dies ] && { sleep 3; exit 1; }; while :; do echo "$(date '+%Y/%m/%d %H:%M:%S.%3N'), 210 MHz, 405 MHz, P8, 0 %, 12.34 W, 35"; sleep 0.1; done;;
+  *) echo "mock header"; echo "MOCK GPU (no GPU used), 0 MHz";;
+esac

@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+# MOCK of nsys: "profile <the window's options> -o <path> <command...>" runs the command as its child with MOCK_UNDER=nsys, then writes <path>.nsys-rep
+# (not with the flag nsys-noreport-<run>) and exits with the command's status
+import os, subprocess, sys
+sys.path.insert(0, "/home/oscar/tfkl-bench/scratch/e16-compose/official/mock"); sys.dont_write_bytecode = True
+import stub_common
+a = sys.argv[1:]
+assert a[:6] == ["profile", "--trace=cuda", "--sample=none", "--cpuctxsw=none", "--force-overwrite=false", "-o"], a
+test, rel, has, flags = stub_common.where()
+path = a[6]; assert path == f"{os.getcwd()}/{rel.split('/')[1]}" and not os.path.exists(path + ".nsys-rep"), path
+rc = subprocess.call(a[7:], env=dict(os.environ, MOCK_UNDER="nsys"))
+if not has("nsys-noreport"):
+    open(path + ".nsys-rep", "w").write("MOCK nsys report\n"); print(f"Generated:\n    {path}.nsys-rep")
+sys.exit(rc)
