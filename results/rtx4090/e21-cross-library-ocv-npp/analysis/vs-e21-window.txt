@@ -1,0 +1,27 @@
+N    row                 metric       old (us)    new (us)  change %  spread old/new %  share  bound  thr %  exceeds
+10   fkl                 whole_call       8.329      8.367    +0.46    0.80 / 1.12    0.509  GPU       3   no
+10   fkl                 kernel_only      4.254      4.255    +0.02    0.24 / 0.21    0.509  GPU       3   no
+10   fkl_half_pixel      whole_call       8.337      8.337    +0.00    0.38 / 0.49    0.511  GPU       3   no
+10   fkl_half_pixel      kernel_only      4.261      4.263    +0.05    0.12 / 0.12    0.511  GPU       3   no
+10   hand_cuda           whole_call       7.906      7.868    -0.48    0.81 / 0.39    0.532  GPU       3   no
+10   hand_cuda           kernel_only      4.177      4.187    +0.24    0.07 / 0.05    0.532  GPU       3   no
+10   thrust_per_crop     whole_call      52.334     52.272    -0.12    0.16 / 0.55    0.278  host      5   no
+10   thrust_per_crop     kernel_only     14.476     14.536    +0.41    0.26 / 0.13    0.278  host      3   no
+10   thrust_batch        whole_call      19.171     19.260    +0.46    2.32 / 0.42    0.783  GPU       3   no
+10   thrust_batch        kernel_only     14.956     15.089    +0.89    0.33 / 0.09    0.783  GPU       3   no
+10   thrust_batch_table  whole_call      13.574     12.596    -7.20    7.93 / 8.55    0.369  host      5   no
+10   thrust_batch_table  kernel_only      4.694      4.647    -1.00    0.32 / 0.28    0.369  host      3   no
+150  fkl                 whole_call     130.942    131.476    +0.41    0.37 / 0.50    0.948  GPU       3   no
+150  fkl                 kernel_only    123.788    124.628    +0.68    0.45 / 0.28    0.948  GPU       3   no
+150  fkl_half_pixel      whole_call     130.846    131.640    +0.61    0.29 / 0.23    0.946  GPU       3   no
+150  fkl_half_pixel      kernel_only    124.367    124.557    +0.15    0.11 / 0.08    0.946  GPU       3   no
+150  hand_cuda           whole_call     128.455    130.194    +1.35    0.83 / 0.14    0.945  GPU       3   no
+150  hand_cuda           kernel_only    122.772    123.085    +0.25    0.51 / 0.36    0.945  GPU       3   no
+150  thrust_per_crop     whole_call     912.364    910.740    -0.18    0.59 / 0.05    0.381  host      5   no
+150  thrust_per_crop     kernel_only    349.065    347.156    -0.55    0.03 / 0.06    0.381  host      3   no
+150  thrust_batch        whole_call    6241.549   6228.216    -0.21    0.21 / 0.52    1.001  GPU       3   no
+150  thrust_batch        kernel_only   6227.780   6233.349    +0.09    0.31 / 0.39    1.001  GPU       3   no
+150  thrust_batch_table  whole_call     133.418    133.425    +0.01    0.62 / 0.40    0.931  GPU       3   no
+150  thrust_batch_table  kernel_only    123.860    124.236    +0.30    0.54 / 0.12    0.931  GPU       3   no
+rows only in the new window: [(10, 'npp'), (10, 'opencv_percrop'), (150, 'npp'), (150, 'opencv_percrop')]
+problems: none

@@ -1,0 +1,35 @@
+# experiment: E21 cross-library pre-processing: whole_call of the C++ rows
+# notes: E21 cross-library pre-processing, the C++ rows (cross-library/e21_cross_library.cu); frame /home/oscar/tfkl-bench/scratch/e21ocv/window/frame/e21_frame_3840x2160_u8c3.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82 (E4's seeded noise, LCG seed 12345, verified byte for byte); positions P0 = E20's table, P1 = P0 + (-7, -5), the first call of every row at every N on P2 = P0 + (-3, -2) (not checked, not timed); Thrust 3.4.3 (CCCL of the toolkit), policy thrust::cuda::par.on(stream); FKL thread fusion: TF::DISABLED (TransformDPP's default); OpenCV 4.14.0, Version control: 4.14.0, NVIDIA CUDA: YES (ver 13.4, CUFFT CUBLAS), NVIDIA GPU arch: 89, NVIDIA PTX archs: (empty) (cv::getBuildInformation); NPP headers 13.2.0.58, NPP library loaded 13.2.0 (nppGetLibVersion); whole_call: host steady clock around one call plus cudaDeviceSynchronize, 100 calls alternating P0 and P1 after at least 500 ms of untimed calls of the row; NVTX range per timed call pushed before the clock and popped after it
+# repo: fkl-benchmarks 9be801d554ea6222459c43ab83d7007439a790a5
+# fkl: ad1dbbb481e5964d91ae60105d815eaeec0a3db3
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 210 MHz, 405 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 38
+n,row,pair,sampling,timed_calls,mean_us,min_us,max_us,warmup_calls,warmup_ms,intermediate_bytes
+10,fkl,-,ASYMMETRIC,100,8.40059,8.23,8.85,59478,500.004495,0
+10,fkl_half_pixel,-,HALF_PIXEL,100,8.3066,8.16,8.67,60378,500.002866,0
+10,hand_cuda,fkl,ASYMMETRIC,100,7.8597,7.7,8.259,63993,500.003295,0
+10,thrust_per_crop,fkl,ASYMMETRIC,100,52.27197,50.84,56.779,9590,500.029285,0
+10,thrust_batch,fkl,ASYMMETRIC,100,19.32017,18.94,22.05,25996,500.006915,0
+10,thrust_batch_table,fkl,ASYMMETRIC,100,12.53184,12.27,14.81,40010,500.011506,0
+10,opencv_percrop,fkl,ASYMMETRIC,100,130.40502,127.609,135.048,3831,500.115235,3067904
+10,npp,fkl_half_pixel,HALF_PIXEL,100,153.44514,152.188,154.898,3260,500.003336,23798560
+150,fkl,-,ASYMMETRIC,100,130.83533,128.149,133.908,3808,500.001925,0
+150,fkl_half_pixel,-,HALF_PIXEL,100,131.8465,128.848,151.678,3807,500.107815,0
+150,hand_cuda,fkl,ASYMMETRIC,100,130.23554,127.738,151.378,3859,500.042345,0
+150,thrust_per_crop,fkl,ASYMMETRIC,100,911.1152,902.539,932.899,549,500.633508,0
+150,thrust_batch,fkl,ASYMMETRIC,100,6226.16196,6172.255,6319.643,81,504.443232,0
+150,thrust_batch_table,fkl,ASYMMETRIC,100,133.83159,128.478,156.378,3744,500.068025,0
+150,opencv_percrop,fkl,ASYMMETRIC,100,1950.05107,1935.207,1987.776,257,501.210701,3067904
+150,npp,fkl_half_pixel,HALF_PIXEL,100,2595.15238,2571.019,2616.409,193,500.814015,356978400
