@@ -1,0 +1,7 @@
+choice,row,change,add,remove,statements
+e,e19_rpp,line 473 counted (batchBytes: the batch size; it sizes the allocation and the fill),sizes=474,,23
+e,e19_rpp,line 496 counted (the zero fill of the ROI array's 256 entries: the padding for RPP's ROI conversion kernels),padding=497,,23
+e,e19_rpp,line 706 counted (rppDestroy: the handle's teardown),teardown=707,,23
+e,e19_rpp,lines 467-468 counted (RPP's own stream; FKL's stream at 415-417 is not counted either),stream=468-469,,24
+f,e19_rpp,"the device buffers' and parameter arrays' declarations and allocations counted (471-472, 474-478, 487-493; buffer allocations, which the rule excludes for every row)",alloc=472-473; alloc=475-479; alloc=488-494,,36
+ef,e19_rpp,"every line above counted: 473, 496, 706, 467-468 and the allocations",sizes=474; padding=497; teardown=707; stream=468-469; alloc=472-473; alloc=475-479; alloc=488-494,,41
