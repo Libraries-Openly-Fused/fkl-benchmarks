@@ -27,11 +27,13 @@
 //                      (two executes). FKL's row: mma_fp8kv_fused (and mma_fp8kv_unfused)
 // The pointwise graphs describe the (BH, S, D) memory as dims (BH S, D, 1, 1), strides (D, 1, 1, 1) and the scales as (BH S, 1, 1, 1). In the BHSD form
 // (BH, 1, S, D), cuDNN 9.29 on sm_89 refuses the dequantisation graph ("tensor_desc->getDimA()[1] == 1"; cuDNN 9.24 refuses both graphs) and builds the
-// affine graph; it builds both in this form. cuDNN 9.29 on sm_89 has no fused epilogue or fp8 prologue for its SDPA: one graph holding the SDPA and the
-// pointwise operations (the epilogue with O declared bf16, or the e4m3 dequantisation of K and V before the SDPA) is refused in all 20 configurations (probe
-// run 3), with heuristics A and with A and FALLBACK (no engine config; heuristics A's reason: "Unified SDPA engine: unexpected op in graph"; with O left at
-// the fp32 intermediate type the graph is refused earlier: "Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O"), so the separate graphs are cuDNN's own
-// form of this work. The probes (RTX 4090, 2026-12-21, runs 1-3) are in the record of E16-COMPOSE.
+// affine graph; it builds both in this form. cuDNN 9.29 on sm_89 gives no working fused epilogue or fp8 prologue for its SDPA. With the frontend's default
+// implementation (AUTO, which selects the unified SDPA), one graph holding the SDPA and the pointwise operations is refused in all 20 configurations
+// (Unified SDPA engine: unexpected op in graph). With the composite implementation the fp8 prologue graph is refused in all 20 configurations, and the SDPA +
+// epilogue graph is accepted but no plan builds in any of the 20, because cuDNN's run-time compilation of its generated kernel fails
+// (CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED; NVRTC's log, read in 2 configurations through cuDNN's runtime linking of the same compiler build, reports
+// undefined identifiers in the generated code; cuDNN 9.24 fails the same way), while the plain composite SDPA compiles and runs in the same process. The probes
+// (RTX 4090, 2026-12-21) are in the E16-COMPOSE record. So the rows use cuDNN's separate graphs, which are cuDNN's own form of this work on sm_89.
 // Plans: heuristics mode A, the first supported plan (BuildPlanPolicy_t::HEURISTICS_CHOICE), no autotuning; built once per configuration before the
 // measurements (the plan names go in the column schedule). Graph building is not timed (as the compile of FKL's kernels).
 // The program stops when the cuDNN or the NVRTC it loaded is not the configured one (E16_CUDNN_LIBRARY, E16_NVRTC_LIBRARY: set by CMake from FKLB_CUDNN_ROOT and
@@ -343,11 +345,14 @@ int launch() {
                                 " (MUL then ADD, fp32 compute, bf16 out) into the output (two executes); cudnn_fp8dequant = the pointwise graph e4m3 x fp32 per-token scale -> bf16 for K and V "
                                 "in one graph, then the SDPA graph (two executes); the pointwise graphs describe the memory as dims (BH S, D, 1, 1), strides (D, 1, 1, 1), the scales as "
                                 "(BH S, 1, 1, 1): in the BHSD form (BH, 1, S, D), cuDNN 9.29 on sm_89 refuses the dequantisation graph (tensor_desc->getDimA()[1] == 1; cuDNN 9.24 refuses "
-                                "both graphs) and builds the affine graph; it builds both in this form; cuDNN 9.29 on sm_89 has no fused epilogue or fp8 prologue for its SDPA: one graph "
-                                "holding the SDPA and the pointwise operations (the epilogue with O declared bf16, or the e4m3 dequantisation of K and V before the SDPA) is refused in all "
-                                "20 configurations (probe run 3), with heuristics A and with A and FALLBACK (no engine config; heuristics A's reason: Unified SDPA engine: unexpected op "
-                                "in graph; with O left at the fp32 intermediate type the graph is refused earlier: Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O), so the "
-                                "separate graphs are cuDNN's own form of this work; the probes (RTX 4090, 2026-12-21, runs 1-3) are in the record of E16-COMPOSE; "
+                                "both graphs) and builds the affine graph; it builds both in this form; cuDNN 9.29 on sm_89 gives no working fused epilogue or fp8 prologue for its SDPA. "
+                                "With the frontend's default implementation (AUTO, which selects the unified SDPA), one graph holding the SDPA and the pointwise operations is refused "
+                                "in all 20 configurations (Unified SDPA engine: unexpected op in graph). With the composite implementation the fp8 prologue graph is refused in all 20 "
+                                "configurations, and the SDPA + epilogue graph is accepted but no plan builds in any of the 20, because cuDNN's run-time compilation of its generated "
+                                "kernel fails (CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED; NVRTC's log, read in 2 configurations through cuDNN's runtime linking of the same "
+                                "compiler build, reports undefined identifiers in the generated code; cuDNN 9.24 fails the same way), while the plain composite SDPA compiles and runs "
+                                "in the same process. The probes (RTX 4090, 2026-12-21) are in the E16-COMPOSE record. "
+                                "So the rows use cuDNN's separate graphs, which are cuDNN's own form of this work on sm_89; "
                                 "plans: heuristics A, the first supported plan, no autotuning, graph building not timed; the columns block_q, block_kv, num_warps and split_kv are not used "
                                 "(0, empty)" + inputNotes);
         for (const int d : dims) {
