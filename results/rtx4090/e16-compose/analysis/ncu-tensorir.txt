@@ -1,0 +1,26 @@
+20 profiled graph_ kernels; 20 cudnn_epilogue rows of 60 in the run's CSV; mapped by order (the i-th kernel to the i-th cudnn_epilogue row)
+grid by D (a check, not the mapping): D=64: ['8192']; D=128: ['16384']
+units: duration_ns ns, sm_clock_hz hz, dram_clock_hz hz, dram_read_bytes byte, dram_write_bytes byte, memory_throughput_pct %, dram_read_pct_of_peak %, sm_throughput_pct %, achieved_occupancy_pct %, theoretical_occupancy_pct %, registers_per_thread register/thread, grid , block , shared_static_bytes byte/block, shared_dynamic_bytes byte/block
+
+| ncu ID | CSV row | D | S | BH | causal | kernel | grid x block | regs | duration us | SM GHz | DRAM read / write MiB | memory throughput % | achieved / theoretical occupancy % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 2 | 64 | 512 | 512 | 0 | graph_16ipKWnXMjBLdC83 | 8192 x 128 | 24 | 41.34 | 2.161 | 32.00 / 3.38 | 91.36 | 82.64 / 100 |
+| 1 | 4 | 64 | 512 | 512 | 1 | graph_lJvu1hzW5rdMRB78 | 8192 x 128 | 24 | 41.70 | 2.159 | 32.00 / 3.44 | 90.83 | 83.37 / 100 |
+| 2 | 9 | 64 | 1024 | 256 | 0 | graph_ZBQPzY3usnq1GmSw | 8192 x 128 | 24 | 41.02 | 2.160 | 32.00 / 3.44 | 92.22 | 82.91 / 100 |
+| 3 | 11 | 64 | 1024 | 256 | 1 | graph_5RjrJonp9XD80cka | 8192 x 128 | 24 | 41.86 | 2.180 | 32.00 / 3.44 | 90.42 | 82.76 / 100 |
+| 4 | 13 | 64 | 2048 | 128 | 0 | graph_atSHXCj5vWpn4Rg2 | 8192 x 128 | 24 | 41.92 | 2.180 | 32.00 / 3.48 | 90.39 | 83.26 / 100 |
+| 5 | 18 | 64 | 2048 | 128 | 1 | graph_N5wqPRlC0T1nObXA | 8192 x 128 | 24 | 40.90 | 2.160 | 33.12 / 2.20 | 92.26 | 83.05 / 100 |
+| 6 | 20 | 64 | 4096 | 64 | 0 | graph_3DBy780O2xsMrENA | 8192 x 128 | 24 | 41.28 | 2.176 | 32.03 / 3.43 | 91.72 | 82.91 / 100 |
+| 7 | 22 | 64 | 4096 | 64 | 1 | graph_fZTmhiLr857dgW6V | 8192 x 128 | 24 | 46.34 | 2.171 | 32.03 / 7.98 | 92.17 | 73.23 / 100 |
+| 8 | 27 | 64 | 8192 | 32 | 0 | graph_iLnyZ976C3hQuvF8 | 8192 x 128 | 24 | 41.34 | 2.159 | 32.00 / 3.45 | 91.55 | 82.73 / 100 |
+| 9 | 29 | 64 | 8192 | 32 | 1 | graph_Tg25eVZkwFupPdR8 | 8192 x 128 | 24 | 41.09 | 2.159 | 32.02 / 3.41 | 92.07 | 83.28 / 100 |
+| 10 | 31 | 128 | 512 | 512 | 0 | graph_x3XEPKk61Hfp09Ti | 16384 x 128 | 24 | 106.30 | 2.204 | 64.07 / 29.07 | 93.50 | 85.02 / 100 |
+| 11 | 36 | 128 | 512 | 512 | 1 | graph_I0wVsQduLyDmPo3E | 16384 x 128 | 24 | 106.02 | 2.202 | 64.01 / 29.07 | 93.67 | 85.54 / 100 |
+| 12 | 38 | 128 | 1024 | 256 | 0 | graph_aDViv61Hbx8odRSP | 16384 x 128 | 24 | 113.92 | 2.206 | 67.13 / 28.25 | 89.33 | 78.91 / 100 |
+| 13 | 40 | 128 | 1024 | 256 | 1 | graph_bD9wF0zrldXVBqfk | 16384 x 128 | 24 | 106.46 | 2.202 | 64.06 / 29.16 | 93.43 | 84.78 / 100 |
+| 14 | 45 | 128 | 2048 | 128 | 0 | graph_WtJYOKuNiS7BVZPq | 16384 x 128 | 24 | 105.86 | 2.213 | 64.01 / 28.88 | 93.61 | 85.04 / 100 |
+| 15 | 47 | 128 | 2048 | 128 | 1 | graph_HUsSqoBPnV825dME | 16384 x 128 | 24 | 106.59 | 2.203 | 64.08 / 29.34 | 93.53 | 84.63 / 100 |
+| 16 | 49 | 128 | 4096 | 64 | 0 | graph_pVPqImk2vDLBsH6w | 16384 x 128 | 24 | 106.14 | 2.212 | 64.01 / 29.17 | 93.65 | 85.07 / 100 |
+| 17 | 54 | 128 | 4096 | 64 | 1 | graph_F8l7Z3oOmtkCSPz9 | 16384 x 128 | 24 | 106.43 | 2.212 | 64.01 / 29.36 | 93.63 | 84.98 / 100 |
+| 18 | 56 | 128 | 8192 | 32 | 0 | graph_Obv7ZxVymeFNiqoE | 16384 x 128 | 24 | 106.21 | 2.213 | 64.06 / 29.09 | 93.56 | 85.02 / 100 |
+| 19 | 58 | 128 | 8192 | 32 | 1 | graph_YTmndufJ09osFLxO | 16384 x 128 | 24 | 107.23 | 2.213 | 64.20 / 29.54 | 93.27 | 84.41 / 100 |

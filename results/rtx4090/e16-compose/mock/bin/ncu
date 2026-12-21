@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+# MOCK of ncu: "<the window's options> --export <path> <command...>" runs the command as its child with MOCK_UNDER=ncu, prints ncu's lines, writes
+# <path>.ncu-rep (not with ncu-noreport-<run>); ncu-error-<run> adds an ==ERROR== line, ncu-nokernels-<run> the "No kernels were profiled" warning
+import os, subprocess, sys
+sys.path.insert(0, "/home/oscar/tfkl-bench/scratch/e16-compose/official/mock"); sys.dont_write_bytecode = True
+import stub_common
+a = sys.argv[1:]
+assert a[:15] == ["--set", "full", "--kernel-name-base", "demangled", "--kernel-name", "regex:^graph_", "--cache-control", "all", "--clock-control", "base",
+                  "--target-processes", "all", "--export", os.getcwd() + "/cudnn_tensorir", a[14]] and len(a) == 15, a
+test, rel, has, flags = stub_common.where()
+print("==PROF== Connected to process 4242 (MOCK)", flush=True)
+rc = subprocess.call(a[14:], env=dict(os.environ, MOCK_UNDER="ncu"))
+if has("ncu-error"): print("==ERROR== MOCK error")
+if has("ncu-nokernels"): print("==WARNING== No kernels were profiled.")
+if not has("ncu-noreport"):
+    open(a[13] + ".ncu-rep", "w").write("MOCK ncu report\n"); print(f"==PROF== Report: {a[13]}.ncu-rep")
+sys.exit(rc)

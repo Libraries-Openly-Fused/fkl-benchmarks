@@ -1,0 +1,263 @@
+probe_cudnn: GPU NVIDIA GeForce RTX 4090 sm_89; cuDNN header CUDNN_VERSION 92900, cudnnGetVersion() 92900, cudnnGetCudartVersion() 13050, library /home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn.so.9; cudnn-frontend 1.35.1
+probe_cudnn: NVRTC 13.5 from /home/oscar/tfkl-bench/scratch/e16-compose/probe/nvrtc-shim/build/lib/libnvrtc.so.13
+== sdpa_composite | D=64 S=1024 BH=256 causal=0 | heuristics A | built | build 0.329021 s
+   plan eng1_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.00180119, mean err 0.000157002, kernels 1, dev ms/call 0.531098
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 4x1x256 block 256x1x1 (CUfunction) regs 229 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== sdpa_affine_fused_bf16o_composite | D=64 S=1024 BH=256 causal=0 | heuristics A | FAILED at build_plans | build 0.0670961 s
+   cuDNN message (verbatim): ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 1: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 2: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+== sdpa_affine_fused_bf16o_composite | D=64 S=1024 BH=256 causal=0 | heuristics A+FALLBACK | FAILED at build_plans | build 0.0627637 s
+   cuDNN message (verbatim): ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 1: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 2: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+== sdpa_affine_fused_composite | D=64 S=1024 BH=256 causal=0 | heuristics A | FAILED at build_plans | build 0.0616131 s
+   cuDNN message (verbatim): ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 1: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 2: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+== sdpa_affine_fused_composite | D=64 S=1024 BH=256 causal=0 | heuristics A+FALLBACK | FAILED at build_plans | build 0.0610849 s
+   cuDNN message (verbatim): ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 1: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+Plan at index 2: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+== sdpa_fp8kv_fused_composite | D=64 S=1024 BH=256 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00111206 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _____
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: in_ports[0].first.isVirtual != true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_pointwise_ops_fort(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_native_op_tree_for_node(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_flash_fprop_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: construct_fort_tree()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: kernelPreparation()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: in_ports[0].first.isVirtual != true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_pointwise_ops_fort(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_native_op_tree_for_node(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_flash_fprop_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: construct_fort_tree()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: kernelPreparation()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: in_ports[0].first.isVirtual != true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_pointwise_ops_fort(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_native_op_tree_for_node(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_flash_fprop_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: construct_fort_tree()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: kernelPreparation()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== sdpa_fp8kv_fused_composite | D=64 S=1024 BH=256 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00118088 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _____
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0 && !defaults.has_value()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_9X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_10X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":4,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_12X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":16,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_107_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":5,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_BPROP_SM100_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":6,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_BPROP_SM90_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":7,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_STAGES":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0 && !defaults.has_value()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(knobs, opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":17,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_BPROP_SM107_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":20,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_BPROP_SM120_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+
+-- D=64 S=1024 BH=256 causal=0 done in 0.601183 s
+== sdpa_composite | D=128 S=4096 BH=64 causal=1 | heuristics A | built | build 0.262415 s
+   plan eng1_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00517511, mean err 0.000131915, kernels 1, dev ms/call 2.0502
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 32x1x64 block 256x1x1 (CUfunction) regs 197 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== sdpa_affine_fused_bf16o_composite | D=128 S=4096 BH=64 causal=1 | heuristics A | FAILED at build_plans | build 0.0226678 s
+   cuDNN message (verbatim): ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+== sdpa_affine_fused_bf16o_composite | D=128 S=4096 BH=64 causal=1 | heuristics A+FALLBACK | FAILED at build_plans | build 0.0218223 s
+   cuDNN message (verbatim): ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+== sdpa_affine_fused_composite | D=128 S=4096 BH=64 causal=1 | heuristics A | FAILED at build_plans | build 0.0213652 s
+   cuDNN message (verbatim): ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+== sdpa_affine_fused_composite | D=128 S=4096 BH=64 causal=1 | heuristics A+FALLBACK | FAILED at build_plans | build 0.0215484 s
+   cuDNN message (verbatim): ["GRAPH_EXECUTION_PLAN_CREATION_FAILED"]: [cudnn_frontend] Error: No valid execution plans built.
+Plan at index 0: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor FailedEncountered runtime kernel compilation failure at: compilationResult != NVRTC_SUCCESS cudnn_status: CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED
+== sdpa_fp8kv_fused_composite | D=128 S=4096 BH=64 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.000960118 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _____
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: in_ports[0].first.isVirtual != true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_pointwise_ops_fort(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_native_op_tree_for_node(node, is_input1_uint1x32)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_flash_fprop_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: generate_mha_fort()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: construct_fort_tree()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: kernelPreparation()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== sdpa_fp8kv_fused_composite | D=128 S=4096 BH=64 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00110187 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _____
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0 && !defaults.has_value()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_9X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_10X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":4,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_12X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":16,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_107_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":5,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_BPROP_SM100_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":6,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_BPROP_SM90_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":7,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_STAGES":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0 && !defaults.has_value()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(knobs, opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":17,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_BPROP_SM107_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":20,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_SDPA_BPROP_SM120_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+
+-- D=128 S=4096 BH=64 causal=1 done in 0.420612 s
+probe_cudnn: end

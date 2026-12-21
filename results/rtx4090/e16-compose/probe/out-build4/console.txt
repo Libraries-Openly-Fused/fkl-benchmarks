@@ -1,0 +1,18 @@
+# 2026-12-21T16:58:53+01:00 probe build start (compile only; compiles at nice 19); script sha256 db260670be345a9355f71d0bbd28635134a121359399cf32551eceb453d80137; Cuda compilation tools, release 13.4, V13.4.92; g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0; load 0.45 0.55 0.54
+# 2026-12-21T17:00:01+01:00 compiles ended after 68 s
+-- compile-cudnn924: 2 lines with 'error', 8 with 'warning'
+-- compile-cudnn929: 0 lines with 'error', 6 with 'warning'
+-- compile-cutlass: 0 lines with 'error', 0 with 'warning'
+probe_cudnn924: /home/oscar/tfkl-bench/venv-torch/lib/python3.12/site-packages/nvidia/cudnn/lib:/home/oscar/tfkl-bench/venv-torch/lib/python3.12/site-packages/nvidia/cudnn/../cu13/lib ; NEEDED libcuda.so.1 libcudnn.so.9 libnvrtc.so.13 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 ld-linux-x86-64.so.2 
+   ELF file    1: probe_cudnn924.1.sm_89.cubin
+   ELF file    2: probe_cudnn924.2.sm_89.cubin
+probe_cudnn929: /home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib:/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/../cu13/lib ; NEEDED libcuda.so.1 libcudnn.so.9 libnvrtc.so.13 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 ld-linux-x86-64.so.2 
+   ELF file    1: probe_cudnn929.1.sm_89.cubin
+   ELF file    2: probe_cudnn929.2.sm_89.cubin
+probe_cutlass:  ; NEEDED libcuda.so.1 libstdc++.so.6 libm.so.6 libgcc_s.so.1 libc.so.6 ld-linux-x86-64.so.2 
+   ELF file    1: probe_cutlass.1.sm_89.cubin
+   ELF file    2: probe_cutlass.2.sm_89.cubin
+fa6a0fb64bb2d18615a9f05a11f0b076d313ed18e313bbf983ff8f88c28abc5e  /home/oscar/tfkl-bench/scratch/e16-compose/probe/build4/probe_cudnn924
+41eb638ac8a2ed3e543cc437c2cc827b2ad43891d29473f0957824a6824db145  /home/oscar/tfkl-bench/scratch/e16-compose/probe/build4/probe_cudnn929
+105e386ce2cb9904345d35eae0959ff122f6fe1802faa01ab3a1e8e8a96813c0  /home/oscar/tfkl-bench/scratch/e16-compose/probe/build4/probe_cutlass
+# 2026-12-21T17:00:02+01:00 probe build end

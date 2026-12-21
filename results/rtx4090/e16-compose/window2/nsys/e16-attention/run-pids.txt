@@ -1,0 +1,9 @@
+448895 root: timeout 1800 taskset -c 0-3,16-19 env E16_ROTATE=0 E16_INPUT_DIR=/home/oscar/tfkl-bench/e16-work/inputs /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/scratch/e16-compose/official/window2/nsys/e16-attention/e16-attention /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_attention_cu
+448897 descendant: 448897  448895 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys profile --trace=cuda --sample=none --cpuctxsw=none --force-overwrite=false -o /home/oscar/tfkl-bench/scratch/e16-compose/official/window2/nsys/e16-attention/e16-attention /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_attention_cu
+448933 nsys agent of 448897: 448933    2837 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-agent --session-name profile-448897 --shm-name NSys-create-agent-940c6cac-a7bb-4aea-9eb5-0aaa424e32c7-4026531836-2026.3.2
+448943 descendant: 448943  448897 nsys-launcher   /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys-launcher /home/oscar/tfkl-bench/scratch/e16-compose/official/window2-tmp/5491-f1d9-c0d3-c8fc 38
+448944 descendant: 448944  448943 e16_attention_c /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_attention_cu
+448945 descendant: 448945  448943 nsys-tee        nsys-tee 3 4 5 6
+449047 descendant: 449047  448944 sh              sh -c -- nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version 2>/dev/null
+449048 descendant: 449048  449047 nvidia-smi      nvidia-smi -i 0000:09:00.0 --format=csv,noheader --query-gpu=driver_version
+450416 descendant: 450416  448933 nsys            /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/nsight-systems-2026.3.2/target-linux-x64/nsys --start-import-server

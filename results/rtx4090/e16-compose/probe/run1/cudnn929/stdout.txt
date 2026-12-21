@@ -1,0 +1,1487 @@
+probe_cudnn: GPU NVIDIA GeForce RTX 4090 sm_89; cuDNN header CUDNN_VERSION 92900, cudnnGetVersion() 92900, cudnnGetCudartVersion() 13050, library /home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn.so.9; cudnn-frontend 1.35.1
+probe_cudnn: NVRTC 13.5 from /home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/../cu13/lib/libnvrtc.so.13
+== sdpa | D=64 S=512 BH=512 causal=0 | heuristics A | built | build 0.331337 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.0018357, mean err 0.000181683, kernels 1, dev ms/call 0.253803
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 2x1x512 block 256 regs 229 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=512 BH=512 causal=0 | heuristics A | built | build 0.0594985 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0223232
+   kernels: graph_NswyhVmqW2b0rgj3 grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=512 BH=512 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00298755 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=512 BH=512 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00426673 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=64 S=512 BH=512 causal=0 done in 0.570411 s
+== sdpa | D=64 S=512 BH=512 causal=1 | heuristics A | built | build 0.276332 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.00542438, mean err 0.000257714, kernels 1, dev ms/call 0.214989
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 2x1x512 block 256 regs 240 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=512 BH=512 causal=1 | heuristics A | built | build 0.0485208 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0223744
+   kernels: graph_1J4TvUQzfmhEslwY grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=512 BH=512 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00277118 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=512 BH=512 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00409829 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=64 S=512 BH=512 causal=1 done in 0.495728 s
+== sdpa | D=64 S=1024 BH=256 causal=0 | heuristics A | built | build 0.0264043 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.00180119, mean err 0.000157002, kernels 1, dev ms/call 0.468992
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 4x1x256 block 256 regs 229 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=1024 BH=256 causal=0 | heuristics A | built | build 0.048807 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0224256
+   kernels: graph_DpJG1qs6QcC9Zhou grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=1024 BH=256 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00300259 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=1024 BH=256 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00431155 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== sdpa_affine_fused | D=64 S=1024 BH=256 causal=0 | heuristics A | FAILED at build_operation_graph | build 0.000172288 s
+   cuDNN message (verbatim): ["GRAPH_NOT_SUPPORTED"]: Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O; the requested I/O data type is not supported by the unified implementation. (FP32 I/O is available via the composite implementation, e.g. AttentionImplementation_t::AUTO.)
+== sdpa_affine_fused | D=64 S=1024 BH=256 causal=0 | heuristics A+FALLBACK | FAILED at build_operation_graph | build 0.000155119 s
+   cuDNN message (verbatim): ["GRAPH_NOT_SUPPORTED"]: Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O; the requested I/O data type is not supported by the unified implementation. (FP32 I/O is available via the composite implementation, e.g. AttentionImplementation_t::AUTO.)
+== sdpa_fp8kv_fused | D=64 S=1024 BH=256 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.000425565 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":3,"CUDNN_KNOB_TYPE_TILE_N":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== sdpa_fp8kv_fused | D=64 S=1024 BH=256 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.000465924 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0 && !defaults.has_value()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":9,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_9X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":10,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_10X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":11,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_12X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":18,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_107_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+
+== dequant_kv_one_graph | D=64 S=1024 BH=256 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00236024 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant_kv_one_graph | D=64 S=1024 BH=256 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00413318 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== legacy_cudnnOpTensor_affine | D=64 S=1024 BH=256 causal=0 | heuristics legacy | built | build 0 s
+   plan , workspace -1 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0306368
+   kernels: _Z24op_generic_tensor_kernelILi3E13__nv_bfloat16fS0_Li256EL16cudnnGenericOp_t0EL21cudnnNanPropagation_t0ELi0EEv17cudnnTensorStructPT2_S3_PKT0_S3_S8_T1_S9_S9_21cudnnActivationStruct19reducedDivisorArrayi grid 16384x1x1 block 256 regs 15 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== legacy_cudnnOpTensor_dequant | D=64 S=1024 BH=256 causal=0 | heuristics legacy | built | build 0 s
+   plan , workspace -1 B, execute: CUDNN_STATUS_BAD_PARAM / cudnnGetLastErrorString: destDesc->nbDims != aDesc->nbDims, max err nan, mean err nan, kernels -1, dev ms/call nan
+   kernels: 
+-- D=64 S=1024 BH=256 causal=0 done in 0.431783 s
+== sdpa | D=64 S=1024 BH=256 causal=1 | heuristics A | built | build 0.0334407 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.00752234, mean err 0.000210482, kernels 1, dev ms/call 0.34217
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 4x1x256 block 256 regs 240 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=1024 BH=256 causal=1 | heuristics A | built | build 0.0515902 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0224592
+   kernels: graph_ok6IjESx5Fum4dHR grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=1024 BH=256 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00289869 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=1024 BH=256 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00417576 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=64 S=1024 BH=256 causal=1 done in 0.26009 s
+== sdpa | D=64 S=2048 BH=128 causal=0 | heuristics A | built | build 0.0265155 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.00114414, mean err 0.000142135, kernels 1, dev ms/call 0.945619
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 8x1x128 block 256 regs 229 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=2048 BH=128 causal=0 | heuristics A | built | build 0.0465992 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0215552
+   kernels: graph_qpjES9z6QFbD20Jg grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=2048 BH=128 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00284288 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=2048 BH=128 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00415641 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=64 S=2048 BH=128 causal=0 done in 0.264168 s
+== sdpa | D=64 S=2048 BH=128 causal=1 | heuristics A | built | build 0.0271194 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.00598073, mean err 0.00017866, kernels 1, dev ms/call 0.634163
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 8x1x128 block 256 regs 240 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=2048 BH=128 causal=1 | heuristics A | built | build 0.0450031 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0224256
+   kernels: graph_OKZaxHiu5l71Rcng grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=2048 BH=128 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.002862 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=2048 BH=128 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00426227 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=64 S=2048 BH=128 causal=1 done in 0.252867 s
+== sdpa | D=64 S=4096 BH=64 causal=0 | heuristics A | built | build 0.0262798 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.00109646, mean err 0.000132424, kernels 1, dev ms/call 1.85631
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 16x1x64 block 256 regs 229 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=4096 BH=64 causal=0 | heuristics A | built | build 0.0451975 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0220192
+   kernels: graph_2PxNDnVEwz1ZfQoF grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=4096 BH=64 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.0029 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=4096 BH=64 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00421462 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=64 S=4096 BH=64 causal=0 done in 0.291302 s
+== sdpa | D=64 S=4096 BH=64 causal=1 | heuristics A | built | build 0.0268096 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.00472069, mean err 0.000157084, kernels 1, dev ms/call 1.18436
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 16x1x64 block 256 regs 240 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=4096 BH=64 causal=1 | heuristics A | built | build 0.0449307 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.021592
+   kernels: graph_yg5TxE1U8HBbkizJ grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=4096 BH=64 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00283019 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=4096 BH=64 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00408924 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=64 S=4096 BH=64 causal=1 done in 0.268693 s
+== sdpa | D=64 S=8192 BH=32 causal=0 | heuristics A | built | build 0.0257867 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.00106856, mean err 0.000127192, kernels 1, dev ms/call 3.70488
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 32x1x32 block 256 regs 229 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=8192 BH=32 causal=0 | heuristics A | built | build 0.0449426 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0212912
+   kernels: graph_4AVdckjPx6XYJofG grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=8192 BH=32 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00282241 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=8192 BH=32 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00410067 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=64 S=8192 BH=32 causal=0 done in 0.357206 s
+== sdpa | D=64 S=8192 BH=32 causal=1 | heuristics A | built | build 0.0266962 s
+   plan eng8_k24=1_k27=0_k38=0_k40=3_k41=1, workspace 0 B, execute: ok, max err 0.0045321, mean err 0.000143408, kernels 1, dev ms/call 2.30989
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0 grid 32x1x32 block 256 regs 240 local_B 0 static_smem_B 0 dynamic_smem_B 73728
+== affine | D=64 S=8192 BH=32 causal=1 | heuristics A | built | build 0.0454323 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 16777216 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.0224768
+   kernels: graph_yIHkAVu5g0QndP7b grid 8192x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=64 S=8192 BH=32 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00287526 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=64 S=8192 BH=32 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.0042113 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=64 S=8192 BH=32 causal=1 done in 0.308747 s
+== sdpa | D=128 S=512 BH=512 causal=0 | heuristics A | built | build 0.234128 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.001818, mean err 0.000155804, kernels 1, dev ms/call 0.509747
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 4x1x512 block 256 regs 209 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=512 BH=512 causal=0 | heuristics A | built | build 0.0465972 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.14679
+   kernels: graph_TQMGEhkJAfr3gUNx grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=512 BH=512 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00295977 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=512 BH=512 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.0041884 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=512 BH=512 causal=0 done in 0.612844 s
+== sdpa | D=128 S=512 BH=512 causal=1 | heuristics A | built | build 0.248146 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00572181, mean err 0.000230442, kernels 1, dev ms/call 0.374262
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 4x1x512 block 256 regs 197 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=512 BH=512 causal=1 | heuristics A | built | build 0.045836 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.146842
+   kernels: graph_0CoisnbIgZqHWKdt grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=512 BH=512 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00276858 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=512 BH=512 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00415465 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=512 BH=512 causal=1 done in 0.623096 s
+== sdpa | D=128 S=1024 BH=256 causal=0 | heuristics A | built | build 0.0259763 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00121388, mean err 0.000130914, kernels 1, dev ms/call 0.954864
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 8x1x256 block 256 regs 209 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=1024 BH=256 causal=0 | heuristics A | built | build 0.0455108 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.146688
+   kernels: graph_Eum241NHql6J0Vag grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=1024 BH=256 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00279291 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=1024 BH=256 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00411317 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=1024 BH=256 causal=0 done in 0.41305 s
+== sdpa | D=128 S=1024 BH=256 causal=1 | heuristics A | built | build 0.0273935 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00528669, mean err 0.00018539, kernels 1, dev ms/call 0.593562
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 8x1x256 block 256 regs 197 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=1024 BH=256 causal=1 | heuristics A | built | build 0.0466049 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.148224
+   kernels: graph_BuW4Erq0dUaSORni grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=1024 BH=256 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00289375 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=1024 BH=256 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00418428 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=1024 BH=256 causal=1 done in 0.408316 s
+== sdpa | D=128 S=2048 BH=128 causal=0 | heuristics A | built | build 0.0262371 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00114033, mean err 0.000115547, kernels 1, dev ms/call 1.84926
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 16x1x128 block 256 regs 209 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=2048 BH=128 causal=0 | heuristics A | built | build 0.045209 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.146842
+   kernels: graph_Wy2LZYfJ6Cz7Hvws grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=2048 BH=128 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00289402 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=2048 BH=128 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00415217 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=2048 BH=128 causal=0 done in 0.43726 s
+== sdpa | D=128 S=2048 BH=128 causal=1 | heuristics A | built | build 0.026922 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00687194, mean err 0.000153953, kernels 1, dev ms/call 1.0789
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 16x1x128 block 256 regs 197 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=2048 BH=128 causal=1 | heuristics A | built | build 0.0449051 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.147149
+   kernels: graph_b0d6aji92kNLMxCv grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=2048 BH=128 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00292079 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=2048 BH=128 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.004186 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=2048 BH=128 causal=1 done in 0.417152 s
+== sdpa | D=128 S=4096 BH=64 causal=0 | heuristics A | built | build 0.0261619 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00105324, mean err 0.000106155, kernels 1, dev ms/call 3.66659
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 32x1x64 block 256 regs 209 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=4096 BH=64 causal=0 | heuristics A | built | build 0.0454202 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.148346
+   kernels: graph_zQy2J4FoteREXNlf grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=4096 BH=64 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.00292401 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=4096 BH=64 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00416875 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=4096 BH=64 causal=0 done in 0.499008 s
+== sdpa | D=128 S=4096 BH=64 causal=1 | heuristics A | built | build 0.0268074 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00517511, mean err 0.000131915, kernels 1, dev ms/call 1.98415
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 32x1x64 block 256 regs 197 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=4096 BH=64 causal=1 | heuristics A | built | build 0.0450434 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.14679
+   kernels: graph_X4fwGYdg5ZMxVkIT grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=4096 BH=64 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00292585 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=4096 BH=64 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00417502 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== sdpa_affine_fused | D=128 S=4096 BH=64 causal=1 | heuristics A | FAILED at build_operation_graph | build 0.000172478 s
+   cuDNN message (verbatim): ["GRAPH_NOT_SUPPORTED"]: Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O; the requested I/O data type is not supported by the unified implementation. (FP32 I/O is available via the composite implementation, e.g. AttentionImplementation_t::AUTO.)
+== sdpa_affine_fused | D=128 S=4096 BH=64 causal=1 | heuristics A+FALLBACK | FAILED at build_operation_graph | build 0.000170098 s
+   cuDNN message (verbatim): ["GRAPH_NOT_SUPPORTED"]: Unified SDPA node supports only FP16/BF16/FP8 Q/K/V/O I/O; the requested I/O data type is not supported by the unified implementation. (FP32 I/O is available via the composite implementation, e.g. AttentionImplementation_t::AUTO.)
+== sdpa_fp8kv_fused | D=128 S=4096 BH=64 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00077915 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":1,"CUDNN_KNOB_TYPE_TILE_CGA_M":0,"CUDNN_KNOB_TYPE_STREAM_K":0,"CUDNN_KNOB_TYPE_TILE_M":2,"CUDNN_KNOB_TYPE_TILE_N":1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: Unified SDPA engine: unexpected op in graph at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== sdpa_fp8kv_fused | D=128 S=4096 BH=64 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00087022 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":8,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_KERNEL_CFG":-1,"CUDNN_KNOB_TYPE_TILE_CGA_M":-1,"CUDNN_KNOB_TYPE_STREAM_K":-1,"CUDNN_KNOB_TYPE_TILE_M":-1,"CUDNN_KNOB_TYPE_TILE_N":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: KERNEL_CFG knob must be set at: kcfg_idx < 0 && !defaults.has_value()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: resolveSDPAKernelConfig(getPerfKnobs(), opSet, *this->getDeviceProp(), getEngineName(), kcfg, chosen_knob)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":9,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_9X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":10,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_10X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":11,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_12X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":18,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_SDPA_FORT_NATIVE_UNIFIED_SDPA_107_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+
+== dequant_kv_one_graph | D=128 S=4096 BH=64 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00233519 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant_kv_one_graph | D=128 S=4096 BH=64 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00415468 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for __
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=4096 BH=64 causal=1 done in 0.457037 s
+== sdpa | D=128 S=8192 BH=32 causal=0 | heuristics A | built | build 0.0259363 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00105849, mean err 0.000100434, kernels 1, dev ms/call 6.97421
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 64x1x32 block 256 regs 209 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=8192 BH=32 causal=0 | heuristics A | built | build 0.0449872 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.146534
+   kernels: graph_2BCY4TPwGVxoNeA3 grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=8192 BH=32 causal=0 | heuristics A | FAILED at create_execution_plans | build 0.002958 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=8192 BH=32 causal=0 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00426801 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=8192 BH=32 causal=0 done in 0.622452 s
+== sdpa | D=128 S=8192 BH=32 causal=1 | heuristics A | built | build 0.0270382 s
+   plan eng8_k24=1_k27=0_k38=0_k40=2_k41=1, workspace 0 B, execute: ok, max err 0.00766444, mean err 0.000117687, kernels 1, dev ms/call 3.83549
+   kernels: cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x64x128_4x1x1_cga1x1x1_kernel0_0 grid 64x1x32 block 256 regs 197 local_B 0 static_smem_B 0 dynamic_smem_B 67584
+== affine | D=128 S=8192 BH=32 causal=1 | heuristics A | built | build 0.0454337 s
+   plan eng3_k2=0, workspace 0 B, execute: ok, max err nan, mean err nan, bitwise vs bf16(fma(x, a, b)): 0 of 33554432 differ; vs bf16(x * a + b) unfused: 0 differ, kernels 1, dev ms/call 0.146842
+   kernels: graph_O8RPG42QsSFXtLyT grid 16384x1x1 block 1 regs 24 local_B 0 static_smem_B 0 dynamic_smem_B 0
+== dequant | D=128 S=8192 BH=32 causal=1 | heuristics A | FAILED at create_execution_plans | build 0.00293073 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":35}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: tensor_desc->getDimA()[1] == 1
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_cutlass_iterator_layout_support(port)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_LAYOUT; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":0}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+== dequant | D=128 S=8192 BH=32 causal=1 | heuristics A+FALLBACK | FAILED at create_execution_plans | build 0.00420113 s
+   cuDNN message (verbatim): ["HEURISTIC_QUERY_FAILED"]: No valid engine configs for _
+{"engineId":1,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: the chosen engine does not support this graph pattern at: true
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: process_knob_choices()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":0,"smVersion":890,"knobChoices":{}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: CUDNN_GENERIC_POINTWISE_FUSION_FORT_CUTLASS_7X_RUNTIME_FUSION_ENGINE cannot run on device version 890 (forward compatibility off) at: !supported
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: check_arch(family, name, deviceVer, fwd_compat)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: status
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: engine.finalize()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_ARCH_MISMATCH; Reason: finalize_internal()
+
+{"engineId":2,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_SPLIT_K_SLC":-1,"CUDNN_KNOB_TYPE_KERNEL_CFG":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: is_pointwise_fusion && !node->isResampleFwd()
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_pointwise_support_fort(node)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_node_support_fort(node_ptr)
+Warning: CUDNN_STATUS_NOT_SUPPORTED_GRAPH_PATTERN; Reason: check_for_support()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+{"engineId":3,"smVersion":890,"knobChoices":{"CUDNN_KNOB_TYPE_TILE_SIZE":-1}}
+Warning: CUDNN_STATUS_NOT_SUPPORTED_DATA_TYPE; Reason: TensorIR MemBound engine does not support FP8 data types. at: graphContainsFp8Dtype(graph)
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: (CUDNN_STATUS_NOT_INITIALIZED == status) || (CUDNN_STATUS_NOT_SUPPORTED == ((status) / 1000 * 1000))
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: ptr->isSupported()
+Warning: CUDNN_STATUS_NOT_SUPPORTED; Reason: finalize_internal()
+
+
+-- D=128 S=8192 BH=32 causal=1 done in 0.517713 s
+probe_cudnn: end

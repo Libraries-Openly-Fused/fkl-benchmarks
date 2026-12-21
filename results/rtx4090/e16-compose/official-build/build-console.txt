@@ -1,0 +1,42 @@
+# 2026-12-21T17:31:40+01:00 E16-COMPOSE official build and code checks start (CPU only); script sha256 7bafe22305b2be3fe9dbf0d000c7d288814f97ba7298b11b7bfbfa28906452a7
+# 2026-12-21T17:31:40+01:00 worktree /home/oscar/tfkl-bench/scratch/e16-compose/main-d4e5f62 at d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16, FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3, clean
+# 2026-12-21T17:31:42+01:00 STOP: the configuration differs from build-B's by more than the five attention-libraries lines (/home/oscar/tfkl-bench/scratch/e16-compose/official/cache-diff.txt)
+# --- attempt 2 (attempt 1 stopped at the cache check: FKLB_VFMAX_POINTS; build/ and check/ removed, logs kept as *.attempt1.*)
+# 2026-12-21T17:32:20+01:00 E16-COMPOSE official build and code checks start (CPU only); script sha256 9c2dc8e902578d6ab8a71be84eb0db681a4de1afdacae3f69d4c66ccaaa1ad05
+# 2026-12-21T17:32:20+01:00 worktree /home/oscar/tfkl-bench/scratch/e16-compose/main-d4e5f62 at d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16, FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3, clean
+# 2026-12-21T17:32:22+01:00 configuration = build-B's + the five attention-libraries lines + FKLB_VFMAX_POINTS at its default (VF-MAX, after build-B); build of e16_attention_cu e16_cudnn_cu e16_cutlass_cu
+# 2026-12-21T17:33:58+01:00 built (96.30 s wall, largest resident set 3925384 KiB); warnings: 2
+e16_attention_cu commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d ad1dbbb481e5964d91ae60105d815eaeec0a3db3 d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16 
+e16_cudnn_cu commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d ad1dbbb481e5964d91ae60105d815eaeec0a3db3 d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16 
+e16_cutlass_cu commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d ad1dbbb481e5964d91ae60105d815eaeec0a3db3 d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16 
+# 2026-12-21T17:33:59+01:00 all three carry d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16 (e16_attention_cu also FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3); no -dirty or unknown
+# 2026-12-21T17:33:59+01:00 libraries: e16_attention_cu libcudart of cuda-13.4.3; e16_cudnn_cu (env -i) cuDNN + NVRTC of venv-xlib-jax, static cudart; e16_cutlass_cu (env -i) libcudart of cuda-13.4.3
+167ada05f59f5689837a3070e589da78212fdd14d2ea1cdbb164fa1b3df8705a  /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_attention_cu
+f4aa56a6ac18616af3467893afdc8053c5fd4d78f8abef9ab9316ca2ce1074c2  /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_cudnn_cu
+60c154ecab3db11663e4d629e3cda3be8f7657d6cf6f486f23148874324ed6ba  /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_cutlass_cu
+tool sha256 ea4da45677f4c4569391b7c3ff1822b9a9e5f4f0ad1836a6f8ed00a1e659a006  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/sass_identity_norename.py
+tool sha256 c9cedd90cf9e42b9beaccd9ad1966bf26f9117eb3bd3c28cd48941cdc4a44b1e  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/pr435_sass_identity.py
+tool sha256 dce27491d51524207ac8917471bfebe8b8a4a2c371c60016d350e60711f1147c  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-attn-base/scripts/sass_tools.py
+# 2026-12-21T17:34:02+01:00 SASS e16_attention_cu, printed 089338f3 vs new: only in B: []
+# 2026-12-21T17:34:02+01:00 STOP: e16_attention_cu is not SASS-identical to 089338f3
+# --- attempt 3 (attempt 2 stopped at my own check: sed -n 5p instead of 6p; the tool said 43/43 identical; dev2 compare now masks the path and its namespace id; build/ and check/ removed, logs kept as *.attempt2.*)
+# 2026-12-21T17:34:35+01:00 E16-COMPOSE official build and code checks start (CPU only); script sha256 aebd551b2acdb16e672630c0b557a2f4de0e8073a4125cab7f9b3824d8dfff33
+# 2026-12-21T17:34:35+01:00 worktree /home/oscar/tfkl-bench/scratch/e16-compose/main-d4e5f62 at d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16, FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3, clean
+# 2026-12-21T17:34:37+01:00 configuration = build-B's + the five attention-libraries lines + FKLB_VFMAX_POINTS at its default (VF-MAX, after build-B); build of e16_attention_cu e16_cudnn_cu e16_cutlass_cu
+# 2026-12-21T17:36:14+01:00 built (96.20 s wall, largest resident set 3925264 KiB); warnings: 2
+e16_attention_cu commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d ad1dbbb481e5964d91ae60105d815eaeec0a3db3 d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16 
+e16_cudnn_cu commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d ad1dbbb481e5964d91ae60105d815eaeec0a3db3 d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16 
+e16_cutlass_cu commits 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d ad1dbbb481e5964d91ae60105d815eaeec0a3db3 d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16 
+# 2026-12-21T17:36:14+01:00 all three carry d4e5f624edbf3a1caa9ffd3a59002dbe54d67e16 (e16_attention_cu also FKL ad1dbbb481e5964d91ae60105d815eaeec0a3db3); no -dirty or unknown
+# 2026-12-21T17:36:14+01:00 libraries: e16_attention_cu libcudart of cuda-13.4.3; e16_cudnn_cu (env -i) cuDNN + NVRTC of venv-xlib-jax, static cudart; e16_cutlass_cu (env -i) libcudart of cuda-13.4.3
+5ef8a9629d1402387ee76a22132211df6edaad33cd269a286a843c603a8f0135  /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_attention_cu
+df7681d4a0e298a10e56facc098cea1d471f91f4b9cc7cb096c48b1367b343e4  /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_cudnn_cu
+0b14886a5a8efb8d20a2b733642a35d8ac03d60c9b1b90fefe2a43651fe3ba6d  /home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_cutlass_cu
+tool sha256 ea4da45677f4c4569391b7c3ff1822b9a9e5f4f0ad1836a6f8ed00a1e659a006  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/sass_identity_norename.py
+tool sha256 c9cedd90cf9e42b9beaccd9ad1966bf26f9117eb3bd3c28cd48941cdc4a44b1e  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/pr435_sass_identity.py
+tool sha256 dce27491d51524207ac8917471bfebe8b8a4a2c371c60016d350e60711f1147c  /home/oscar/tfkl-bench/worktrees/fkl-benchmarks-attn-base/scripts/sass_tools.py
+# 2026-12-21T17:36:17+01:00 SASS e16_attention_cu, printed 089338f3 vs new: kernels: A 43, B 43; pairs 43 (renamed 9); identical 43, different 0, only in A 0, only in B 0
+# 2026-12-21T17:36:17+01:00 res-usage e16_attention_cu printed vs new, masked: 0 lines differ
+# 2026-12-21T17:36:18+01:00 SASS e16_cudnn_cu vs dev2: 3 functions; 5 lines differ raw (source path and the anonymous-namespace id it gives), 0 after masking both
+# 2026-12-21T17:36:18+01:00 SASS e16_cutlass_cu vs dev2: 8 functions; 8 lines differ raw (source path and the anonymous-namespace id it gives), 0 after masking both
+# 2026-12-21T17:36:18+01:00 E16-COMPOSE official build and code checks end: all passed

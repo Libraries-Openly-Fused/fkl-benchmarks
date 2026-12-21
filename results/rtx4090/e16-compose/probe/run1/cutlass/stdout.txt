@@ -1,0 +1,42 @@
+probe_cutlass: GPU NVIDIA GeForce RTX 4090 sm_89; CUTLASS 4.9.0; shared storage 64x64/kMaxK64 18944 B, 32x128/kMaxK128 42496 B
+== cutlass_ex41 | D=64 S=512 BH=512 causal=0 | 64x64 kMaxK 64 | launch ok, max err 0.0018357, mean err 0.000181683, kernels 1, dev ms/call 0.30505
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 8x1x512 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=64 S=512 BH=512 causal=1 | 64x64 kMaxK 64 | launch ok, max err 0.00542438, mean err 0.000257714, kernels 1, dev ms/call 0.211712
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 8x1x512 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=64 S=1024 BH=256 causal=0 | 64x64 kMaxK 64 | launch ok, max err 0.00180119, mean err 0.000157004, kernels 1, dev ms/call 0.577083
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 16x1x256 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=64 S=1024 BH=256 causal=1 | 64x64 kMaxK 64 | launch ok, max err 0.00752234, mean err 0.000210484, kernels 1, dev ms/call 0.345842
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 16x1x256 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=64 S=2048 BH=128 causal=0 | 64x64 kMaxK 64 | launch ok, max err 0.00114414, mean err 0.000142134, kernels 1, dev ms/call 1.12297
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 32x1x128 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=64 S=2048 BH=128 causal=1 | 64x64 kMaxK 64 | launch ok, max err 0.00598073, mean err 0.000178659, kernels 1, dev ms/call 0.668672
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 32x1x128 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=64 S=4096 BH=64 causal=0 | 64x64 kMaxK 64 | launch ok, max err 0.00109646, mean err 0.000132423, kernels 1, dev ms/call 2.23734
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 64x1x64 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=64 S=4096 BH=64 causal=1 | 64x64 kMaxK 64 | launch ok, max err 0.00472069, mean err 0.000157085, kernels 1, dev ms/call 1.27382
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 64x1x64 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=64 S=8192 BH=32 causal=0 | 64x64 kMaxK 64 | launch ok, max err 0.00106856, mean err 0.000127193, kernels 1, dev ms/call 4.57641
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 128x1x32 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=64 S=8192 BH=32 causal=1 | 64x64 kMaxK 64 | launch ok, max err 0.0045321, mean err 0.000143409, kernels 1, dev ms/call 2.45018
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi64ELi64ELi64ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 128x1x32 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 18944
+== cutlass_ex41 | D=128 S=512 BH=512 causal=0 | 32x128 kMaxK 128 | launch ok, max err 0.001818, mean err 0.000156474, kernels 1, dev ms/call 0.704978
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 16x1x512 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+== cutlass_ex41 | D=128 S=512 BH=512 causal=1 | 32x128 kMaxK 128 | launch ok, max err 0.00572181, mean err 0.000232004, kernels 1, dev ms/call 0.421427
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 16x1x512 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+== cutlass_ex41 | D=128 S=1024 BH=256 causal=0 | 32x128 kMaxK 128 | launch ok, max err 0.00121388, mean err 0.000130992, kernels 1, dev ms/call 1.28558
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 32x1x256 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+== cutlass_ex41 | D=128 S=1024 BH=256 causal=1 | 32x128 kMaxK 128 | launch ok, max err 0.00528669, mean err 0.000186395, kernels 1, dev ms/call 0.731654
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 32x1x256 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+== cutlass_ex41 | D=128 S=2048 BH=128 causal=0 | 32x128 kMaxK 128 | launch ok, max err 0.00111008, mean err 0.000115612, kernels 1, dev ms/call 2.46216
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 64x1x128 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+== cutlass_ex41 | D=128 S=2048 BH=128 causal=1 | 32x128 kMaxK 128 | launch ok, max err 0.00687194, mean err 0.00015447, kernels 1, dev ms/call 1.36601
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 64x1x128 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+== cutlass_ex41 | D=128 S=4096 BH=64 causal=0 | 32x128 kMaxK 128 | launch ok, max err 0.00105324, mean err 0.000106166, kernels 1, dev ms/call 4.92063
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 128x1x64 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+== cutlass_ex41 | D=128 S=4096 BH=64 causal=1 | 32x128 kMaxK 128 | launch ok, max err 0.00517511, mean err 0.000132146, kernels 1, dev ms/call 2.626
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 128x1x64 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+== cutlass_ex41 | D=128 S=8192 BH=32 causal=0 | 32x128 kMaxK 128 | launch ok, max err 0.00105849, mean err 0.000100438, kernels 1, dev ms/call 9.78514
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 256x1x32 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+== cutlass_ex41 | D=128 S=8192 BH=32 causal=1 | 32x128 kMaxK 128 | launch ok, max err 0.00766444, mean err 0.000117829, kernels 1, dev ms/call 5.08564
+   kernels: _Z29attention_kernel_batched_implI15AttentionKernelIN7cutlass10bfloat16_tENS1_4arch4Sm80ELb1ELi32ELi128ELi128ELb0ELb0E18DefaultToBatchHookEEvNT_6ParamsE grid 256x1x32 block 128 regs 128 local_B 64 static_smem_B 0 dynamic_smem_B 42496
+probe_cutlass: end, 0 launch failures

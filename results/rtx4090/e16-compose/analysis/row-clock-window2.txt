@@ -1,0 +1,115 @@
+SM clock per timed row, window window2 (window2/gpu_clocks.csv: 10234 readings)
+rows: 548 from 5 runs; median of all 1689 timed-span readings: 2655.0 MHz; flag line (5 % below): 2522.2 MHz
+span readings: min 2250, max 2685 MHz; rows whose span held no reading (nearest used): 2
+start readings: min 2250, max 2685 MHz
+flagged rows: 103
+
+nsys/e16-attention: 152 rows; start 2370-2685 MHz; span min 2370 MHz; median of the span medians 2655 MHz; power median of the rows' medians 435.8 W, max 463.3 W; temperature max 74 C; flagged 20
+nsys/e16-cudnn: 60 rows; start 2550-2685 MHz; span min 2595 MHz; median of the span medians 2670 MHz; power median of the rows' medians 348.9 W, max 445.3 W; temperature max 70 C; flagged 0
+nsys/e16-cutlass: 60 rows; start 2265-2670 MHz; span min 2265 MHz; median of the span medians 2445 MHz; power median of the rows' medians 442.8 W, max 464.6 W; temperature max 71 C; flagged 59
+nsys/e16-baselines: 176 rows; start 2250-2685 MHz; span min 2250 MHz; median of the span medians 2655 MHz; power median of the rows' medians 420.4 W, max 452.1 W; temperature max 74 C; flagged 24
+nsys/e16-baselines-compose: 100 rows; start 2550-2685 MHz; span min 2550 MHz; median of the span medians 2655 MHz; power median of the rows' medians 436.3 W, max 451.2 W; temperature max 73 C; flagged 0
+
+FLAG nsys/e16-attention D=64 S=512 BH=512 causal mma_epilogue_fused: start 2565 MHz, span 2400/2565/2565 MHz (3 readings), 0.165338356 ms
+FLAG nsys/e16-attention D=64 S=512 BH=512 causal mma_raw: start 2400 MHz, span 2370/2370/2400 MHz (3 readings), 0.166530403 ms
+FLAG nsys/e16-attention D=64 S=1024 BH=256 causal mma_epilogue_fused: start 2580 MHz, span 2430/2430/2580 MHz (3 readings), 0.293053655 ms
+FLAG nsys/e16-attention D=64 S=1024 BH=256 causal mma_raw: start 2430 MHz, span 2520/2520/2520 MHz (3 readings), 0.285785593 ms
+FLAG nsys/e16-attention D=64 S=2048 BH=128 causal mma_epilogue_fused: start 2460 MHz, span 2460/2460/2460 MHz (3 readings), 0.521424416 ms
+FLAG nsys/e16-attention D=128 S=512 BH=512 full mma_epilogue_fused: start 2535 MHz, span 2475/2475/2475 MHz (3 readings), 0.49776721 ms
+FLAG nsys/e16-attention D=128 S=512 BH=512 full mma_epilogue_separate: start 2520 MHz, span 2520/2520/2520 MHz (3 readings), 0.624337018 ms
+FLAG nsys/e16-attention D=128 S=512 BH=512 full mma_raw: start 2475 MHz, span 2445/2475/2475 MHz (4 readings), 0.504452801 ms
+FLAG nsys/e16-attention D=128 S=512 BH=512 full mma_int8kv_fused: start 2445 MHz, span 2445/2625/2625 MHz (3 readings), 0.674571737 ms
+FLAG nsys/e16-attention D=128 S=512 BH=512 causal mma_epilogue_fused: start 2520 MHz, span 2520/2520/2520 MHz (3 readings), 0.325385453 ms
+FLAG nsys/e16-attention D=128 S=512 BH=512 causal mma_raw: start 2370 MHz, span 2370/2370/2475 MHz (3 readings), 0.315893325 ms
+FLAG nsys/e16-attention D=128 S=512 BH=512 causal mma_int8kv_unfused: start 2475 MHz, span 2475/2640/2640 MHz (4 readings), 0.583699199 ms
+FLAG nsys/e16-attention D=128 S=512 BH=512 causal mma_fp8kv_fused: start 2655 MHz, span 2505/2655/2655 MHz (3 readings), 0.410685425 ms
+FLAG nsys/e16-attention D=128 S=1024 BH=256 full mma_epilogue_fused: start 2550 MHz, span 2520/2520/2550 MHz (3 readings), 0.938874158 ms
+FLAG nsys/e16-attention D=128 S=1024 BH=256 full mma_epilogue_separate: start 2520 MHz, span 2535/2535/2535 MHz (3 readings), 1.05865599 ms
+FLAG nsys/e16-attention D=128 S=1024 BH=256 causal mma_epilogue_fused: start 2460 MHz, span 2460/2460/2460 MHz (3 readings), 0.546313518 ms
+FLAG nsys/e16-attention D=128 S=1024 BH=256 causal mma_raw: start 2490 MHz, span 2475/2490/2490 MHz (3 readings), 0.546392235 ms
+FLAG nsys/e16-attention D=128 S=2048 BH=128 full mma_epilogue_separate: start 2520 MHz, span 2520/2520/2580 MHz (3 readings), 1.91112137 ms
+FLAG nsys/e16-attention D=128 S=2048 BH=128 full mma_raw: start 2580 MHz, span 2520/2520/2580 MHz (4 readings), 1.81848145 ms
+FLAG nsys/e16-attention D=128 S=2048 BH=128 causal mma_raw: start 2505 MHz, span 2505/2505/2565 MHz (3 readings), 0.985077358 ms
+FLAG nsys/e16-cutlass D=64 S=512 BH=512 full cutlass_fmha: start 2550 MHz, span 2325/2550/2550 MHz (3 readings), 0.302955165 ms
+FLAG nsys/e16-cutlass D=64 S=512 BH=512 full cutlass_epilogue: start 2325 MHz, span 2265/2265/2325 MHz (3 readings), 0.343974081 ms
+FLAG nsys/e16-cutlass D=64 S=512 BH=512 full cutlass_fp8dequant: start 2265 MHz, span 2430/2430/2430 MHz (3 readings), 0.380190795 ms
+FLAG nsys/e16-cutlass D=64 S=512 BH=512 causal cutlass_epilogue: start 2445 MHz, span 2445/2445/2445 MHz (3 readings), 0.22445698 ms
+FLAG nsys/e16-cutlass D=64 S=512 BH=512 causal cutlass_fp8dequant: start 2445 MHz, span 2445/2445/2550 MHz (3 readings), 0.273556895 ms
+FLAG nsys/e16-cutlass D=64 S=512 BH=512 causal cutlass_fmha: start 2550 MHz, span 2355/2355/2550 MHz (3 readings), 0.195609348 ms
+FLAG nsys/e16-cutlass D=64 S=1024 BH=256 full cutlass_fp8dequant: start 2445 MHz, span 2445/2445/2445 MHz (3 readings), 0.654547599 ms
+FLAG nsys/e16-cutlass D=64 S=1024 BH=256 full cutlass_fmha: start 2310 MHz, span 2310/2310/2310 MHz (3 readings), 0.610171174 ms
+FLAG nsys/e16-cutlass D=64 S=1024 BH=256 full cutlass_epilogue: start 2280 MHz, span 2280/2280/2355 MHz (3 readings), 0.617008498 ms
+FLAG nsys/e16-cutlass D=64 S=1024 BH=256 causal cutlass_fmha: start 2355 MHz, span 2385/2385/2385 MHz (3 readings), 0.341756206 ms
+FLAG nsys/e16-cutlass D=64 S=1024 BH=256 causal cutlass_epilogue: start 2400 MHz, span 2400/2400/2400 MHz (3 readings), 0.382165729 ms
+FLAG nsys/e16-cutlass D=64 S=1024 BH=256 causal cutlass_fp8dequant: start 2445 MHz, span 2445/2445/2490 MHz (3 readings), 0.41786468 ms
+FLAG nsys/e16-cutlass D=64 S=2048 BH=128 full cutlass_epilogue: start 2490 MHz, span 2385/2385/2490 MHz (4 readings), 1.17747381 ms
+FLAG nsys/e16-cutlass D=64 S=2048 BH=128 full cutlass_fp8dequant: start 2325 MHz, span 2325/2325/2325 MHz (3 readings), 1.24978805 ms
+FLAG nsys/e16-cutlass D=64 S=2048 BH=128 full cutlass_fmha: start 2355 MHz, span 2295/2355/2355 MHz (4 readings), 1.15747197 ms
+FLAG nsys/e16-cutlass D=64 S=2048 BH=128 causal cutlass_fp8dequant: start 2295 MHz, span 2295/2490/2490 MHz (3 readings), 0.711940437 ms
+FLAG nsys/e16-cutlass D=64 S=2048 BH=128 causal cutlass_fmha: start 2325 MHz, span 2325/2325/2325 MHz (4 readings), 0.657290305 ms
+FLAG nsys/e16-cutlass D=64 S=2048 BH=128 causal cutlass_epilogue: start 2415 MHz, span 2415/2415/2415 MHz (3 readings), 0.673001607 ms
+FLAG nsys/e16-cutlass D=64 S=4096 BH=64 full cutlass_fmha: start 2610 MHz, span 2355/2355/2610 MHz (3 readings), 2.2689103 ms
+FLAG nsys/e16-cutlass D=64 S=4096 BH=64 full cutlass_epilogue: start 2325 MHz, span 2325/2325/2325 MHz (3 readings), 2.30976359 ms
+FLAG nsys/e16-cutlass D=64 S=4096 BH=64 full cutlass_fp8dequant: start 2400 MHz, span 2355/2400/2400 MHz (4 readings), 2.36449072 ms
+FLAG nsys/e16-cutlass D=64 S=4096 BH=64 causal cutlass_epilogue: start 2355 MHz, span 2445/2445/2445 MHz (3 readings), 1.26852405 ms
+FLAG nsys/e16-cutlass D=64 S=4096 BH=64 causal cutlass_fp8dequant: start 2385 MHz, span 2385/2385/2385 MHz (3 readings), 1.33231354 ms
+FLAG nsys/e16-cutlass D=64 S=4096 BH=64 causal cutlass_fmha: start 2415 MHz, span 2370/2415/2415 MHz (3 readings), 1.24789798 ms
+FLAG nsys/e16-cutlass D=64 S=8192 BH=32 full cutlass_fp8dequant: start 2370 MHz, span 2430/2430/2430 MHz (3 readings), 4.46933136 ms
+FLAG nsys/e16-cutlass D=64 S=8192 BH=32 full cutlass_fmha: start 2295 MHz, span 2295/2295/2400 MHz (3 readings), 4.42805138 ms
+FLAG nsys/e16-cutlass D=64 S=8192 BH=32 full cutlass_epilogue: start 2310 MHz, span 2310/2310/2310 MHz (4 readings), 4.60751991 ms
+FLAG nsys/e16-cutlass D=64 S=8192 BH=32 causal cutlass_fmha: start 2385 MHz, span 2385/2460/2460 MHz (3 readings), 2.39774937 ms
+FLAG nsys/e16-cutlass D=64 S=8192 BH=32 causal cutlass_epilogue: start 2370 MHz, span 2370/2370/2370 MHz (3 readings), 2.51325607 ms
+FLAG nsys/e16-cutlass D=64 S=8192 BH=32 causal cutlass_fp8dequant: start 2580 MHz, span 2400/2580/2580 MHz (3 readings), 2.526752 ms
+FLAG nsys/e16-cutlass D=128 S=512 BH=512 full cutlass_epilogue: start 2490 MHz, span 2490/2490/2490 MHz (3 readings), 0.745780168 ms
+FLAG nsys/e16-cutlass D=128 S=512 BH=512 full cutlass_fp8dequant: start 2550 MHz, span 2445/2550/2550 MHz (4 readings), 0.850744009 ms
+FLAG nsys/e16-cutlass D=128 S=512 BH=512 full cutlass_fmha: start 2445 MHz, span 2400/2400/2445 MHz (3 readings), 0.664224009 ms
+FLAG nsys/e16-cutlass D=128 S=512 BH=512 causal cutlass_fmha: start 2445 MHz, span 2340/2445/2445 MHz (3 readings), 0.427404931 ms
+FLAG nsys/e16-cutlass D=128 S=512 BH=512 causal cutlass_epilogue: start 2340 MHz, span 2340/2505/2505 MHz (3 readings), 0.511919608 ms
+FLAG nsys/e16-cutlass D=128 S=1024 BH=256 full cutlass_fmha: start 2460 MHz, span 2460/2460/2460 MHz (3 readings), 1.2465882 ms
+FLAG nsys/e16-cutlass D=128 S=1024 BH=256 full cutlass_epilogue: start 2460 MHz, span 2385/2422/2460 MHz (4 readings), 1.3917717 ms
+FLAG nsys/e16-cutlass D=128 S=1024 BH=256 full cutlass_fp8dequant: start 2385 MHz, span 2490/2490/2490 MHz (3 readings), 1.43960462 ms
+FLAG nsys/e16-cutlass D=128 S=1024 BH=256 causal cutlass_epilogue: start 2550 MHz, span 2520/2550/2550 MHz (3 readings), 0.805146866 ms
+FLAG nsys/e16-cutlass D=128 S=1024 BH=256 causal cutlass_fp8dequant: start 2520 MHz, span 2445/2445/2520 MHz (3 readings), 0.916795644 ms
+FLAG nsys/e16-cutlass D=128 S=1024 BH=256 causal cutlass_fmha: start 2445 MHz, span 2430/2430/2430 MHz (3 readings), 0.722323418 ms
+FLAG nsys/e16-cutlass D=128 S=2048 BH=128 full cutlass_fp8dequant: start 2670 MHz, span 2505/2588/2670 MHz (4 readings), 2.60513997 ms
+FLAG nsys/e16-cutlass D=128 S=2048 BH=128 full cutlass_fmha: start 2505 MHz, span 2370/2370/2370 MHz (4 readings), 2.54076004 ms
+FLAG nsys/e16-cutlass D=128 S=2048 BH=128 full cutlass_epilogue: start 2490 MHz, span 2490/2490/2490 MHz (3 readings), 2.56910396 ms
+FLAG nsys/e16-cutlass D=128 S=2048 BH=128 causal cutlass_fmha: start 2490 MHz, span 2490/2490/2490 MHz (3 readings), 1.31622601 ms
+FLAG nsys/e16-cutlass D=128 S=2048 BH=128 causal cutlass_epilogue: start 2505 MHz, span 2505/2505/2505 MHz (3 readings), 1.46414634 ms
+FLAG nsys/e16-cutlass D=128 S=2048 BH=128 causal cutlass_fp8dequant: start 2415 MHz, span 2415/2505/2505 MHz (3 readings), 1.51634748 ms
+FLAG nsys/e16-cutlass D=128 S=4096 BH=64 full cutlass_epilogue: start 2520 MHz, span 2505/2520/2520 MHz (3 readings), 4.87625618 ms
+FLAG nsys/e16-cutlass D=128 S=4096 BH=64 full cutlass_fp8dequant: start 2415 MHz, span 2415/2415/2415 MHz (3 readings), 5.05431223 ms
+FLAG nsys/e16-cutlass D=128 S=4096 BH=64 full cutlass_fmha: start 2490 MHz, span 2415/2415/2490 MHz (4 readings), 4.94655991 ms
+FLAG nsys/e16-cutlass D=128 S=4096 BH=64 causal cutlass_fp8dequant: start 2670 MHz, span 2520/2595/2670 MHz (4 readings), 2.70824409 ms
+FLAG nsys/e16-cutlass D=128 S=4096 BH=64 causal cutlass_fmha: start 2400 MHz, span 2400/2400/2400 MHz (4 readings), 2.63018799 ms
+FLAG nsys/e16-cutlass D=128 S=4096 BH=64 causal cutlass_epilogue: start 2505 MHz, span 2445/2505/2505 MHz (3 readings), 2.69123197 ms
+FLAG nsys/e16-cutlass D=128 S=8192 BH=32 full cutlass_fmha: start 2505 MHz, span 2505/2505/2505 MHz (4 readings), 9.48858643 ms
+FLAG nsys/e16-cutlass D=128 S=8192 BH=32 full cutlass_epilogue: start 2670 MHz, span 2505/2505/2670 MHz (5 readings), 9.64590963 ms
+FLAG nsys/e16-cutlass D=128 S=8192 BH=32 full cutlass_fp8dequant: start 2460 MHz, span 2460/2490/2490 MHz (5 readings), 9.84069316 ms
+FLAG nsys/e16-cutlass D=128 S=8192 BH=32 causal cutlass_epilogue: start 2520 MHz, span 2520/2520/2520 MHz (3 readings), 5.05038404 ms
+FLAG nsys/e16-cutlass D=128 S=8192 BH=32 causal cutlass_fp8dequant: start 2655 MHz, span 2460/2460/2655 MHz (3 readings), 5.2232399 ms
+FLAG nsys/e16-cutlass D=128 S=8192 BH=32 causal cutlass_fmha: start 2505 MHz, span 2505/2505/2505 MHz (3 readings), 5.10082388 ms
+FLAG nsys/e16-baselines D=64 S=512 BH=512 full efficient: start 2670 MHz, span 2250/2460/2670 MHz (2 readings), 0.32356 ms
+FLAG nsys/e16-baselines D=64 S=512 BH=512 full math: start 2250 MHz, span 2670/2670/2670 MHz (4 readings), 6.35382 ms
+FLAG nsys/e16-baselines D=64 S=512 BH=512 causal efficient: start 2460 MHz, span 2460/2460/2460 MHz (3 readings), 0.20521 ms
+FLAG nsys/e16-baselines D=64 S=512 BH=512 causal triton: start 2670 MHz, span 2445/2670/2670 MHz (3 readings), 0.16224 ms
+FLAG nsys/e16-baselines D=64 S=512 BH=512 causal dequant_compiled_flash: start 2445 MHz, span 2445/2558/2670 MHz (2 readings), 0.27192 ms
+FLAG nsys/e16-baselines D=64 S=1024 BH=256 full efficient: start 2415 MHz, span 2415/2415/2415 MHz (3 readings), 0.62020 ms
+FLAG nsys/e16-baselines D=64 S=1024 BH=256 full math: start 2325 MHz, span 2670/2670/2670 MHz (4 readings), 11.78851 ms
+FLAG nsys/e16-baselines D=64 S=1024 BH=256 causal triton: start 2670 MHz, span 2460/2460/2670 MHz (3 readings), 0.28563 ms
+FLAG nsys/e16-baselines D=64 S=1024 BH=256 causal dequant_compiled_flash: start 2460 MHz, span 2670/2670/2670 MHz (2 readings), 0.37675 ms
+FLAG nsys/e16-baselines D=64 S=1024 BH=256 causal efficient: start 2670 MHz, span 2400/2400/2670 MHz (3 readings), 0.36331 ms
+FLAG nsys/e16-baselines D=64 S=2048 BH=128 full efficient: start 2655 MHz, span 2400/2400/2655 MHz (3 readings), 1.18226 ms
+FLAG nsys/e16-baselines D=64 S=2048 BH=128 causal triton: start 2655 MHz, span 2505/2655/2655 MHz (3 readings), 0.53285 ms
+FLAG nsys/e16-baselines D=64 S=2048 BH=128 causal dequant_compiled_flash: start 2505 MHz, span 2505/2640/2640 MHz (3 readings), 0.61841 ms
+FLAG nsys/e16-baselines D=64 S=2048 BH=128 causal efficient: start 2655 MHz, span 2445/2445/2445 MHz (3 readings), 0.66242 ms
+FLAG nsys/e16-baselines D=64 S=4096 BH=64 full efficient: start 2670 MHz, span 2400/2400/2670 MHz (4 readings), 2.32782 ms
+FLAG nsys/e16-baselines D=64 S=4096 BH=64 causal efficient: start 2460 MHz, span 2460/2460/2460 MHz (3 readings), 1.27480 ms
+FLAG nsys/e16-baselines D=64 S=8192 BH=32 full efficient: start 2415 MHz, span 2340/2415/2415 MHz (3 readings), 4.64617 ms
+FLAG nsys/e16-baselines D=64 S=8192 BH=32 causal efficient: start 2655 MHz, span 2460/2460/2655 MHz (3 readings), 2.50006 ms
+FLAG nsys/e16-baselines D=128 S=512 BH=512 full flash: start 2595 MHz, span 2520/2520/2595 MHz (3 readings), 0.48535 ms
+FLAG nsys/e16-baselines D=128 S=512 BH=512 full epilogue_flash: start 2520 MHz, span 2640/2640/2640 MHz (3 readings), 0.60925 ms
+FLAG nsys/e16-baselines D=128 S=512 BH=512 causal flash: start 2520 MHz, span 2520/2520/2520 MHz (3 readings), 0.31745 ms
+FLAG nsys/e16-baselines D=128 S=1024 BH=256 causal flash: start 2505 MHz, span 2505/2505/2505 MHz (3 readings), 0.53602 ms
+FLAG nsys/e16-baselines D=128 S=2048 BH=128 full efficient: start 2475 MHz, span 2475/2655/2655 MHz (3 readings), 2.73656 ms
+FLAG nsys/e16-baselines D=128 S=4096 BH=64 full math: start 2670 MHz, span 2460/2670/2670 MHz (7 readings), 47.02051 ms
