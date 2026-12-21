@@ -117,8 +117,10 @@ configurations ("< 1" = configurations where the composition is faster):
     - `cudnn_fp8dequant` from S = 1024 (D=128 non-causal), 2048 (D=64 non-causal, D=128 causal) or 8192 (D=64 causal).
   - FKL's own separate form is faster than its fused form in 13 of 20 configurations, as in the earlier E16 records.
   - `cutlass_fp8dequant` is slower than FKL's fused variant in all 20.
-- **The clocks behind these ratios differ by program** (see "The SM clock per row" below). In particular, the CUTLASS program's rows ran at
-  a median of 2,445-2,452 MHz, while FKL's ran at 2,625-2,655 MHz.
+- **Table 1 compares each program at its own clock** (see "The SM clock per row" below). The CUTLASS program's rows ran at a median of
+  2,445-2,452 MHz, while FKL's ran at 2,625-2,655 MHz, 7.1-8.6 % higher. So the CUTLASS ratios include CUTLASS's lower clock. The closest fp8
+  points are within or near that clock difference: `cutlass_fp8dequant` at 1.081 (whole call, D=64 causal S=4096) and 1.084 (kernel only,
+  D=64 non-causal S=8192), with the next ones at 1.09-1.10.
 
 **Whole-call, per configuration** (`analysis/readme-numbers.md` also has the kernel-only tables):
 
@@ -184,8 +186,9 @@ runs in every configuration):
 - **Epilogue:** every separate form (FKL's and all four compositions) has a max error of 0.00317-0.0134, larger than FKL's fused
   epilogue in all 20 configurations; the fused epilogue's is 0.00207-0.00892. The separate forms round to bf16 twice, the fused one once,
   as the programs' notes say.
-- **fp8:** `cudnn_fp8dequant`, `cutlass_fp8dequant` and FKL's unfused row equal FKL's fused row's error in every configuration. The four
-  PyTorch fp8 rows are above it in 9 of 20.
+- **fp8:** `cudnn_fp8dequant`, `cutlass_fp8dequant` and FKL's unfused row equal FKL's fused row's error in 19 of 20 configurations. In
+  the 20th, D=64 S=4096 non-causal, all three are 0.00126964 against 0.00130317 for the fused row, so the separate forms are slightly
+  lower there. The four PyTorch fp8 rows are above the fused row in 9 of 20.
 
 ### Nsight Compute: cuDNN's TensorIR kernel (window 2, `analysis/ncu-tensorir.csv` and `.txt`)
 
@@ -267,9 +270,18 @@ Per program (window 1, three runs; window 2, the nsys run):
   (14.0 %) and Python 71 of 528 (13.4 %).
 - **One idle reading:** one row of window 1 has an idle reading at its start: FKL run 2, D=64 S=512 non-causal `mma_int8kv_unfused`,
   210 MHz at start, 2,685 MHz over its span.
-- **CUTLASS:** almost all its rows are flagged, in both windows. Its rows ran at a median of 2,445-2,452 MHz, at about the same power as
-  FKL's rows. No cause is named.
-- The flags are reported as they are. Whether any flagged row needs anything is not decided here.
+- **CUTLASS:** almost all its rows are flagged, in both windows. Its rows ran at a median of 2,445-2,452 MHz.
+  - The board's power limit is 450 W (`window/gpu-info.csv`).
+  - The rows of FKL, CUTLASS and the Python E16-COMPOSE rows ran at about the same median power, 434-443 W. cuDNN's lighter rows
+    (340-360 W) ran at 2,670 MHz.
+  - So CUTLASS's lower clock is consistent with the power limit: its kernels draw that power at a lower clock. It is CUTLASS's steady clock
+    on this GPU, not an interval in which the clock had not yet risen, and a re-run would reproduce it.
+  - This is an inference: no throttle reasons were logged.
+- **The coordinator's decision (2026-12-21):** the flags are accepted as they are, with no re-run.
+  - FKL and Python are flagged at about the rate of the printed record under the same rule (14.0 % and 13.4 %, against 11.7 % and
+    10.3 %), and no old/new row exceeds 3 %.
+  - CUTLASS's flags reflect its steady clock under the power limit, as above.
+  - Table 1 compares each program at its own clock; see the note under Table 1.
 
 ## The build and the checks (`official-build/`)
 
