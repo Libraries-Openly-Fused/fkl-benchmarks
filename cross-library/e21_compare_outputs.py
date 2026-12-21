@@ -17,13 +17,13 @@
   e21_compare_outputs.py <dump CSV>... --csv <pairs CSV> --out <report> [--expect <row>,<row>...]
 
 The dump CSVs are the check pass's e21_cpp_dump.csv, e21_torch_dump.csv, e21_jax_dump.csv and e21_tvm_dump.csv (and e21_triton_dump.csv,
-e21_halide_dump.csv of the Triton and Halide rows, E21-TRITON-HALIDE): one line per output (N, P,
+e21_halide_dump.csv of the Triton and Halide rows, E21-TRITON-HALIDE; e21_cpp_dump.csv also holds opencv_percrop and npp, E21-OCV-NPP): one line per output (N, P,
 row, sampling, pair, file, bytes, sha256). Every file is read, its sha256 checked against its line, and every row that has a pair is compared
 element by element with its pair's output of the same N and P (float32 -> float64): the largest |difference| in output units, whether the
 two files are bitwise equal, the number of elements whose difference is above the flag threshold (1e-4, E4's tolerance), and the flag.
 A flag is not a verdict (the coordinator, 2026-12-04: the paper decides what is comparable). The pairs: hand_cuda, thrust_per_crop,
-thrust_batch, thrust_batch_table, triton and halide with fkl (ASYMMETRIC); torch_slices, torch_gather, compile_slices, compile_gather, jax
-and tvm with fkl_half_pixel (HALF_PIXEL).
+thrust_batch, thrust_batch_table, triton, halide and opencv_percrop with fkl (ASYMMETRIC); torch_slices, torch_gather, compile_slices,
+compile_gather, jax, tvm and npp with fkl_half_pixel (HALF_PIXEL).
 --expect: the rows whose outputs must be there (default: the ten rows of the E21 record, hand_cuda ... tvm); a window that runs only some
 rows names them.
 Exit 1 if a file is missing or its sha256 differs, if a pair's output is missing, if the samplings of a pair differ, or if an output has NaN.
@@ -38,7 +38,8 @@ import numpy as np
 FLAG = 1e-4
 EXPECTED_PAIRS = {"hand_cuda": "fkl", "thrust_per_crop": "fkl", "thrust_batch": "fkl", "thrust_batch_table": "fkl", "torch_slices": "fkl_half_pixel",
                   "torch_gather": "fkl_half_pixel", "compile_slices": "fkl_half_pixel", "compile_gather": "fkl_half_pixel",
-                  "jax": "fkl_half_pixel", "tvm": "fkl_half_pixel", "triton": "fkl", "halide": "fkl"}
+                  "jax": "fkl_half_pixel", "tvm": "fkl_half_pixel", "triton": "fkl", "halide": "fkl", "opencv_percrop": "fkl",
+                  "npp": "fkl_half_pixel"}
 RECORD_ROWS = ("hand_cuda", "thrust_per_crop", "thrust_batch", "thrust_batch_table", "torch_slices", "torch_gather", "compile_slices",
                "compile_gather", "jax", "tvm")
 

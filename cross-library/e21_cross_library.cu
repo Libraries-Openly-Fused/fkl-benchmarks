@@ -54,7 +54,28 @@
 //                    thrust::device_vector<int> of 2 N ints allocated once before the timing; every call fills it from the host integers
 //                    (a std::vector made in the call, then thrust::copy, a host-to-device copy) and calls ONE thrust::for_each_n over
 //                    N x 224 x 224 with a functor that holds the table's raw pointer (thrust::raw_pointer_cast). The same default policy
-// The pairs (same sampling): hand_cuda, thrust_per_crop, thrust_batch and thrust_batch_table with fkl; the Python rows with fkl_half_pixel.
+// The two library rows of E4 (E21-OCV-NPP, the coordinator's brief of 2026-12-21, Oscar's order): E4's calls
+// (opencv-cuda/batched-preprocessing/e4_preprocessing.cu, opencv_percrop and npp), unchanged; only the geometry (E21's 280 x 280 crops at
+// run-time positions, resized to 224 x 224) and the output size change. E4's output layout is E21's (N x 3 planes, contiguous). Each crops
+// its own way, as in E4: OpenCV with a GpuMat ROI, NPP with a pointer into its frame
+//   opencv_percrop   OpenCV-CUDA, every operation per crop (OpenCV has no batched interface for this chain), E4's 7 calls per crop on E4's
+//                    intermediates (GpuMats allocated once before the timing): the crop's ROI of OpenCV's copy of the frame (GpuMat::upload)
+//                    made in the call, convertTo (CV_32FC3), cv::cuda::resize (INTER_LINEAR: ASYMMETRIC, as E4 states), multiply (0.3),
+//                    cvtColor (RGB to BGR), subtract, divide, split into the crop's three planes of ONE continuous GpuMat (N x 3 x 224 rows
+//                    of 224 floats; its plane views are set up once, as in E4: they depend only on the layout of the output). On
+//                    OpenCV's cv::cuda::Stream wrapping the program's stream (cv::cuda::StreamAccessor::wrapStream)
+//   npp              NPP, E4's form: per crop nppiConvert_8u32f_C3R_Ctx from the crop in NPP's copy of the frame (cudaMallocPitch; the
+//                    source pointer is computed in the call from the host position) into a crop stack; ONE
+//                    nppiResizeBatch_32f_C3R_Advanced_Ctx (NPPI_INTER_LINEAR: HALF_PIXEL, as E4 states) for the batch into stack A; then
+//                    per crop nppiSwapChannels_32f_C3R_Ctx (RGB to BGR), nppiMulC, nppiSubC, nppiDivC (_32f_C3R_Ctx), ping-ponging between
+//                    stacks A and B, and nppiCopy_32f_C3P3R_Ctx into the crop's three planes of NPP's output (cudaMalloc). The batched
+//                    resize's descriptors (source and destination image descriptors and ROIs, in device memory) are built and uploaded
+//                    ONCE before the timing, as in E4 (opencv-cuda/batched-preprocessing/e4_preprocessing.cu lines 542-568 at 721c9c9):
+//                    they point only at NPP's own crop stack and stack A with full-image ROIs, so they do not depend on the crop
+//                    positions, which enter every call through the per-crop source pointer of nppiConvert (E4 lines 575-580). The NPP
+//                    stream context is filled field by field as E4 does (CUDA 13 has no nppGetStreamContext)
+// The pairs (same sampling): hand_cuda, thrust_per_crop, thrust_batch, thrust_batch_table and opencv_percrop with fkl; npp with
+// fkl_half_pixel (E4's pairs); the Python rows with fkl_half_pixel.
 //
 // The checks (e21_cpp_checks.csv), for every N and for P0 and P1, before the timing of that N: every row's output buffer is filled with
 // 0xFF bytes (a NaN), the row is called once, its output is read back and compared with the scalar double-precision host reference of its
@@ -66,13 +87,16 @@
 // (float32, little endian, N x 3 x 224 x 224) with its sha256 in e21_cpp_dump.csv; nothing is timed. The pair comparison is
 // e21_compare_outputs.py.
 // The timing (e21_cpp_timing.csv, every call in e21_cpp_calls.csv), for every N after its checks, the rows in the order fkl,
-// fkl_half_pixel, hand_cuda, thrust_per_crop, thrust_batch, thrust_batch_table:
+// fkl_half_pixel, hand_cuda, thrust_per_crop, thrust_batch, thrust_batch_table, opencv_percrop, npp (the two library rows last, so that
+// the order of the other rows is the order of the E21 record):
 //   warm-up      untimed calls of the row itself, alternating P0 and P1, each followed by cudaDeviceSynchronize, for at least WARM_UP_MS
 //                (500 ms)
 //   whole_call   TIMED_CALLS (100) calls alternating P0 and P1 (P0 first): the host steady clock around ONE call plus cudaDeviceSynchronize;
 //                the mean, the minimum and the maximum. Every timed call is inside an NVTX range "call:<row>:<N>:P<p>" that is pushed
 //                BEFORE the clock starts and popped AFTER it stops (for the nsys runs: e21_nsys_calls.py)
-// The rows use no intermediate buffer: the column intermediate_bytes is 0 by construction.
+// The rows fkl, fkl_half_pixel, hand_cuda and the Thrust rows use no intermediate buffer (intermediate_bytes 0 by construction). The
+// library rows allocate E4's intermediates before the timing, and intermediate_bytes is E4's tally of them: opencv_percrop the float
+// crop and the three resized images (step x rows each); npp the crop stack, the two stacks (pitch x rows each) and the descriptors.
 //   E21_FRAME=<file>           the frame (required unless E21_WRITE_FRAME); E21_FRAME_SHA256: the sha256 it must have (optional)
 //   E21_WRITE_FRAME=<file>     write the frame to <file> (a new file) and print its sha256; nothing else
 //   E21_CROPS=10,150           only these N (default both, in that order); E21_ONLY=a,b: only these rows
@@ -91,6 +115,15 @@
 #include <fused_kernel/core/data/ptr_utils.h>
 #include <fused_kernel/core/data/rect.h>
 #include <fused_kernel/core/execution_model/executors.h>
+
+#include <opencv2/core.hpp>
+#include <opencv2/core/cuda.hpp>
+#include <opencv2/core/cuda_stream_accessor.hpp>
+#include <opencv2/cudaarithm.hpp>
+#include <opencv2/cudaimgproc.hpp>
+#include <opencv2/cudawarping.hpp>
+
+#include <npp.h>
 
 #include <thrust/copy.h>
 #include <thrust/device_vector.h>
@@ -113,6 +146,7 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+#include <sstream>
 #include <string>
 #include <sys/stat.h>
 #include <vector>
@@ -132,7 +166,7 @@ constexpr double TOLERANCE = 1e-4;
 constexpr int TIMED_CALLS = 100;
 constexpr double WARM_UP_MS = 500;
 const std::vector<int> CROP_COUNTS = {10, 150};
-const std::vector<std::string> ROWS = {"fkl", "fkl_half_pixel", "hand_cuda", "thrust_per_crop", "thrust_batch", "thrust_batch_table"};
+const std::vector<std::string> ROWS = {"fkl", "fkl_half_pixel", "hand_cuda", "thrust_per_crop", "thrust_batch", "thrust_batch_table", "opencv_percrop", "npp"};
 
 // The top-left corner of a crop in the frame
 struct Pos {
@@ -376,11 +410,36 @@ double maxAbsDiff(const std::vector<float>& out, const std::vector<double>& ref)
 
 const char* samplingName(const fklb::ResizeSampling s) { return s == fklb::ResizeSampling::ASYMMETRIC ? "ASYMMETRIC" : "HALF_PIXEL"; }
 
+// The OpenCV and NPP versions for the CSV notes: OpenCV's CV_VERSION and the lines of cv::getBuildInformation() that say which CUDA it was
+// built with; NPP's header version and the version of the library loaded at run time (nppGetLibVersion)
+std::string libraryVersions() {
+    std::string cv = std::string("OpenCV ") + CV_VERSION;
+    std::istringstream in(cv::getBuildInformation());
+    std::string line;
+    while (std::getline(in, line)) {
+        const auto first = line.find_first_not_of(' ');
+        if (first == std::string::npos) continue;
+        line = line.substr(first);
+        for (const char* key : {"Version control:", "NVIDIA CUDA:", "NVIDIA GPU arch:", "NVIDIA PTX archs:"}) {
+            if (line.rfind(key, 0) == 0) {
+                std::string v = line.substr(std::string(key).size());
+                const auto f = v.find_first_not_of(' ');
+                cv += std::string(", ") + key + " " + (f == std::string::npos ? std::string("(empty)") : v.substr(f));
+            }
+        }
+    }
+    const NppLibraryVersion* lib = nppGetLibVersion();
+    return cv + " (cv::getBuildInformation); NPP headers " + std::to_string(NPP_VER_MAJOR) + "." + std::to_string(NPP_VER_MINOR) + "." + std::to_string(NPP_VER_PATCH) +
+           "." + std::to_string(NPP_VER_BUILD) + ", NPP library loaded " + std::to_string(lib->major) + "." + std::to_string(lib->minor) + "." + std::to_string(lib->build) +
+           " (nppGetLibVersion)";
+}
+
 struct Row {
     std::string name, pair;
     fklb::ResizeSampling sampling;
     std::function<void(const std::vector<Pos>&)> call;   // the timed call: from the host positions to the output, enqueued (thrust_per_crop also waits)
     float* out;                                           // the row's output tensor in device memory (N x 3 x OUT x OUT floats)
+    size_t intermediateBytes = 0;                         // the intermediates the row allocates besides its frame and its output (E4's tally)
 };
 
 struct Writers {
@@ -487,6 +546,120 @@ bool runN(const std::vector<unsigned char>& frame, const std::array<std::vector<
         thrust::for_each_n(thrust::cuda::par.on(cs), thrust::counting_iterator<int>(0), N * OUT_PIXELS, f);
     }, tTab});
     // (end of the timed call)
+
+    // ---- opencv_percrop: E4's OpenCV-CUDA per-crop form. Its own copy of the frame (GpuMat::upload) and its own output (one continuous
+    // GpuMat, N x 3 planes of OUT rows); no FKL object
+    cv::cuda::Stream cvs = cv::cuda::StreamAccessor::wrapStream(cs);
+    cv::cuda::GpuMat cvSrc;
+    cvSrc.upload(cv::Mat(SRC_H, SRC_W, CV_8UC3, const_cast<unsigned char*>(frame.data())));
+    cv::cuda::GpuMat cvOut;
+    cv::cuda::createContinuous(N * 3 * OUT, OUT, CV_32F, cvOut);
+    if (!cvOut.isContinuous() || cvOut.step != static_cast<size_t>(OUT) * sizeof(float)) throw std::runtime_error("OpenCV's output GpuMat is not dense");
+    // the plane views of the output are set up once: they depend only on the layout of the output, not on the crops (E4)
+    std::vector<std::array<cv::cuda::GpuMat, 3>> cvPlanes(N);
+    for (int i = 0; i < N; ++i) {
+        for (int c = 0; c < 3; ++c) cvPlanes[i][c] = cvOut.rowRange((i * 3 + c) * OUT, (i * 3 + c + 1) * OUT);
+    }
+    const cv::Scalar cvAlpha(ALPHA, ALPHA, ALPHA), cvSub(SUBV[0], SUBV[1], SUBV[2]), cvDiv(DIVV[0], DIVV[1], DIVV[2]);
+    const cv::Size cvOutSize(OUT, OUT);
+    // E4's intermediates, allocated once: the float crop and three resized images
+    cv::cuda::GpuMat cvF32(CROP, CROP, CV_32FC3), cvRs(cvOutSize, CV_32FC3), cvA(cvOutSize, CV_32FC3), cvB(cvOutSize, CV_32FC3);
+    const size_t cvTally = cvF32.step * cvF32.rows + (cvRs.step * cvRs.rows) * 3;
+    rows.push_back({"opencv_percrop", "fkl", fklb::ResizeSampling::ASYMMETRIC, [&](const std::vector<Pos>& p) {
+        for (int i = 0; i < N; ++i) {
+            const cv::cuda::GpuMat roi = cvSrc(cv::Rect(p[i].x, p[i].y, CROP, CROP));
+            roi.convertTo(cvF32, CV_32FC3, 1.0, cvs);
+            cv::cuda::resize(cvF32, cvRs, cvOutSize, 0., 0., cv::INTER_LINEAR, cvs);
+            cv::cuda::multiply(cvRs, cvAlpha, cvA, 1.0, -1, cvs);
+            cv::cuda::cvtColor(cvA, cvB, cv::COLOR_RGB2BGR, 0, cvs);
+            cv::cuda::subtract(cvB, cvSub, cvA, cv::noArray(), -1, cvs);
+            cv::cuda::divide(cvA, cvDiv, cvB, 1.0, -1, cvs);
+            cv::cuda::split(cvB, cvPlanes[i].data(), cvs);
+        }
+    }, reinterpret_cast<float*>(cvOut.data), cvTally});
+    // (end of the timed call)
+
+    // ---- npp: E4's NPP form. Its own copy of the frame (cudaMallocPitch) and its own output (cudaMalloc); per-crop conversion, one batched
+    // resize, per-crop arithmetic and split, the intermediates ping-ponging between two stacks. The NPP stream context, filled field by field
+    // from the device properties and the stream's flags (CUDA 13 has no nppGetStreamContext), as in E4
+    int device = 0;
+    FKLB_CUDA_CHECK(cudaGetDevice(&device));
+    cudaDeviceProp props;
+    FKLB_CUDA_CHECK(cudaGetDeviceProperties(&props, device));
+    NppStreamContext ctx{};
+    ctx.hStream = cs;
+    ctx.nCudaDeviceId = device;
+    ctx.nMultiProcessorCount = props.multiProcessorCount;
+    ctx.nMaxThreadsPerMultiProcessor = props.maxThreadsPerMultiProcessor;
+    ctx.nMaxThreadsPerBlock = props.maxThreadsPerBlock;
+    ctx.nSharedMemPerBlock = props.sharedMemPerBlock;
+    ctx.nCudaDevAttrComputeCapabilityMajor = props.major;
+    ctx.nCudaDevAttrComputeCapabilityMinor = props.minor;
+    FKLB_CUDA_CHECK(cudaStreamGetFlags(cs, &ctx.nStreamFlags));
+    Npp8u* nppSrc = nullptr;
+    size_t nppSrcStep = 0;
+    FKLB_CUDA_CHECK(cudaMallocPitch(reinterpret_cast<void**>(&nppSrc), &nppSrcStep, hostRow, SRC_H));
+    FKLB_CUDA_CHECK(cudaMemcpy2D(nppSrc, nppSrcStep, frame.data(), hostRow, hostRow, SRC_H, cudaMemcpyHostToDevice));
+    Npp32f* nppOut = nullptr;
+    FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&nppOut), outBytes));
+    // the crop stack and the two ping-pong stacks: one cudaMallocPitch image each, image i of a stack starting at row i * (image height)
+    Npp8u *cropStack = nullptr, *stackA = nullptr, *stackB = nullptr;
+    size_t cropStep = 0, upStep = 0, upStepB = 0;
+    FKLB_CUDA_CHECK(cudaMallocPitch(reinterpret_cast<void**>(&cropStack), &cropStep, static_cast<size_t>(CROP) * 3 * sizeof(Npp32f), static_cast<size_t>(N) * CROP));
+    FKLB_CUDA_CHECK(cudaMallocPitch(reinterpret_cast<void**>(&stackA), &upStep, static_cast<size_t>(OUT) * 3 * sizeof(Npp32f), static_cast<size_t>(N) * OUT));
+    FKLB_CUDA_CHECK(cudaMallocPitch(reinterpret_cast<void**>(&stackB), &upStepB, static_cast<size_t>(OUT) * 3 * sizeof(Npp32f), static_cast<size_t>(N) * OUT));
+    if (upStepB != upStep) throw std::runtime_error("cudaMallocPitch returned different steps for the two stacks");
+    const NppiSize cropSize{CROP, CROP}, upSize{OUT, OUT};
+    // NPP's batched-resize descriptors, set up once (E4): they point only at NPP's own crop stack and stack A, with full-image ROIs, so they
+    // do not depend on where the crops are in the frame
+    NppiImageDescriptor *dSrc = nullptr, *dDst = nullptr;
+    NppiResizeBatchROI_Advanced* dRoi = nullptr;
+    FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&dSrc), sizeof(NppiImageDescriptor) * N));
+    FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&dDst), sizeof(NppiImageDescriptor) * N));
+    FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&dRoi), sizeof(NppiResizeBatchROI_Advanced) * N));
+    const size_t descriptorBytes = (2 * sizeof(NppiImageDescriptor) + sizeof(NppiResizeBatchROI_Advanced)) * N;
+    {
+        std::vector<NppiImageDescriptor> hSrc(N), hDst(N);
+        std::vector<NppiResizeBatchROI_Advanced> hRoi(N);
+        for (int i = 0; i < N; ++i) {
+            hSrc[i].pData = cropStack + static_cast<size_t>(i) * CROP * cropStep;
+            hSrc[i].nStep = static_cast<int>(cropStep);
+            hSrc[i].oSize = cropSize;
+            hDst[i].pData = stackA + static_cast<size_t>(i) * OUT * upStep;
+            hDst[i].nStep = static_cast<int>(upStep);
+            hDst[i].oSize = upSize;
+            hRoi[i].oSrcRectROI = NppiRect{0, 0, CROP, CROP};
+            hRoi[i].oDstRectROI = NppiRect{0, 0, OUT, OUT};
+        }
+        FKLB_CUDA_CHECK(cudaMemcpyAsync(dSrc, hSrc.data(), sizeof(NppiImageDescriptor) * N, cudaMemcpyHostToDevice, cs));
+        FKLB_CUDA_CHECK(cudaMemcpyAsync(dDst, hDst.data(), sizeof(NppiImageDescriptor) * N, cudaMemcpyHostToDevice, cs));
+        FKLB_CUDA_CHECK(cudaMemcpyAsync(dRoi, hRoi.data(), sizeof(NppiResizeBatchROI_Advanced) * N, cudaMemcpyHostToDevice, cs));
+        FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));   // the host vectors go out of scope here
+    }
+    const size_t nppTally = cropStep * N * CROP + 2 * upStep * N * OUT + descriptorBytes;
+    const int nppOrder[3] = {2, 1, 0};
+    const Npp32f nppMul[3] = {ALPHA, ALPHA, ALPHA}, nppSub[3] = {SUBV[0], SUBV[1], SUBV[2]}, nppDiv[3] = {DIVV[0], DIVV[1], DIVV[2]};
+    const int stepUp = static_cast<int>(upStep);
+    rows.push_back({"npp", "fkl_half_pixel", fklb::ResizeSampling::HALF_PIXEL, [&](const std::vector<Pos>& p) {
+        for (int i = 0; i < N; ++i) {
+            const Npp8u* srcCrop = nppSrc + static_cast<size_t>(p[i].y) * nppSrcStep + static_cast<size_t>(p[i].x) * 3;
+            Npp32f* const crop = reinterpret_cast<Npp32f*>(cropStack + static_cast<size_t>(i) * CROP * cropStep);
+            FKLB_NPP_CHECK(nppiConvert_8u32f_C3R_Ctx(srcCrop, static_cast<int>(nppSrcStep), crop, static_cast<int>(cropStep), cropSize, ctx));
+        }
+        FKLB_NPP_CHECK(nppiResizeBatch_32f_C3R_Advanced_Ctx(OUT, OUT, dSrc, dDst, dRoi, N, NPPI_INTER_LINEAR, ctx));
+        for (int i = 0; i < N; ++i) {
+            Npp32f* const planesOut[3] = {nppOut + (static_cast<size_t>(i) * 3 + 0) * OUT_PIXELS, nppOut + (static_cast<size_t>(i) * 3 + 1) * OUT_PIXELS,
+                                          nppOut + (static_cast<size_t>(i) * 3 + 2) * OUT_PIXELS};
+            Npp32f* const a = reinterpret_cast<Npp32f*>(stackA + static_cast<size_t>(i) * OUT * upStep);
+            Npp32f* const b = reinterpret_cast<Npp32f*>(stackB + static_cast<size_t>(i) * OUT * upStep);
+            FKLB_NPP_CHECK(nppiSwapChannels_32f_C3R_Ctx(a, stepUp, b, stepUp, upSize, nppOrder, ctx));
+            FKLB_NPP_CHECK(nppiMulC_32f_C3R_Ctx(b, stepUp, nppMul, a, stepUp, upSize, ctx));
+            FKLB_NPP_CHECK(nppiSubC_32f_C3R_Ctx(a, stepUp, nppSub, b, stepUp, upSize, ctx));
+            FKLB_NPP_CHECK(nppiDivC_32f_C3R_Ctx(b, stepUp, nppDiv, a, stepUp, upSize, ctx));
+            FKLB_NPP_CHECK(nppiCopy_32f_C3P3R_Ctx(a, stepUp, planesOut, OUT * static_cast<int>(sizeof(Npp32f)), upSize, ctx));
+        }
+    }, nppOut, nppTally});
+    // (end of the timed call)
     FKLB_CUDA_CHECK(cudaDeviceSynchronize());   // every upload is done before the first call
 
     // ---- The first call of every row at this N: P2, not checked and not timed
@@ -565,7 +738,7 @@ bool runN(const std::vector<unsigned char>& frame, const std::array<std::vector<
                 w.calls.row(N, r.name, c, s, us);
             }
             w.calls.flush();
-            w.timing.row(N, r.name, r.pair.empty() ? "-" : r.pair, samplingName(r.sampling), TIMED_CALLS, sum / TIMED_CALLS, mn, mx, warmCalls, warmMs, 0);
+            w.timing.row(N, r.name, r.pair.empty() ? "-" : r.pair, samplingName(r.sampling), TIMED_CALLS, sum / TIMED_CALLS, mn, mx, warmCalls, warmMs, r.intermediateBytes);
             w.timing.flush();
             std::cout << "N " << N << "  " << r.name << ": whole_call mean " << sum / TIMED_CALLS << " us (min " << mn << ", max " << mx << "), after " << warmCalls
                       << " warm-up calls in " << warmMs << " ms" << std::endl;
@@ -574,6 +747,14 @@ bool runN(const std::vector<unsigned char>& frame, const std::array<std::vector<
 
     FKLB_CUDA_CHECK(cudaFree(hFrame));
     FKLB_CUDA_CHECK(cudaFree(hOut));
+    FKLB_CUDA_CHECK(cudaFree(nppSrc));
+    FKLB_CUDA_CHECK(cudaFree(nppOut));
+    FKLB_CUDA_CHECK(cudaFree(cropStack));
+    FKLB_CUDA_CHECK(cudaFree(stackA));
+    FKLB_CUDA_CHECK(cudaFree(stackB));
+    FKLB_CUDA_CHECK(cudaFree(dSrc));
+    FKLB_CUDA_CHECK(cudaFree(dDst));
+    FKLB_CUDA_CHECK(cudaFree(dRoi));
     return ok;
 }
 }  // namespace
@@ -606,7 +787,7 @@ int launch() {
                               " (E4's seeded noise, LCG seed 12345, verified byte for byte); positions P0 = E20's table, P1 = P0 + (" + std::to_string(SHIFT_X) + ", " +
                               std::to_string(SHIFT_Y) + "), the first call of every row at every N on P2 = P0 + (" + std::to_string(FIRST_X) + ", " + std::to_string(FIRST_Y) + ") (not checked, not timed); Thrust " + std::to_string(THRUST_MAJOR_VERSION) + "." + std::to_string(THRUST_MINOR_VERSION) + "." +
                               std::to_string(THRUST_SUBMINOR_VERSION) + " (CCCL of the toolkit), policy thrust::cuda::par.on(stream); FKL thread fusion: TF::DISABLED "
-                              "(TransformDPP's default); whole_call: host steady clock around one call plus cudaDeviceSynchronize, " + std::to_string(TIMED_CALLS) +
+                              "(TransformDPP's default); " + libraryVersions() + "; whole_call: host steady clock around one call plus cudaDeviceSynchronize, " + std::to_string(TIMED_CALLS) +
                               " calls alternating P0 and P1 after at least " + std::to_string(static_cast<int>(WARM_UP_MS)) + " ms of untimed calls of the row; NVTX range "
                               "per timed call pushed before the clock and popped after it" + (timing ? "" : "; NOT TIMED (check pass or checks only)");
     fklb::CsvWriter checks("e21_cpp_checks.csv", "E21 cross-library pre-processing: the checks of the C++ rows",
