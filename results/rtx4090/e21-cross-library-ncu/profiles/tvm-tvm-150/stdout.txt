@@ -1,0 +1,9 @@
+==PROF== Connected to process 300274 (/home/oscar/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12)
+N 150 P0  tvm: max |output - half-pixel reference| 0.016782389746765602  FLAGGED; vs crop_and_resize's own reference (same float32 boxes) 0.017608461706572598; between the references 0.01585610901750556
+N 150 P1  tvm: max |output - half-pixel reference| 0.022584544287777675  FLAGGED; vs crop_and_resize's own reference (same float32 boxes) 0.017918978162878574; between the references 0.015264930832881163
+==PROF== Profiling "crop_and_resize_kernel" - 0 (1/2): 0%....50%....100% - 1 pass
+==PROF== Profiling "fused_flip_multiply_subtract_..." - 1 (2/2): 0%....50%....100% - 1 pass
+N 150  tvm: whole_call mean 5096.86 us (min 636.13, max 445019.46), 810 warm-up calls in 500 ms
+E21 TVM row: done, timing done
+==PROF== Disconnected from process 300274
+==PROF== Report: /home/oscar/tfkl-bench/scratch/e21ncu/profiles/tvm-tvm-150/report.ncu-repz

@@ -1,0 +1,15 @@
+==PROF== Connected to process 298028 (/home/oscar/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12)
+N 150 P0  jax: max |output - half-pixel reference| 9.907616515647533e-06, jit cache entries 1
+N 150 P1  jax: max |output - half-pixel reference| 9.907616515647533e-06, jit cache entries 1
+==PROF== Profiling "input_maximum_reduce_fusion" - 0 (1/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "loop_select_fusion" - 1 (2/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "loop_transpose_fusion_1" - 2 (3/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "gemm_fusion_dot" - 3 (4/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "loop_transpose_fusion" - 4 (5/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "Kernel2" - 5 (6/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "gemm_fusion_dot_1" - 6 (7/8): 0%....50%....100% - 1 pass
+==PROF== Profiling "loop_multiply_fusion" - 7 (8/8): 0%....50%....100% - 1 pass
+N 150  jax: whole_call mean 9477.80 us (min 3397.82, max 582193.64), 144 warm-up calls in 502 ms, temp 226043152 B, jit cache 1 -> 1
+E21 JAX row: done, timing done
+==PROF== Disconnected from process 298028
+==PROF== Report: /home/oscar/tfkl-bench/scratch/e21ncu/profiles/jax-jax-150/report.ncu-repz
