@@ -21,5 +21,10 @@ option(FKLB_BUILD_RPP         "Build rpp/ (FKL against AMD RPP on the HIP back-e
 option(FKLB_BUILD_HANDWRITTEN "Build handwritten-cuda/ (E1: hand-written fused kernels against FKL; CUDA only)" ON)
 option(FKLB_BUILD_OPENCV_CPU  "Build opencv-cpu/ (FKL CPU back-end against OpenCV on the CPU; any OpenCV 4.x with core, imgproc, imgcodecs)" OFF)
 option(FKLB_BUILD_CROSS_LIBRARY "Build cross-library/ (E21: the C++ rows of the cross-library pre-processing; FKL, a hand-written kernel and Thrust; CUDA only)" ON)
+option(FKLB_BUILD_ATTENTION_LIBRARIES "Build attention-libraries/ (E16 with cuDNN and CUTLASS: E16's rows composed from those libraries; CUDA only; needs the four paths below)" OFF)
+set(FKLB_CUDNN_ROOT "" CACHE PATH "attention-libraries/: a cuDNN 9 tree with include/cudnn.h and lib/libcudnn.so.9 (e.g. the nvidia/cudnn folder of the pip wheel nvidia-cudnn-cu13)")
+set(FKLB_CUDNN_FRONTEND_DIR "" CACHE PATH "attention-libraries/: the cudnn-frontend source tree (header-only; its include/ is used)")
+set(FKLB_NVRTC_LIB "" CACHE FILEPATH "attention-libraries/: the libnvrtc.so.13 of the folder that the RUNPATH of the cuDNN of FKLB_CUDNN_ROOT names (cudnn-frontend calls NVRTC)")
+set(FKLB_CUTLASS_DIR "" CACHE PATH "attention-libraries/: the CUTLASS source tree (include/ and examples/41_fused_multi_head_attention/ are used)")
 
 set(OPENCV_DIR "" CACHE PATH "Install prefix of the system OpenCV build (4.14, with CUDA modules)")
