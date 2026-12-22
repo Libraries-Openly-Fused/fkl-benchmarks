@@ -30,14 +30,15 @@
 //                  minimum         Cast<float3, float3> (nothing),  Min<float3>,   Cast<float3, double3>
 //                  maximum         Cast<float3, float3>,            Max<float3>,   Cast<float3, double3>
 //                  sum             Cast<float3, double3>,           Add<double3>,  Cast<double3, double3>
-//                  non zero        IsNonZero (1u or 0u; below),     Add<uint3>,    Cast<uint3, double3>
-//                  sum of squares  Square (as double3; below),      Add<double3>,  Cast<double3, double3>
+//                  non zero        IsNonZero (1u or 0u),            Add<uint3>,    Cast<uint3, double3>
+//                  sum of squares  Square (as double3),             Add<double3>,  Cast<double3, double3>
 //                The two sums are accumulated in double, as the ones of OpenCV-CUDA: cv::cuda::calcSum and calcSqrSum accumulate in
 //                double (cudaarithm, sum.cu: sumImpl and sumSqrImpl with a double result, the pixel converted to double before it is
 //                squared). NPP gives its sums and its dot products as doubles (Npp64f); its accumulators are not public. (A float3
 //                accumulator does not hold these sums: the sum of the pixels has up to 32 significant bits, and the sum of their
-//                squares up to 48.) IsNonZero and Square are operations of this program (a user's operations): FKL's basic operations
-//                have neither. The write is fk::TensorWrite<double3> of a tensor of 5 x 1 x N: the five values of crop i, each with
+//                squares up to 48.) fk::IsNonZero<float3, uint3> and fk::Square<float3, double3> are basic operations of FKL
+//                (since FKL #449; before, this program defined both, with the same machine code).
+//                The write is fk::TensorWrite<double3> of a tensor of 5 x 1 x N: the five values of crop i, each with
 //                its three channels, in plane i. The thread blocks of the kernel leave their values in a workspace, device memory
 //                that the caller owns, allocated and zeroed once for each N, as NPP's scratch buffers. Every call builds the array of
 //                the N crop views, the read with its Resize, the reductions, the write and the details, and launches 1 kernel.
@@ -223,28 +224,6 @@
 #include <string>
 #include <vector>
 
-// ---- The user's operations of the fkl rows, which FKL's basic operations do not have
-namespace e20 {
-// 1 in every channel of a resized pixel that is not zero: the FirstIOp of the count
-struct IsNonZero {
-    using Parent = fk::UnaryOperation<float3, uint3, IsNonZero>;
-    DECLARE_UNARY_PARENT
-    FK_HOST_DEVICE_FUSE OutputType exec(const InputType input) {
-        return {input.x != 0 ? 1u : 0u, input.y != 0 ? 1u : 0u, input.z != 0 ? 1u : 0u};
-    }
-};
-
-// The square of every channel of a resized pixel, computed in double: the FirstIOp of the sum of squares
-struct Square {
-    using Parent = fk::UnaryOperation<float3, double3, Square>;
-    DECLARE_UNARY_PARENT
-    FK_HOST_DEVICE_FUSE OutputType exec(const InputType input) {
-        return {static_cast<double>(input.x) * static_cast<double>(input.x), static_cast<double>(input.y) * static_cast<double>(input.y),
-                static_cast<double>(input.z) * static_cast<double>(input.z)};
-    }
-};
-} // namespace e20
-
 namespace {
 constexpr int SRC_W = 3840, SRC_H = 2160;
 constexpr int CROP_W = 280, CROP_H = 280;     // 1.25 x 1.25 times the resized size
@@ -276,10 +255,9 @@ auto fklReductions() {
     return fk::make_tuple(fk::make_tuple(Same::build(), Min::build(), fk::Cast<float3, double3>::build()),
                           fk::make_tuple(Same::build(), Max::build(), fk::Cast<float3, double3>::build()),
                           fk::make_tuple(fk::Cast<float3, double3>::build(), AddSum::build(), fk::Cast<double3, double3>::build()),
-                          fk::make_tuple(e20::IsNonZero::build(), AddCount::build(), fk::Cast<uint3, double3>::build()),
-                          fk::make_tuple(e20::Square::build(), AddSum::build(), fk::Cast<double3, double3>::build()));
+                          fk::make_tuple(fk::IsNonZero<float3, uint3>::build(), AddCount::build(), fk::Cast<uint3, double3>::build()),
+                          fk::make_tuple(fk::Square<float3, double3>::build(), AddSum::build(), fk::Cast<double3, double3>::build()));
 }
-
 
 // ---- The single pass of the thrust row: the five values of the three channels, with the accumulator types of the fkl row
 struct Five {

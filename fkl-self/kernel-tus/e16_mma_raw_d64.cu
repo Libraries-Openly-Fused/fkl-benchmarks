@@ -12,12 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Part E (the compile cost of one kernel): E16's mma_fp8kv_fused kernel at D = 64 with the tile 128 x 32 and 4 warps, alone in its
-// translation unit: the fk::FlashAttentionMmaDPP that e16_attention_cu launches for mma_fp8kv_fused at D=64, causal and non-causal, at S = 512 and 8,192
-// (Part E's points; the tile is fk::flashAttentionMmaTiles' choice, and split-KV is off at all of them). The code is the program's
-// (fkl-self/attention/e16_attention.cu): its includes of FKL, its Point, the variant's argument set (its prepare, from line 975) and, of
-// its launch, the branch of the tile switch that these points take, without the split-KV branch (FKL #435 moved this switch to the caller).
-// It is compiled to an object (no main); its kernel's SASS is identical to the program's (Part E's record).
+// Part E (the compile cost): E16's mma_raw call at D = 64, alone in its translation unit, with the short fk::FlashAttentionMmaDPP, whose
+// executor chooses the tiles at run time. So the unit compiles three kernels: the tiles 128 x 64, 64 x 128 and 64 x 64, 4 warps
+// (E16's rows launch the three). The code is the program's (fkl-self/attention/e16_attention.cu): its includes of FKL, its Point, the variant's
+// argument set (its prepare) and its launch. It is compiled to an object (no main); the SASS of its kernels is identical to the program's.
 #include <fused_kernel/fused_kernel.h>
 #include <fused_kernel/algorithms/basic_ops/arithmetic.h>
 #include <fused_kernel/algorithms/attention/attention_operations.h>
@@ -29,17 +27,16 @@
 
 #include <cstdint>
 #include <tuple>
-#include <type_traits>
 
 struct Point {
     int d, seq, bh;
     bool causal;
 };
 
-void e16_mma_fp8kv_fused_d64_q128_kv32_w4(fk::Stream& stream, const Point& pt, __nv_bfloat16* q, int8_t* kf8, int8_t* vf8, float* kf8s, float* vf8s, __nv_bfloat16* o, const float scale2) {
+void e16_mma_raw_d64(fk::Stream& stream, const Point& pt, __nv_bfloat16* q, __nv_bfloat16* k, __nv_bfloat16* v, __nv_bfloat16* o, const float scale2) {
     constexpr int D = 64;
-    const auto set = std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(kf8, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(vf8, pt.bh, pt.seq, D),
-                                     fk::make_tuple(fk::NoStage{}, fk::TokenDequantStage<__nv_fp8_e4m3>::build({kf8s, pt.seq}), fk::TokenDequantStage<__nv_fp8_e4m3>::build({vf8s, pt.seq})),
+    const auto set = std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
+                                     fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
                                      fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
                                      fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
                                                     fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
@@ -49,14 +46,6 @@ void e16_mma_fp8kv_fused_d64_q128_kv32_w4(fk::Stream& stream, const Point& pt, _
                                      fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
                                          reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))})));
     const auto& [qr, kr, vr, stages, products, softmax, output] = set;
-    using QIOp = std::decay_t<decltype(qr)>;
-    using KIOp = std::decay_t<decltype(kr)>;
-    using VIOp = std::decay_t<decltype(vr)>;
-    using Stages = std::decay_t<decltype(stages)>;
-    using Products = std::decay_t<decltype(products)>;
-    using Softmax = std::decay_t<decltype(softmax)>;
-    using Output = std::decay_t<decltype(output)>;
-    constexpr fk::AttentionStaging KVS = fk::AttentionStaging::COPY_THEN_STAGE;
-    using MmaDPP = fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, KVS, QIOp, KIOp, VIOp, Stages, Products, Softmax, Output, (D <= 64 ? 128 : 64), 32, 4>;
-    fk::executeOperations<MmaDPP>(stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+    fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
+        stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
 }
