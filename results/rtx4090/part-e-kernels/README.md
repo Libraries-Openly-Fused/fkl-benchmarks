@@ -16,7 +16,6 @@ batched box, E20 reductions) and for the library kernels of E16-COMPOSE (#121):
 - item 1, the TU compile times: all 12 TUs are re-timed in one short window from main after that pin move. The window of 2026-12-21
   20:01-20:03 at 803d42cc is **superseded** by it (the E20 TUs change with the move and FKL's pin changes for all) and is not part of this
   record; its files stay in `scratch/part-e/compile/window/`;
-- the "own compiler" cell of the three cuDNN rows: **pending Oscar's answer** (see Code counts).
 
 ## The programs
 
@@ -171,9 +170,9 @@ change are byte-identical and exit 0:
 | e16_mma_raw | fkl-self/attention/e16_attention.cu | 84 | 119 | no | no |
 | e16_mma_epilogue_fused | same | 85 | 121 | no | no |
 | e16_mma_fp8kv_fused | same | 84 | 119 | no | no |
-| cudnn_sdpa | attention-libraries/e16_cudnn.cu | 20 | 21 | no | **pending** (placeholder no) |
-| cudnn_epilogue | same | 32 | 37 | no | **pending** (placeholder no) |
-| cudnn_fp8dequant | same | 36 | 40 | no | **pending** (placeholder no) |
+| cudnn_sdpa | attention-libraries/e16_cudnn.cu | 20 | 21 | no | no |
+| cudnn_epilogue | same | 32 | 37 | no | no |
+| cudnn_fp8dequant | same | 36 | 40 | no | no |
 | cutlass_fmha | attention-libraries/e16_cutlass.cu | 32 | 31 | no | no |
 | cutlass_epilogue | same | 43 | 42 | yes (`:77 __global__ affineBf16x8`) | no |
 | cutlass_fp8dequant | same | 52 | 54 | yes (`:53 __global__ dequantKVe4m3x16`) | no |
@@ -225,14 +224,16 @@ What each row counts:
 | (s) | cutlass_fmha | the shared-memory attribute not counted | 29 |
 | (s) | cutlass_fp8dequant | + the kernel's static_assert | 53 |
 
-**Own compiler, cuDNN: pending Oscar's answer.** cuDNN 9.29 compiles its run-time kernels in `build_plans` (`e16_cudnn.cu` 163, 180,
-199) with the NVRTC built into libcudnn_graph.so.9 (the program's header, lines 19-21, from E16-COMPOSE's probe). Its kernels are
-`cudnn_generated_*` and `graph_*`.
-- E21's practice gives "yes": every row that generates and compiles GPU code at run time is yes (torch.compile, @jax.jit, @triton.jit,
-  Halide's compile_jit). The coordinator recommends yes, with own_compiler_at `e16_cudnn.cu:163 build_plans` (+180, 199).
-- The header's wording ("no compiler beyond the vendor's C++ toolchain") gives "no", since NVRTC is NVIDIA's.
+**Own compiler: "no" for the three cuDNN rows**, Oscar's decision (2026-12-22, relayed by the coordinator): "Ok, nvrtc is not a domain
+specific compiler, so, say no".
 
-`counts.csv` keeps "no" until Oscar answers.
+The criterion, as he set it:
+- "Own compiler" means a domain-specific compiler. Halide, Triton, TVM, TorchInductor and XLA are such compilers, and their rows stay "yes".
+  TVM stays "yes" although it also calls NVRTC, because TVM itself is the domain-specific compiler.
+- cuDNN's run-time compilation uses NVRTC, NVIDIA's general CUDA C++ compiler, which is not domain-specific. So the cuDNN rows are "no".
+
+What was observed: E16-COMPOSE's probe (`results/rtx4090/e16-compose/probe/`) recorded NVRTC compiling cuDNN's attention kernel only. For
+the affine kernel (`graph_*`, TensorIR) and the dequantisation kernel (`cudnn_generated_pointwise`), the compilation was not recorded.
 
 ## What is left out of this record (kept outside)
 
