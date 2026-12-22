@@ -31,9 +31,9 @@
 //           minimum         Cast<float3, float3> (nothing),  Min<float3>,   Cast<float3, double3>
 //           maximum         Cast<float3, float3>,            Max<float3>,   Cast<float3, double3>
 //           sum             Cast<float3, double3>,           Add<double3>,  Cast<double3, double3>
-//           non zero        IsNonZero (1u or 0u; below),     Add<uint3>,    Cast<uint3, double3>
-//           sum of squares  Square (as double3; below),      Add<double3>,  Cast<double3, double3>
-//         IsNonZero and Square are operations of this program (a user's operations), as in the NVIDIA program. The write is
+//           non zero        IsNonZero<float3, uint3>,        Add<uint3>,    Cast<uint3, double3>
+//           sum of squares  Square<float3, double3>,         Add<double3>,  Cast<double3, double3>
+//         IsNonZero (1u or 0u per channel) and Square (computed in double) are FKL's, since FKL #449. The write is
 //         fk::TensorWrite<double3> of a tensor of 5 x 1 x N: the five values of crop i in plane i. The thread blocks of the kernel leave their
 //         values in a workspace that the caller owns, allocated and zeroed once for each N. Every call builds the array of the N crop views,
 //         the read with its resize, the reductions, the write and the details, and launches 1 kernel.
@@ -167,28 +167,6 @@
 #include <string>
 #include <vector>
 
-// ---- The user's operations of the fkl row, which FKL's basic operations do not have (the ones of the NVIDIA program)
-namespace e20 {
-// 1 in every channel of a resized pixel that is not zero: the FirstIOp of the count
-struct IsNonZero {
-    using Parent = fk::UnaryOperation<fk::float3, fk::uint3, IsNonZero>;
-    DECLARE_UNARY_PARENT
-    FK_HOST_DEVICE_FUSE OutputType exec(const InputType input) {
-        return {input.x != 0 ? 1u : 0u, input.y != 0 ? 1u : 0u, input.z != 0 ? 1u : 0u};
-    }
-};
-
-// The square of every channel of a resized pixel, computed in double: the FirstIOp of the sum of squares
-struct Square {
-    using Parent = fk::UnaryOperation<fk::float3, fk::double3, Square>;
-    DECLARE_UNARY_PARENT
-    FK_HOST_DEVICE_FUSE OutputType exec(const InputType input) {
-        return {static_cast<double>(input.x) * static_cast<double>(input.x), static_cast<double>(input.y) * static_cast<double>(input.y),
-                static_cast<double>(input.z) * static_cast<double>(input.z)};
-    }
-};
-} // namespace e20
-
 namespace {
 constexpr int SRC_W = 3840, SRC_H = 2160;
 constexpr int CROP_W = 280, CROP_H = 280;     // 1.25 x 1.25 times the resized size
@@ -225,8 +203,8 @@ auto fklReductions() {
     return fk::make_tuple(fk::make_tuple(Same::build(), Min::build(), fk::Cast<fk::float3, fk::double3>::build()),
                           fk::make_tuple(Same::build(), Max::build(), fk::Cast<fk::float3, fk::double3>::build()),
                           fk::make_tuple(fk::Cast<fk::float3, fk::double3>::build(), AddSum::build(), fk::Cast<fk::double3, fk::double3>::build()),
-                          fk::make_tuple(e20::IsNonZero::build(), AddCount::build(), fk::Cast<fk::uint3, fk::double3>::build()),
-                          fk::make_tuple(e20::Square::build(), AddSum::build(), fk::Cast<fk::double3, fk::double3>::build()));
+                          fk::make_tuple(fk::IsNonZero<fk::float3, fk::uint3>::build(), AddCount::build(), fk::Cast<fk::uint3, fk::double3>::build()),
+                          fk::make_tuple(fk::Square<fk::float3, fk::double3>::build(), AddSum::build(), fk::Cast<fk::double3, fk::double3>::build()));
 }
 
 // The resize of the fkl row: fk::Resize with HALF_PIXEL sampling, its fourth template parameter (the first three are their defaults)
