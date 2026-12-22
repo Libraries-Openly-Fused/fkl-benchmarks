@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Mock ncu for the Part E ncu slot (no GPU, runs nothing): profile mode emulates the program's own output (the E16 CSV, or the E19/E20 profile
+line) and writes a fake report (JSON) with the kernels the run selects; --import prints the raw page (CSV) or the details (NVTX stacks) of it.
+Failure injection: lines "<run> <mode>" in mock/fail.txt (env -i strips the environment): exit1, extra, noreport, nan, badname, nvtxmissing."""
+import json, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+a = sys.argv[1:]
+def opt(name):
+    return a[a.index(name) + 1] if name in a else None
+if "--version" in a:
+    print("NVIDIA (R) Nsight Compute Command Line Profiler\nVersion 2026.3.1.0 (build 38829034) (public-release)"); sys.exit(0)
+if "--import" in a:
+    rep = json.load(open(opt("--import")))
+    if opt("--page") == "raw":
+        print('"ID","Kernel Name","launch__grid_size","launch__block_size"'); print('"","","",""')
+        for i, k in enumerate(rep["kernels"]): print(f'"{i}","{k}","2048","128"')
+    else:
+        for i, k in enumerate(rep["kernels"]):
+            print(f"  {k} (4, 512, 1)x(128, 1, 1)\n    NVTX Push/Pop Stack for Thread 1:\n      <default domain>")
+            for lvl, r in enumerate(rep["nvtx"] or []): print(f"        <{lvl},{r}>")
+    sys.exit(0)
+prog = os.path.basename(a[-1]); env = os.environ
+if prog == "e16_attention_cu": run = "e16_" + env["E16_VARIANTS"]
+elif prog in ("e16_cudnn_cu", "e16_cutlass_cu"): run = env["E16_VARIANTS"]
+elif prog == "e19_crop_sweep_cu": run = "e19_fkl_batch_" + env["E19_CROPS"]
+elif prog == "e20_reductions_cu": run = "e20_fkl_" + env["E20_CROPS"]
+else: sys.exit("mock ncu: unknown program " + prog)
+fails = {}
+if os.path.exists(f"{ROOT}/fail.txt"):
+    for l in open(f"{ROOT}/fail.txt"):
+        if l.split(): fails[l.split()[0]] = l.split()[1]
+mode = fails.get(run, "")
+print(f"==PROF== Connected to process 1 ({a[-1]})"); print(f"mock ncu: run {run} mode {mode or 'ok'}; args {' '.join(a[:-1])}", file=sys.stderr)
+if mode == "exit1": sys.exit(1)
+K = int(opt("--launch-count")) - 1 + (1 if mode == "extra" else 0)
+names = {"e16_mma_raw": "void launchDPP_Kernel<FlashAttentionMmaDPP<1, bf16, 64>>(Params)", "e16_mma_epilogue_fused": "void launchDPP_Kernel<FlashAttentionMmaDPP<1, epi>>(Params)",
+         "e16_mma_fp8kv_fused": "void launchDPP_Kernel<FlashAttentionMmaDPP<1, fp8>>(Params)", "cudnn_sdpa": "cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x64x64_4x1x1_cga1x1x1_kernel0_0",
+         "cudnn_fp8dequant": "cudnn_generated_pointwise_pointwise_cutlass_sm80_knob_37_32x64x1_16x64x1_1_kernel0_0", "cudnn_epilogue": "graph_j4MoHUZJIFvNqtcg",
+         "cutlass_fmha": "void attention_kernel_batched_impl<AttentionKernel<bfloat16_t, Sm80, 1, 64, 64, 64, 0, 0>>(Params)", "cutlass_epilogue": "affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)",
+         "cutlass_fp8dequant": "void dequantKVe4m3x16<64>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)"}
+name = names.get(run, "void launchDPP_Kernel<ReduceDPP<1, ...>>(Details, IOps)")
+if mode == "badname": name = "referenceAttention(const float *, const float *, const float *, float *, int, int, bool, float)"
+nvtx = None
+if run.startswith("e19_"): nvtx = ["fkl_batch", "fkl_batch:call"]
+if run.startswith("e20_"): nvtx = ["fkl:" + env["E20_CROPS"], "fkl:call"]
+if mode == "nvtxmissing": nvtx = None
+csvname = {"e16_attention_cu": "e16_attention.csv", "e16_cudnn_cu": "e16_cudnn.csv", "e16_cutlass_cu": "e16_cutlass.csv"}.get(prog)
+if csvname:
+    with open(csvname, "w") as f:
+        f.write("# mock\ngpu,variant,d,seq,bh,causal,position,time_ms_median,max_abs_err,note\n")
+        for d in (64, 128):
+            for s in (512, 8192):
+                for c in (0, 1):
+                    f.write(f"MOCK,{run},{d},{s},{512 if s == 512 else 32},{c},1,0,{'nan' if mode == 'nan' else '0.001'},profile run\n")
+elif run.startswith("e19_"): print("profile mode: 1 calls per selected row, each in its NVTX range")
+else: print("profile mode: 1 calls per selected row and N, each in its NVTX range")
+if mode != "noreport":
+    path = opt("--export") + ".ncu-repz"
+    json.dump({"kernels": [name] * K, "nvtx": nvtx}, open(path, "w"))
+    print(f"==PROF== Disconnected from process 1\n==PROF== Report: {path}")

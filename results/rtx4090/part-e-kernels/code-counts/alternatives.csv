@@ -1,0 +1,26 @@
+choice,row,change,add,remove,statements
+p,e19_fkl_batch,"lines 755 and 785 not counted (FKL's type aliases FklGrey and FklBatchDetails, written outside the call; counted in the baseline against FKL)",,alias=755; alias=785,7
+p,e19_opencv_cuda,"line 632 counted (OpenCV's cv::cuda::Stream wrapping the program's stream, made once outside the call)",stream=632,,8
+p,e19_opencv_cuda,"lines 649-650 not counted (the box filter object, made once outside the call)",,filter=649-650,6
+p,e19_npp,"lines 685-694 counted (the NPP stream context filled field by field, made once outside the call)",context=685-694,,15
+p,e19_npp,"lines 710-711 counted (the crop and mask NppiSize and the tensor step, set once outside the call)",sizes=710-711,,7
+t,e20_fkl,"line 660 not counted (the type alias FklResize, written outside the call; counted in the baseline against FKL)",,alias=660,13
+t,e20_fkl,"lines 675-678 and 833-834 counted (the kernel's workspace: its size query, which builds the read again, its allocation and its zero fill; a buffer allocation, which the rule excludes for every row)",workspace=675-678; workspace=833-834,,21
+t,e20_opencv_cuda,"line 724 counted (OpenCV's cv::cuda::Stream wrapping the program's stream, made once outside the call)",stream=724,,13
+t,e20_npp,lines 960-964 counted (the N = 1 branch: NPP's single-image resize instead of the batched one),branch=960-964,,14
+t,e20_npp,"lines 726-739 counted (the NPP stream context filled field by field from the device's properties, made once outside the call)",context=726-739,,26
+t,e20_npp,"lines 914-917 counted (the NPP sizes, rectangles and steps, set once outside the call)",sizes=914-917,,16
+t,e20_npp,"lines 922-936 counted (the batched resize's descriptors filled on the host and uploaded, once outside the call; their device allocation 918-920 is a buffer allocation, not counted under the rule)",descriptors=922-936,,26
+t,e20_npp,lines 726-739 and 922-936 counted (the stream context and the descriptors),context=726-739; descriptors=922-936,,40
+q,e16_mma_raw,"lines 590-591 not counted (the logit scale and its base-2 product, computed once per configuration and shared by the FKL variants)",,scale=590-591,3
+q,e16_mma_epilogue_fused,lines 590-591 not counted (as above),,scale=590-591,3
+q,e16_mma_fp8kv_fused,lines 590-591 not counted (as above),,scale=590-591,3
+r,cudnn_sdpa,"lines 143-144 counted (the dims and strides vectors of the tensors, set once per configuration)",dims=143-144,,22
+r,cudnn_sdpa,"line 156 counted ((void)stats, which only silences an unused-variable warning)",stats=156,,21
+r,cudnn_sdpa,"lines 204, 208 and 211-212 counted (the SDPA graph's workspace: its size query and its allocation)",workspace=204; workspace=208; workspace=211-212,,25
+r,cudnn_epilogue,"lines 204, 208-209, 211-213 counted (the two graphs' workspaces)",workspace=204; workspace=208-209; workspace=211-213,,40
+r,cudnn_fp8dequant,"lines 204, 208, 210, 211-212, 214 counted (the two graphs' workspaces)",workspace=204; workspace=208; workspace=210; workspace=211-212; workspace=214,,44
+r,cudnn_sdpa,"lines 315-316 and 320 not counted (the cuDNN handle and its stream, made once for the program)",,handle=315-316; handle!noif=320,17
+s,cutlass_fmha,"line 184 counted, its if not (check_supported on the two parameter sets, as example 41 calls it before its launches)",check!noif=184,,33
+s,cutlass_fmha,lines 124-125 not counted (the kernel's shared-memory size and the attribute it needs above 48 KiB),,smem=124-125,29
+s,cutlass_fp8dequant,line 54 counted (the static_assert of the dequantisation kernel),gpu dequantKVe4m3x16=54,,53

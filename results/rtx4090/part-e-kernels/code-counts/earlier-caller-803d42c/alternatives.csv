@@ -1,0 +1,21 @@
+choice,row,change,add,remove,statements
+p,e19_fkl_batch,"lines 755 and 785 not counted (FKL's type aliases FklGrey and FklBatchDetails, written outside the call; counted in the baseline against FKL)",,alias=755; alias=785,7
+p,e19_opencv_cuda,"line 632 counted (OpenCV's cv::cuda::Stream wrapping the program's stream, made once outside the call)",stream=632,,8
+p,e19_opencv_cuda,"lines 649-650 not counted (the box filter object, made once outside the call)",,filter=649-650,6
+p,e19_npp,"lines 685-694 counted (the NPP stream context filled field by field, made once outside the call)",context=685-694,,15
+p,e19_npp,"lines 710-711 counted (the crop and mask NppiSize and the tensor step, set once outside the call)",sizes=710-711,,7
+a,e16_mma_raw,"one tile branch instead of the whole tile switch: lines 631-633 and 647-728 not counted (the flashAttentionMmaTiles call and every branch but 634-646, the tile of D64 S512 non-causal)",,switch=631-633; switch=647-728,22
+a,e16_mma_epilogue_fused,one tile branch instead of the whole tile switch: lines 1245-1247 and 1261-1342 not counted (every branch but 1248-1260),,switch=1245-1247; switch=1261-1342,23
+a,e16_mma_fp8kv_fused,"one tile branch instead of the whole tile switch: lines 998-1078 and 1092-1095 not counted (every branch but 1079-1091, the only branch this variant's COPY_THEN_STAGE staging reaches)",,switch=998-1078; switch=1092-1095,22
+q,e16_mma_raw,"lines 588-589 not counted (the logit scale and its base-2 product, computed once per configuration and shared by the FKL variants)",,scale=588-589,82
+q,e16_mma_epilogue_fused,lines 588-589 not counted (as above),,scale=588-589,83
+q,e16_mma_fp8kv_fused,lines 588-589 not counted (as above),,scale=588-589,82
+r,cudnn_sdpa,"lines 143-144 counted (the dims and strides vectors of the tensors, set once per configuration)",dims=143-144,,22
+r,cudnn_sdpa,"line 156 counted ((void)stats, which only silences an unused-variable warning)",stats=156,,21
+r,cudnn_sdpa,"lines 204, 208 and 211-212 counted (the SDPA graph's workspace: its size query and its allocation)",workspace=204; workspace=208; workspace=211-212,,25
+r,cudnn_epilogue,"lines 204, 208-209, 211-213 counted (the two graphs' workspaces)",workspace=204; workspace=208-209; workspace=211-213,,40
+r,cudnn_fp8dequant,"lines 204, 208, 210, 211-212, 214 counted (the two graphs' workspaces)",workspace=204; workspace=208; workspace=210; workspace=211-212; workspace=214,,44
+r,cudnn_sdpa,"lines 315-316 and 320 not counted (the cuDNN handle and its stream, made once for the program)",,handle=315-316; handle!noif=320,17
+s,cutlass_fmha,"line 184 counted, its if not (check_supported on the two parameter sets, as example 41 calls it before its launches)",check!noif=184,,33
+s,cutlass_fmha,lines 124-125 not counted (the kernel's shared-memory size and the attribute it needs above 48 KiB),,smem=124-125,29
+s,cutlass_fp8dequant,line 54 counted (the static_assert of the dequantisation kernel),gpu dequantKVe4m3x16=54,,53

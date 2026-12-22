@@ -1,0 +1,11 @@
+PASS M1: guard ok at 20:49:19: 6 files match the manifest 3c0c6f4a2cacab13b3fcbb50aefb652f8fef77a63a2b2ef4f234f987e4c144e7; the F
+PASS M2: exit 0; 13 runs ok, 13 run folders; # 2026-12-21T20:49:21+01:00 Part E ncu slot ends: 13/13 runs ok
+PASS M3: inject 'e19_fkl_batch_150 extra': exit 1; # 2026-12-21T20:49:22+01:00 e19_fkl_batch_150 STOP: the profiled kernels # 2026-12-21T20:49:22+01:00 STOPPED at e19_fkl_batch_150 (see /home; run folders 5 (= position 5 of e19_fkl_batch_150)
+PASS M4: inject 'cudnn_epilogue noreport': exit 1; # 2026-12-21T20:49:24+01:00 cudnn_epilogue STOP: no report named (last: '') # 2026-12-21T20:49:24+01:00 STOPPED at cudnn_epilogue (see /home; run folders 10 (= position 10 of cudnn_epilogue)
+PASS M5: inject 'e16_mma_raw nan': exit 1; # 2026-12-21T20:49:24+01:00 e16_mma_raw STOP: the program's CSV e16_attention.csv # 2026-12-21T20:49:24+01:00 STOPPED at e16_mma_raw (see /h; run folders 1 (= position 1 of e16_mma_raw)
+PASS M6: inject 'e20_fkl_10 nvtxmissing': exit 1; # 2026-12-21T20:49:25+01:00 e20_fkl_10 STOP: NVTX stacks # 2026-12-21T20:49:25+01:00 STOPPED at e20_fkl_10 (see /home/oscar/tfkl-bench/scrat; run folders 6 (= position 6 of e20_fkl_10)
+PASS M7: inject 'cutlass_fmha badname': exit 1; # 2026-12-21T20:49:27+01:00 cutlass_fmha STOP: the profiled kernels # 2026-12-21T20:49:27+01:00 STOPPED at cutlass_fmha (see /home/oscar/tfk; run folders 11 (= position 11 of cutlass_fmha)
+PASS M8: another GPU window or mock test holds /home/oscar/tfkl-bench/scratch/gpu-window.lock: not starting
+PASS M9: something else runs: busy: 531930 529353 nvcc /bin/bash /home/oscar/tfkl-bench/scratch/part-e/ncu/mock/fakebin/nvcc; GPU: : not starting
+PASS M10: MOCK is set, but this is the slot's own script: not starting
+MOCK TESTS: 10/10 passed

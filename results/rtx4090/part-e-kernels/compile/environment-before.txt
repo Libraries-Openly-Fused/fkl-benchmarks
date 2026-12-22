@@ -1,0 +1,48 @@
+# 2026-12-22T10:35:54+01:00 before the window
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+ 10:35:54 up 7 days, 13:50,  1 user,  load average: 0.30, 0.76, 0.80
+0.30 0.76 0.80 2/1202 604340
+               total        used        free      shared  buff/cache   available
+Mem:          124361        5956       66654         287       53151      118404
+scaling governor, core 8: performance; current frequency: 3799419 kHz; boost: 1
+TMPDIR: /home/oscar/tfkl-bench/scratch/part-e/compile2/tmp (ext4   88G /); nice level of nvcc: 0
+    PID %CPU PSR  NI COMMAND         COMMAND
+   7511  1.4  11   - localsearch-3   /usr/libexec/localsearch-3
+   9221  0.8   9   0 ptyxis          /usr/bin/ptyxis --gapplication-service
+ 604225  0.2  20   - localsearch-ext /usr/libexec/localsearch-extractor-3 --socket-fd 3
+   9664  0.1   0   0 claude          claude --resume
+   9785  0.1   1   0 claude          claude --resume
+   7127  0.1  10   0 gnome-shell     /usr/bin/gnome-shell --mode=ubuntu
+    608  0.1  28   0 nvidia-modeset/ [nvidia-modeset/kthread_q]
+   9584  0.1   4   0 claude          claude --resume
+   3181  0.1  17   0 hermes          /home/oscar/.hermes/hermes-agent/venv/bin/python -m hermes_cli.main gateway run
+ 145268  0.0  30   0 dropbox         /home/oscar/.dropbox-dist/dropbox-lnx.x86_64-282.4.9093/dropbox
+   2611  0.0   7   0 wpa_supplicant  /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev
+   7084  0.0   0   0 gnome-remote-de /usr/libexec/gnome-remote-desktop-daemon
+ 600029  0.0  11   0 kworker/u130:2- [kworker/u130:2-iou_exit]
+ 600038  0.0  10   0 kworker/u130:5- [kworker/u130:5-iou_exit]
+ 587698  0.0   5   0 kworker/u129:2- [kworker/u129:2-events_unbound]
+fkl-benchmarks: /home/oscar/tfkl-bench/scratch/part-e/compile2/fkl-bench-ac2849d9 ac2849d943e5b8011fac3aa1de3e715a2d642bab; changed or untracked: 0
+FKL: /home/oscar/tfkl-bench/scratch/part-e/compile2/fkl-bench-ac2849d9/external/fkl 37a47fd4a22beef3ef4fff6b51a71ede05655c0e; files that differ: 0
+TUs (fkl-self/kernel-tus/CMakeLists.txt order): e19_fkl_batch_n10,e19_fkl_batch_n150,e20_fkl_n10,e20_fkl_n150,e16_mma_raw_d64,e16_mma_raw_d128,e16_mma_epilogue_fused_d64,e16_mma_epilogue_fused_d128,e16_mma_fp8kv_fused_d64,e16_mma_fp8kv_fused_d128
+TU sha256:
+079719a1d0dd438373bff465ac5282a42278a69b5538e61bdbc1086ea8ef12a0  e16_mma_epilogue_fused_d128.cu
+9cbf5a37f0371eaddfcb5b2a6fdfe19c05ac65164a11000d98f74b5cca68fe34  e16_mma_epilogue_fused_d64.cu
+93a350d165b7a854b6c6b90b84d0dd41df45488e3c5fdea61e36061a84c8becf  e16_mma_fp8kv_fused_d128.cu
+5f0e0d59604fbbbbd8683a75e67650cff820f1176ca7a31dd8d61698f51ec6b7  e16_mma_fp8kv_fused_d64.cu
+41a3691b28c2fcf60f0b4477b508a7bfd28610fff6c2a4bb958426468f192207  e16_mma_raw_d128.cu
+6fc04e4433765777bdbef578c017d23c8947fe929fc7031066bd8badbb95c45d  e16_mma_raw_d64.cu
+ea00ca36626909a3f952a497c62cda4ca3d6cb1c613724acc7981c5297708a77  e19_fkl_batch_n10.cu
+672be14d82761abd7d4a0f18bddae3368fc7ae9a111aabfcb7c02931619bd8bb  e19_fkl_batch_n150.cu
+f97451a7a71fcb7081b3b179e4406f93693d6c290bf639ea29c0b6e69a7bf1c0  e20_fkl_n10.cu
+3219f784e829d4dfa1d3bdf0ffe6835c426763db1526aa969bdc800eba5a3b81  e20_fkl_n150.cu
+scripts (manifest /home/oscar/tfkl-bench/scratch/part-e/compile2/window-files.sha256):
+/home/oscar/tfkl-bench/scratch/part-e/compile2/tu_compile.py: OK
+/home/oscar/tfkl-bench/scratch/part-e/compile2/check_timed.sh: OK
+CUDA_VISIBLE_DEVICES=1 CUDA_DEVICE_ORDER=PCI_BUS_ID FKLB_CUDA_HOME=/home/oscar/tfkl-bench/toolchains/cuda-13.4.3
+nvcc: /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc; cuobjdump: /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/cuobjdump
+Cuda compilation tools, release 13.4, V13.4.92
+Build cuda_13.4.r13.4/compiler.38855100_0
+g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+python: Python 3.14.4

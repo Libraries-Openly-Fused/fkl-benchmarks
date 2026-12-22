@@ -1,0 +1,24 @@
+==PROF== Connected to process 535082 (/home/oscar/tfkl-bench/scratch/e16-compose/official/build/bin/e16_cutlass_cu)
+e16_cutlass: CUTLASS 4.9.0 (headers and examples/41_fused_multi_head_attention/kernel_forward.h of FKLB_CUTLASS_DIR)
+input /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s512_bh512.bin (read): 171966464 bytes, sha256 f585456e8a9f42b29770a978fbad4e755e0d2770bcac49eb670c3304985dadf1; e4m3 re-quantisation of the file's bf16 K and V: 0 of 33554432 bytes and 0 of 524288 scales differ
+input /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s8192_bh32.bin (read): 171966464 bytes, sha256 43036022ac84da59296155f32d981160a6c388287d339fd7639078bdcb5c410c; e4m3 re-quantisation of the file's bf16 K and V: 0 of 33554432 bytes and 0 of 524288 scales differ
+input /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d128_s512_bh512.bin (read): 339738624 bytes, sha256 4ed01cd81790aa9e043dd26a68d186e0c2458b784e9d5d0a7eb5b6cebee810ae; e4m3 re-quantisation of the file's bf16 K and V: 0 of 67108864 bytes and 0 of 524288 scales differ
+input /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d128_s8192_bh32.bin (read): 339738624 bytes, sha256 b871426457883fe1718d2633ec6d3f6aa2aafd6c54cf7c151f9fb19e42ecfae4; e4m3 re-quantisation of the file's bf16 K and V: 0 of 67108864 bytes and 0 of 524288 scales differ
+==PROF== Profiling "<unnamed>::affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)": 0%....50%....100% - 1 pass
+cutlass_epilogue D=64 S=512 BH=512 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00495749, mean err 0.000774007, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "<unnamed>::affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)": 0%....50%....100% - 1 pass
+cutlass_epilogue D=64 S=512 BH=512 causal=1: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.0118683, mean err 0.000827934, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "<unnamed>::affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)": 0%....50%....100% - 1 pass
+cutlass_epilogue D=64 S=8192 BH=32 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00433902, mean err 0.000752794, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "<unnamed>::affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)": 0%....50%....100% - 1 pass
+cutlass_epilogue D=64 S=8192 BH=32 causal=1: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.0121179, mean err 0.000756434, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "<unnamed>::affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)": 0%....50%....100% - 1 pass
+cutlass_epilogue D=128 S=512 BH=512 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00456484, mean err 0.0007644, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "<unnamed>::affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)": 0%....50%....100% - 1 pass
+cutlass_epilogue D=128 S=512 BH=512 causal=1: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.0102474, mean err 0.000810015, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "<unnamed>::affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)": 0%....50%....100% - 1 pass
+cutlass_epilogue D=128 S=8192 BH=32 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00316645, mean err 0.000744467, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "<unnamed>::affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)": 0%....50%....100% - 1 pass
+cutlass_epilogue D=128 S=8192 BH=32 causal=1: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.011763, mean err 0.000750105, kernels -1 | profile run: one call, not timed
+==PROF== Disconnected from process 535082
+==PROF== Report: /home/oscar/tfkl-bench/scratch/part-e/ncu/profiles/cutlass_epilogue/report.ncu-repz

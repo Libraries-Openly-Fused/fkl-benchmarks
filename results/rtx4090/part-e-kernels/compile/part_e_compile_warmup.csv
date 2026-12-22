@@ -1,0 +1,9 @@
+# PART E item 1: compile of the units of fkl-self/kernel-tus, E3's nvcc command without -lineinfo plus -c, --threads 1, taskset -c 8, GNU time -v
+# worktree: /home/oscar/tfkl-bench/scratch/part-e/compile2/fkl-bench-ac2849d9 ac2849d943e5b8011fac3aa1de3e715a2d642bab
+# fkl include: /home/oscar/tfkl-bench/scratch/part-e/compile2/fkl-bench-ac2849d9/external/fkl/include 37a47fd4a22beef3ef4fff6b51a71ede05655c0e
+# nvcc: /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc (Cuda compilation tools, release 13.4, V13.4.92)
+# rounds 1, reversed rounds [], timeout 3600 s; TUs in order: e19_fkl_batch_n10,e20_fkl_n10,e16_mma_raw_d64
+label,round,position,tu,status,why,start,wall_s,time_elapsed_s,user_s,sys_s,cpu_percent,peak_rss_kib,major_faults,minor_faults,voluntary_cs,involuntary_cs,fs_inputs,fs_outputs,time_exit_status,peak_rss_mib,phase_cudafe_s,phase_cicc_s,phase_ptxas_s,phase_gcc_s,phase_other_s,registers,spill_stores,spill_loads,stack_bytes,cmem0_bytes,stderr_lines,object_bytes,object_sha256,kernels,registers_all
+warm-up,1,1,e19_fkl_batch_n10,ok,,2026-12-22T10:35:55+01:00,3.175,3.17,2.66,0.50,99,341704,0,240393,61,48,0,31456,0,333.7,1.001,0.891,0.028,1.241,0.002,40,0,0,0,680,160,74216,c35b8af0760e1935b71cebd191708f85b7ada09fe7cc286d72f9ab9ab4446635,1,40
+warm-up,1,2,e20_fkl_n10,ok,,2026-12-22T10:35:58+01:00,3.372,3.36,2.88,0.48,99,334864,0,236797,61,56,0,31824,0,327.0,0.930,0.908,0.039,1.480,0.003,64,0,0,0,992,160,137360,81fb455466d1a10b025ee6267f60bddae84f96ad1298994b9e00063e305e09e1,1,64
+warm-up,1,3,e16_mma_raw_d64,ok,,2026-12-22T10:36:01+01:00,4.342,4.33,3.80,0.53,99,359764,0,282401,60,59,0,40792,0,351.3,1.095,1.531,0.398,1.295,0.009,139,0,0,0,576,170,284656,a4565b3af808999764619da27236811db898d2608dec3a4c713f8829b9f170b0,3,139 246 255

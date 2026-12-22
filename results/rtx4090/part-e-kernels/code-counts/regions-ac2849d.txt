@@ -1,0 +1,631 @@
+The source lines of every region of counts.csv and alternatives.csv, at ac2849d943e5b8011fac3aa1de3e715a2d642bab (git show ac2849d:<file>), with their line numbers.
+
+== e19_fkl_batch main region: alias 755-755  (opencv-cuda/stencil/e19_crop_sweep.cu)
+  755     using FklGrey = fk::ColorConversion<fk::ColorConversionCodes::COLOR_RGB2GRAY, uchar3, float>;
+
+== e19_fkl_batch main region: alias 785-785  (opencv-cuda/stencil/e19_crop_sweep.cu)
+  785     using FklBatchDetails = fk::StencilDPPDetails<fk::StencilWeights::NONE>;   // the default tile (16 x 8) and largest window (7 x 7): the call a user writes
+
+== e19_fkl_batch main region: call 789-800  (opencv-cuda/stencil/e19_crop_sweep.cu)
+  789         std::array<fk::Ptr2D<uchar3>, CROPS> crops;
+  790         for (int i = 0; i < CROPS; ++i) {
+  791             crops[i] = fkFrame.crop2D(fk::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
+  792         }
+  793         const auto image = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crops).then(FklGrey::build()).then(fk::RoundCast<float, uchar>::build()).then(fk::Cast<uchar, float>::build());
+  794         const FklBatchDetails details{BOX_W, BOX_H, ANCHOR_X, ANCHOR_Y};
+  795         const auto output = fk::Div<float>::build(255.f)
+  796                                 .then(fk::Sub<float>::build(0.45f))
+  797                                 .then(fk::Div<float>::build(0.225f))
+  798                                 .then(fk::PerThreadWrite<fk::ND::_3D, float>::build(fkTensor));
+  799         fk::executeOperations<fk::StencilDPP<fk::ParArch::GPU_NVIDIA, FklBatchDetails>>(fkStream, details, image,
+  800             fk::boxBlurPasses<float, 1>(details), output);
+
+== e19_opencv_cuda main region: filter 649-650  (opencv-cuda/stencil/e19_crop_sweep.cu)
+  649     const cv::Ptr<cv::cuda::Filter> cvBoxFilter =
+  650         cv::cuda::createBoxFilter(CV_8UC1, CV_8UC1, cv::Size(BOX_W, BOX_H), cv::Point(-1, -1), cv::BORDER_REPLICATE);
+
+== e19_opencv_cuda main region: call 653-659  (opencv-cuda/stencil/e19_crop_sweep.cu)
+  653         for (int i = 0; i < CROPS; ++i) {
+  654             const cv::cuda::GpuMat roi = cvFrame(cv::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
+  655             cv::cuda::cvtColor(roi, cvGrey[i], cv::COLOR_RGB2GRAY, 0, cvs);
+  656             cvBoxFilter->apply(cvGrey[i], cvBox[i], cvs);
+  657             cv::cuda::GpuMat plane = cvTensor.rowRange(CROP_H * i, CROP_H * (i + 1));
+  658             cvBox[i].convertTo(plane, CV_32F, ALPHA, BETA, cvs);
+  659         }
+
+== e19_npp main region: call 714-722  (opencv-cuda/stencil/e19_crop_sweep.cu)
+  714         for (int i = 0; i < CROPS; ++i) {
+  715             const Npp8u* crop = nppFrame + static_cast<size_t>(detections[i].y) * frameStep + static_cast<size_t>(detections[i].x) * 3;
+  716             FKLB_NPP_CHECK(nppiRGBToGray_8u_C3C1R_Ctx(crop, static_cast<int>(frameStep), nppGrey[i], static_cast<int>(greyStep[i]), nppCropSize, ctx));
+  717             FKLB_NPP_CHECK(nppiFilterBoxBorder_8u_C1R_Ctx(nppGrey[i], static_cast<int>(greyStep[i]), nppCropSize, NppiPoint{0, 0}, nppBox[i],
+  718                                                           static_cast<int>(boxStep[i]), nppCropSize, nppMaskSize, NppiPoint{ANCHOR_X, ANCHOR_Y},
+  719                                                           NPP_BORDER_REPLICATE, ctx));
+  720             FKLB_NPP_CHECK(nppiScale_8u32f_C1R_Ctx(nppBox[i], static_cast<int>(boxStep[i]), nppTensor + PLANE * i, tensorStep, nppCropSize, NPP_MIN,
+  721                                                    NPP_MAX, ctx));
+  722         }
+
+== e20_fkl main region: reductions 249-260  (opencv-cuda/reductions/e20_reductions.cu)
+  249 auto fklReductions() {
+  250     using Same = fk::Cast<float3, float3>;
+  251     using Min = fk::Min<float3, float3, float3, fk::UnaryType>;
+  252     using Max = fk::Max<float3, float3, float3, fk::UnaryType>;
+  253     using AddCount = fk::Add<uint3, uint3, uint3, fk::UnaryType>;
+  254     using AddSum = fk::Add<double3, double3, double3, fk::UnaryType>;
+  255     return fk::make_tuple(fk::make_tuple(Same::build(), Min::build(), fk::Cast<float3, double3>::build()),
+  256                           fk::make_tuple(Same::build(), Max::build(), fk::Cast<float3, double3>::build()),
+  257                           fk::make_tuple(fk::Cast<float3, double3>::build(), AddSum::build(), fk::Cast<double3, double3>::build()),
+  258                           fk::make_tuple(fk::IsNonZero<float3, uint3>::build(), AddCount::build(), fk::Cast<uint3, double3>::build()),
+  259                           fk::make_tuple(fk::Square<float3, double3>::build(), AddSum::build(), fk::Cast<double3, double3>::build()));
+  260 }
+
+== e20_fkl main region: alias 660-660  (opencv-cuda/reductions/e20_reductions.cu)
+  660     using FklResize = fk::Resize<fk::InterpolationType::INTER_LINEAR, fk::AspectRatio::IGNORE_AR, NullType, SAMPLING>;
+
+== e20_fkl main region: call 664-668  (opencv-cuda/reductions/e20_reductions.cu)
+  664         std::array<fk::Ptr2D<uchar3>, N> crops;
+  665         for (int i = 0; i < N; ++i) crops[i] = fkl.frame.crop2D(fk::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
+  666         const auto read = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crops).then(FklResize::build(fk::Size(OUT_W, OUT_H)));
+  667         const auto write = fk::TensorWrite<double3>::build(fkl.out.ptr());
+  668         fk::executeOperations<fk::ReduceDPP<>>(fkl.stream, fk::ReduceDPP<>::build_details(fkl.workspace), read, fklReductions(), write);
+
+== e20_opencv_cuda main region: call 856-869  (opencv-cuda/reductions/e20_reductions.cu)
+  856             for (int i = 0; i < N; ++i) {
+  857                 const cv::cuda::GpuMat roi = cvFrame(cv::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
+  858                 roi.convertTo(cvFloat, CV_32FC3, 1.0, cvs);
+  859                 cv::cuda::resize(cvFloat, cvResized, cvOutSize, 0., 0., cv::INTER_LINEAR, cvs);
+  860                 cv::cuda::split(cvResized, cvPlanes.data(), cvs);
+  861                 for (int c = 0; c < 3; ++c) {
+  862                     cv::cuda::GpuMat minMax = cvMinMax.row(3 * i + c), nonZero = cvNonZero.row(3 * i + c);
+  863                     cv::cuda::findMinMax(cvPlanes[c], minMax, cv::noArray(), cvs);
+  864                     cv::cuda::countNonZero(cvPlanes[c], nonZero, cvs);
+  865                 }
+  866                 cv::cuda::GpuMat sum = cvSum.row(i), sqrSum = cvSqrSum.row(i);
+  867                 cv::cuda::calcSum(cvResized, sum, cv::noArray(), cvs);
+  868                 cv::cuda::calcSqrSum(cvResized, sqrSum, cv::noArray(), cvs);
+  869             }
+
+== e20_npp main region: call 955-959  (opencv-cuda/reductions/e20_reductions.cu)
+  955             for (int i = 0; i < N; ++i) {
+  956                 const Npp8u* crop = nppFrame + static_cast<size_t>(detections[i].y) * nppFrameStep + static_cast<size_t>(detections[i].x) * 3;
+  957                 Npp32f* const floatCrop = reinterpret_cast<Npp32f*>(nppFloat + static_cast<size_t>(i) * CROP_H * nppFloatStep);
+  958                 FKLB_NPP_CHECK(nppiConvert_8u32f_C3R_Ctx(crop, frameStep, floatCrop, floatStep, nppCropSize, ctx));
+  959             }
+
+== e20_npp main region: call 965-965  (opencv-cuda/reductions/e20_reductions.cu)
+  965                 FKLB_NPP_CHECK(nppiResizeBatch_32f_C3R_Advanced_Ctx(OUT_W, OUT_H, nppBatchSrc, nppBatchDst, nppBatchRoi, N, NPPI_INTER_LINEAR, ctx));
+
+== e20_npp main region: call 967-975  (opencv-cuda/reductions/e20_reductions.cu)
+  967             for (int i = 0; i < N; ++i) {
+  968                 const Npp32f* resized = reinterpret_cast<const Npp32f*>(nppResized + static_cast<size_t>(i) * OUT_H * nppResizedStep);
+  969                 Npp32f lower[3] = {NON_ZERO_FROM, NON_ZERO_FROM, NON_ZERO_FROM}, upper[3] = {NON_ZERO_TO, NON_ZERO_TO, NON_ZERO_TO};
+  970                 FKLB_NPP_CHECK(nppiMinMax_32f_C3R_Ctx(resized, resizedStep, nppOutSize, nppMin + 3 * i, nppMax + 3 * i, minMaxBuffer, ctx));
+  971                 FKLB_NPP_CHECK(nppiSum_32f_C3R_Ctx(resized, resizedStep, nppOutSize, sumBuffer, nppSum + 3 * i, ctx));
+  972                 FKLB_NPP_CHECK(nppiCountInRange_32f_C3R_Ctx(resized, resizedStep, nppOutSize, nppCount + 3 * i, lower, upper, countBuffer, ctx));
+  973                 FKLB_NPP_CHECK(
+  974                     nppiDotProd_32f64f_C3R_Ctx(resized, resizedStep, resized, resizedStep, nppOutSize, nppDotProd + 3 * i, dotProdBuffer, ctx));
+  975             }
+
+== e16_mma_raw main region: scale 590-591  (fkl-self/attention/e16_attention.cu)
+  590         const float scale = rsqrtf(static_cast<float>(D));
+  591         const float scale2 = scale * 1.4426950408889634f;
+
+== e16_mma_raw main region: operations 611-620  (fkl-self/attention/e16_attention.cu)
+  611             [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
+  612                                          fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+  613                                          fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+  614                                          fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+  615                                                         fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+  616                                                         fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+  617                                                         fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+  618                                                         fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+  619                                          fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+  620                                              reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
+
+== e16_mma_raw main region: call 622-625  (fkl-self/attention/e16_attention.cu)
+  622                 const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+  623                 // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
+  624                 fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
+  625                     stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+
+== e16_mma_epilogue_fused main region: scale 590-591  (fkl-self/attention/e16_attention.cu)
+  590         const float scale = rsqrtf(static_cast<float>(D));
+  591         const float scale2 = scale * 1.4426950408889634f;
+
+== e16_mma_epilogue_fused main region: operations 698-707  (fkl-self/attention/e16_attention.cu)
+  698             [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
+  699                                          fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+  700                                          fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+  701                                          fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+  702                                                         fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+  703                                                         fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+  704                                                         fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+  705                                                         fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build().then(fk::Mul<float>::build(epiA)).then(fk::Add<float>::build(epiB))),
+  706                                          fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+  707                                              reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
+
+== e16_mma_epilogue_fused main region: call 709-712  (fkl-self/attention/e16_attention.cu)
+  709                 const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+  710                 // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
+  711                 fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
+  712                     stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+
+== e16_mma_fp8kv_fused main region: scale 590-591  (fkl-self/attention/e16_attention.cu)
+  590         const float scale = rsqrtf(static_cast<float>(D));
+  591         const float scale2 = scale * 1.4426950408889634f;
+
+== e16_mma_fp8kv_fused main region: operations 663-672  (fkl-self/attention/e16_attention.cu)
+  663             [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(kf8, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(vf8, pt.bh, pt.seq, D),
+  664                                          fk::make_tuple(fk::NoStage{}, fk::TokenDequantStage<__nv_fp8_e4m3>::build({kf8s, pt.seq}), fk::TokenDequantStage<__nv_fp8_e4m3>::build({vf8s, pt.seq})),
+  665                                          fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+  666                                          fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+  667                                                         fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+  668                                                         fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+  669                                                         fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+  670                                                         fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+  671                                          fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+  672                                              reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
+
+== e16_mma_fp8kv_fused main region: call 674-677  (fkl-self/attention/e16_attention.cu)
+  674                 const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+  675                 // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
+  676                 fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, fk::AttentionStaging::COPY_THEN_STAGE>>(
+  677                     stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+
+== cudnn_sdpa main region: handle 315-316  (attention-libraries/e16_cudnn.cu)
+  315     cudnnHandle_t handle;
+  316     const cudnnStatus_t created = cudnnCreate(&handle);
+
+== cudnn_sdpa main region: handle!noif 320-320  (attention-libraries/e16_cudnn.cu)
+  320     if (cudnnSetStream(handle, stream) != CUDNN_STATUS_SUCCESS) { throw std::runtime_error("cudnnSetStream failed"); }
+
+== cudnn_sdpa main region: graph sdpa 147-155  (attention-libraries/e16_cudnn.cu)
+  147         cudnn_frontend::graph::Graph sdpa;
+  148         sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  149         {
+  150             const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  151             const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  152             const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  153             auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+  154             if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+  155             auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+
+== cudnn_sdpa main region: graph sdpa 157-163  (attention-libraries/e16_cudnn.cu)
+  157             ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+  158         }
+  159         E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+  160         E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+  161         E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  162         E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+  163         E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_sdpa main region: call 241-242  (attention-libraries/e16_cudnn.cu)
+  241             [&] { return std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, o}}; },
+  242             [&](auto&& pack) { E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, pack, sdpaWorkspace)); },
+
+== cudnn_epilogue main region: handle 315-316  (attention-libraries/e16_cudnn.cu)
+  315     cudnnHandle_t handle;
+  316     const cudnnStatus_t created = cudnnCreate(&handle);
+
+== cudnn_epilogue main region: handle!noif 320-320  (attention-libraries/e16_cudnn.cu)
+  320     if (cudnnSetStream(handle, stream) != CUDNN_STATUS_SUCCESS) { throw std::runtime_error("cudnnSetStream failed"); }
+
+== cudnn_epilogue main region: graph sdpa 147-155  (attention-libraries/e16_cudnn.cu)
+  147         cudnn_frontend::graph::Graph sdpa;
+  148         sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  149         {
+  150             const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  151             const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  152             const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  153             auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+  154             if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+  155             auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+
+== cudnn_epilogue main region: graph sdpa 157-163  (attention-libraries/e16_cudnn.cu)
+  157             ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+  158         }
+  159         E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+  160         E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+  161         E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  162         E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+  163         E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_epilogue main region: graph affine 166-180  (attention-libraries/e16_cudnn.cu)
+  166         cudnn_frontend::graph::Graph affine;
+  167         affine.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  168         {
+  169             const auto xt = affine.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("X").set_uid(UID_X).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  170             const auto mul = affine.pointwise(xt, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiA)),
+  171                                               cudnn_frontend::graph::Pointwise_attributes().set_name("mul_a").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  172             const auto yt = affine.pointwise(mul, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiB)),
+  173                                              cudnn_frontend::graph::Pointwise_attributes().set_name("add_b").set_mode(cudnn_frontend::PointwiseMode_t::ADD).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  174             yt->set_output(true).set_uid(UID_Y).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+  175         }
+  176         E16_CUDNN_CHECK("affine validate", affine.validate());
+  177         E16_CUDNN_CHECK("affine build_operation_graph", affine.build_operation_graph(handle));
+  178         E16_CUDNN_CHECK("affine create_execution_plans", affine.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  179         E16_CUDNN_CHECK("affine check_support", affine.check_support());
+  180         E16_CUDNN_CHECK("affine build_plans", affine.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_epilogue main region: call 245-245  (attention-libraries/e16_cudnn.cu)
+  245             [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, ot}}, std::unordered_map<int64_t, void*>{{UID_X, ot}, {UID_Y, o}}); },
+
+== cudnn_epilogue main region: call 247-248  (attention-libraries/e16_cudnn.cu)
+  247                 E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.first, sdpaWorkspace));
+  248                 E16_CUDNN_CHECK("affine execute", affine.execute(handle, packs.second, affineWorkspace));
+
+== cudnn_fp8dequant main region: handle 315-316  (attention-libraries/e16_cudnn.cu)
+  315     cudnnHandle_t handle;
+  316     const cudnnStatus_t created = cudnnCreate(&handle);
+
+== cudnn_fp8dequant main region: handle!noif 320-320  (attention-libraries/e16_cudnn.cu)
+  320     if (cudnnSetStream(handle, stream) != CUDNN_STATUS_SUCCESS) { throw std::runtime_error("cudnnSetStream failed"); }
+
+== cudnn_fp8dequant main region: graph dequant 183-199  (attention-libraries/e16_cudnn.cu)
+  183         cudnn_frontend::graph::Graph dequant;
+  184         dequant.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  185         {
+  186             const auto k8t = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K8").set_uid(UID_K8).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::FP8_E4M3));
+  187             const auto kst = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("KS").set_uid(UID_KS).set_dim(scaleDims).set_stride(scaleStrides).set_data_type(cudnn_frontend::DataType_t::FLOAT));
+  188             const auto kdt = dequant.pointwise(k8t, kst, cudnn_frontend::graph::Pointwise_attributes().set_name("dequant_K").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  189             kdt->set_output(true).set_uid(UID_KD).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+  190             const auto v8t = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V8").set_uid(UID_V8).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::FP8_E4M3));
+  191             const auto vst = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("VS").set_uid(UID_VS).set_dim(scaleDims).set_stride(scaleStrides).set_data_type(cudnn_frontend::DataType_t::FLOAT));
+  192             const auto vdt = dequant.pointwise(v8t, vst, cudnn_frontend::graph::Pointwise_attributes().set_name("dequant_V").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  193             vdt->set_output(true).set_uid(UID_VD).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+  194         }
+  195         E16_CUDNN_CHECK("dequant validate", dequant.validate());
+  196         E16_CUDNN_CHECK("dequant build_operation_graph", dequant.build_operation_graph(handle));
+  197         E16_CUDNN_CHECK("dequant create_execution_plans", dequant.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  198         E16_CUDNN_CHECK("dequant check_support", dequant.check_support());
+  199         E16_CUDNN_CHECK("dequant build_plans", dequant.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_fp8dequant main region: graph sdpa 147-155  (attention-libraries/e16_cudnn.cu)
+  147         cudnn_frontend::graph::Graph sdpa;
+  148         sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  149         {
+  150             const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  151             const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  152             const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  153             auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+  154             if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+  155             auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+
+== cudnn_fp8dequant main region: graph sdpa 157-163  (attention-libraries/e16_cudnn.cu)
+  157             ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+  158         }
+  159         E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+  160         E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+  161         E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  162         E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+  163         E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_fp8dequant main region: call 252-253  (attention-libraries/e16_cudnn.cu)
+  252             [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_K8, kf8}, {UID_KS, kf8s}, {UID_V8, vf8}, {UID_VS, vf8s}, {UID_KD, kd}, {UID_VD, vd}},
+  253                                         std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, kd}, {UID_V, vd}, {UID_O, o}}); },
+
+== cudnn_fp8dequant main region: call 255-256  (attention-libraries/e16_cudnn.cu)
+  255                 E16_CUDNN_CHECK("dequant execute", dequant.execute(handle, packs.first, dequantWorkspace));
+  256                 E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.second, sdpaWorkspace));
+
+== cutlass_fmha main region: type 90-91  (attention-libraries/e16_cutlass.cu)
+  90     using AK = std::conditional_t<D <= 64, AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 64, 64, false, false>,
+  91                                   AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 128, false, false>>;
+
+== cutlass_fmha main region: smem 124-125  (attention-libraries/e16_cutlass.cu)
+  124         const int smem = static_cast<int>(sizeof(typename AK::SharedStorage));
+  125         if (smem > 0xc000) { FKLB_CUDA_CHECK(cudaFuncSetAttribute(attention_kernel_batched_impl<AK>, cudaFuncAttributeMaxDynamicSharedMemorySize, smem)); }
+
+== cutlass_fmha main region: params 129-154  (attention-libraries/e16_cutlass.cu)
+  129             typename AK::Params p;
+  130             p.query_ptr = reinterpret_cast<cutlass::bfloat16_t*>(q);
+  131             p.key_ptr = reinterpret_cast<cutlass::bfloat16_t*>(k);
+  132             p.value_ptr = reinterpret_cast<cutlass::bfloat16_t*>(v);
+  133             p.output_ptr = reinterpret_cast<cutlass::bfloat16_t*>(o);
+  134             p.logsumexp_ptr = nullptr;
+  135             p.output_accum_ptr = nullptr;
+  136             p.scale = 1.f / std::sqrt(static_cast<float>(D));
+  137             p.num_heads = 1;
+  138             p.num_batches = pt.bh;
+  139             p.head_dim = D;
+  140             p.head_dim_value = D;
+  141             p.num_queries = pt.seq;
+  142             p.num_keys = pt.seq;
+  143             if (pt.causal) { p.custom_mask_type = AK::CausalFromTopLeft; }
+  144             p.q_strideH = D;
+  145             p.k_strideH = D;
+  146             p.v_strideH = D;
+  147             p.q_strideM = D;
+  148             p.k_strideM = D;
+  149             p.v_strideM = D;
+  150             p.q_strideB = static_cast<int64_t>(D) * pt.seq;
+  151             p.k_strideB = static_cast<int64_t>(D) * pt.seq;
+  152             p.v_strideB = static_cast<int64_t>(D) * pt.seq;
+  153             p.o_strideM = D;   // head_dim_value * num_heads
+  154             return p;
+
+== cutlass_fmha main region: call 213-213  (attention-libraries/e16_cutlass.cu)
+  213             [&](const typename AK::Params& p) { attention_kernel_batched_impl<AK><<<p.getBlocksGrid(), p.getThreadsGrid(), smem, stream>>>(p); },
+
+== cutlass_epilogue main region: type 90-91  (attention-libraries/e16_cutlass.cu)
+  90     using AK = std::conditional_t<D <= 64, AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 64, 64, false, false>,
+  91                                   AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 128, false, false>>;
+
+== cutlass_epilogue main region: smem 124-125  (attention-libraries/e16_cutlass.cu)
+  124         const int smem = static_cast<int>(sizeof(typename AK::SharedStorage));
+  125         if (smem > 0xc000) { FKLB_CUDA_CHECK(cudaFuncSetAttribute(attention_kernel_batched_impl<AK>, cudaFuncAttributeMaxDynamicSharedMemorySize, smem)); }
+
+== cutlass_epilogue main region: params 129-154  (attention-libraries/e16_cutlass.cu)
+  129             typename AK::Params p;
+  130             p.query_ptr = reinterpret_cast<cutlass::bfloat16_t*>(q);
+  131             p.key_ptr = reinterpret_cast<cutlass::bfloat16_t*>(k);
+  132             p.value_ptr = reinterpret_cast<cutlass::bfloat16_t*>(v);
+  133             p.output_ptr = reinterpret_cast<cutlass::bfloat16_t*>(o);
+  134             p.logsumexp_ptr = nullptr;
+  135             p.output_accum_ptr = nullptr;
+  136             p.scale = 1.f / std::sqrt(static_cast<float>(D));
+  137             p.num_heads = 1;
+  138             p.num_batches = pt.bh;
+  139             p.head_dim = D;
+  140             p.head_dim_value = D;
+  141             p.num_queries = pt.seq;
+  142             p.num_keys = pt.seq;
+  143             if (pt.causal) { p.custom_mask_type = AK::CausalFromTopLeft; }
+  144             p.q_strideH = D;
+  145             p.k_strideH = D;
+  146             p.v_strideH = D;
+  147             p.q_strideM = D;
+  148             p.k_strideM = D;
+  149             p.v_strideM = D;
+  150             p.q_strideB = static_cast<int64_t>(D) * pt.seq;
+  151             p.k_strideB = static_cast<int64_t>(D) * pt.seq;
+  152             p.v_strideB = static_cast<int64_t>(D) * pt.seq;
+  153             p.o_strideM = D;   // head_dim_value * num_heads
+  154             return p;
+
+== cutlass_epilogue main region: size 188-188  (attention-libraries/e16_cutlass.cu)
+  188         const size_t n8 = n / 8;                                     // affineBf16x8: one thread per 8 values
+
+== cutlass_epilogue main region: call 218-219  (attention-libraries/e16_cutlass.cu)
+  218                 attention_kernel_batched_impl<AK><<<p.getBlocksGrid(), p.getThreadsGrid(), smem, stream>>>(p);
+  219                 affineBf16x8<<<(n8 + 255) / 256, 256, 0, stream>>>(o, n8, epiA, epiB);
+
+== cutlass_epilogue main region: gpu affineBf16x8 77-85  (attention-libraries/e16_cutlass.cu)
+  77 __global__ void affineBf16x8(__nv_bfloat16* o, const size_t n8, const float a, const float b) {
+  78     const size_t i = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  79     if (i >= n8) { return; }
+  80     uint4 u = reinterpret_cast<const uint4*>(o)[i];
+  81     __nv_bfloat16* values = reinterpret_cast<__nv_bfloat16*>(&u);
+  82 #pragma unroll
+  83     for (int j = 0; j < 8; ++j) { values[j] = __float2bfloat16(__bfloat162float(values[j]) * a + b); }
+  84     reinterpret_cast<uint4*>(o)[i] = u;
+  85 }
+
+== cutlass_fp8dequant main region: type 90-91  (attention-libraries/e16_cutlass.cu)
+  90     using AK = std::conditional_t<D <= 64, AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 64, 64, false, false>,
+  91                                   AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 128, false, false>>;
+
+== cutlass_fp8dequant main region: smem 124-125  (attention-libraries/e16_cutlass.cu)
+  124         const int smem = static_cast<int>(sizeof(typename AK::SharedStorage));
+  125         if (smem > 0xc000) { FKLB_CUDA_CHECK(cudaFuncSetAttribute(attention_kernel_batched_impl<AK>, cudaFuncAttributeMaxDynamicSharedMemorySize, smem)); }
+
+== cutlass_fp8dequant main region: params 157-182  (attention-libraries/e16_cutlass.cu)
+  157             typename AK::Params p;
+  158             p.query_ptr = reinterpret_cast<cutlass::bfloat16_t*>(q);
+  159             p.key_ptr = reinterpret_cast<cutlass::bfloat16_t*>(kd);
+  160             p.value_ptr = reinterpret_cast<cutlass::bfloat16_t*>(vd);
+  161             p.output_ptr = reinterpret_cast<cutlass::bfloat16_t*>(o);
+  162             p.logsumexp_ptr = nullptr;
+  163             p.output_accum_ptr = nullptr;
+  164             p.scale = 1.f / std::sqrt(static_cast<float>(D));
+  165             p.num_heads = 1;
+  166             p.num_batches = pt.bh;
+  167             p.head_dim = D;
+  168             p.head_dim_value = D;
+  169             p.num_queries = pt.seq;
+  170             p.num_keys = pt.seq;
+  171             if (pt.causal) { p.custom_mask_type = AK::CausalFromTopLeft; }
+  172             p.q_strideH = D;
+  173             p.k_strideH = D;
+  174             p.v_strideH = D;
+  175             p.q_strideM = D;
+  176             p.k_strideM = D;
+  177             p.v_strideM = D;
+  178             p.q_strideB = static_cast<int64_t>(D) * pt.seq;
+  179             p.k_strideB = static_cast<int64_t>(D) * pt.seq;
+  180             p.v_strideB = static_cast<int64_t>(D) * pt.seq;
+  181             p.o_strideM = D;   // head_dim_value * num_heads
+  182             return p;
+
+== cutlass_fp8dequant main region: grid 187-187  (attention-libraries/e16_cutlass.cu)
+  187         const dim3 dqGrid((tokens * (D / 16) + 255) / 256, 1, 2);   // dequantKVe4m3x16: one thread per 16 values, z = K, V
+
+== cutlass_fp8dequant main region: call 225-226  (attention-libraries/e16_cutlass.cu)
+  225                 dequantKVe4m3x16<D><<<dqGrid, 256, 0, stream>>>(kf8, kf8s, vf8, vf8s, kd, vd, tokens);
+  226                 attention_kernel_batched_impl<AK><<<p.getBlocksGrid(), p.getThreadsGrid(), smem, stream>>>(p);
+
+== cutlass_fp8dequant main region: gpu dequantKVe4m3x16 52-53  (attention-libraries/e16_cutlass.cu)
+  52 template <int D>
+  53 __global__ void dequantKVe4m3x16(const int8_t* kq, const float* ks, const int8_t* vq, const float* vs, __nv_bfloat16* ko, __nv_bfloat16* vo, const long tokens) {
+
+== cutlass_fp8dequant main region: gpu dequantKVe4m3x16 55-73  (attention-libraries/e16_cutlass.cu)
+  55     const int8_t* q = blockIdx.z == 0 ? kq : vq;
+  56     const float* s = blockIdx.z == 0 ? ks : vs;
+  57     __nv_bfloat16* o = blockIdx.z == 0 ? ko : vo;
+  58     const long i = static_cast<long>(blockIdx.x) * blockDim.x + threadIdx.x;   // the group of 16 values
+  59     if (i >= tokens * (D / 16)) { return; }
+  60     const float scale = s[i / (D / 16)];
+  61     const uint4 in = reinterpret_cast<const uint4*>(q)[i];
+  62     const unsigned char* bytes = reinterpret_cast<const unsigned char*>(&in);
+  63     uint4 out[2];
+  64     __nv_bfloat16* values = reinterpret_cast<__nv_bfloat16*>(out);
+  65 #pragma unroll
+  66     for (int j = 0; j < 16; ++j) {
+  67         __nv_fp8_e4m3 f8;
+  68         f8.__x = static_cast<__nv_fp8_storage_t>(bytes[j]);
+  69         values[j] = __float2bfloat16(static_cast<float>(f8) * scale);
+  70     }
+  71     reinterpret_cast<uint4*>(o)[2 * i] = out[0];
+  72     reinterpret_cast<uint4*>(o)[2 * i + 1] = out[1];
+  73 }
+
+== e19_opencv_cuda alternative (p), added region: stream 632-632  (opencv-cuda/stencil/e19_crop_sweep.cu)
+  632     cv::cuda::Stream cvs = cv::cuda::StreamAccessor::wrapStream(cs);
+
+== e19_npp alternative (p), added region: context 685-694  (opencv-cuda/stencil/e19_crop_sweep.cu)
+  685     NppStreamContext ctx{};
+  686     ctx.hStream = cs;
+  687     ctx.nCudaDeviceId = device;
+  688     ctx.nMultiProcessorCount = props.multiProcessorCount;
+  689     ctx.nMaxThreadsPerMultiProcessor = props.maxThreadsPerMultiProcessor;
+  690     ctx.nMaxThreadsPerBlock = props.maxThreadsPerBlock;
+  691     ctx.nSharedMemPerBlock = props.sharedMemPerBlock;
+  692     ctx.nCudaDevAttrComputeCapabilityMajor = props.major;
+  693     ctx.nCudaDevAttrComputeCapabilityMinor = props.minor;
+  694     FKLB_CUDA_CHECK(cudaStreamGetFlags(cs, &ctx.nStreamFlags));
+
+== e19_npp alternative (p), added region: sizes 710-711  (opencv-cuda/stencil/e19_crop_sweep.cu)
+  710     const NppiSize nppCropSize{CROP_W, CROP_H}, nppMaskSize{BOX_W, BOX_H};
+  711     const int tensorStep = CROP_W * static_cast<int>(sizeof(Npp32f));
+
+== e20_fkl alternative (t), added region: workspace 675-678  (opencv-cuda/reductions/e20_reductions.cu)
+  675     std::array<fk::Ptr2D<uchar3>, N> crops;
+  676     for (int i = 0; i < N; ++i) crops[i] = fkl.frame.crop2D(fk::Rect(detections[i].x, detections[i].y, CROP_W, CROP_H));
+  677     const auto read = fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crops).then(FklResize::build(fk::Size(OUT_W, OUT_H)));
+  678     return fk::ReduceDPP<>::workspaceBytes(read, fklReductions());
+
+== e20_fkl alternative (t), added region: workspace 833-834  (opencv-cuda/reductions/e20_reductions.cu)
+  833         fkl.workspace = fk::Ptr1D<uchar>(static_cast<uint>(fkWorkspaceBytes));
+  834         FKLB_CUDA_CHECK(cudaMemset(fkl.workspace.ptr().data, 0, fkWorkspaceBytes));
+
+== e20_opencv_cuda alternative (t), added region: stream 724-724  (opencv-cuda/reductions/e20_reductions.cu)
+  724     cv::cuda::Stream cvs = cv::cuda::StreamAccessor::wrapStream(cs);
+
+== e20_npp alternative (t), added region: branch 960-964  (opencv-cuda/reductions/e20_reductions.cu)
+  960             if (N == 1) {   // one image: NPP's single-image resize, as in E4
+  961                 FKLB_NPP_CHECK(nppiResize_32f_C3R_Ctx(reinterpret_cast<const Npp32f*>(nppFloat), floatStep, nppCropSize, nppCropRect,
+  962                                                       reinterpret_cast<Npp32f*>(nppResized), resizedStep, nppOutSize, nppOutRect,
+  963                                                       NPPI_INTER_LINEAR, ctx));
+  964             } else {
+
+== e20_npp alternative (t), added region: context 726-739  (opencv-cuda/reductions/e20_reductions.cu)
+  726     int device = 0;
+  727     FKLB_CUDA_CHECK(cudaGetDevice(&device));
+  728     cudaDeviceProp props;
+  729     FKLB_CUDA_CHECK(cudaGetDeviceProperties(&props, device));
+  730     NppStreamContext ctx{};
+  731     ctx.hStream = cs;
+  732     ctx.nCudaDeviceId = device;
+  733     ctx.nMultiProcessorCount = props.multiProcessorCount;
+  734     ctx.nMaxThreadsPerMultiProcessor = props.maxThreadsPerMultiProcessor;
+  735     ctx.nMaxThreadsPerBlock = props.maxThreadsPerBlock;
+  736     ctx.nSharedMemPerBlock = props.sharedMemPerBlock;
+  737     ctx.nCudaDevAttrComputeCapabilityMajor = props.major;
+  738     ctx.nCudaDevAttrComputeCapabilityMinor = props.minor;
+  739     FKLB_CUDA_CHECK(cudaStreamGetFlags(cs, &ctx.nStreamFlags));
+
+== e20_npp alternative (t), added region: sizes 914-917  (opencv-cuda/reductions/e20_reductions.cu)
+  914         const NppiSize nppCropSize{CROP_W, CROP_H}, nppOutSize{OUT_W, OUT_H};
+  915         const NppiRect nppCropRect{0, 0, CROP_W, CROP_H}, nppOutRect{0, 0, OUT_W, OUT_H};
+  916         const int frameStep = static_cast<int>(nppFrameStep), floatStep = static_cast<int>(nppFloatStep);
+  917         const int resizedStep = static_cast<int>(nppResizedStep);
+
+== e20_npp alternative (t), added region: descriptors 922-936  (opencv-cuda/reductions/e20_reductions.cu)
+  922             std::vector<NppiImageDescriptor> src(N), dst(N);
+  923             std::vector<NppiResizeBatchROI_Advanced> roi(N);
+  924             for (int i = 0; i < N; ++i) {
+  925                 src[i].pData = nppFloat + static_cast<size_t>(i) * CROP_H * nppFloatStep;
+  926                 src[i].nStep = floatStep;
+  927                 src[i].oSize = nppCropSize;
+  928                 dst[i].pData = nppResized + static_cast<size_t>(i) * OUT_H * nppResizedStep;
+  929                 dst[i].nStep = resizedStep;
+  930                 dst[i].oSize = nppOutSize;
+  931                 roi[i].oSrcRectROI = nppCropRect;
+  932                 roi[i].oDstRectROI = nppOutRect;
+  933             }
+  934             FKLB_CUDA_CHECK(cudaMemcpy(nppBatchSrc, src.data(), N * sizeof(NppiImageDescriptor), cudaMemcpyHostToDevice));
+  935             FKLB_CUDA_CHECK(cudaMemcpy(nppBatchDst, dst.data(), N * sizeof(NppiImageDescriptor), cudaMemcpyHostToDevice));
+  936             FKLB_CUDA_CHECK(cudaMemcpy(nppBatchRoi, roi.data(), N * sizeof(NppiResizeBatchROI_Advanced), cudaMemcpyHostToDevice));
+
+== e20_npp alternative (t), added region: context 726-739  (opencv-cuda/reductions/e20_reductions.cu)
+  726     int device = 0;
+  727     FKLB_CUDA_CHECK(cudaGetDevice(&device));
+  728     cudaDeviceProp props;
+  729     FKLB_CUDA_CHECK(cudaGetDeviceProperties(&props, device));
+  730     NppStreamContext ctx{};
+  731     ctx.hStream = cs;
+  732     ctx.nCudaDeviceId = device;
+  733     ctx.nMultiProcessorCount = props.multiProcessorCount;
+  734     ctx.nMaxThreadsPerMultiProcessor = props.maxThreadsPerMultiProcessor;
+  735     ctx.nMaxThreadsPerBlock = props.maxThreadsPerBlock;
+  736     ctx.nSharedMemPerBlock = props.sharedMemPerBlock;
+  737     ctx.nCudaDevAttrComputeCapabilityMajor = props.major;
+  738     ctx.nCudaDevAttrComputeCapabilityMinor = props.minor;
+  739     FKLB_CUDA_CHECK(cudaStreamGetFlags(cs, &ctx.nStreamFlags));
+
+== e20_npp alternative (t), added region: descriptors 922-936  (opencv-cuda/reductions/e20_reductions.cu)
+  922             std::vector<NppiImageDescriptor> src(N), dst(N);
+  923             std::vector<NppiResizeBatchROI_Advanced> roi(N);
+  924             for (int i = 0; i < N; ++i) {
+  925                 src[i].pData = nppFloat + static_cast<size_t>(i) * CROP_H * nppFloatStep;
+  926                 src[i].nStep = floatStep;
+  927                 src[i].oSize = nppCropSize;
+  928                 dst[i].pData = nppResized + static_cast<size_t>(i) * OUT_H * nppResizedStep;
+  929                 dst[i].nStep = resizedStep;
+  930                 dst[i].oSize = nppOutSize;
+  931                 roi[i].oSrcRectROI = nppCropRect;
+  932                 roi[i].oDstRectROI = nppOutRect;
+  933             }
+  934             FKLB_CUDA_CHECK(cudaMemcpy(nppBatchSrc, src.data(), N * sizeof(NppiImageDescriptor), cudaMemcpyHostToDevice));
+  935             FKLB_CUDA_CHECK(cudaMemcpy(nppBatchDst, dst.data(), N * sizeof(NppiImageDescriptor), cudaMemcpyHostToDevice));
+  936             FKLB_CUDA_CHECK(cudaMemcpy(nppBatchRoi, roi.data(), N * sizeof(NppiResizeBatchROI_Advanced), cudaMemcpyHostToDevice));
+
+== cudnn_sdpa alternative (r), added region: dims 143-144  (attention-libraries/e16_cudnn.cu)
+  143         const std::vector<int64_t> bhsdDims = {pt.bh, 1, pt.seq, D}, bhsdStrides = {static_cast<int64_t>(pt.seq) * D, static_cast<int64_t>(pt.seq) * D, D, 1};
+  144         const std::vector<int64_t> tokDims = {tokens, D, 1, 1}, tokStrides = {D, 1, 1, 1}, scaleDims = {tokens, 1, 1, 1}, scaleStrides = {1, 1, 1, 1};
+
+== cudnn_sdpa alternative (r), added region: stats 156-156  (attention-libraries/e16_cudnn.cu)
+  156             (void)stats;
+
+== cudnn_sdpa alternative (r), added region: workspace 204-204  (attention-libraries/e16_cudnn.cu)
+  204         int64_t sdpaWs = 0, affineWs = 0, dequantWs = 0;
+
+== cudnn_sdpa alternative (r), added region: workspace 208-208  (attention-libraries/e16_cudnn.cu)
+  208         E16_CUDNN_CHECK("sdpa get_workspace_size", sdpa.get_workspace_size(sdpaWs));
+
+== cudnn_sdpa alternative (r), added region: workspace 211-212  (attention-libraries/e16_cudnn.cu)
+  211         void *sdpaWorkspace = nullptr, *affineWorkspace = nullptr, *dequantWorkspace = nullptr;
+  212         if (sdpaWs > 0) { FKLB_CUDA_CHECK(cudaMalloc(&sdpaWorkspace, static_cast<size_t>(sdpaWs))); }
+
+== cudnn_epilogue alternative (r), added region: workspace 204-204  (attention-libraries/e16_cudnn.cu)
+  204         int64_t sdpaWs = 0, affineWs = 0, dequantWs = 0;
+
+== cudnn_epilogue alternative (r), added region: workspace 208-209  (attention-libraries/e16_cudnn.cu)
+  208         E16_CUDNN_CHECK("sdpa get_workspace_size", sdpa.get_workspace_size(sdpaWs));
+  209         E16_CUDNN_CHECK("affine get_workspace_size", affine.get_workspace_size(affineWs));
+
+== cudnn_epilogue alternative (r), added region: workspace 211-213  (attention-libraries/e16_cudnn.cu)
+  211         void *sdpaWorkspace = nullptr, *affineWorkspace = nullptr, *dequantWorkspace = nullptr;
+  212         if (sdpaWs > 0) { FKLB_CUDA_CHECK(cudaMalloc(&sdpaWorkspace, static_cast<size_t>(sdpaWs))); }
+  213         if (affineWs > 0) { FKLB_CUDA_CHECK(cudaMalloc(&affineWorkspace, static_cast<size_t>(affineWs))); }
+
+== cudnn_fp8dequant alternative (r), added region: workspace 204-204  (attention-libraries/e16_cudnn.cu)
+  204         int64_t sdpaWs = 0, affineWs = 0, dequantWs = 0;
+
+== cudnn_fp8dequant alternative (r), added region: workspace 208-208  (attention-libraries/e16_cudnn.cu)
+  208         E16_CUDNN_CHECK("sdpa get_workspace_size", sdpa.get_workspace_size(sdpaWs));
+
+== cudnn_fp8dequant alternative (r), added region: workspace 210-210  (attention-libraries/e16_cudnn.cu)
+  210         E16_CUDNN_CHECK("dequant get_workspace_size", dequant.get_workspace_size(dequantWs));
+
+== cudnn_fp8dequant alternative (r), added region: workspace 211-212  (attention-libraries/e16_cudnn.cu)
+  211         void *sdpaWorkspace = nullptr, *affineWorkspace = nullptr, *dequantWorkspace = nullptr;
+  212         if (sdpaWs > 0) { FKLB_CUDA_CHECK(cudaMalloc(&sdpaWorkspace, static_cast<size_t>(sdpaWs))); }
+
+== cudnn_fp8dequant alternative (r), added region: workspace 214-214  (attention-libraries/e16_cudnn.cu)
+  214         if (dequantWs > 0) { FKLB_CUDA_CHECK(cudaMalloc(&dequantWorkspace, static_cast<size_t>(dequantWs))); }
+
+== cutlass_fmha alternative (s), added region: check!noif 184-184  (attention-libraries/e16_cutlass.cu)
+  184         if (!AK::check_supported(prepareRaw()) || !AK::check_supported(prepareDequantised())) { throw std::runtime_error("AttentionKernel::check_supported returned false"); }
+
+== cutlass_fp8dequant alternative (s), added region: gpu dequantKVe4m3x16 54-54  (attention-libraries/e16_cutlass.cu)
+  54     static_assert(D % 16 == 0, "16 values of one token per thread");
