@@ -1,0 +1,21 @@
+E21 code counts at 8baf54a0434a46b19ac2b07c87a68d57153348ec (read with git show; regions and expected counts: counts-e19_rpp.csv, alternatives-e19_rpp.csv)
+e19_rpp             rpp/e19_crop_sweep.h: statements 22 (handle 2, descriptors 5, parameters 9, call 6) [counts.csv 22], physical lines 25 [counts.csv 25]
+    handle                       469-470:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    descriptors                  480-484:   5 statements (5 by ';', for and if; 0 definition(s)), 5 physical lines
+    parameters                   495-495:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    parameters                   497-503:   8 statements (8 by ';', for and if; 0 definition(s)), 7 physical lines
+    call                         507-511:   3 statements (3 by ';', for and if; 0 definition(s)), 5 physical lines
+    call                         516-516:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    call                         521-522:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         527-528:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    GPU code: no; own compiler: no
+
+The alternatives (alternatives.csv): the row's regions with these added or removed, counted by the same rule
+  (e) e19_rpp             line 473 counted (batchBytes: the batch size; it sizes the allocation and the fill): 22 -> 23 [alternatives.csv 23]
+  (e) e19_rpp             line 496 counted (the zero fill of the ROI array's 256 entries: the padding for RPP's ROI conversion kernels): 22 -> 23 [alternatives.csv 23]
+  (e) e19_rpp             line 706 counted (rppDestroy: the handle's teardown): 22 -> 23 [alternatives.csv 23]
+  (e) e19_rpp             lines 467-468 counted (RPP's own stream; FKL's stream at 415-417 is not counted either): 22 -> 24 [alternatives.csv 24]
+  (f) e19_rpp             the device buffers' and parameter arrays' declarations and allocations counted (471-472, 474-478, 487-493; buffer allocations, which the rule excludes for every row): 22 -> 36 [alternatives.csv 36]
+  (ef) e19_rpp             every line above counted: 473, 496, 706, 467-468 and the allocations: 22 -> 41 [alternatives.csv 41]
+
+every count and check equals counts.csv and alternatives.csv

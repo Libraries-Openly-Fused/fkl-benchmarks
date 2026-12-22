@@ -1,0 +1,44 @@
+E21 code counts at b29361cb31ee5a0b300226854648b1664c65aa7f (read with git show; regions and expected counts: counts.csv, alternatives.csv)
+e19_rpp             rpp/e19_crop_sweep.h: statements 22 (handle 2, descriptors 5, parameters 9, call 6) [counts.csv 22], physical lines 25 [counts.csv 25]
+    handle                       469-470:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    descriptors                  480-484:   5 statements (5 by ';', for and if; 0 definition(s)), 5 physical lines
+    parameters                   495-495:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    parameters                   497-503:   8 statements (8 by ';', for and if; 0 definition(s)), 7 physical lines
+    call                         507-511:   3 statements (3 by ';', for and if; 0 definition(s)), 5 physical lines
+    call                         516-516:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    call                         521-522:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         527-528:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    GPU code: no; own compiler: no
+e20_rpp             rpp/e20_reductions.h: statements 45 (handles 3, descriptors 16, parameters 15, call 11) [counts.csv 45], physical lines 58 [counts.csv 58]
+    handles                      713-715:   3 statements (3 by ';', for and if; 0 definition(s)), 3 physical lines
+    descriptors                  729-730:   2 statements (2 by ';', for and if; 0 definition(s)), 2 physical lines
+    descriptors                  733-733:   1 statements (1 by ';', for and if; 0 definition(s)), 1 physical lines
+    descriptors                  735-747:  13 statements (13 by ';', for and if; 0 definition(s)), 13 physical lines
+    parameters                   768-773:   4 statements (4 by ';', for and if; 0 definition(s)), 5 physical lines
+    parameters                   774-787:  11 statements (11 by ';', for and if; 0 definition(s)), 13 physical lines
+    call                         801-805:   3 statements (3 by ';', for and if; 0 definition(s)), 5 physical lines
+    call                         807-808:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         810-811:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         813-814:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         816-817:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         821-822:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         824-825:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         828-829:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    call                         831-832:   1 statements (1 by ';', for and if; 0 definition(s)), 2 physical lines
+    GPU code: no; own compiler: no
+
+The alternatives (alternatives.csv): the row's regions with these added or removed, counted by the same rule
+  (e) e19_rpp             line 473 counted (batchBytes: the batch size; it sizes the allocation and the fill): 22 -> 23 [alternatives.csv 23]
+  (e) e19_rpp             line 496 counted (the zero fill of the ROI array's 256 entries: the padding for RPP's ROI conversion kernels): 22 -> 23 [alternatives.csv 23]
+  (e) e19_rpp             line 706 counted (rppDestroy: the handle's teardown): 22 -> 23 [alternatives.csv 23]
+  (e) e19_rpp             lines 467-468 counted (RPP's own stream; FKL's stream at 415-417 is not counted either): 22 -> 24 [alternatives.csv 24]
+  (f) e19_rpp             the device buffers' and parameter arrays' declarations and allocations counted (471-472, 474-478, 487-493; buffer allocations, which the rule excludes for every row): 22 -> 36 [alternatives.csv 36]
+  (ef) e19_rpp             every line above counted: 473, 496, 706, 467-468 and the allocations: 22 -> 41 [alternatives.csv 41]
+  (e) e20_rpp             line 716 counted (batchBytes and resizedBytes: the buffer sizes; they size the allocations and the fills): 45 -> 46 [alternatives.csv 46]
+  (e) e20_rpp             lines 750 and 765-767 counted (the ROI arrays' padding: their size and zero fill): 45 -> 49 [alternatives.csv 49]
+  (e) e20_rpp             lines 1020-1021 counted (rppDestroy of the two handles): 45 -> 47 [alternatives.csv 47]
+  (e) e20_rpp             line 628 counted (the creation of RPP's own stream; 626 declares FKL's and RPP's streams together and is not counted, nor is FKL's creation at 627): 45 -> 46 [alternatives.csv 46]
+  (f) e20_rpp             the device buffers' and pinned parameter arrays' declarations and allocations counted (717-728, 751-764; buffer allocations, which the rule excludes for every row): 45 -> 71 [alternatives.csv 71]
+  (ef) e20_rpp             every line above counted: 716, 750, 765-767, 1020-1021, 628 and the allocations: 45 -> 79 [alternatives.csv 79]
+
+every count and check equals counts.csv and alternatives.csv

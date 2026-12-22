@@ -1,0 +1,13 @@
+choice,row,change,add,remove,statements
+e,e19_rpp,line 473 counted (batchBytes: the batch size; it sizes the allocation and the fill),sizes=473,,23
+e,e19_rpp,line 496 counted (the zero fill of the ROI array's 256 entries: the padding for RPP's ROI conversion kernels),padding=496,,23
+e,e19_rpp,line 706 counted (rppDestroy: the handle's teardown),teardown=706,,23
+e,e19_rpp,lines 467-468 counted (RPP's own stream; FKL's stream at 415-417 is not counted either),stream=467-468,,24
+f,e19_rpp,"the device buffers' and parameter arrays' declarations and allocations counted (471-472, 474-478, 487-493; buffer allocations, which the rule excludes for every row)",alloc=471-472; alloc=474-478; alloc=487-493,,36
+ef,e19_rpp,"every line above counted: 473, 496, 706, 467-468 and the allocations",sizes=473; padding=496; teardown=706; stream=467-468; alloc=471-472; alloc=474-478; alloc=487-493,,41
+e,e20_rpp,"line 716 counted (batchBytes and resizedBytes: the buffer sizes; they size the allocations and the fills)",sizes=716,,46
+e,e20_rpp,"lines 750 and 765-767 counted (the ROI arrays' padding: their size and zero fill)",padding=750; padding=765-767,,49
+e,e20_rpp,lines 1020-1021 counted (rppDestroy of the two handles),teardown=1020-1021,,47
+e,e20_rpp,"line 628 counted (the creation of RPP's own stream; 626 declares FKL's and RPP's streams together and is not counted, nor is FKL's creation at 627)",stream=628,,46
+f,e20_rpp,"the device buffers' and pinned parameter arrays' declarations and allocations counted (717-728, 751-764; buffer allocations, which the rule excludes for every row)",alloc=717-728; alloc=751-764,,71
+ef,e20_rpp,"every line above counted: 716, 750, 765-767, 1020-1021, 628 and the allocations",sizes=716; padding=750; padding=765-767; teardown=1020-1021; stream=628; alloc=717-728; alloc=751-764,,79
