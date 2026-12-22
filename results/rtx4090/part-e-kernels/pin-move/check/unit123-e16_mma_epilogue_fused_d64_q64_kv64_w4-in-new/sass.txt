@@ -1,0 +1,17 @@
+A = pin: /home/oscar/tfkl-bench/scratch/part-e/pin449/run2/sass-unit123-e16_mma_epilogue_fused_d64_q64_kv64_w4-in-new/A
+B = unit123: /home/oscar/tfkl-bench/scratch/part-e/pin449/run2/sass-unit123-e16_mma_epilogue_fused_d64_q64_kv64_w4-in-new/B
+arch sm_89; Build cuda_13.4.r13.4/compiler.38855100_0; files (*_cu executables, lib*_cu.so): A 1, B 1, in both 1
+only in A: []
+only in B: []
+kernels: A 3, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 2, only in B 0
+names demangled by llvm-cxxfilt because GNU c++filt returned them unchanged: 0
+renamed pairs by rule: none
+by kernel family (B's name, or A's for a kernel only in A): identical / different / only in A / only in B
+  launchDPP_Kernel<fk::FlashAttentionMmaDPP>: 1 / 0 / 2 / 0
+per file:
+  e16_mma_epilogue_fused_d64_cu: kernels A 3, B 1; renamed pairs 0; identical 1, different 0, only in A 2, only in B 0
+every kernel that is different or on one side only (A = base, B = head):
+  e16_mma_epilogue_fused_d64_cu: ONLY IN A  void fk::launchDPP_Kernel<fk::FlashAttentionMmaDPP<(fk::ParArch)1, 64, (fk::AttentionStaging)0, (fk::AttentionStaging)0, fk::ReadInstantiableOperation<fk::PerThreadRead<(fk::ND)3, __nv_bfloat16> >, fk::ReadInstantiableOperation<fk::PerThreadRead<(fk::ND)3, __nv_bfloat16> >, fk::ReadInstantiableOperation<fk::PerThreadRead<(fk::ND)3, __nv_bfloat16> >, fk::Tuple<NullType, NullType, NullType>, fk::Tuple<fk::UnaryInstantiableOperation<fk::MmaM16N8K16Bf16>, fk::UnaryInstantiableOperation<fk::MmaM16N8K16Bf16> >, fk::Tuple<fk::UnaryInstantiableOperation<fk::AttentionInit>, fk::UnaryInstantiableOperati
+      A: 3264 instructions, 255 registers, stack 0 B, LDL 0, STL 0, shared 0 B, local 0 B, cbank0 576 B
+  e16_mma_epilogue_fused_d64_cu: ONLY IN A  void fk::launchDPP_Kernel<fk::FlashAttentionMmaDPP<(fk::ParArch)1, 64, (fk::AttentionStaging)0, (fk::AttentionStaging)0, fk::ReadInstantiableOperation<fk::PerThreadRead<(fk::ND)3, __nv_bfloat16> >, fk::ReadInstantiableOperation<fk::PerThreadRead<(fk::ND)3, __nv_bfloat16> >, fk::ReadInstantiableOperation<fk::PerThreadRead<(fk::ND)3, __nv_bfloat16> >, fk::Tuple<NullType, NullType, NullType>, fk::Tuple<fk::UnaryInstantiableOperation<fk::MmaM16N8K16Bf16>, fk::UnaryInstantiableOperation<fk::MmaM16N8K16Bf16> >, fk::Tuple<fk::UnaryInstantiableOperation<fk::AttentionInit>, fk::UnaryInstantiableOperati
+      A: 3056 instructions, 246 registers, stack 0 B, LDL 0, STL 0, shared 0 B, local 0 B, cbank0 576 B

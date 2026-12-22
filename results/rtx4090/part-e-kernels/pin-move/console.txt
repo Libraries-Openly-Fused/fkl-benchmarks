@@ -1,0 +1,91 @@
+# 2026-12-22T10:21:40+01:00 pin move starts (rehearsal 0; CPU only, nothing pushed); script sha256 cc940f370d9484f0847ff3a2c95488f8cb28d23acb25d0daaa60ade3e3f937e8; FKLMERGE 37a47fd4a22beef3ef4fff6b51a71ede05655c0e; MAIN 0812b81c7f1f3913f50c29e96caa889046749a2d; load 2.45 1.05 0.53
+tool sha256 a2fddd837fbfb934d072493470a84ae39e6af2eb042c544ace96f232997403ed  /home/oscar/tfkl-bench/scratch/part-e/ops/e20/patch_e20.py
+tool sha256 4a8e02fa1ba804e76e0fa848567007485e66c2f21fb912b8626236a5a00226c5  /home/oscar/tfkl-bench/scratch/part-e/pin449/patch_e20_comments.py
+tool sha256 52c7ce8c46008f6fa530ce768c9d9e804b0125305bfd12125096d212fab44cc8  /home/oscar/tfkl-bench/scratch/part-e/ops/short/sass/patch_e16_short.py
+tool sha256 a7711972429610c658a8d0fdb1157f8b9c1aa93bce1d5963ac5b8d2a113032bd  /home/oscar/tfkl-bench/scratch/part-e/pin449/patch_units.py
+tool sha256 8e82cfd76a4057095659f51b2a3b86cae37b2e3bebb9d4175f36aebc188ec72c  /home/oscar/tfkl-bench/scratch/part-e/ops/short/sass/e16_kernels.py
+tool sha256 a8db4f34ddbb8916fd44c32b30fe6a56f3abe52c6adf01955273ab12b4dcf241  /home/oscar/tfkl-bench/scratch/part-e/ops/e20/sass_identity_opmove.py
+tool sha256 ea4da45677f4c4569391b7c3ff1822b9a9e5f4f0ad1836a6f8ed00a1e659a006  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/sass_identity_norename.py
+tool sha256 c9cedd90cf9e42b9beaccd9ad1966bf26f9117eb3bd3c28cd48941cdc4a44b1e  /home/oscar/tfkl-bench/scratch/e19-diag/scripts-used/pr435_sass_identity.py
+# 2026-12-22T10:21:47+01:00 FKL 37a47fd4a22beef3ef4fff6b51a71ede05655c0e: its tree equals #449's head b44dc8a626ee52962a70f3881891215030f6e421
+opencv-cuda/reductions/e20_reductions.cu: removed lines 226-247 (22 lines: namespace e20 with IsNonZero and Square), 2 uses replaced
+fkl-self/kernel-tus/e20_fkl_n10.cu: removed lines 33-54 (22 lines: namespace e20 with IsNonZero and Square), 2 uses replaced
+fkl-self/kernel-tus/e20_fkl_n150.cu: removed lines 33-54 (22 lines: namespace e20 with IsNonZero and Square), 2 uses replaced
+E20 comments: IsNonZero and Square are FKL's
+e16_attention.cu: 7 variants use the short type (5 COPY, 2 COPY_THEN_STAGE)
+kernel-tus: 6 attention units with the short call replace 8; 10 units in all
+# 2026-12-22T10:21:48+01:00 head 4968617ebe812e0bb8691b10a8c1307d56d061a3 (not pushed): 8ee07114 external/fkl: pin the merge of FusedKernelLibrary #449 on LTS;34e4dec4 E20: IsNonZero and Square from FKL (#449); the local operatio;4968617e E16 and its compile units: the short FlashAttentionMmaDPP cal; 15 files changed, 98 insertions(+), 1093 deletions(-)
+# 2026-12-22T10:23:12+01:00 built (81.73 s wall, largest resident set 1088612 KiB); nvcc 'warning #' lines: 0; g++ ': warning: ' lines: 350
+# 2026-12-22T10:23:12+01:00 the four programs carry 4968617ebe812e0bb8691b10a8c1307d56d061a3 and FKL 37a47fd4a22beef3ef4fff6b51a71ede05655c0e, no -dirty; 10 unit objects
+# 2026-12-22T10:23:15+01:00 SASS e16-printed-vs-pin (printed-089338f3 vs pin): kernels: A 43, B 25; pairs 25 (renamed 9); identical 25, different 0, only in A 18, only in B 0; resources equal in 25/25 pairs: AS EXPECTED
+    only in A: 18 = 14 split-KV producers + 4 split combines + 0 others; only in B: 0
+      gone: split-KV D128 raw tiles 128x128 warps 8
+      gone: split-KV D128 raw tiles 64x64 warps 4
+      gone: split-KV D128 raw tiles 128x128 warps 8
+      gone: split-KV D128 raw tiles 64x64 warps 4
+      gone: split-KV D128 fp8 tiles 64x32 warps 4
+      gone: split-KV D128 int8 tiles 64x32 warps 4
+      gone: split-KV D64 raw tiles 128x64 warps 4
+      gone: split-KV D64 raw tiles 64x128 warps 4
+      gone: split-KV D64 raw tiles 64x64 warps 4
+      gone: split-KV D64 raw tiles 128x64 warps 4
+      gone: split-KV D64 raw tiles 64x128 warps 4
+      gone: split-KV D64 raw tiles 64x64 warps 4
+      gone: split-KV D64 fp8 tiles 128x32 warps 4
+      gone: split-KV D64 int8 tiles 128x32 warps 4
+      gone: combine D128 identity epilogue
+      gone: combine D128 with the epilogue
+      gone: combine D64 identity epilogue
+      gone: combine D64 with the epilogue
+    printed rows read: 456 in 3 files; 14 distinct attention kernels
+      ok   ('mma', 128, 'fp8', 'plain', 64, 32, 4): ['identical']; variants mma_fp8kv_fused
+      ok   ('mma', 128, 'int8', 'plain', 64, 32, 4): ['identical']; variants mma_int8kv_fused
+      ok   ('mma', 128, 'raw', 'epilogue', 64, 64, 4): ['identical']; variants mma_epilogue_fused
+      ok   ('mma', 128, 'raw', 'plain', 64, 64, 4): ['identical']; variants mma_epilogue_separate, mma_fp8kv_unfused, mma_int8kv_unfused, mma_raw
+      ok   ('mma', 64, 'fp8', 'plain', 128, 32, 4): ['identical']; variants mma_fp8kv_fused
+      ok   ('mma', 64, 'int8', 'plain', 128, 32, 4): ['identical']; variants mma_int8kv_fused
+      ok   ('mma', 64, 'raw', 'epilogue', 128, 64, 4): ['identical']; variants mma_epilogue_fused
+      ok   ('mma', 64, 'raw', 'epilogue', 64, 128, 4): ['identical']; variants mma_epilogue_fused
+      ok   ('mma', 64, 'raw', 'epilogue', 64, 64, 4): ['identical']; variants mma_epilogue_fused
+      ok   ('mma', 64, 'raw', 'plain', 128, 64, 4): ['identical']; variants mma_epilogue_separate, mma_fp8kv_unfused, mma_int8kv_unfused, mma_raw
+      ok   ('mma', 64, 'raw', 'plain', 64, 128, 4): ['identical']; variants mma_epilogue_separate, mma_fp8kv_unfused, mma_int8kv_unfused, mma_raw
+      ok   ('mma', 64, 'raw', 'plain', 64, 64, 4): ['identical']; variants mma_epilogue_separate, mma_fp8kv_unfused, mma_int8kv_unfused, mma_raw
+      ok   ('simt', 128): ['identical']; variants simt_raw
+      ok   ('simt', 64): ['identical']; variants simt_raw
+    other kernels in both: 11, identical 11
+      identical: (anonymous namespace)::affineBf16(__nv_bfloat16*, unsigned long, float, float)
+      identical: (anonymous namespace)::referenceAttention(float const*, float const*, float const*, float*, int, int, bool, fl
+      identical: void (anonymous namespace)::dequantKV<128, false>(signed char const*, float const*, signed char const*, float 
+      identical: void (anonymous namespace)::dequantKV<128, true>(signed char const*, float const*, signed char const*, float c
+      identical: void (anonymous namespace)::dequantKV<64, false>(signed char const*, float const*, signed char const*, float c
+      identical: void (anonymous namespace)::dequantKV<64, true>(signed char const*, float const*, signed char const*, float co
+      identical: void (anonymous namespace)::gatherHeadsF32<false>(__nv_bfloat16 const*, float*, long, long, long, long)
+      identical: void (anonymous namespace)::gatherHeadsQuant<false>(signed char const*, float const*, float*, long, long, long
+      identical: void (anonymous namespace)::gatherHeadsQuant<true>(signed char const*, float const*, float*, long, long, long,
+      identical: ('mma', 128, 'raw', 'epilogue', 128, 128, 8)
+      identical: ('mma', 128, 'raw', 'plain', 128, 128, 8)
+    E16 KERNELS AS EXPECTED
+# 2026-12-22T10:23:17+01:00 SASS e16-compose-vs-pin (compose-5ef8a962 vs pin): kernels: A 43, B 25; pairs 25 (renamed 9); identical 25, different 0, only in A 18, only in B 0; resources equal in 25/25 pairs: AS EXPECTED
+    E16 KERNELS AS EXPECTED
+# 2026-12-22T10:23:18+01:00 SASS e19-printed-vs-pin (printed-0eb99858 vs pin): kernels: A 18, B 18; pairs 18 (renamed 1); identical 18, different 0, only in A 0, only in B 0; resources equal in 18/18 pairs: AS EXPECTED
+# 2026-12-22T10:23:20+01:00 SASS e20-printed-vs-pin (printed-3c5e0878 vs pin): kernels: A 40, B 40; pairs 40 (renamed 39); identical 40, different 0, only in A 0, only in B 0; resources equal in 40/40 pairs: AS EXPECTED
+# 2026-12-22T10:23:21+01:00 SASS e21-printed-vs-pin (printed-6d3172ac vs pin): kernels: A 13, B 13; pairs 13 (renamed 6); identical 13, different 0, only in A 0, only in B 0; resources equal in 13/13 pairs: AS EXPECTED
+# 2026-12-22T10:23:21+01:00 SASS unit-e19_fkl_batch_n10 (unit123 vs pin): kernels: A 1, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 0, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:22+01:00 SASS unit-e19_fkl_batch_n150 (unit123 vs pin): kernels: A 1, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 0, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:22+01:00 SASS unit-e20_fkl_n10 (unit123 vs pin): kernels: A 1, B 1; pairs 1 (renamed 1); identical 1, different 0, only in A 0, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:23+01:00 SASS unit-e20_fkl_n150 (unit123 vs pin): kernels: A 1, B 1; pairs 1 (renamed 1); identical 1, different 0, only in A 0, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:25+01:00 SASS unit-e16_mma_raw_d64-vs-e16 (printed-089338f3 vs pin): kernels: A 43, B 3; pairs 3 (renamed 0); identical 3, different 0, only in A 40, only in B 0; resources equal in 3/3 pairs: AS EXPECTED
+# 2026-12-22T10:23:26+01:00 SASS unit123-e16_mma_raw_d64_q128_kv64_w4-in-new (pin vs unit123): kernels: A 3, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 2, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:26+01:00 SASS unit123-e16_mma_raw_d64_q64_kv64_w4-in-new (pin vs unit123): kernels: A 3, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 2, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:29+01:00 SASS unit-e16_mma_raw_d128-vs-e16 (printed-089338f3 vs pin): kernels: A 43, B 2; pairs 2 (renamed 0); identical 2, different 0, only in A 41, only in B 0; resources equal in 2/2 pairs: AS EXPECTED
+# 2026-12-22T10:23:29+01:00 SASS unit123-e16_mma_raw_d128_q64_kv64_w4-in-new (pin vs unit123): kernels: A 2, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 1, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:31+01:00 SASS unit-e16_mma_epilogue_fused_d64-vs-e16 (printed-089338f3 vs pin): kernels: A 43, B 3; pairs 3 (renamed 0); identical 3, different 0, only in A 40, only in B 0; resources equal in 3/3 pairs: AS EXPECTED
+# 2026-12-22T10:23:32+01:00 SASS unit123-e16_mma_epilogue_fused_d64_q128_kv64_w4-in-new (pin vs unit123): kernels: A 3, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 2, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:33+01:00 SASS unit123-e16_mma_epilogue_fused_d64_q64_kv64_w4-in-new (pin vs unit123): kernels: A 3, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 2, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:35+01:00 SASS unit-e16_mma_epilogue_fused_d128-vs-e16 (printed-089338f3 vs pin): kernels: A 43, B 2; pairs 2 (renamed 0); identical 2, different 0, only in A 41, only in B 0; resources equal in 2/2 pairs: AS EXPECTED
+# 2026-12-22T10:23:36+01:00 SASS unit123-e16_mma_epilogue_fused_d128_q64_kv64_w4-in-new (pin vs unit123): kernels: A 2, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 1, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:38+01:00 SASS unit-e16_mma_fp8kv_fused_d64-vs-e16 (printed-089338f3 vs pin): kernels: A 43, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 42, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:38+01:00 SASS unit123-e16_mma_fp8kv_fused_d64_q128_kv32_w4-in-new (pin vs unit123): kernels: A 1, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 0, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:40+01:00 SASS unit-e16_mma_fp8kv_fused_d128-vs-e16 (printed-089338f3 vs pin): kernels: A 43, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 42, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:41+01:00 SASS unit123-e16_mma_fp8kv_fused_d128_q64_kv32_w4-in-new (pin vs unit123): kernels: A 1, B 1; pairs 1 (renamed 0); identical 1, different 0, only in A 0, only in B 0; resources equal in 1/1 pairs: AS EXPECTED
+# 2026-12-22T10:23:41+01:00 PIN MOVE CHECK: every comparison as expected (head 4968617ebe812e0bb8691b10a8c1307d56d061a3, not pushed)

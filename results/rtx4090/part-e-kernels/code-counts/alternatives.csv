@@ -4,12 +4,17 @@ p,e19_opencv_cuda,"line 632 counted (OpenCV's cv::cuda::Stream wrapping the prog
 p,e19_opencv_cuda,"lines 649-650 not counted (the box filter object, made once outside the call)",,filter=649-650,6
 p,e19_npp,"lines 685-694 counted (the NPP stream context filled field by field, made once outside the call)",context=685-694,,15
 p,e19_npp,"lines 710-711 counted (the crop and mask NppiSize and the tensor step, set once outside the call)",sizes=710-711,,7
-a,e16_mma_raw,"one tile branch instead of the whole tile switch: lines 631-633 and 647-728 not counted (the flashAttentionMmaTiles call and every branch but 634-646, the tile of D64 S512 non-causal)",,switch=631-633; switch=647-728,22
-a,e16_mma_epilogue_fused,one tile branch instead of the whole tile switch: lines 1245-1247 and 1261-1342 not counted (every branch but 1248-1260),,switch=1245-1247; switch=1261-1342,23
-a,e16_mma_fp8kv_fused,"one tile branch instead of the whole tile switch: lines 998-1078 and 1092-1095 not counted (every branch but 1079-1091, the only branch this variant's COPY_THEN_STAGE staging reaches)",,switch=998-1078; switch=1092-1095,22
-q,e16_mma_raw,"lines 588-589 not counted (the logit scale and its base-2 product, computed once per configuration and shared by the FKL variants)",,scale=588-589,82
-q,e16_mma_epilogue_fused,lines 588-589 not counted (as above),,scale=588-589,83
-q,e16_mma_fp8kv_fused,lines 588-589 not counted (as above),,scale=588-589,82
+t,e20_fkl,"line 660 not counted (the type alias FklResize, written outside the call; counted in the baseline against FKL)",,alias=660,13
+t,e20_fkl,"lines 675-678 and 833-834 counted (the kernel's workspace: its size query, which builds the read again, its allocation and its zero fill; a buffer allocation, which the rule excludes for every row)",workspace=675-678; workspace=833-834,,21
+t,e20_opencv_cuda,"line 724 counted (OpenCV's cv::cuda::Stream wrapping the program's stream, made once outside the call)",stream=724,,13
+t,e20_npp,lines 960-964 counted (the N = 1 branch: NPP's single-image resize instead of the batched one),branch=960-964,,14
+t,e20_npp,"lines 726-739 counted (the NPP stream context filled field by field from the device's properties, made once outside the call)",context=726-739,,26
+t,e20_npp,"lines 914-917 counted (the NPP sizes, rectangles and steps, set once outside the call)",sizes=914-917,,16
+t,e20_npp,"lines 922-936 counted (the batched resize's descriptors filled on the host and uploaded, once outside the call; their device allocation 918-920 is a buffer allocation, not counted under the rule)",descriptors=922-936,,26
+t,e20_npp,lines 726-739 and 922-936 counted (the stream context and the descriptors),context=726-739; descriptors=922-936,,40
+q,e16_mma_raw,"lines 590-591 not counted (the logit scale and its base-2 product, computed once per configuration and shared by the FKL variants)",,scale=590-591,3
+q,e16_mma_epilogue_fused,lines 590-591 not counted (as above),,scale=590-591,3
+q,e16_mma_fp8kv_fused,lines 590-591 not counted (as above),,scale=590-591,3
 r,cudnn_sdpa,"lines 143-144 counted (the dims and strides vectors of the tensors, set once per configuration)",dims=143-144,,22
 r,cudnn_sdpa,"line 156 counted ((void)stats, which only silences an unused-variable warning)",stats=156,,21
 r,cudnn_sdpa,"lines 204, 208 and 211-212 counted (the SDPA graph's workspace: its size query and its allocation)",workspace=204; workspace=208; workspace=211-212,,25

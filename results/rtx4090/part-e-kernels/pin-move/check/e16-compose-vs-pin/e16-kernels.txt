@@ -1,0 +1,47 @@
+only in A: 18 = 14 split-KV producers + 4 split combines + 0 others; only in B: 0
+  gone: split-KV D128 raw tiles 128x128 warps 8
+  gone: split-KV D128 raw tiles 64x64 warps 4
+  gone: split-KV D128 raw tiles 128x128 warps 8
+  gone: split-KV D128 raw tiles 64x64 warps 4
+  gone: split-KV D128 fp8 tiles 64x32 warps 4
+  gone: split-KV D128 int8 tiles 64x32 warps 4
+  gone: split-KV D64 raw tiles 128x64 warps 4
+  gone: split-KV D64 raw tiles 64x128 warps 4
+  gone: split-KV D64 raw tiles 64x64 warps 4
+  gone: split-KV D64 raw tiles 128x64 warps 4
+  gone: split-KV D64 raw tiles 64x128 warps 4
+  gone: split-KV D64 raw tiles 64x64 warps 4
+  gone: split-KV D64 fp8 tiles 128x32 warps 4
+  gone: split-KV D64 int8 tiles 128x32 warps 4
+  gone: combine D128 identity epilogue
+  gone: combine D128 with the epilogue
+  gone: combine D64 identity epilogue
+  gone: combine D64 with the epilogue
+printed rows read: 456 in 3 files; 14 distinct attention kernels
+  ok   ('mma', 128, 'fp8', 'plain', 64, 32, 4): ['identical']; variants mma_fp8kv_fused
+  ok   ('mma', 128, 'int8', 'plain', 64, 32, 4): ['identical']; variants mma_int8kv_fused
+  ok   ('mma', 128, 'raw', 'epilogue', 64, 64, 4): ['identical']; variants mma_epilogue_fused
+  ok   ('mma', 128, 'raw', 'plain', 64, 64, 4): ['identical']; variants mma_epilogue_separate, mma_fp8kv_unfused, mma_int8kv_unfused, mma_raw
+  ok   ('mma', 64, 'fp8', 'plain', 128, 32, 4): ['identical']; variants mma_fp8kv_fused
+  ok   ('mma', 64, 'int8', 'plain', 128, 32, 4): ['identical']; variants mma_int8kv_fused
+  ok   ('mma', 64, 'raw', 'epilogue', 128, 64, 4): ['identical']; variants mma_epilogue_fused
+  ok   ('mma', 64, 'raw', 'epilogue', 64, 128, 4): ['identical']; variants mma_epilogue_fused
+  ok   ('mma', 64, 'raw', 'epilogue', 64, 64, 4): ['identical']; variants mma_epilogue_fused
+  ok   ('mma', 64, 'raw', 'plain', 128, 64, 4): ['identical']; variants mma_epilogue_separate, mma_fp8kv_unfused, mma_int8kv_unfused, mma_raw
+  ok   ('mma', 64, 'raw', 'plain', 64, 128, 4): ['identical']; variants mma_epilogue_separate, mma_fp8kv_unfused, mma_int8kv_unfused, mma_raw
+  ok   ('mma', 64, 'raw', 'plain', 64, 64, 4): ['identical']; variants mma_epilogue_separate, mma_fp8kv_unfused, mma_int8kv_unfused, mma_raw
+  ok   ('simt', 128): ['identical']; variants simt_raw
+  ok   ('simt', 64): ['identical']; variants simt_raw
+other kernels in both: 11, identical 11
+  identical: (anonymous namespace)::affineBf16(__nv_bfloat16*, unsigned long, float, float)
+  identical: (anonymous namespace)::referenceAttention(float const*, float const*, float const*, float*, int, int, bool, fl
+  identical: void (anonymous namespace)::dequantKV<128, false>(signed char const*, float const*, signed char const*, float 
+  identical: void (anonymous namespace)::dequantKV<128, true>(signed char const*, float const*, signed char const*, float c
+  identical: void (anonymous namespace)::dequantKV<64, false>(signed char const*, float const*, signed char const*, float c
+  identical: void (anonymous namespace)::dequantKV<64, true>(signed char const*, float const*, signed char const*, float co
+  identical: void (anonymous namespace)::gatherHeadsF32<false>(__nv_bfloat16 const*, float*, long, long, long, long)
+  identical: void (anonymous namespace)::gatherHeadsQuant<false>(signed char const*, float const*, float*, long, long, long
+  identical: void (anonymous namespace)::gatherHeadsQuant<true>(signed char const*, float const*, float*, long, long, long,
+  identical: ('mma', 128, 'raw', 'epilogue', 128, 128, 8)
+  identical: ('mma', 128, 'raw', 'plain', 128, 128, 8)
+E16 KERNELS AS EXPECTED

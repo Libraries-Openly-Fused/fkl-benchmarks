@@ -1,0 +1,50 @@
+# experiment: E20 reductions: the checks of every N (N crops of one frame, each resized to 224 x 224)
+# repo: fkl-benchmarks 4968617ebe812e0bb8691b10a8c1307d56d061a3
+# fkl: 37a47fd4a22beef3ef4fff6b51a71ede05655c0e
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2685 MHz, 10251 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 44
+crops,frame,version,sampling,statistic,compared_with,values,differing_values,max_relative_difference,criterion,ok,differing_from_the_other_sampling
+10,probe,fkl,ASYMMETRIC,minimum,host,30,0,0,equal,yes,0
+10,probe,fkl,ASYMMETRIC,maximum,host,30,0,0,equal,yes,0
+10,probe,fkl,ASYMMETRIC,non_zero,host,30,0,0,equal,yes,20
+10,probe,fkl,ASYMMETRIC,sum,host,30,0,0,equal,yes,30
+10,probe,fkl,ASYMMETRIC,sum_of_squares,host,30,0,0,equal,yes,30
+10,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,30,0,2.99441534e-15,relative difference at most 1e-09,yes,30
+10,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,30,0,1.39841693e-15,relative difference at most 1e-09,yes,30
+10,benchmark,fkl,ASYMMETRIC,minimum,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,maximum,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,non_zero,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,sum,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,30,0,0,equal,yes,30
+10,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,30,0,0,relative difference at most 1e-09,yes,30
+10,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,30,0,1.57599377e-15,relative difference at most 1e-09,yes,30
+10,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,30,0,6.97157836e-16,relative difference at most 1e-09,yes,30
+150,probe,fkl,ASYMMETRIC,minimum,host,450,0,0,equal,yes,0
+150,probe,fkl,ASYMMETRIC,maximum,host,450,0,0,equal,yes,0
+150,probe,fkl,ASYMMETRIC,non_zero,host,450,0,0,equal,yes,294
+150,probe,fkl,ASYMMETRIC,sum,host,450,0,0,equal,yes,450
+150,probe,fkl,ASYMMETRIC,sum_of_squares,host,450,0,0,equal,yes,450
+150,probe,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,probe,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,450,0,6.03054132e-15,relative difference at most 1e-09,yes,450
+150,probe,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,450,0,2.9468844e-15,relative difference at most 1e-09,yes,450
+150,benchmark,fkl,ASYMMETRIC,minimum,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,maximum,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,non_zero,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,sum,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,sum_of_squares,host,450,0,0,equal,yes,450
+150,benchmark,fkl,ASYMMETRIC,mean,host; computed on the host from what the row left,450,0,0,relative difference at most 1e-09,yes,450
+150,benchmark,fkl,ASYMMETRIC,variance,host; computed on the host from what the row left,450,0,1.57599377e-15,relative difference at most 1e-09,yes,450
+150,benchmark,fkl,ASYMMETRIC,std_dev,host; computed on the host from what the row left,450,0,7.01666952e-16,relative difference at most 1e-09,yes,450
