@@ -13,8 +13,8 @@
 // limitations under the License.
 
 // Part E (the compile cost of one kernel): E20's fkl kernel at N = 150 crops, alone in its translation unit. The code is the program's
-// (opencv-cuda/reductions/e20_reductions.cu): its includes of FKL, the user's operations (namespace e20), its constants and types, the five
-// reductions (fklReductions) and the body of the timed call of the fkl row (addFklRow's callFkl, from line 686) at N = 150 and the sampling of
+// (opencv-cuda/reductions/e20_reductions.cu): its includes of FKL, its constants and types, the five
+// reductions (fklReductions) and the body of the timed call of the fkl row (addFklRow's callFkl) at N = 150 and the sampling of
 // the fkl row, fk::ResizeSampling::ASYMMETRIC (the program's template parameters N and SAMPLING). It is compiled to an object (no main);
 // its kernel's SASS is identical to the one of e20_reductions_cu's fkl row at N = 150 (Part E's record).
 #include <fused_kernel/fused_kernel.h>
@@ -29,28 +29,6 @@
 
 #include <array>
 #include <vector>
-
-// ---- The user's operations of the fkl rows, which FKL's basic operations do not have
-namespace e20 {
-// 1 in every channel of a resized pixel that is not zero: the FirstIOp of the count
-struct IsNonZero {
-    using Parent = fk::UnaryOperation<float3, uint3, IsNonZero>;
-    DECLARE_UNARY_PARENT
-    FK_HOST_DEVICE_FUSE OutputType exec(const InputType input) {
-        return {input.x != 0 ? 1u : 0u, input.y != 0 ? 1u : 0u, input.z != 0 ? 1u : 0u};
-    }
-};
-
-// The square of every channel of a resized pixel, computed in double: the FirstIOp of the sum of squares
-struct Square {
-    using Parent = fk::UnaryOperation<float3, double3, Square>;
-    DECLARE_UNARY_PARENT
-    FK_HOST_DEVICE_FUSE OutputType exec(const InputType input) {
-        return {static_cast<double>(input.x) * static_cast<double>(input.x), static_cast<double>(input.y) * static_cast<double>(input.y),
-                static_cast<double>(input.z) * static_cast<double>(input.z)};
-    }
-};
-} // namespace e20
 
 constexpr int N = 150;
 constexpr int CROP_W = 280, CROP_H = 280;     // 1.25 x 1.25 times the resized size
@@ -71,8 +49,8 @@ auto fklReductions() {
     return fk::make_tuple(fk::make_tuple(Same::build(), Min::build(), fk::Cast<float3, double3>::build()),
                           fk::make_tuple(Same::build(), Max::build(), fk::Cast<float3, double3>::build()),
                           fk::make_tuple(fk::Cast<float3, double3>::build(), AddSum::build(), fk::Cast<double3, double3>::build()),
-                          fk::make_tuple(e20::IsNonZero::build(), AddCount::build(), fk::Cast<uint3, double3>::build()),
-                          fk::make_tuple(e20::Square::build(), AddSum::build(), fk::Cast<double3, double3>::build()));
+                          fk::make_tuple(fk::IsNonZero<float3, uint3>::build(), AddCount::build(), fk::Cast<uint3, double3>::build()),
+                          fk::make_tuple(fk::Square<float3, double3>::build(), AddSum::build(), fk::Cast<double3, double3>::build()));
 }
 
 struct Fkl {
