@@ -23,6 +23,10 @@ Rows, with the precision in which both matrix products are COMPUTED (the column 
   flashattn_fp8in_compiled        bf16. The same conversion compiled by torch.compile, then flash-attn 2
   flashattn4_fp8in, flashattn4_fp8in_compiled   bf16. The same two with flash-attention 4, whose FP8 path does not run on this GPU
   flashattn4_fp8in_64x64, flashattn4_fp8in_compiled_64x64   the same with tiles of 64 x 64, where the package chooses others (its fastest choice at D = 64, causal)
+With --rows native, for GPUs with tensor memory (sm_100, sm_103), where both packages have FP8 kernels of their own (--bf16-input-dir: E16's bf16 files):
+  cudnn_fp8_python, cudnn_bf16_python   cuDNN's first plan through its Python frontend, on the e4m3 and on the bf16 inputs. The column schedule has the list of all its plans
+  flashattn4_fp8                  FP8. flash-attention 4 on the e4m3 inputs, with one scale per head for Q, K and V (TensorwiseScales; the same value for every head here); bf16 output
+  flashattn4_bf16                 bf16. flash-attention 4 on the bf16 inputs
 Configurations, timing, order rule, checks and columns are those of e16_baselines.py, whose functions this program uses. The error is against an fp32 attention (math backend) of the dequantised inputs, first
 and last head. One more row per variant, with blocks = 0, is the check input (one key far above 4095 equal ones; attention-libraries/e16_fp8_common.h): its note has the output range.
 """
@@ -68,11 +72,17 @@ def main():
     ap.add_argument("--rotate", type=int, default=0, help="offset of the order of the groups of rows")
     ap.add_argument("--profile", action="store_true", help="no timing, one call per row in an NVTX range 'E16 <variant> D=<d> S=<seq> causal=<0|1>', for Nsight Compute")
     ap.add_argument("--input-dir", required=True, help="E16_FP8_INPUT_DIR of the FKL program")
+    ap.add_argument("--rows", choices=("fp8in", "native"), default="fp8in", help="native: the rows for GPUs with tensor memory, see the docstring")
+    ap.add_argument("--bf16-input-dir", help="E16_INPUT_DIR of the FKL program, for --rows native")
     a = ap.parse_args()
 
+    native = a.rows == "native"
+    if native and not a.bf16_input_dir:
+        raise SystemExit("--rows native needs --bf16-input-dir")
     import cudnn
-    import flash_attn
-    from flash_attn import flash_attn_func
+    if not native:
+        import flash_attn
+        from flash_attn import flash_attn_func
     from flash_attn.cute import flash_attn_func as flash_attn4_func
     from flash_attn.cute import interface as flash_attn4_interface
     dev = torch.device("cuda", 0)
@@ -85,6 +95,11 @@ def main():
         if not os.path.isfile(path) or os.path.getsize(path) != 3 * bh * seq * d + 12:
             raise SystemExit(f"{path}: missing or not {3 * bh * seq * d + 12} bytes (run e16_fp8_cu with E16_FP8_INPUT_DIR={a.input_dir} first)")
         files.append((path, file_sha256(path)))
+        if native and not peaked:
+            path = os.path.join(a.bf16_input_dir, f"e16_input_d{d}_s{seq}_bh{bh}.bin")
+            if not os.path.isfile(path) or os.path.getsize(path) != 10 * bh * seq * d + 16 * bh * seq:
+                raise SystemExit(f"{path}: missing or of another size")
+            files.append((path, file_sha256(path)))
     from torch import _dynamo
     _dynamo.config.cache_size_limit = 256
     _dynamo.config.accumulated_cache_size_limit = 1024
@@ -92,14 +107,18 @@ def main():
 
     with open(a.out, "w", newline="") as f:
         smi = subprocess.run(["nvidia-smi", "--query-gpu=driver_version,clocks.max.sm,power.limit", "--format=csv,noheader", "-i", os.environ.get("CUDA_VISIBLE_DEVICES", "0")], capture_output=True, text=True).stdout
-        versions = "; ".join(f"{p} {importlib.metadata.version(p)}" for p in ("flash-attn", "flash-attn-4", "nvidia-cutlass-dsl", "nvidia-cudnn-frontend", "nvidia-cudnn-cu13", "triton"))
+        versions = "; ".join(f"{p} {importlib.metadata.version(p)}" for p in (() if native else ("flash-attn",)) + ("flash-attn-4", "nvidia-cutlass-dsl", "nvidia-cudnn-frontend", "nvidia-cudnn-cu13", "triton"))
         for line in ["# experiment: E16 with FP8 inputs, Python baselines (cuDNN's FP8 attention, flash-attn 2 and flash-attention 4 after a conversion to bf16)",
                      f"# date: {datetime.datetime.now().isoformat(timespec='seconds')}", *os_kernel_lines(),
                      f"# gpu: {props.name}, cc {props.major}.{props.minor}, {props.multi_processor_count} SMs, {props.total_memory // 2**20} MiB", f"# driver, max sm clock, power limit: {smi.strip()}",
                      f"# python: {platform.python_version()}; torch {torch.__version__}, cuda {torch.version.cuda}, cudnn {torch.backends.cudnn.version()}; {versions}",
+                     "# compute precision: the rows *_fp8* compute both matrix products in fp8 on the e4m3 inputs, the rows *_bf16* in bf16 on E16's bf16 inputs, each with its error against their fp32 attention"
+                     if native else
                      "# compute precision: cudnn_fp8_python computes both matrix products in fp8; every other row CONVERTS Q, K and V from e4m3 to bf16 and computes both products in bf16",
                      "# rows, inputs, scales, reference and the check input: see the docstring of pytorch-attention/e16_fp8_baselines.py; timing as in e16_baselines.py (blocks of back-to-back calls between two CUDA "
                      "events, after a warm-up); compiled kernels are built before the timed calls",
+                     "# ORDER: the groups {cudnn_fp8_python, cudnn_bf16_python}, {flashattn4_fp8, flashattn4_bf16} rotated by (configuration index + --rotate) mod 2, the members of a group reversed when that shift is odd"
+                     if native else
                      "# ORDER: the groups {cudnn_fp8_python}, {flashattn_fp8in*}, {flashattn4_fp8in*} rotated by (configuration index + --rotate) mod 3, the members of a group reversed when that shift is odd",
                      *(f"# input file: {p} {os.path.getsize(p)} bytes sha256 {h}" for p, h in files)]:
             f.write(line + "\n")
@@ -123,7 +142,7 @@ def main():
                 f.flush()
                 print(" ".join(str(row.get(c, "")) for c in COLUMNS[:19] + ["note"]), flush=True)
 
-            def run(name, fn, position, schedule):
+            def run(name, fn, position, schedule, ref=ref):
                 try:
                     out = fn()
                     mx, mean = errors(out.reshape(1, bh, seq, d), ref, heads)
@@ -147,6 +166,14 @@ def main():
                     emit(name, position, blocks=0, note=clean(first_line(e)))
                     torch.cuda.empty_cache()
 
+            q16 = k16 = v16 = ref16 = None
+            if native and not peaked:
+                raw = torch.from_file(os.path.join(a.bf16_input_dir, f"e16_input_d{d}_s{seq}_bh{bh}.bin"), shared=False, size=10 * n + 16 * bh * seq, dtype=torch.uint8)
+                q16, k16, v16 = (raw[2 * t * n:2 * (t + 1) * n].view(torch.bfloat16).reshape(1, bh, seq, d).to(dev) for t in range(3))
+                del raw
+                with sdpa_kernel(SDPBackend.MATH):
+                    ref16 = F.scaled_dot_product_attention(q16[:, heads].float(), k16[:, heads].float(), v16[:, heads].float(), is_causal=causal)
+
             # cuDNN's FP8 attention, its calls written out: Q, K, V of dimensions (BH, 1, S, D), contiguous, with one descale each -> bf16 O. The scales of the softmax output (descale_s, scale_s)
             # and of the output (scale_o) are 1: P is an internal tensor of the engine and the output is bf16
             dims, strides = [bh, 1, seq, d], [seq * d, seq * d, d, 1]
@@ -164,7 +191,8 @@ def main():
             graph.check_support()
             graph.build_plans()
             cudnn_text = (f"{FP8}; cuDNN {cudnn.backend_version()} frontend {cudnn.__version__} plan {graph.get_plan_name_at_index(0)}; engine id {graph.get_engine_and_knobs_at_index(0)[0]}; "
-                          f"{'a Python engine' if graph.selected_engine is not None else 'an engine of the cuDNN library'}; first of {graph.get_execution_plan_count()} plans")
+                          f"{'a Python engine' if graph.selected_engine is not None else 'an engine of the cuDNN library'}; first of {graph.get_execution_plan_count()} plans" + (
+                              ": " + " | ".join(graph.get_plan_name_at_index(i) for i in range(graph.get_execution_plan_count())) if native else ""))
             one = torch.ones(1, device=dev)
             workspace = torch.empty(max(graph.get_workspace_size(), 1), device=dev, dtype=torch.uint8)
             o_cudnn = torch.empty(dims, device=dev, dtype=torch.bfloat16)
@@ -181,6 +209,53 @@ def main():
             def fn_flashattn_compiled():
                 q, k, v = convert(q8, k8, v8, sq, sk, sv)
                 return flash_attn_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal).transpose(1, 2)
+
+            if native:   # cuDNN's bf16 attention and flash-attention 4 on their own inputs, the calls written out
+                rows = [("cudnn_fp8_python", fn_cudnn_fp8, cudnn_text, ref)]
+                per_head = [torch.full((1, bh), x, device=dev, dtype=torch.float32) for x in (fq, fk, fv)]
+                own = [("flashattn4_fp8", lambda: flash_attn4_func(q8.transpose(1, 2), k8.transpose(1, 2), v8.transpose(1, 2), causal=causal,
+                                                                    scales=flash_attn4_interface.TensorwiseScales(*per_head))[0].transpose(1, 2), f"{FP8}; flash-attention 4 with its own choice", ref)]
+                if not peaked:
+                    graph16 = cudnn.pygraph(io_data_type=cudnn.data_type.BFLOAT16, intermediate_data_type=cudnn.data_type.FLOAT, compute_data_type=cudnn.data_type.FLOAT)
+                    qt16 = graph16.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="Q")
+                    kt16 = graph16.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="K")
+                    vt16 = graph16.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="V")
+                    ot16, _ = graph16.sdpa(qt16, kt16, vt16, attn_scale=1.0 / math.sqrt(d), generate_stats=False, use_causal_mask=causal)
+                    ot16.set_output(True).set_data_type(cudnn.data_type.BFLOAT16).set_dim(dims).set_stride(strides)
+                    graph16.validate()
+                    graph16.build_operation_graph()
+                    graph16.create_execution_plans([cudnn.heur_mode.A])
+                    graph16.check_support()
+                    graph16.build_plans()
+                    text16 = (f"both products in bf16; cuDNN {cudnn.backend_version()} frontend {cudnn.__version__} plan {graph16.get_plan_name_at_index(0)}; engine id "
+                              f"{graph16.get_engine_and_knobs_at_index(0)[0]}; {'a Python engine' if graph16.selected_engine is not None else 'an engine of the cuDNN library'}; first of "
+                              f"{graph16.get_execution_plan_count()} plans: " + " | ".join(graph16.get_plan_name_at_index(i) for i in range(graph16.get_execution_plan_count())))
+                    workspace16 = torch.empty(max(graph16.get_workspace_size(), 1), device=dev, dtype=torch.uint8)
+                    pack16 = {qt16: q16.view(dims), kt16: k16.view(dims), vt16: v16.view(dims), ot16: o_cudnn}
+
+                    def fn_cudnn_bf16():
+                        graph16.execute(pack16, workspace16)
+                        return o_cudnn
+
+                    rows.append(("cudnn_bf16_python", fn_cudnn_bf16, text16, ref16))
+                    own.append(("flashattn4_bf16", lambda: flash_attn4_func(q16.transpose(1, 2), k16.transpose(1, 2), v16.transpose(1, 2), causal=causal)[0].transpose(1, 2),
+                                "both products in bf16; flash-attention 4 with its own choice", ref16))
+                shift = 0 if peaked else (index - 1 + a.rotate) % 2
+                position = 0
+                for group in ([rows, own] if shift == 0 else [own, rows]):
+                    for name, fn, schedule, against in reversed(group) if shift == 1 else group:
+                        position += 1
+                        if name.startswith("flashattn4"):   # what the package chooses for this call, for the column schedule; a call that it refuses leaves its message in the row
+                            with flash_attn4_choices(flash_attn4_interface) as choices:
+                                try:
+                                    fn()
+                                except Exception:  # noqa: BLE001
+                                    pass
+                            schedule += f": {choices[0]}" if choices else ""
+                        run(name, fn, position, schedule, against)
+                del q8, k8, v8, q16, k16, v16, ref, ref16, pack, o_cudnn
+                torch.cuda.empty_cache()
+                continue
 
             groups = [[("cudnn_fp8_python", fn_cudnn_fp8, cudnn_text)],
                       [("flashattn_fp8in", fn_flashattn, f"{CONVERTS}: eager; then flash-attn {flash_attn.__version__}"),

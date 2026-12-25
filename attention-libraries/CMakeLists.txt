@@ -19,20 +19,22 @@ endforeach()
 # with the NVRTC built into libcudnn_graph.so.9 and loads libnvrtc.so.13 only when CUDNN_NVRTC_RUNTIME_LINKING is set (E16-COMPOSE probe, 2026-12-21).
 # The CUDA runtime of this target is the toolkit's STATIC one (nvcc's default; the same version as the shared one of the other targets): the shared one would put
 # the toolkit's lib folder into the run path, and that folder holds an NVRTC of its own (and the NVRTC folder of the pip wheel holds a CUDA runtime of its own).
-fklb_add_benchmark(e16_cudnn
-    BACKENDS cu
-    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e16_cudnn.cu"
-    INCLUDE_DIRS "${FKLB_CUDNN_ROOT}/include" "${FKLB_CUDNN_FRONTEND_DIR}/include")
-if(TARGET e16_cudnn_cu)
-    get_target_property(FKLB_E16_CUDNN_LIBS e16_cudnn_cu LINK_LIBRARIES)
-    list(REMOVE_ITEM FKLB_E16_CUDNN_LIBS CUDA::cudart)
-    set_target_properties(e16_cudnn_cu PROPERTIES LINK_LIBRARIES "${FKLB_E16_CUDNN_LIBS}" CUDA_RUNTIME_LIBRARY Static)
-    get_filename_component(FKLB_NVRTC_DIR "${FKLB_NVRTC_LIB}" DIRECTORY)
-    target_link_libraries(e16_cudnn_cu PRIVATE CUDA::cudart_static "${FKLB_CUDNN_ROOT}/lib/libcudnn.so.9" "${FKLB_NVRTC_LIB}" CUDA::cuda_driver)
-    set_target_properties(e16_cudnn_cu PROPERTIES BUILD_RPATH "${FKLB_CUDNN_ROOT}/lib;${FKLB_NVRTC_DIR}")
-    # the program stops when the process loaded another cuDNN or NVRTC (an LD_LIBRARY_PATH is searched before the run path)
-    target_compile_definitions(e16_cudnn_cu PRIVATE E16_CUDNN_LIBRARY="${FKLB_CUDNN_ROOT}/lib/libcudnn.so.9" E16_NVRTC_LIBRARY="${FKLB_NVRTC_LIB}")
-endif()
+foreach(FKLB_CUDNN_PROGRAM e16_cudnn e16_fp8_cudnn)   # E16-COMPOSE, and the attention with FP8 inputs
+    fklb_add_benchmark(${FKLB_CUDNN_PROGRAM}
+        BACKENDS cu
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${FKLB_CUDNN_PROGRAM}.cu"
+        INCLUDE_DIRS "${FKLB_CUDNN_ROOT}/include" "${FKLB_CUDNN_FRONTEND_DIR}/include")
+    if(TARGET ${FKLB_CUDNN_PROGRAM}_cu)
+        get_target_property(FKLB_E16_CUDNN_LIBS ${FKLB_CUDNN_PROGRAM}_cu LINK_LIBRARIES)
+        list(REMOVE_ITEM FKLB_E16_CUDNN_LIBS CUDA::cudart)
+        set_target_properties(${FKLB_CUDNN_PROGRAM}_cu PROPERTIES LINK_LIBRARIES "${FKLB_E16_CUDNN_LIBS}" CUDA_RUNTIME_LIBRARY Static)
+        get_filename_component(FKLB_NVRTC_DIR "${FKLB_NVRTC_LIB}" DIRECTORY)
+        target_link_libraries(${FKLB_CUDNN_PROGRAM}_cu PRIVATE CUDA::cudart_static "${FKLB_CUDNN_ROOT}/lib/libcudnn.so.9" "${FKLB_NVRTC_LIB}" CUDA::cuda_driver)
+        set_target_properties(${FKLB_CUDNN_PROGRAM}_cu PROPERTIES BUILD_RPATH "${FKLB_CUDNN_ROOT}/lib;${FKLB_NVRTC_DIR}")
+        # the program stops when the process loaded another cuDNN or NVRTC (an LD_LIBRARY_PATH is searched before the run path)
+        target_compile_definitions(${FKLB_CUDNN_PROGRAM}_cu PRIVATE E16_CUDNN_LIBRARY="${FKLB_CUDNN_ROOT}/lib/libcudnn.so.9" E16_NVRTC_LIBRARY="${FKLB_NVRTC_LIB}")
+    endif()
+endforeach()
 
 # CUTLASS's example 41 forward kernel (header-only), compiled with the flag CUTLASS's own builds use for it
 fklb_add_benchmark(e16_cutlass
@@ -52,4 +54,16 @@ fklb_add_benchmark(e16_fp8_cutlass
 if(TARGET e16_fp8_cutlass_cu)
     target_compile_options(e16_fp8_cutlass_cu PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
     target_link_libraries(e16_fp8_cutlass_cu PRIVATE CUDA::cuda_driver)
+endif()
+
+# E16 with CUTLASS's example 77, the attention for GPUs with tensor memory: only for sm_100a and sm_103a. --use_fast_math is the example's own flag
+if(FKLB_CUDA_ARCH MATCHES "^10[03]a$")
+    fklb_add_benchmark(e16_cutlass77
+        BACKENDS cu
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e16_cutlass77.cu"
+        INCLUDE_DIRS "${FKLB_CUTLASS_DIR}/include" "${FKLB_CUTLASS_DIR}/examples/77_blackwell_fmha")
+    if(TARGET e16_cutlass77_cu)
+        target_compile_options(e16_cutlass77_cu PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr --use_fast_math>)
+        target_link_libraries(e16_cutlass77_cu PRIVATE CUDA::cuda_driver)
+    endif()
 endif()
