@@ -1,0 +1,27 @@
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/usr/lib/x86_64-linux-gnu/libthread_db.so.1".
+[New Thread 0x7fffe8dff6c0 (LWP 2725697)]
+[New Thread 0x7fffe3fff6c0 (LWP 2725698)]
+[New Thread 0x7fffe37fe6c0 (LWP 2725699)]
+[Thread 0x7fffe37fe6c0 (LWP 2725699) exited]
+
+Thread 1 "kernarg_4194304" received signal SIGSEGV, Segmentation fault.
+0x00007ffff6a1bdc4 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#0  0x00007ffff6a1bdc4 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#1  0x00007ffff6a1cc10 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#2  0x00007ffff69da3a2 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#3  0x00007ffff678a6b7 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#4  0x00007ffff67d3af3 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#5  0x00007ffff6794aea in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#6  0x00007ffff6795461 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#7  0x00007ffff68be403 in hipLaunchKernel () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#8  0x0000555555558514 in main ()
+=> 0x7ffff6a1bdc4:	movntdq %xmm0,(%rdi)
+   0x7ffff6a1bdc8:	add    $0x10,%rdi
+   0x7ffff6a1bdcc:	add    $0x10,%rsi
