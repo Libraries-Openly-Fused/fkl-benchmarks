@@ -2,7 +2,9 @@
 
 Figures and tables are named by their LaTeX labels. The RX 9060 is System 3 in the paper, and the RTX 4090 is System 4. Older READMEs use the
 figure, table and system numbers of earlier drafts ("Figure 15" there is `fig:E4pipeline`). Where a README names another record as the paper's
-source, this table replaces it. Results of 2025 are not in the table.
+source, this table replaces it. Results of 2025 are not in the table. The paper prints no result of `rtx4090/e0-cpu-time-*`, `rx9060/fkl-self`,
+`rtx4090/e1-*`, `rtx4090/e2-chain*`, `rtx4090/cleanup-window-c`, `rtx4090/cleanup-window-e`, `rx9060/e3-compile-limits` or the single-thread CPU
+back-end (`cpu-5800x3d/*`), although READMEs of these folders may say so.
 
 The text below this section was written on 2026-11-06 and 2026-11-27 and is kept as history.
 
@@ -20,7 +22,7 @@ The text below this section was written on 2026-11-06 and 2026-11-27 and is kept
 | `rtx4090/e20-reductions` | window, three runs, whole call | RTX 4090 | `fig:stencil`, bottom: against OpenCV-CUDA and NPP |
 | `rtx4090/part-e-kernels` | `ncu/part-e-ncu.csv`, `code-counts/counts.csv` | RTX 4090; code counts from the source text | registers, occupancy and code lines of the stencil and the reduction in the text; the attention table (`tab:attention`): registers, achieved occupancy, code lines and GPU code |
 | `rtx4090/e16-retime-ad1dbbb` | side B, three runs | RTX 4090 | attention: "0.94 to 1.04 of the throughput of the best of four implementations" |
-| `rtx4090/e16-compose` | window (the 15 timed runs); window2 (kernels per call) | RTX 4090 | the attention figure (`fig:attcompose`) and its text; `tab:attention`: time, ratios and kernels per call |
+| `rtx4090/e16-compose` | window (the 15 timed runs); window2 (kernels per call); `probe` | RTX 4090 | the attention figure (`fig:attcompose`) and its text; `tab:attention`: time, ratios and kernels per call; the sentence that cuDNN offers no working fused form of the two steps on this GPU (`probe`) |
 | `rtx4090/e6-fused-vs-unfused` | pipeline P1, five seeds, `fmad_on` and `fmad_off` | RTX 4090 | the numerical effect: bit-identical without contraction; 23 % at one pair, all from 100 pairs, at most 72 ULP at 1,000 pairs. `e6-fused-vs-unfused-run2` repeats it |
 | `rtx4090/e9-cross-library` | three runs, M1 against R1 | RTX 4090 | the cross-library kernel: one launch per call, bit-identical, 5.9 against 5.7 us. `cleanup-window-a/cleaned/e9-cross-library` repeats it (5.90 against 5.74) |
 | `rtx4090/pin-move-check-b10fc66-48fbf3f/paper-facts/e11` | rows `head-48fbf3f` | compile only | the error messages with the library's checks, "14 to 40 lines": nvcc |
