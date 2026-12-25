@@ -1,5 +1,5 @@
 #!/bin/sh
-# Machine check, version 2. Run it in the folder where the work would be done, then copy the whole output:
+# Machine check, version 3. Run it in the folder where the work would be done, then copy the whole output:
 #   sh machine-check.sh
 # It only prints. It installs, changes and writes nothing, also no temporary file. It needs no root and no Python, asks for no password
 # and takes less than one minute, also without internet.
@@ -26,7 +26,7 @@ at_least() {                                                                   #
     for (i = 1; i <= n; i++) { if (x[i] + 0 > y[i] + 0) exit 0; if (x[i] + 0 < y[i] + 0) exit 1 } exit 0 }'
 }
 START=$(date +%s)
-echo "=== machine check, version 2, $(date -u +%Y-%m-%dT%H:%MZ)"
+echo "=== machine check, version 3, $(date -u +%Y-%m-%dT%H:%MZ)"
 
 part "Computer"
 ARCH=$(uname -m); say "CPU architecture" "$ARCH"
@@ -70,6 +70,14 @@ part "GPUs"
 Q=index,name,compute_cap,driver_version,memory.total,memory.used,utilization.gpu,mig.mode.current,compute_mode,persistence_mode,ecc.mode.current
 Q=$Q,clocks.sm,clocks.max.sm,clocks.mem,clocks.max.mem,power.draw,power.limit,power.min_limit,power.max_limit,temperature.gpu,pcie.link.gen.max,pcie.link.width.max,pci.bus_id
 SMI=missing; GPUS=""
+on_the_bus() {   # the display devices (class 0x03) of NVIDIA (vendor 0x10de) on the PCI bus; nothing when the list cannot be read
+  n=0; seen=no
+  for d in /sys/bus/pci/devices/*; do
+    [ -r "$d/vendor" ] || continue; seen=yes
+    [ "$(cat "$d/vendor")" = 0x10de ] && case "$(cat "$d/class")" in 0x03*) n=$((n + 1));; esac
+  done
+  [ $seen = no ] && return; [ $n -gt 0 ] && n="$n, but no working driver"; [ "$n" = 0 ] && n=none; say "NVIDIA GPUs on the PCI bus" "$n"
+}
 if have nvidia-smi; then
   GPUS=$(limit 15 nvidia-smi --query-gpu=$Q --format=csv,noheader); case $? in 124|143) SMI=hangs;; *) SMI=answers;; esac
   echo "$GPUS" | grep -q '^[0-9][0-9]*, ' || GPUS=""
@@ -99,7 +107,7 @@ if [ -n "$GPUS" ]; then
   esac
   [ -n "${CUDA_VISIBLE_DEVICES+x}" ] && warn "CUDA_VISIBLE_DEVICES is set in this shell"
 elif [ $SMI = hangs ]; then
-  say "NVIDIA driver" "nvidia-smi gives no answer within 15 s"; missing "a working NVIDIA driver, $DRIVER_WANTED or newer"
+  say "NVIDIA driver" "nvidia-smi gives no answer within 15 s"; on_the_bus; missing "a working NVIDIA driver, $DRIVER_WANTED or newer"
 elif [ $SMI = answers ] && DRIVER=$(limit 10 nvidia-smi --query-gpu=driver_version --format=csv,noheader | grep '^[0-9]' | head -n 1) && [ -n "$DRIVER" ]; then
   say "driver" "$DRIVER (nvidia-smi does not know every field: raw values)"
   for q in name,compute_cap memory.total,memory.used,utilization.gpu mig.mode.current,compute_mode persistence_mode,ecc.mode.current clocks.sm,clocks.max.sm,clocks.max.mem power.limit,power.max_limit; do
@@ -107,9 +115,9 @@ elif [ $SMI = answers ] && DRIVER=$(limit 10 nvidia-smi --query-gpu=driver_versi
   done
   at_least "$DRIVER" $DRIVER_WANTED || missing "an NVIDIA driver $DRIVER_WANTED or newer (found $DRIVER)"
 elif [ $SMI = answers ]; then
-  say "NVIDIA driver" "nvidia-smi exists, but it finds no working driver"; missing "a working NVIDIA driver, $DRIVER_WANTED or newer"
+  say "NVIDIA driver" "nvidia-smi exists, but it finds no working driver"; on_the_bus; missing "a working NVIDIA driver, $DRIVER_WANTED or newer"
 else
-  say "NVIDIA driver" "missing (no nvidia-smi)"; missing "an NVIDIA GPU with a driver $DRIVER_WANTED or newer"
+  say "NVIDIA driver" "missing (no nvidia-smi)"; on_the_bus; missing "an NVIDIA GPU with a driver $DRIVER_WANTED or newer"
 fi
 if [ $SMI = answers ]; then      # a container can have nvidia-smi without the library that the programs need
   LIB=missing; ldconfig -p | grep -q 'libcuda\.so\.1 ' && LIB=present
@@ -135,7 +143,7 @@ for c in g++ g++-11 g++-12 g++-13 g++-14 g++-15 g++-16; do
   if have $c; then v=$($c -dumpfullversion -dumpversion | head -n 1); say "$c" "$v"; at_least "$v" 11 && ! at_least "$v" 16 && GOOD=yes; elif [ $c = g++ ]; then say g++ missing; fi
 done
 [ $GOOD = yes ] || missing "a g++ from 11 to 15"
-for t in clang++ cmake ninja make git python3; do if have $t; then v=$($t --version < /dev/null | number); say $t "${v:-present}"; else say $t missing; fi; done
+for t in cmake ninja make git python3; do if have $t; then v=$($t --version < /dev/null | number); say $t "${v:-present}"; else say $t missing; fi; done
 if have python3 && PIP=$(cd / && limit 10 python3 -m pip --version | number) && [ -n "$PIP" ]; then say pip "$PIP"; elif have pip3; then say pip "$(limit 10 pip3 --version | number)"; else say pip missing; fi
 for t in make git tar gzip xz sha256sum awk sed; do have $t || missing "the command $t"; done
 for t in curl wget tar xz; do if have $t; then v=$($t --version < /dev/null | number); say $t "${v:-present}"; else say $t missing; fi; done
@@ -167,7 +175,10 @@ NET=$( { ask "example.com" https://example.com/ & ask "github.com" https://githu
   ask "NVIDIA download server" $BIG & wait; } | sort )
 echo "$NET"
 DEAD=$(echo "$NET" | sed -n 's/^\([^:]*\): *\(no answer\|refused\|not tested\).*/\1/p' | tr '\n' ',' | sed 's/,$//; s/,/, /g'); [ -n "$DEAD" ] && missing "an answer from: $DEAD"
-if have curl; then curl -q -s -r 0-15999999 -o /dev/null --max-time 8 -w '%{speed_download}' $BIG | awk -v g=$DOWNLOAD_GB '$1 > 0 { printf "%-27s %.1f MB/s, so %d GB take about %.0f minutes\n", "download speed:", $1 / 1e6, g, g * 1e9 / $1 / 60 }'; fi
+# 16 MB from another place of the 4.19 GB file in every run (chosen by the clock): the servers keep what was read before, and a second reading of the same place is faster
+RANGE=$(awk -v s="$START" 'BEGIN { o = s * 7919 % 4170 * 1000000; printf "%.0f-%.0f", o, o + 15999999 }')
+if have curl; then curl -q -s -r "$RANGE" -o /dev/null --max-time 8 -w '%{speed_download}' $BIG |
+  awk -v g=$DOWNLOAD_GB '$1 > 0 { printf "%-27s %.1f MB/s in a short test; estimate for %d GB at this speed: %.0f minutes\n", "download speed:", $1 / 1e6, g, g * 1e9 / $1 / 60 }'; fi
 
 part "Result"
 case "$ARCH" in x86_64) ;; aarch64) warn "the CPU is an Arm: other downloads are needed";; *) missing "an x86-64 or Arm CPU";; esac
