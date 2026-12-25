@@ -13,20 +13,25 @@
    limitations under the License. */
 
 // E16 on tensor memory, FKL's rows: the two rows of e16_fp8.cu with fk::FlashAttentionTmemDPP, whose products run on the tensor cores of sm_100a, sm_103a and sm_110a (tcgen05). The calls differ
-// from the ones of e16_fp8.cu only in the DPP and the two products.
+// from the ones of e16_fp8.cu only in the DPP, in the two products and in the softmax operations that work on the values of a row: these are the pair forms, which take two neighbouring values
+// at once (sm_100 and sm_103 have fp32 instructions for them).
 //   fkl_tmem_fp8    Q, K and V in e4m3 with one scale each, both products in FP8 (fk::MmaTmemE4m3), softmax in fp32, bf16 output. The probabilities are packed as in fkl_fp8
 //   fkl_tmem_bf16   both products in bf16 (fk::MmaTmemBf16) on E16's bf16 inputs
-// Rows for the tuning on a new GPU. They run only when E16_VARIANTS names them:
-//   fkl_tmem_fp8_sum                       a third product, an fp32 addition, sums the tiles: for tensor cores whose FP8 sum loses bits (the check input shows that)
-//   fkl_tmem_fp8_s64, fkl_tmem_fp8_s32     the scores are read from tensor memory in parts of 64 or 32 columns, not in one of 128
-//   fkl_tmem_bf16_s64, fkl_tmem_bf16_s32   the same in bf16
-//   fkl_tmem_fp8_kv64, fkl_tmem_bf16_kv64  tiles of 64 keys, not of 128: less shared memory, so that more blocks fit on an SM (bf16 with D 128: 96 KB for a block, not 160 KB)
+// The library chooses their tiles from the type and D (fk::flashAttentionTmemTileKeys): 64 keys in bf16 with D 128, 128 keys in the other cases.
+// Rows for the comparison and the tuning on a new GPU. They run only when E16_VARIANTS names them:
+//   fkl_tmem_fp8_scalar, fkl_tmem_bf16_scalar   the same calls with the softmax operations of e16_fp8.cu, for one value at a time
+//   fkl_tmem_fp8_kv64, fkl_tmem_fp8_kv128       tiles of 64 or of 128 keys: one of the two is the tile of fkl_tmem_fp8, and then it is the same kernel. Tiles of 64 keys need less shared memory, so that
+//                                               more blocks fit on an SM (bf16 with D 128: 96 KB for a block, not 160 KB)
+//   fkl_tmem_bf16_kv64, fkl_tmem_bf16_kv128     the same in bf16
+//   fkl_tmem_fp8_sum                            a third product, an fp32 addition, sums the tiles: for tensor cores whose FP8 sum loses bits (the check input shows that)
+//   fkl_tmem_fp8_s64, fkl_tmem_fp8_s32          tiles of 128 keys whose scores are read from tensor memory in parts of 64 or 32 columns, not in one of 128
+//   fkl_tmem_bf16_s64, fkl_tmem_bf16_s32        the same in bf16
 // The inputs, the reference and the check input are described in attention-libraries/e16_fp8_common.h; the timing, the columns and the environment variables are E16's
 // (attention-libraries/e16_library_common.h), with two differences: E16_FP8_INPUT_DIR is the folder of the FP8 input files, and E16_VARIANTS is a list of complete names, not of prefixes
 // (default: fkl_tmem_fp8,fkl_tmem_bf16).
 //
-// E16_TMEM_STAND_IN (a CMake option, off) builds this program for a GPU without tensor memory, from sm_89 on: fk::FlashAttentionMmaDPP and its products take the place of the ones above. That
-// tests the program (files, reference, timing, CSV), not the DPP; the CSV has another name and says so.
+// E16_TMEM_STAND_IN (a CMake option, off) builds this program for a GPU without tensor memory, from sm_89 on: fk::FlashAttentionMmaDPP, its products and the operations for one value take the
+// place of the ones above. That tests the program (files, reference, timing, CSV), not the DPP; the CSV has another name and says so.
 #include <common/main.h>
 
 #include <attention-libraries/e16_fp8_common.h>
@@ -41,8 +46,14 @@
 #define FlashAttentionTmemDPP FlashAttentionMmaDPP
 #define MmaTmemE4m3 MmaM16N8K32E4m3
 #define MmaTmemBf16 MmaM16N8K16Bf16
+#define AttentionInitPair AttentionInit
+#define Exp2ScaledProbabilityPair Exp2ScaledProbability
+#define Exp2ScaledEdgeProbabilityPair Exp2ScaledEdgeProbability
+#define AddPair Add<float, float, float, fk::UnaryType>
+#define MulPair Mul<float, float, float, fk::UnaryType>
+#define InvSumPair InvSum
 #define E16_TMEM_NAME "e16_tmem_stand_in"
-#define E16_TMEM_WARNING "STAND-IN, no result of tensor memory: fk::FlashAttentionMmaDPP in the place of fk::FlashAttentionTmemDPP; "
+#define E16_TMEM_WARNING "STAND-IN, no result of tensor memory: fk::FlashAttentionMmaDPP in the place of fk::FlashAttentionTmemDPP, with its own tiles and one value at a time; "
 #else
 #define E16_TMEM_NAME "e16_tmem"
 #define E16_TMEM_WARNING ""
@@ -118,6 +129,30 @@ struct Runner {
             [&] { return std::make_tuple(fk::makeAttentionRead<__nv_fp8_e4m3>(q8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(k8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(v8, pt.bh, pt.seq, D),
                                          fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
                                          fk::make_tuple(fk::MmaTmemE4m3::build(), fk::MmaTmemE4m3::build()),
+                                         fk::make_tuple(fk::AttentionInitPair::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledShiftedRowMax::build({scale8, 8.f}), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbabilityPair::build(scale8), fk::Exp2ScaledEdgeProbabilityPair::build(scale8),
+                                                        fk::AddPair::build(), fk::MulPair::build(),
+                                                        fk::PackE4m3x4::build(), fk::InvSumPair::build().then(fk::Mul<float>::build(scaleV)), fk::MulPair::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); };
+        const auto prepareBf16 =
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+                                         fk::make_tuple(fk::MmaTmemBf16::build(), fk::MmaTmemBf16::build()),
+                                         fk::make_tuple(fk::AttentionInitPair::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbabilityPair::build(scale2), fk::Exp2ScaledEdgeProbabilityPair::build(scale2),
+                                                        fk::AddPair::build(), fk::MulPair::build(),
+                                                        fk::PackBf16x2::build(), fk::InvSumPair::build(), fk::MulPair::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); };
+#if !defined(E16_TMEM_STAND_IN)
+        // the rows _scalar: the same with the operations for one value
+        const auto prepareFp8Scalar =
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_fp8_e4m3>(q8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(k8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(v8, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+                                         fk::make_tuple(fk::MmaTmemE4m3::build(), fk::MmaTmemE4m3::build()),
                                          fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
                                                         fk::ScaledShiftedRowMax::build({scale8, 8.f}), fk::Exp2Difference::build(), fk::MaxChanged::build(),
                                                         fk::Exp2ScaledProbability::build(scale8), fk::Exp2ScaledEdgeProbability::build(scale8),
@@ -125,7 +160,7 @@ struct Runner {
                                                         fk::PackE4m3x4::build(), fk::InvSum::build().then(fk::Mul<float>::build(scaleV)), fk::Mul<float, float, float, fk::UnaryType>::build()),
                                          fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
                                              reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); };
-        const auto prepareBf16 =
+        const auto prepareBf16Scalar =
             [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
                                          fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
                                          fk::make_tuple(fk::MmaTmemBf16::build(), fk::MmaTmemBf16::build()),
@@ -136,42 +171,59 @@ struct Runner {
                                                         fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
                                          fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
                                              reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); };
-        const std::string inFp8 = "both products in fp8 (tcgen05; MmaTmemE4m3); softmax in fp32", inBf16 = "both products in bf16 (tcgen05; MmaTmemBf16), on E16's bf16 inputs; softmax in fp32";
+#endif
+        // the column schedule: the products, the values that the softmax operations take at a time, and the tiles
+        const std::string products8 = "both products in fp8 (tcgen05; MmaTmemE4m3); softmax in fp32", products16 = "both products in bf16 (tcgen05; MmaTmemBf16), on E16's bf16 inputs; softmax in fp32";
+        const std::string inFp8 = products8 + ", two values at a time", inBf16 = products16 + ", two values at a time";
+        const std::string tile8 = "; tiles of " + std::to_string(fk::flashAttentionTmemTileKeys(32, D)) + " keys, the library's choice";
+        const std::string tile16 = "; tiles of " + std::to_string(fk::flashAttentionTmemTileKeys(16, D)) + " keys, the library's choice";
         add("fkl_tmem_fp8", prepareFp8,
             [&](const auto& set) {
                 const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(stream, details, qr, kr, vr, stages, products, softmax, output);
-            }, ref8.x[0], ref8.x[1], ref8.x[2], inFp8);
+            }, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + tile8);
         add("fkl_tmem_bf16", prepareBf16,
             [&](const auto& set) {
                 const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(stream, details, qr, kr, vr, stages, products, softmax, output);
-            }, qRef, kRef, vRef, inBf16);
+            }, qRef, kRef, vRef, inBf16 + tile16);
 #if !defined(E16_TMEM_STAND_IN)
+        const auto withOneValue = [&](const auto& set) {
+            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(stream, details, qr, kr, vr, stages, products, softmax, output);
+        };
+        const auto withTilesOf64Keys = [&](const auto& set) {
+            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 0, 64>>(stream, details, qr, kr, vr, stages, products, softmax, output);
+        };
+        const auto withTilesOf128Keys = [&](const auto& set) {
+            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 0, 128>>(stream, details, qr, kr, vr, stages, products, softmax, output);
+        };
+        const auto inPartsOf64 = [&](const auto& set) {
+            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 64, 128>>(stream, details, qr, kr, vr, stages, products, softmax, output);
+        };
+        const auto inPartsOf32 = [&](const auto& set) {
+            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 32, 128>>(stream, details, qr, kr, vr, stages, products, softmax, output);
+        };
+        add("fkl_tmem_fp8_scalar", prepareFp8Scalar, withOneValue, ref8.x[0], ref8.x[1], ref8.x[2], products8 + ", one value at a time" + tile8);
+        add("fkl_tmem_bf16_scalar", prepareBf16Scalar, withOneValue, qRef, kRef, vRef, products16 + ", one value at a time" + tile16);
+        add("fkl_tmem_fp8_kv64", prepareFp8, withTilesOf64Keys, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 64 keys");
+        add("fkl_tmem_fp8_kv128", prepareFp8, withTilesOf128Keys, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 128 keys");
+        add("fkl_tmem_bf16_kv64", prepareBf16, withTilesOf64Keys, qRef, kRef, vRef, inBf16 + "; tiles of 64 keys");
+        add("fkl_tmem_bf16_kv128", prepareBf16, withTilesOf128Keys, qRef, kRef, vRef, inBf16 + "; tiles of 128 keys");
         add("fkl_tmem_fp8_sum", prepareFp8,
             [&](const auto& set) {
                 const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(
-                    stream, details, qr, kr, vr, stages, fk::make_tuple(fk::get<0>(products), fk::get<1>(products), fk::Add<float, float, float, fk::UnaryType>::build()), softmax, output);
-            }, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; the tiles summed by an fp32 addition");
-        const auto inPartsOf64 = [&](const auto& set) {
-            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
-            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 64>>(stream, details, qr, kr, vr, stages, products, softmax, output);
-        };
-        const auto inPartsOf32 = [&](const auto& set) {
-            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
-            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 32>>(stream, details, qr, kr, vr, stages, products, softmax, output);
-        };
-        const auto withTilesOf64Keys = [&](const auto& set) {
-            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
-            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 64, 64>>(stream, details, qr, kr, vr, stages, products, softmax, output);
-        };
-        add("fkl_tmem_fp8_s64", prepareFp8, inPartsOf64, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; scores in parts of 64 columns");
-        add("fkl_tmem_fp8_s32", prepareFp8, inPartsOf32, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; scores in parts of 32 columns");
-        add("fkl_tmem_bf16_s64", prepareBf16, inPartsOf64, qRef, kRef, vRef, inBf16 + "; scores in parts of 64 columns");
-        add("fkl_tmem_bf16_s32", prepareBf16, inPartsOf32, qRef, kRef, vRef, inBf16 + "; scores in parts of 32 columns");
-        add("fkl_tmem_fp8_kv64", prepareFp8, withTilesOf64Keys, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 64 keys");
-        add("fkl_tmem_bf16_kv64", prepareBf16, withTilesOf64Keys, qRef, kRef, vRef, inBf16 + "; tiles of 64 keys");
+                    stream, details, qr, kr, vr, stages, fk::make_tuple(fk::get<0>(products), fk::get<1>(products), fk::AddPair::build()), softmax, output);
+            }, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + tile8 + "; the tiles summed by an fp32 addition");
+        add("fkl_tmem_fp8_s64", prepareFp8, inPartsOf64, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 128 keys, scores in parts of 64 columns");
+        add("fkl_tmem_fp8_s32", prepareFp8, inPartsOf32, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 128 keys, scores in parts of 32 columns");
+        add("fkl_tmem_bf16_s64", prepareBf16, inPartsOf64, qRef, kRef, vRef, inBf16 + "; tiles of 128 keys, scores in parts of 64 columns");
+        add("fkl_tmem_bf16_s32", prepareBf16, inPartsOf32, qRef, kRef, vRef, inBf16 + "; tiles of 128 keys, scores in parts of 32 columns");
 #endif
 
         // the rows of this run: the ones that E16_VARIANTS names, of them the FP8 ones for the check input
@@ -230,9 +282,10 @@ int launch() {
     const std::string inputNotes = checkFp8InputFiles(dims, seqs, tokens, minBh, fixedBh);
     fklb::CsvWriter csv(E16_TMEM_NAME ".csv", E16_TMEM_WARNING "E16 on tensor memory, FKL: fk::FlashAttentionTmemDPP with both products in FP8 (fkl_tmem_fp8) and in bf16 (fkl_tmem_bf16)",
                         E16_LIBRARY_COLUMNS,
-                        std::string(E16_TMEM_WARNING) + E16_FP8_COMMON_NOTES + "; fkl_tmem_bf16 = the same DPP with bf16 products on E16's bf16 inputs, its error against their fp32 attention; rows with "
-                        "_sum: the tiles are summed by an fp32 addition, a third product of the call; rows with _s64 and _s32: the scores are read from tensor memory in parts of 64 or 32 columns, "
-                        "in the other rows in one part; rows with _kv64: tiles of 64 keys, in the other rows of 128; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; the columns block_q, "
+                        std::string(E16_TMEM_WARNING) + E16_FP8_COMMON_NOTES + "; fkl_tmem_bf16 = the same DPP with bf16 products on E16's bf16 inputs, its error against their fp32 attention; both rows: the softmax "
+                        "operations take two neighbouring values at a time, and the library chooses the tiles (bf16 with D 128: 64 keys, else 128); rows with _scalar: the same with operations for one value; "
+                        "rows with _kv64 and _kv128: tiles of 64 or 128 keys, one of them is the kernel of the row without it; rows with _sum: the tiles are summed by an fp32 addition, a third product of "
+                        "the call; rows with _s64 and _s32: tiles of 128 keys, and the scores are read from tensor memory in parts of 64 or 32 columns, in the other rows in one part; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; the columns block_q, "
                         "block_kv, num_warps and split_kv are not used (0, empty): the tiles are in the grid and the kernel name" + inputNotes);
     for (const int d : dims) {
         if (d == 64) { runDim<64>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }
