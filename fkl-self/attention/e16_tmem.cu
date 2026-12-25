@@ -20,6 +20,7 @@
 //   fkl_tmem_fp8_sum                       a third product, an fp32 addition, sums the tiles: for tensor cores whose FP8 sum loses bits (the check input shows that)
 //   fkl_tmem_fp8_s64, fkl_tmem_fp8_s32     the scores are read from tensor memory in parts of 64 or 32 columns, not in one of 128
 //   fkl_tmem_bf16_s64, fkl_tmem_bf16_s32   the same in bf16
+//   fkl_tmem_fp8_kv64, fkl_tmem_bf16_kv64  tiles of 64 keys, not of 128: less shared memory, so that more blocks fit on an SM (bf16 with D 128: 96 KB for a block, not 160 KB)
 // The inputs, the reference and the check input are described in attention-libraries/e16_fp8_common.h; the timing, the columns and the environment variables are E16's
 // (attention-libraries/e16_library_common.h), with two differences: E16_FP8_INPUT_DIR is the folder of the FP8 input files, and E16_VARIANTS is a list of complete names, not of prefixes
 // (default: fkl_tmem_fp8,fkl_tmem_bf16).
@@ -161,10 +162,16 @@ struct Runner {
             const auto& [qr, kr, vr, stages, products, softmax, output] = set;
             fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 32>>(stream, details, qr, kr, vr, stages, products, softmax, output);
         };
+        const auto withTilesOf64Keys = [&](const auto& set) {
+            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 64, 64>>(stream, details, qr, kr, vr, stages, products, softmax, output);
+        };
         add("fkl_tmem_fp8_s64", prepareFp8, inPartsOf64, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; scores in parts of 64 columns");
         add("fkl_tmem_fp8_s32", prepareFp8, inPartsOf32, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; scores in parts of 32 columns");
         add("fkl_tmem_bf16_s64", prepareBf16, inPartsOf64, qRef, kRef, vRef, inBf16 + "; scores in parts of 64 columns");
         add("fkl_tmem_bf16_s32", prepareBf16, inPartsOf32, qRef, kRef, vRef, inBf16 + "; scores in parts of 32 columns");
+        add("fkl_tmem_fp8_kv64", prepareFp8, withTilesOf64Keys, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 64 keys");
+        add("fkl_tmem_bf16_kv64", prepareBf16, withTilesOf64Keys, qRef, kRef, vRef, inBf16 + "; tiles of 64 keys");
 #endif
 
         // the rows of this run: the ones that E16_VARIANTS names, of them the FP8 ones for the check input
@@ -225,7 +232,7 @@ int launch() {
                         E16_LIBRARY_COLUMNS,
                         std::string(E16_TMEM_WARNING) + E16_FP8_COMMON_NOTES + "; fkl_tmem_bf16 = the same DPP with bf16 products on E16's bf16 inputs, its error against their fp32 attention; rows with "
                         "_sum: the tiles are summed by an fp32 addition, a third product of the call; rows with _s64 and _s32: the scores are read from tensor memory in parts of 64 or 32 columns, "
-                        "in the other rows in one of 128; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; the columns block_q, "
+                        "in the other rows in one part; rows with _kv64: tiles of 64 keys, in the other rows of 128; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; the columns block_q, "
                         "block_kv, num_warps and split_kv are not used (0, empty): the tiles are in the grid and the kernel name" + inputNotes);
     for (const int d : dims) {
         if (d == 64) { runDim<64>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }
