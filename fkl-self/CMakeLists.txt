@@ -45,6 +45,19 @@ if(FKLB_CUDA_ARCH GREATER_EQUAL 89)
     endif()
 endif()
 
+# E16 on tensor memory: the two rows of e16_fp8 with fk::FlashAttentionTmemDPP (tcgen05). Only for the GPUs that have tensor memory. E16_TMEM_STAND_IN builds the program for any GPU from sm_89 on
+# with fk::FlashAttentionMmaDPP in its place, to test the program itself (see its header comment). CUDA only.
+option(E16_TMEM_STAND_IN "e16_tmem with fk::FlashAttentionMmaDPP in the place of fk::FlashAttentionTmemDPP: a test of the program, not a result" OFF)
+if(E16_TMEM_STAND_IN OR FKLB_CUDA_ARCH MATCHES "^(100|103|110)[af]$")
+    fklb_add_benchmark(e16_tmem
+        BACKENDS cu LIBS fkl
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/attention/e16_tmem.cu"
+        DEFINITIONS $<$<BOOL:${E16_TMEM_STAND_IN}>:E16_TMEM_STAND_IN>)
+    if(TARGET e16_tmem_cu)
+        target_link_libraries(e16_tmem_cu PRIVATE CUDA::cuda_driver)   # captureFacts, as e16_fp8
+    endif()
+endif()
+
 # E16 query-tile experiment (fused int8 attention against bf16 at several BLOCK_Q, plus a TIMING-ONLY no-dequantise variant). The patched copy of flash_attention_mma.h in attention/nodq comes FIRST in the
 # include path (the library header has an include guard, so the unpatched one is not read); the library is not changed. See the header comment of the program.
 fklb_add_benchmark(e16_query_tile

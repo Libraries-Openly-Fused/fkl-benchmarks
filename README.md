@@ -20,6 +20,7 @@ The libraries are pinned as submodules; the benchmarks were moved here from thei
 | `cross-library/` | E21: one pre-processing sequence (crop, bilinear resize, swap, normalise) in FKL, a hand-written kernel, Thrust (`-DFKLB_BUILD_CROSS_LIBRARY`, default ON), and in PyTorch eager, torch.compile, JAX/XLA and TVM (Python, their own virtual environments); see `results/rtx4090/e21-cross-library/README.md` |
 | `attention-libraries/` | E16-COMPOSE: E16's plain, epilogue and fp8 rows composed from cuDNN (cudnn-frontend graphs) and from CUTLASS's example-41 attention kernel with hand CUDA kernels for the separate steps (`-DFKLB_BUILD_ATTENTION_LIBRARIES`, default OFF; needs `FKLB_CUDNN_ROOT`, `FKLB_CUDNN_FRONTEND_DIR`, `FKLB_NVRTC_LIB`, `FKLB_CUTLASS_DIR`; `e16_cudnn_cu` checks the cuDNN and NVRTC it loads, so run it without an `LD_LIBRARY_PATH`, e.g. under `env -i`); the matching Python rows are in `pytorch-attention/e16_baselines.py`, in their own invocation (`--backends epilogue_flashattn,fp8dequant_flash,fp8dequant_compiled_flash,fp8dequant_flashattn,fp8dequant_compiled_flashattn`); `--backends rows4` selects the rows of flash-attention 4 and of cuDNN's Python engine, for the RTX 5050 |
 | `fkl-self/attention/e16_fp8.cu`, `attention-libraries/e16_fp8_cutlass.cu`, `pytorch-attention/e16_fp8_baselines.py` | E16 with Q, K and V in FP8 (e4m3, one scale each), for GPUs with FP8 tensor cores: FKL and cuDNN compute both products in FP8, CUTLASS and flash-attention convert to bf16 first. `e16_fp8_cu` writes the input files (`E16_FP8_INPUT_DIR`) and runs first; the format is in `attention-libraries/e16_fp8_common.h` |
+| `fkl-self/attention/e16_tmem.cu` | the two FKL rows of `e16_fp8.cu` on tensor memory (`fk::FlashAttentionTmemDPP`, tcgen05): only for sm_100a, sm_103a and sm_110a (preset `b300-tmem`). It uses the same FP8 input files. `-DE16_TMEM_STAND_IN=ON` builds it for any GPU from sm_89 on with `fk::FlashAttentionMmaDPP` instead, to test the program itself. `scripts/cuda_code_record.py` keeps the measured program with its machine code and compares it with a later build |
 | `scripts/` | SASS/PTX tools, system-info dump, one script per figure (to come) |
 | `results/` | committed CSVs: `results/<system>/<experiment>/`, plus `results/<system>/system-info/` |
 
@@ -36,8 +37,9 @@ cmake --build build/rtx4090 -j 16
 ```
 
 - The presets (`rtx4090`: sm_89, `rtx4090-fmad-off`: the same with `-fmad=false` for the numerics experiment, `rtx5050`:
-  sm_120, flash attention only) take the `nvcc` from `$FKLB_CUDA_HOME`, and the configure fails if the nvcc is not 13.4
-  (`FKLB_REQUIRED_NVCC`), so a different CUDA on `PATH` or in `/usr/local/cuda` can never be picked up silently.
+  sm_120, flash attention only, `b300-tmem`: sm_103a, flash attention on tensor memory only) take the `nvcc` from
+  `$FKLB_CUDA_HOME`, and the configure fails if the nvcc is not 13.4 (`FKLB_REQUIRED_NVCC`), so a different CUDA on `PATH` or
+  in `/usr/local/cuda` can never be picked up silently.
 - A `CMakeUserPresets.json` (ignored by git) can inherit a preset and set `OPENCV_DIR` for the machine.
 - Targets are named `<benchmark>_<backend>` (`benchmark_latency_hiding_cu`, `..._cpp`, `..._hip`). A benchmark builds only the
   back-ends it declares: the `opencv-cuda/` and `npp/` ones are `cu` only; the `fkl-self/` ones also build for `cpp` and `hip`.

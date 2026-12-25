@@ -37,12 +37,19 @@
       "displayName": "RTX 5050 (sm_120), CUDA 13.4: flash attention (E16) only",
       "inherits": "cuda13.4",
       "cacheVariables": { "FKLB_CUDA_ARCH": "120", "FKLB_BUILD_OPENCV_CUDA": "OFF", "FKLB_BUILD_NPP": "OFF" }
+    },
+    {
+      "name": "b300-tmem",
+      "displayName": "B300 (sm_103a: tensor memory), CUDA 13.4: flash attention with tcgen05 (e16_tmem) only",
+      "inherits": "cuda13.4",
+      "cacheVariables": { "FKLB_CUDA_ARCH": "103a", "FKLB_BUILD_OPENCV_CUDA": "OFF", "FKLB_BUILD_NPP": "OFF" }
     }
   ],
   "buildPresets": [
     { "name": "rtx4090", "configurePreset": "rtx4090" },
     { "name": "rtx4090-e1", "configurePreset": "rtx4090-e1" },
     { "name": "rtx4090-fmad-off", "configurePreset": "rtx4090-fmad-off" },
-    { "name": "rtx5050", "configurePreset": "rtx5050" }
+    { "name": "rtx5050", "configurePreset": "rtx5050" },
+    { "name": "b300-tmem", "configurePreset": "b300-tmem", "targets": ["e16_tmem_cu"] }
   ]
 }
