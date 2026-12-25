@@ -369,3 +369,5 @@ the affine kernel (`graph_*`, TensorIR) and the dequantisation kernel (`cudnn_ge
   - `earlier-caller-803d42c/`: the 12 rows at 803d42cc
   - `regression/`
 - `manifest.sha256`: every file of this folder
+
+**Known defect (note of 2026-12-25).** In 14 of the files `pin-move/check/<comparison>/sass.csv`, every row of a kernel that exists in one build only (292 rows, all "only in A") has 24 fields where the header has 23, because `pr435_sass_identity.py` writes the missing side as ten empty fields instead of nine. The extra field is an empty one at the end of the row: every value is in its own column, and no conclusion changes.

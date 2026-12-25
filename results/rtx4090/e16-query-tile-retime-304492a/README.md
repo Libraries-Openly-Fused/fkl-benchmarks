@@ -190,3 +190,5 @@ No cause is named unless shown.
 | `A/`, `B/` | each side in the record's layout: `run0..2/e16_query_tile.csv`, `e16_query_tile_derived.csv`, `.md`, and the analysis script's stdout |
 | `analysis/` | `retime-report.md`, `retime-numbers.csv` (`rt2b_report.py`) |
 | `scripts-used/` | `rt2b_code_check.sh`, `sass_identity_60.py` (#60's `sass_identity.py`), `host_compare435.py`, `pr435_sass_identity.py`, `rt2b_after.sh`, `rt2b_report.py`, `after_window.sh` |
+
+**Known defect (note of 2026-12-25).** In `resources/sass-A-vs-B.csv`, every row of a kernel that exists in one build only (18 rows, all "only in A") has 24 fields where the header has 23, because `pr435_sass_identity.py` writes the missing side as ten empty fields instead of nine. The extra field is an empty one at the end of the row: every value is in its own column, and no conclusion changes.

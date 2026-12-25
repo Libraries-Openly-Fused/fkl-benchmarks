@@ -261,3 +261,5 @@ changed):
   - `cuobjdump -res-usage` of all five binaries.
 
 The binaries are not committed. Their sha256 are in `manifest.sha256` and `code-check/binaries.sha256`.
+
+**Known defect (note of 2026-12-25).** In `resources/sass-A-vs-B.csv`, every row of a kernel that exists in one build only (30 rows "only in A" and 30 "only in B") has 24 fields where the header has 23, because `pr435_sass_identity.py` writes the missing side as ten empty fields instead of nine. In the "only in B" rows this moves B's values one column to the right; all other values are in their own columns, and no conclusion changes.

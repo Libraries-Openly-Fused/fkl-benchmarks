@@ -263,6 +263,8 @@ Then, on the CPU, `compare_harness.py`.
 - the build trees and the binaries, in `scratch/pr435/` of the RTX 4090 machine;
 - the harness outputs (130 files, 56 MiB, in `scratch/pr435/harness-out/`). Their sha256 are in `window/harness-outputs-sha256.txt`.
 
+**Known defect (note of 2026-12-25).** In `sass-identity/sass-identity-fkl-tests-b10fc66-vs-48fbf3f.csv` and `sass-identity/sass-identity-harness-b10fc66-vs-48fbf3f.csv`, every row of a kernel that exists in one build only (10 rows "only in A" and 10 "only in B" in the two files) has 24 fields where the header has 23, because `pr435_sass_identity.py` writes the missing side as ten empty fields instead of nine. In the "only in B" rows this moves B's values one column to the right; all other values are in their own columns, and no conclusion changes.
+
 ## The new head d1cff06 (fix A), 2026-11-26 (`d1cff06/`)
 
 **The change.** #435's head moved to `d1cff068dd2063ec9d4ff0206aef1836e98ba036`, one commit on 48fbf3f by Oscar Amoros Huguet. It changes only
