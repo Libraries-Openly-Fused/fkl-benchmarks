@@ -1,0 +1,15 @@
+                       2026-11-09 (the test)                2026-12-25 (the four repeated runs)
+GPU                    AMD Radeon RX 9060, gfx1200, 28 CUs  the same card
+amdgpu driver (DKMS)   7.1.9.31600000                       7.2.3.31700000 (installed 2026-12-03)
+Linux kernel           7.0.0-38-generic                     7.0.0-48-generic
+host stack limit       8192 KB                              8192 KB
+
+The same on both days:
+ROCm                   10.1.0 (packages amdrocm 10.1.0-3, installed 2026-10-12)
+HIP runtime            /opt/rocm/core-10.1/lib/libamdhip64.so.7.16.26385-0000000
+                       sha256 5ad5a94ea0c3a4152b83925330c6c9a59739d4239b3c5e048aa89e1dad609a0a (read 2026-12-25)
+its source             ROCm/rocm-systems 7da43026e4f2ef7600433c38c820732f7a205d22 (share/therock/therock_manifest.json of the installation)
+compiler               amdclang++ 24.0.0git, ROCm/llvm-project d6f6cb691863e9258034ab48c1dfce21689d5606
+CPU, OS                Ryzen 7 5800X3D, Ubuntu 26.04.1 LTS
+
+HSA_KERNARG_POOL_SIZE was set only where a command sets it.

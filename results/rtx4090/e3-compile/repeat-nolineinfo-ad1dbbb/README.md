@@ -1,5 +1,7 @@
 # E3 controlled compile repeat WITHOUT `-lineinfo`, FKL ad1dbbb (2026-12-20), against the repeat at the head of PR #423 (`../repeat-pr423-9e20bd4e/`)
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 Task E3-NOLINEINFO (the coordinator, 2026-12-20). It started on Oscar's word ("yes", relayed); his question was whether line information affects compile time and binary size.
 
 The protocol is that of `../repeat-pr423-9e20bd4e/window-script.sh`, the record behind the paper's compile-time table, with three intended differences:

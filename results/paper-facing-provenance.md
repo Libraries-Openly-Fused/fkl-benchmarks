@@ -1,3 +1,43 @@
+# What the paper prints, and the record behind it (2026-12-25)
+
+Figures and tables are named by their LaTeX labels. The RX 9060 is System 3 in the paper, and the RTX 4090 is System 4. Older READMEs use the
+figure, table and system numbers of earlier drafts ("Figure 15" there is `fig:E4pipeline`). Where a README names another record as the paper's
+source, this table replaces it. Results of 2025 are not in the table. The paper prints no result of `rtx4090/e0-cpu-time-*`, `rx9060/fkl-self`,
+`rtx4090/e1-*`, `rtx4090/e2-chain*`, `rtx4090/cleanup-window-c`, `rtx4090/cleanup-window-e`, `rx9060/e3-compile-limits` or the CPU back-end
+(`cpu-5800x3d/*`), although READMEs of these folders may say so.
+
+The text below this section was written on 2026-11-06 and 2026-11-27 and is kept as history.
+
+| record (folder under `results/`) | side, runs or files | GPU | what the paper prints from it |
+|---|---|---|---|
+| `rtx4090/e4-build-once` | window H, three runs | RTX 4090 | the pipeline figure (`fig:E4pipeline`), lines "cvGS vs OpenCV-CUDA" and "FKL vs hand-written kernel"; the text "between 1.00 and 1.05 times its time"; the OpenCV-CUDA part of the Introduction's "over 100x" |
+| `rtx4090/cleanup-window-a` | `cleanup-windows-ab-report.csv`: `test_npp_batchresize_x_split3D`, the variant without CPU overhead, three runs | RTX 4090 | `fig:E4pipeline`, line "FastNPP vs NPP"; the NPP part of the Introduction's "over 100x" |
+| `rtx4090/e21-cross-library` | window: `quiet-run1` to `quiet-run3` (times), `nsys-run1` to `nsys-run3` (kernels), N = 150 | RTX 4090 | the cross-library table (`tab:crosslib`): time, ratio and kernels per call of FKL, C++ CUDA, Thrust, TVM, TorchInductor, XLA (JAX) and PyTorch; the text on the differences between the outputs |
+| `rtx4090/e21-cross-library-triton-halide` | window, N = 150, ratios against its own FKL row | RTX 4090 | `tab:crosslib`: the same columns of Halide and Triton |
+| `rtx4090/e21-cross-library-ocv-npp` | window, the ncu and the code-count folders, N = 150 | RTX 4090 | `tab:crosslib`: every column of OpenCV-CUDA and NPP |
+| `rtx4090/e21-cross-library-ncu` | N = 150 | RTX 4090 | `tab:crosslib`: registers and achieved occupancy of the nine rows from FKL to PyTorch |
+| `rtx4090/e21-cross-library-code-counts` | `counts.csv` | none (source text) | `tab:crosslib`: code lines, GPU code and own compiler of the same nine rows |
+| `rtx4090/e3-compile/repeat-nolineinfo-ad1dbbb` | variant A, median of three compiles (`e3_table_chains.csv`); `limit-B` | compile only (sm_89) | the compile-time figure (`fig:compile_times`) and its text; the limit N = 3,848 in its caption |
+| `rtx4090/e19-crop-sweep-retime-94fd215` | window, three runs, whole call | RTX 4090 | the stencil and reduction figure (`fig:stencil`), top: against OpenCV-CUDA and NPP |
+| `rtx4090/e20-reductions` | window, three runs, whole call | RTX 4090 | `fig:stencil`, bottom: against OpenCV-CUDA and NPP |
+| `rtx4090/part-e-kernels` | `ncu/part-e-ncu.csv`, `code-counts/counts.csv` | RTX 4090; code counts from the source text | registers, occupancy and code lines of the stencil and the reduction in the text; the attention table (`tab:attention`): registers, achieved occupancy, code lines and GPU code |
+| `rtx4090/e16-retime-ad1dbbb` | side B, three runs | RTX 4090 | attention: "0.94 to 1.04 of the throughput of the best of four implementations" |
+| `rtx4090/e16-compose` | window (the 15 timed runs); window2 (kernels per call); `probe` | RTX 4090 | the attention figure (`fig:attcompose`) and its text; `tab:attention`: time, ratios and kernels per call; the sentence that cuDNN offers no working fused form of the two steps on this GPU (`probe`) |
+| `rtx4090/e6-fused-vs-unfused` | pipeline P1, five seeds, `fmad_on` and `fmad_off` | RTX 4090 | the numerical effect: bit-identical without contraction; 23 % at one pair, all from 100 pairs, at most 72 ULP at 1,000 pairs. `e6-fused-vs-unfused-run2` repeats it |
+| `rtx4090/e9-cross-library` | three runs, M1 against R1 | RTX 4090 | the cross-library kernel: one launch per call, bit-identical, 5.9 against 5.7 us. `cleanup-window-a/cleaned/e9-cross-library` repeats it (5.90 against 5.74) |
+| `rtx4090/pin-move-check-b10fc66-48fbf3f/paper-facts/e11` | rows `head-48fbf3f` | compile only | the error messages with the library's checks, "14 to 40 lines": nvcc |
+| `rx9060/pin-move-devcode-b10fc66-48fbf3f` | `e11/head-48fbf3f` and `gcc-clang/e11/head-48fbf3f` | compile only | the same sentence: amdclang++, g++ and clang++ |
+| `rx9060/e11-diagnostics` | rows `unchanged-c8fcbe8`; `batch-run` | compile only; RX 9060 | the raw errors of "24 to 88 lines"; the batch mismatch that leaves 10 outputs untouched. `rtx4090/e11-diagnostics` repeats the nvcc rows and the batch run |
+| `rx9060/kernarg-limit` | the runs of 2026-11-09 | RX 9060 | "On AMD GPUs the limit we measured is 256 KB" |
+| `rx9060/vfhf-max-speedup` | three runs | RX 9060 | the RX 9060 part of the sentence on the GPU size |
+| `rx9060/rpp-preprocessing-fastrpp` | three runs | RX 9060 | `fig:E4pipeline`, line "FastRPP vs RPP" |
+| `rx9060/rpp-preprocessing-built-once` | three runs | RX 9060 | `fig:E4pipeline`, line "FKL vs hand-written kernel"; the text "between 1.00 and 1.04" |
+| `rx9060/e21-cross-library-rpp` | window, profiling, code-count, N = 150 | RX 9060 | `tab:crosslib`: time, ratio, kernels, registers and code lines of FKL* and RPP* |
+| `rx9060/e21-cross-library-rpp/profiling/achieved-occupancy` | three processes, N = 150 | RX 9060 | `tab:crosslib`: achieved occupancy of FKL* and RPP*, and its caption sentence |
+| `rx9060/e19-crop-sweep-retime-94fd215` | window, three runs, whole call | RX 9060 | `fig:stencil`, top: against RPP; "1.7 to 2.3 times faster"; the "1.7x" of the abstract |
+| `rx9060/e20-reductions` | window, three runs, whole call | RX 9060 | `fig:stencil`, bottom: against RPP; "7.4 to 12.8 times"; "up to 12.8x" in the Introduction |
+| `rx9060/e19-e20-rpp-code-counts` | the whole folder | none (source text) | the code lines of RPP, 22 (stencil) and 45 (reduction) |
+
 # Provenance of the paper-facing 2026 results (written 2026-11-06 from the CSV headers, READMEs and `results/rtx4090/e0-pin-transfer/`)
 
 **Dated note, 2026-11-27.** Since Oscar's answers of 2026-11-27, the paper's attention numbers come from side B of `rtx4090/e16-retime-304492a/`, and its crop-sweep numbers from side B of `rtx4090/e19-crop-sweep-retime-304492a/` and `rx9060/e19-crop-sweep-retime-304492a/`. The printed compile times still come from `rtx4090/e3-compile/repeat-pr423-9e20bd4e/`; the E3 entry below, which names `rtx4090/e3-compile/repeat-c8fcbe8`, was written before this note. The E16 and crop-sweep entries below were written before this note; each record's README has its own dated note.

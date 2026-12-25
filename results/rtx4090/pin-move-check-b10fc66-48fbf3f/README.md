@@ -472,3 +472,5 @@ sweep's own. The compile times are not a result of this check, and the timings w
   - `comment_only_check.py`: section 1.1.
 
 Every file is complete. The files over 1 MiB are gzipped (`gzip -n -9`). Read them with `zcat`.
+
+**Known defect (note of 2026-12-25).** In `sass-identity/sass-identity-b10fc66-vs-48fbf3f.csv.gz`, every row of a kernel that exists in one build only (18 rows "only in A" and 2 "only in B") has 24 fields where the header has 23, because `pr435_sass_identity.py` writes the missing side as ten empty fields instead of nine. In the "only in B" rows this moves B's values one column to the right; all other values are in their own columns, and no conclusion changes.

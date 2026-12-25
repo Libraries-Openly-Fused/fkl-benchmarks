@@ -1,5 +1,7 @@
 # FKL (HIP) against AMD RPP on the pre-processing pipeline (a): RX 9060 (gfx1200), ROCm 10.1, RPP 3.2.0, FKL c8fcbe8
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 `benchmark_rpp_preprocessing_hip` (`rpp/benchmark_rpp_preprocessing.h`, build with `-DFKLB_BUILD_RPP=ON`) at fkl-benchmarks `534fca7` and FKL `c8fcbe8` (the pin of this repository until
 2026-11-07, on LTS-C++17). RPP is the ROCm package `amdrocm-rpp10.1` 10.1.0-3 (`librpp.so.3.2.0`), the `rppt_*` tensor API with the HIP back-end. Wall clock of one run including the
 synchronisation of the stream; 3 warm-up runs, then a warm-up of at least 2 s and until the mean time of two consecutive windows of 0.25 s differs by at most 2 percent

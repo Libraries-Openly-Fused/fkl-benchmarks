@@ -1,5 +1,7 @@
 # FKL (HIP) against AMD RPP, pipeline (a), with RPP's documented batched form: RX 9060 (gfx1200), ROCm 10.1, RPP 3.2.0, FKL 64ad9195
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 These are the runs of 2026-11-08, after the rewrite of `rpp/benchmark_rpp_preprocessing.h` (fkl-benchmarks #32, merged as 9461389). They replace
 nothing yet. The published runs behind Figure 15 are in `../rpp-preprocessing/` (fkl-benchmarks 534fca7, FKL c8fcbe8).
 

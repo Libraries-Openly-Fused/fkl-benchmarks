@@ -11,7 +11,7 @@ executed later, inside a paused window, only for the kernel-time rows.
   - A: float, Mul/Add/Sub/Div/Max/Min cycled. B: float3 with `VectorReorder` and `Cast<float3, int3>`/`Cast<int3, float3>` (type changes).
   - L: Mul/Add on float written in the API of both the old FKL trees (`.cuh` headers, 1f33224) and the newer ones (`style` old/new), for the
     fold-versus-recursion comparison.
-- `../../scripts/e3_sweep.py`: compiles the generated TUs (nvcc 13.4, `-O3 -DNDEBUG -std=c++17 -arch sm_89 -ftemplate-depth=1000 -lineinfo --threads 1`,
+- `../../scripts/e3_sweep.py`: compiles the generated TUs (nvcc 13.4, `-O3 -DNDEBUG -std=c++17 -arch sm_89 -ftemplate-depth=1000 --threads 1`,
   pinned to one core) and the same source as plain C++ with g++ (the CPU back-end). Records wall time, peak RSS, the nvcc phases (`--time`), ptxas
   registers/spills/stack/parameter block, SASS instructions, `.text` and cubin bytes; stops a variant at its first failure and records the first error.
   `--include <fkl include dir> --tree <label>` compiles against another FKL tree (git archive of a commit).

@@ -1,0 +1,240 @@
+The commands of the test of 2026-11-09 and everything they printed, copied from the session log, in order (times in UTC).
+A failed run prints "Segmentation fault" from the shell and leaves an empty file in run/. Some steps filter that line out.
+
+==== step 1, 2026-11-09T10:57:45Z to 10:57:49Z: Compile the 32, 64 and 256 KB kernarg test programs
+---- command
+cd /home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit && bash -n build.sh && bash build.sh 32768 65536 262144 2>&1
+---- output
+N_BYTES=32768 compile exit 0 (1.26 s, max RSS 140664 KB)
+    code object:  .kernarg_segment_align: 8  .kernarg_segment_size: 32776 
+    args:  - .offset: 0  .size: 32768  .offset: 32768  .size: 8 
+N_BYTES=65536 compile exit 0 (1.27 s, max RSS 140688 KB)
+    code object:  .kernarg_segment_align: 8  .kernarg_segment_size: 65544 
+    args:  - .offset: 0  .size: 65536  .offset: 65536  .size: 8 
+N_BYTES=262144 compile exit 0 (1.27 s, max RSS 140788 KB)
+    code object:  .kernarg_segment_align: 8  .kernarg_segment_size: 262152 
+    args:  - .offset: 0  .size: 262144  .offset: 262144  .size: 8
+
+==== step 2, 2026-11-09T10:58:14Z to 10:58:15Z: Launch the 32, 64 and 256 KB kernarg tests once each
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; mkdir -p $K/run; for n in 32768 65536 262144; do timeout 120 $K/bin/kernarg_$n > $K/run/run_$n.txt 2>&1; echo "exit $? :: $(cat $K/run/run_$n.txt)"; done
+---- output
+exit 0 :: N_BYTES=32768 sizeof(Big)=32768 launch=0 (no error) sync=0 (no error) copy=0 first=12345 want 12345, last=1358878344 want 1358878344: values RIGHT
+exit 0 :: N_BYTES=65536 sizeof(Big)=65536 launch=0 (no error) sync=0 (no error) copy=0 first=12345 want 12345, last=1077212808 want 1077212808: values RIGHT
+exit 0 :: N_BYTES=262144 sizeof(Big)=262144 launch=0 (no error) sync=0 (no error) copy=0 first=12345 want 12345, last=3682186888 want 3682186888: values RIGHT
+
+==== step 3, 2026-11-09T10:58:23Z to 10:58:28Z: Compile 1, 4 and 16 MiB kernarg variants to probe for a limit
+---- command
+bash build.sh 1048576 4194304 16777216 2>&1
+---- output
+N_BYTES=1048576 compile exit 0 (1.25 s, max RSS 141008 KB)
+    code object:  .kernarg_segment_align: 8  .kernarg_segment_size: 1048584 
+    args:  - .offset: 0  .size: 1048576  .offset: 1048576  .size: 8 
+N_BYTES=4194304 compile exit 0 (1.26 s, max RSS 140572 KB)
+    code object:  .kernarg_segment_align: 8  .kernarg_segment_size: 4194312 
+    args:  - .offset: 0  .size: 4194304  .offset: 4194304  .size: 8 
+N_BYTES=16777216 compile exit 0 (1.26 s, max RSS 140620 KB)
+    code object:  .kernarg_segment_align: 8  .kernarg_segment_size: 16777224 
+    args:  - .offset: 0  .size: 16777216  .offset: 16777216  .size: 8
+
+==== step 4, 2026-11-09T10:58:36Z to 10:58:38Z: Launch the 1, 4 and 16 MiB kernarg tests once each
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit
+if ps -eo args | grep -q '^[^ ]*Runner\.Worker'; then echo "CI job running: not launching"; exit 0; fi; echo "runner idle (no Runner.Worker)"
+for n in 1048576 4194304 16777216; do timeout 120 $K/bin/kernarg_$n > $K/run/run_$n.txt 2>&1; echo "exit $? :: $(head -c 600 $K/run/run_$n.txt)"; done
+---- output
+runner idle (no Runner.Worker)
+exit 0 :: N_BYTES=1048576 sizeof(Big)=1048576 launch=0 (no error) sync=0 (no error) copy=0 first=12345 want 12345, last=1217181320 want 1217181320: values RIGHT
+/bin/bash: line 3: 2725109 Segmentation fault         (core dumped) timeout 120 $K/bin/kernarg_$n > $K/run/run_$n.txt 2>&1
+exit 139 :: 
+/bin/bash: line 3: 2725147 Segmentation fault         (core dumped) timeout 120 $K/bin/kernarg_$n > $K/run/run_$n.txt 2>&1
+exit 139 ::
+
+==== step 5, 2026-11-09T10:58:51Z to 10:58:52Z: Re-run the 4 and 16 MiB tests with a 256 MiB host stack
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; echo "default stack limit: $(ulimit -s) KB"
+if ps -eo args | grep -q '^[^ ]*Runner\.Worker'; then echo "CI job running: not launching"; exit 0; fi
+for n in 4194304 16777216; do ( ulimit -s 262144; timeout 120 $K/bin/kernarg_$n > $K/run/run_${n}_stack256M.txt 2>&1; echo "stack 256 MiB: exit $? :: $(head -c 600 $K/run/run_${n}_stack256M.txt)" ); done
+---- output
+default stack limit: 8192 KB
+/bin/bash: line 3: 2725327 Segmentation fault         (core dumped) timeout 120 $K/bin/kernarg_$n > $K/run/run_${n}_stack256M.txt 2>&1
+stack 256 MiB: exit 139 :: 
+/bin/bash: line 3: 2725343 Segmentation fault         (core dumped) timeout 120 $K/bin/kernarg_$n > $K/run/run_${n}_stack256M.txt 2>&1
+stack 256 MiB: exit 139 ::
+
+==== step 6, 2026-11-09T10:59:08Z to 10:59:09Z: Get a backtrace of the 4 MiB crash under gdb
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit
+if ps -eo args | grep -q '^[^ ]*Runner\.Worker'; then echo "CI job running: not launching"; exit 0; fi
+cd $K/run && timeout 300 gdb -q -batch -ex run -ex bt -ex 'x/3i $pc' $K/bin/kernarg_4194304 > gdb_4194304.txt 2>&1; echo "gdb exit $?"; grep -v -E '^\[(New|Thread .* exited)|^warning: Error disabling address space' gdb_4194304.txt | tail -n 30 | cut -c1-220
+---- output
+gdb exit 0
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/usr/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Thread 1 "kernarg_4194304" received signal SIGSEGV, Segmentation fault.
+0x00007ffff6a1bdc4 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#0  0x00007ffff6a1bdc4 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#1  0x00007ffff6a1cc10 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#2  0x00007ffff69da3a2 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#3  0x00007ffff678a6b7 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#4  0x00007ffff67d3af3 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#5  0x00007ffff6794aea in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#6  0x00007ffff6795461 in ?? () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#7  0x00007ffff68be403 in hipLaunchKernel () from /opt/rocm/core-10.1/lib/libamdhip64.so.7
+#8  0x0000555555558514 in main ()
+=> 0x7ffff6a1bdc4:	movntdq %xmm0,(%rdi)
+   0x7ffff6a1bdc8:	add    $0x10,%rdi
+   0x7ffff6a1bdcc:	add    $0x10,%rsi
+
+==== step 7, 2026-11-09T10:59:44Z to 11:00:11Z: Bisect the largest kernel-argument size that launches
+---- command
+cd /home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit && bash -n bisect.sh && bash bisect.sh 1048576 4194304 8 2>&1 | tail -n 30
+---- output
+2621440 OK
+3407872 OK
+3801088 OK
+3997696 CRASH(SIGSEGV)
+3899392 OK
+3948544 CRASH(SIGSEGV)
+3923968 OK
+3936256 CRASH(SIGSEGV)
+3930112 OK
+3933184 CRASH(SIGSEGV)
+3931648 OK
+3932416 CRASH(SIGSEGV)
+3932032 OK
+3932224 CRASH(SIGSEGV)
+3932128 OK
+3932176 CRASH(SIGSEGV)
+3932152 OK
+3932160 CRASH(SIGSEGV)
+largest working: 3932152 bytes (kernarg segment 3932160); smallest failing: 3932160 bytes (kernarg segment 3932168)
+
+==== step 8, 2026-11-09T11:00:32Z to 11:00:33Z: Repeat the boundary sizes three times to check they are stable
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; cd $K
+for rep in 1 2 3; do for n in 3932152 3932160; do
+  while ps -eo args | grep -q '^[^ ]*Runner\.Worker'; do sleep 30; done
+  timeout 120 bin/kernarg_$n > run/rep_${n}_$rep.txt 2>&1; rc=$?; echo "rep $rep N=$n exit $rc $(grep -o 'values [A-Z]*' run/rep_${n}_$rep.txt)"
+done; done
+echo "--- kernarg segment sizes in the code objects:"; for n in 3932152 3932160; do echo "$n: $(grep -E '\.kernarg_segment_size' co/notes_$n.txt | tr -s ' ')"; done
+printf '3932160 = 0x%x = %s MiB\n' 3932160 "$(echo 'scale=4; 3932160/1048576' | bc)"
+---- output
+rep 1 N=3932152 exit 0 values RIGHT
+/bin/bash: line 2: 2728485 Segmentation fault         (core dumped) timeout 120 bin/kernarg_$n > run/rep_${n}_$rep.txt 2>&1
+rep 1 N=3932160 exit 139 
+rep 2 N=3932152 exit 0 values RIGHT
+/bin/bash: line 2: 2728524 Segmentation fault         (core dumped) timeout 120 bin/kernarg_$n > run/rep_${n}_$rep.txt 2>&1
+rep 2 N=3932160 exit 139 
+rep 3 N=3932152 exit 0 values RIGHT
+/bin/bash: line 2: 2728551 Segmentation fault         (core dumped) timeout 120 bin/kernarg_$n > run/rep_${n}_$rep.txt 2>&1
+rep 3 N=3932160 exit 139 
+--- kernarg segment sizes in the code objects:
+3932152:  .kernarg_segment_size: 3932160
+3932160:  .kernarg_segment_size: 3932168
+3932160 = 0x3c0000 = 3.7500 MiB
+
+==== step 9, 2026-11-09T11:00:52Z to 11:00:58Z: Test back-to-back launches with large kernel arguments
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; R=/opt/rocm/core-10.1; cd $K; export TMPDIR=/home/cudeiro/rocm-fkl-benchmarks/tmp/sys
+for cfg in "1048576 4" "3932152 4" "3932152 16" "65536 64"; do set -- $cfg; n=$1; l=$2; exe=bin/multi_${n}_x$l
+  ( ulimit -v 16000000; $R/bin/amdclang++ -x hip --offload-arch=gfx1200 -O3 -std=c++17 -Werror=c++20-extensions -pedantic-errors -DN_BYTES=$n -DLAUNCHES=$l src/kernarg_multi.hip -o $exe -L$R/lib -lamdhip64 -Wl,-rpath,$R/lib ) > log/compile_multi_${n}_x$l.txt 2>&1 || { echo "compile failed $cfg"; cat log/compile_multi_${n}_x$l.txt | head -5; continue; }
+  while ps -eo args | grep -q '^[^ ]*Runner\.Worker'; do sleep 30; done
+  timeout 120 $exe > run/multi_${n}_x$l.txt 2>&1; echo "exit $? :: $(cat run/multi_${n}_x$l.txt)"
+done
+---- output
+exit 0 :: N_BYTES=1048576 LAUNCHES=4 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+/bin/bash: line 2: 2728908 Segmentation fault         (core dumped) timeout 120 $exe > run/multi_${n}_x$l.txt 2>&1
+exit 139 :: 
+/bin/bash: line 2: 2728976 Segmentation fault         (core dumped) timeout 120 $exe > run/multi_${n}_x$l.txt 2>&1
+exit 139 :: 
+exit 0 :: N_BYTES=65536 LAUNCHES=64 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+
+==== step 10, 2026-11-09T11:01:21Z to 11:01:31Z: Map which sizes and launch counts crash
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; R=/opt/rocm/core-10.1; cd $K; export TMPDIR=/home/cudeiro/rocm-fkl-benchmarks/tmp/sys
+for cfg in "3932152 2" "2097152 2" "1966080 2" "1572864 2" "2097152 4" "1572864 4" "1048576 16"; do set -- $cfg; n=$1; l=$2; exe=bin/multi_${n}_x$l
+  ( ulimit -v 16000000; $R/bin/amdclang++ -x hip --offload-arch=gfx1200 -O3 -std=c++17 -Werror=c++20-extensions -pedantic-errors -DN_BYTES=$n -DLAUNCHES=$l src/kernarg_multi.hip -o $exe -L$R/lib -lamdhip64 -Wl,-rpath,$R/lib ) > log/compile_multi_${n}_x$l.txt 2>&1 || { echo "compile failed $cfg"; continue; }
+  while ps -eo args | grep -q '^[^ ]*Runner\.Worker'; do sleep 30; done
+  timeout 120 $exe > run/multi_${n}_x$l.txt 2>&1; rc=$?; echo "N=$n x$l exit $rc :: $(cat run/multi_${n}_x$l.txt)"
+done 2>&1 | grep -v 'Segmentation fault'
+---- output
+N=3932152 x2 exit 139 :: 
+N=2097152 x2 exit 0 :: N_BYTES=2097152 LAUNCHES=2 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+N=1966080 x2 exit 0 :: N_BYTES=1966080 LAUNCHES=2 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+N=1572864 x2 exit 0 :: N_BYTES=1572864 LAUNCHES=2 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+N=2097152 x4 exit 0 :: N_BYTES=2097152 LAUNCHES=4 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+N=1572864 x4 exit 0 :: N_BYTES=1572864 LAUNCHES=4 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+N=1048576 x16 exit 139 ::
+
+==== step 11, 2026-11-09T11:02:25Z to 11:02:26Z: Test whether a larger kernarg pool moves the crash point
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; cd $K
+while ps -eo args | grep -q '^[^ ]*Runner\.Worker'; do sleep 30; done
+for exe in bin/kernarg_4194304 bin/kernarg_16777216 bin/multi_3932152_x2 bin/multi_1048576_x16; do
+  HSA_KERNARG_POOL_SIZE=67108864 timeout 120 $exe > run/pool64M_$(basename $exe).txt 2>&1; echo "HSA_KERNARG_POOL_SIZE=64MiB $(basename $exe): exit $? :: $(head -c 300 run/pool64M_$(basename $exe).txt)"
+done 2>&1 | grep -v 'Segmentation fault'
+---- output
+HSA_KERNARG_POOL_SIZE=64MiB kernarg_4194304: exit 0 :: N_BYTES=4194304 sizeof(Big)=4194304 launch=0 (no error) sync=0 (no error) copy=0 first=12345 want 12345, last=4242060936 want 4242060936: values RIGHT
+HSA_KERNARG_POOL_SIZE=64MiB kernarg_16777216: exit 0 :: 
+HSA_KERNARG_POOL_SIZE=64MiB multi_3932152_x2: exit 0 :: N_BYTES=3932152 LAUNCHES=2 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+HSA_KERNARG_POOL_SIZE=64MiB multi_1048576_x16: exit 0 :: N_BYTES=1048576 LAUNCHES=16 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+
+==== step 12, 2026-11-09T11:02:34Z to 11:02:35Z: Inspect the empty 16 MiB output and rerun it directly
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; cd $K; wc -c run/pool64M_kernarg_16777216.txt; cat -A run/pool64M_kernarg_16777216.txt | head -5; echo "---"
+while ps -eo args | grep -q '^[^ ]*Runner\.Worker'; do sleep 30; done
+HSA_KERNARG_POOL_SIZE=67108864 timeout 120 bin/kernarg_16777216; echo "direct run exit $?"
+---- output
+0 run/pool64M_kernarg_16777216.txt
+---
+/bin/bash: line 3: 2731768 Segmentation fault         (core dumped) HSA_KERNARG_POOL_SIZE=67108864 timeout 120 bin/kernarg_16777216
+direct run exit 139
+
+==== step 13, 2026-11-09T11:02:50Z to 11:02:51Z: Repeat the 16 MiB and 4 MiB runs with the larger pool
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; cd $K
+for rep in 1 2 3; do while ps -eo args | grep -q '^[^ ]*Runner\.Worker'; do sleep 30; done
+  HSA_KERNARG_POOL_SIZE=67108864 timeout 120 bin/kernarg_16777216 > run/pool64M_16M_rep$rep.txt 2>&1; rc=$?; echo "rep $rep exit $rc bytes $(wc -c < run/pool64M_16M_rep$rep.txt) :: $(head -c 200 run/pool64M_16M_rep$rep.txt)"; done 2>&1 | grep -v 'Segmentation fault'
+echo "--- and the 4 MiB with the 64 MiB pool, 3 more times:"
+for rep in 1 2 3; do HSA_KERNARG_POOL_SIZE=67108864 timeout 120 bin/kernarg_4194304 > run/pool64M_4M_rep$rep.txt 2>&1; echo "rep $rep exit $? $(grep -o 'values [A-Z]*' run/pool64M_4M_rep$rep.txt)"; done 2>&1 | grep -v 'Segmentation fault'
+---- output
+rep 1 exit 139 bytes 0 :: 
+rep 2 exit 139 bytes 0 :: 
+rep 3 exit 139 bytes 0 :: 
+--- and the 4 MiB with the 64 MiB pool, 3 more times:
+rep 1 exit 0 values RIGHT
+rep 2 exit 0 values RIGHT
+rep 3 exit 0 values RIGHT
+
+==== step 14, 2026-11-09T11:30:06Z to 11:30:10Z: Build 64-launch tests around the 256 KiB chunk size
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; R=/opt/rocm/core-10.1; L=$R/lib/llvm/bin; cd $K; export TMPDIR=/home/cudeiro/rocm-fkl-benchmarks/tmp/sys
+for n in 262128 262132 262136; do exe=bin/multi_${n}_x64
+  ( ulimit -v 16000000; $R/bin/amdclang++ -x hip --offload-arch=gfx1200 -O3 -std=c++17 -Werror=c++20-extensions -pedantic-errors -DN_BYTES=$n -DLAUNCHES=64 src/kernarg_multi.hip -o $exe -L$R/lib -lamdhip64 -Wl,-rpath,$R/lib ) > log/compile_multi_${n}_x64.txt 2>&1 || { echo "compile failed $n"; continue; }
+  rm -f co/fbm_$n.bin co/com_$n.o; $L/llvm-objcopy --dump-section .hip_fatbin=co/fbm_$n.bin $exe /dev/null
+  $L/clang-offload-bundler --unbundle --type=o --targets=hipv4-amdgcn-amd-amdhsa--gfx1200 --input=co/fbm_$n.bin --output=co/com_$n.o
+  echo "N=$n x64: $($L/llvm-readelf --notes co/com_$n.o | grep -E '\.kernarg_segment_size' | tr -s ' ')"
+done
+---- output
+N=262128 x64:  .kernarg_segment_size: 262140
+N=262132 x64:  .kernarg_segment_size: 262148
+N=262136 x64:  .kernarg_segment_size: 262148
+
+==== step 15, 2026-11-09T11:30:21Z to 11:30:23Z: Run 64 back-to-back launches just under and over 256 KiB
+---- command
+K=/home/cudeiro/rocm-fkl-benchmarks/tmp/kernarg-limit; cd $K
+for rep in 1 2; do for n in 262128 262132; do while ps -eo args | grep -q '^[^ ]*Runner\.Worker'; do sleep 30; done
+  timeout 120 bin/multi_${n}_x64 > run/multi_${n}_x64_rep$rep.txt 2>&1; rc=$?; echo "rep $rep N=$n (kernarg $([ $n = 262128 ] && echo 262140 || echo 262148)) x64: exit $rc :: $(head -c 300 run/multi_${n}_x64_rep$rep.txt)"; done; done 2>&1 | grep -v 'Segmentation fault'
+---- output
+rep 1 N=262128 (kernarg 262140) x64: exit 0 :: N_BYTES=262128 LAUNCHES=64 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+rep 1 N=262132 (kernarg 262148) x64: exit 139 :: 
+rep 2 N=262128 (kernarg 262140) x64: exit 0 :: N_BYTES=262128 LAUNCHES=64 launch errors 0, sync=0 (no error), copy=0, wrong slots 0: ALL RIGHT
+rep 2 N=262132 (kernarg 262148) x64: exit 139 ::

@@ -1,5 +1,7 @@
 # E19 crop sweep: the timing window e19-crop-sweep-timing (RTX 4090)
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 > **Dated note, 2026-11-27.** The paper no longer prints numbers from this record. Its RTX 4090 crop-sweep factors and chart come from side B of `../e19-crop-sweep-retime-304492a/` (`window/quiet-run{1,2,3}-B/` and `differences-B/`; Oscar's answers of 2026-11-27). This record is unchanged.
 
 > **Timed again (dated note, 2026-11-27).** These times were measured at fkl-benchmarks `b4fb594` (CSV repo `246b1c8`) with FKL `24478f0`. The sweep was timed again at FKL 304492a in `../e19-crop-sweep-retime-304492a/` (#70, 8c419c7), with the builds of the pins b10fc66 and 304492a alternating, as Oscar ordered on 2026-11-26.

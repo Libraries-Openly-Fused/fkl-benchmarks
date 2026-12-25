@@ -1,5 +1,7 @@
 # Pipeline (a) on the RX 9060, built once: the RX 9060 dataset of Figure 15 (2026-11-08)
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 These runs of `benchmark_rpp_preprocessing_hip` at fkl-benchmarks bdc7d19 (#38) give the RX 9060 series of Figure 15. The figure leaves out the
 host-side build of our implementations, because the paper does not describe the builder API. So the two lines of the figure use the
 **built-once** variants: their operations and parameter blocks are built once, before the timed calls, and each timed call holds only the launch

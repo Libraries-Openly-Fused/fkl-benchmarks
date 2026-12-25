@@ -1,5 +1,7 @@
 # The E16 query tile timed again at the new pin, FKL 304492a, against FKL b10fc66 (RTX 4090, RT-2b)
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 **Dated note, 2026-11-27.** Neither this record nor `../e16-query-tile/` backs any printed text of the paper (Oscar's answers of 2026-11-27). The section "What the paper prints from it" below was written before this note.
 
 **What.** `fkl-self/attention/e16_query_tile.cu`, the E16 query-tile experiment (D = 128, non-causal, S = 512 to 8,192), timed again
@@ -188,3 +190,5 @@ No cause is named unless shown.
 | `A/`, `B/` | each side in the record's layout: `run0..2/e16_query_tile.csv`, `e16_query_tile_derived.csv`, `.md`, and the analysis script's stdout |
 | `analysis/` | `retime-report.md`, `retime-numbers.csv` (`rt2b_report.py`) |
 | `scripts-used/` | `rt2b_code_check.sh`, `sass_identity_60.py` (#60's `sass_identity.py`), `host_compare435.py`, `pr435_sass_identity.py`, `rt2b_after.sh`, `rt2b_report.py`, `after_window.sh` |
+
+**Known defect (note of 2026-12-25).** In `resources/sass-A-vs-B.csv`, every row of a kernel that exists in one build only (18 rows, all "only in A") has 24 fields where the header has 23, because `pr435_sass_identity.py` writes the missing side as ten empty fields instead of nine. The extra field is an empty one at the end of the row: every value is in its own column, and no conclusion changes.

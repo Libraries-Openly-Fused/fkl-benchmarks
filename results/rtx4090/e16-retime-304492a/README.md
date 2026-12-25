@@ -1,5 +1,7 @@
 # E16 timed again at the new pin, FKL 304492a, against FKL b10fc66 (RTX 4090, RT-2)
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 **Dated note, 2026-11-27.** Side B of this record (FKL 304492a, `B/e16-summary/`) backs the paper's attention numbers, in place of the E16 runs of `../cleanup-window-d/` (`cleaned/e16-summary/`) (Oscar's answers of 2026-11-27). Below, "old" names the paper's data as it stood before this note.
 
 **What.** E16, `fkl-self/attention/e16_attention.cu` and the PyTorch baselines `pytorch-attention/e16_baselines.py`, timed again after the
@@ -240,3 +242,5 @@ the standing rule against the RAM disk /tmp.
 | `A/e16-summary/`, `B/e16-summary/` | each side in the paper's layout: `run1..3` (the CSVs and their `_clock.csv`), `e16_summary_core.csv`, `e16_summary_fusion.csv`, `e16_summary_kernels.csv`, `e16_q2_compact.csv`, `e16_text_numbers.txt`, `join.log`, `summary.log` |
 | `analysis/` | `retime-report.md`, `retime-numbers.csv` (`rt2_report.py`), and the diffs of the text numbers |
 | `scripts-used/` | `rt2_code_check.sh`, `sass_identity_60.py` (#60's `sass_identity.py`), `host_compare435.py`, `pr435_sass_identity.py`, `rt2_summaries.sh`, `rt2_report.py`, `after_window.sh` |
+
+**Known defect (note of 2026-12-25).** In `resources/sass-A-vs-B.csv`, every row of a kernel that exists in one build only (2 rows, both "only in B") has 24 fields where the header has 23, because `pr435_sass_identity.py` writes the missing side as ten empty fields instead of nine. In the "only in B" rows this moves B's values one column to the right; all other values are in their own columns, and no conclusion changes.

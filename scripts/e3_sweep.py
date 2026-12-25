@@ -17,7 +17,7 @@
   python scripts/e3_sweep.py --variants A,B --ns 4,14,54,100,200,300,500,750,1000 --core 8 --out results/rtx4090/e3-compile
 
 For each variant (fkl-self/compiletime/gen_chain.py) and N one translation unit is generated and compiled with nvcc 13.4 (the library's flags: -O3 -DNDEBUG
--std=c++17 -arch sm_89 with PTX, -ftemplate-depth=1000, -lineinfo, --threads 1), pinned to ONE core, and, with --host, the same source as plain C++ with g++ (the
+-std=c++17 -arch sm_89 with PTX, -ftemplate-depth=1000, --threads 1), pinned to ONE core, and, with --host, the same source as plain C++ with g++ (the
 CPU back-end, no device code). Per compile: wall, user and system time and the peak resident memory (GNU time), the nvcc phase times (--time), the ptxas resource
 usage of the fused kernel (registers, spills, stack, parameter block), the SASS instructions and the .text bytes of the kernel and the size of the cubin. The sweep
 stops a variant at the first failure and records why (the first error line, or timeout, or the process being killed). The programs are NEVER executed here: this
@@ -122,7 +122,7 @@ def main():
     nvcc = os.path.join(cuda_home, "bin", "nvcc")
     include = args.include or os.path.join(ROOT, "external", "fkl", "include")
     gen = os.path.join(ROOT, "fkl-self", "compiletime", "gen_chain.py")
-    notes = (f"one core ({args.core}), nvcc --threads 1, -O3 -DNDEBUG -std=c++17 {args.arch} +PTX -ftemplate-depth=1000 -lineinfo; GNU time for the peak RSS; "
+    notes = (f"one core ({args.core}), nvcc --threads 1, -O3 -DNDEBUG -std=c++17 {args.arch} +PTX -ftemplate-depth=1000; GNU time for the peak RSS; "
              f"timeout {args.timeout} s per compile; the programs are not executed; fkl include {include}")
     cols = ["tree", "variant", "n", "rep", "status", "why", "cuda_wall_s", "cuda_user_s", "cuda_sys_s", "cuda_peak_rss_mb", "phase_cudafe_s", "phase_cicc_s", "phase_ptxas_s",
             "phase_gcc_s", "phase_other_s", "registers", "spill_stores", "spill_loads", "stack_bytes", "cmem0_bytes", "sass_instructions", "text_bytes", "cubin_bytes",
@@ -141,7 +141,7 @@ def main():
                 while rep < args.reps:
                     timefile = os.path.join(args.work, label + ".time.csv")
                     cmd = [nvcc, "-std=c++17", "-O3", "-DNDEBUG", f"--generate-code=arch=compute_{args.arch[3:]},code=[compute_{args.arch[3:]},{args.arch}]", "--threads", "1",
-                           "-ftemplate-depth=1000", "-lineinfo", "--resource-usage", "--time", timefile, "-I", include, src, "-o", binary]
+                           "-ftemplate-depth=1000", "--resource-usage", "--time", timefile, "-I", include, src, "-o", binary]
                     if os.path.exists(timefile):
                         os.remove(timefile)      # nvcc --time appends to an existing file
                     status, wall, user, sys_, rss, err = run_measured(cmd, args.core, args.timeout)
@@ -165,6 +165,9 @@ def main():
                         tmp = tempfile.mkdtemp(prefix="e3cubin")
                         subprocess.run(["cuobjdump", "-arch", args.arch, "-xelf", "all", binary], cwd=tmp, capture_output=True)
                         cubins = [f for f in os.listdir(tmp) if f.endswith(".cubin")]
+                        cubins = [f for f in cubins if e1_table.text_section_sizes(os.path.join(tmp, f))]   # the cubin with the kernel: without -lineinfo there are two
+                        if len(cubins) != 1:
+                            sys.exit(f"{label} rep {rep}: {len(cubins)} extracted cubins have a .text section, expected exactly 1 (in {tmp})")
                         if cubins:
                             path = os.path.join(tmp, cubins[0])
                             row["cubin_bytes"] = os.path.getsize(path)
