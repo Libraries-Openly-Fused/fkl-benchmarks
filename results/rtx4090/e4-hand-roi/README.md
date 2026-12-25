@@ -1,5 +1,7 @@
 # E4 window G (e4-hand-roi), 2026-11-08, 12:40:20-12:42:56: the final RTX 4090 data of Figure 15
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 This is the E4 program (`opencv-cuda/batched-preprocessing/e4_preprocessing.cu`) at main 469aa6d, the merge of #35. Against the window e4-hand-cvgs (`../e4-hand-cvgs/`) it adds `hand_roi`, the hand-written kernel for crop ROIs that change on every iteration, sizes included. **hand_roi / FKL is the hand line of Figure 15**; `hand_batch` and `hand_padded` stay as repository diagnostics.
 
 RTX 4090 = nvidia-smi index 1 (00000000:09:00.0), CUDA 13.4.3, driver 610.43.02, Ubuntu 26.04.1 LTS, Linux 7.0.0-38-generic. The desktop session kept running.

@@ -1,5 +1,7 @@
 # E4 window e4-hand-cvgs, 2026-11-08, 12:13:16-12:15:53: the hand-written kernel of E1c and cvGPUSpeedup (RTX 4090)
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 These are two new series for Figure 15, from the E4 program (`opencv-cuda/batched-preprocessing/e4_preprocessing.cu`, #34):
 - FKL against the hand-written fused kernel of E1c;
 - cvGPUSpeedup against OpenCV-CUDA called per crop.
