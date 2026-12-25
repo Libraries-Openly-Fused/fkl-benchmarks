@@ -9,6 +9,7 @@
 Decisions:
 - **E21-RPP:** Oscar's order of 2026-12-21, through the coordinator. RPP and FKL go through E21's pre-processing on the RX 9060 (LTS-C++17, gfx1200), with register and occupancy profiling.
 - **Profiling and code count from the PR head:** Oscar's exception, 2026-12-21, relayed by the coordinator: "Well, let's make an exception, and use pre-merged results". The profiling (Part 2) and the rpp code count were taken from the program PR's head `cee624921bec0a962ebd8b1e0002990407ec0906`. The timings come only from the official window at the merge commit.
+- **Achieved occupancy (E21-OCC):** Oscar asked for it; the task came through the coordinator, 2026-12-22. Oscar set the performance level for it on 2026-12-25.
 - **Flagged clocks:** the coordinator's decision (a), 2026-12-21. The flagged N = 10 FKL rows are kept and printed as they are, with their clock stated. There was no re-run (see "The clocks" below).
 
 ## The commit behind every number
@@ -17,6 +18,7 @@ Decisions:
 |---|---|---|
 | whole_call, kernel_only, span, counts, checks, pairs, clocks | main `a1a8174` (the merge of #116) | `window/`, `analysis/` |
 | profiling (Part 2) | PR head `cee6249` (#116's head) | `profiling/profiling.csv` (first line and `commit` column) |
+| achieved occupancy | main `a1a8174` (the window's binary), 2026-12-25 | `profiling/achieved-occupancy/` |
 | code count | PR head `cee6249`; the same counts at `a1a8174` | `code-count/output-cee6249.txt`, `output-a1a8174.txt` |
 
 **The program files are byte-identical at the two commits.**
@@ -183,11 +185,26 @@ How to read the profiling table:
 
 So every kernel's theoretical occupancy is 16 waves per SIMD (100 %). The grid limit, ceil(waves / 56), shows that only the ROI conversion (8 waves) and the fill (112 waves) cannot fill the GPU.
 
-**Achieved occupancy: not measurable on gfx1200 here.**
-- rocprofv3's metric is OccupancyPercent = 100 x sum(SQ_WAVE_CYCLES) / max(GRBM_GUI_ACTIVE) / CU_NUM / 32. The same counters give waves per SIMD = 4 x sum(SQ_WAVE_CYCLES) / max(GRBM_GUI_ACTIVE) / 56, since SQ_WAVE_CYCLES counts quad-cycles.
-- With ROCm 10.1 and rocprofv3 1.4.1, SQ_WAVE_CYCLES reads 0 for every dispatch of every kernel of the profiled run, and the derived OccupancyPercent reads 0. The other per-wave SQ counters tried on the FKL kernel at N = 150 also read 0: SQ_INSTS_VALU, SQ_INSTS_SALU, SQ_INST_LEVEL_LDS, SQ_ACCUM_PREV, SQ_WAIT_ANY and SQ_INST_CYCLES_VALU (`profiling/counter-probes/`).
-- Meanwhile SQ_WAVES, SQ_BUSY_CYCLES and GRBM_GUI_ACTIVE count, and gfx1200 lists no SQ_LEVEL_WAVES. The cause was not determined.
-- `profiling.csv` reports the counters as read. Its `achieved_waves_per_simd` column is 0 because of that, not because of a measurement.
+**Achieved occupancy: measured on 2026-12-25 at the performance level STABLE_STD** (`profiling/achieved-occupancy/`, which has the calibrations, the raw counters and the limits). Median of three processes, % of 16 waves per SIMD, one P0 call of the window's a1a8174 binary:
+
+| kernel | N = 10 | N = 150 |
+|---|--:|--:|
+| fkl | 65.98 | 90.60 |
+| fkl_half_pixel | 66.14 | 90.41 |
+| rpp: copies (10 / 150) | 22.58 | 24.84 |
+| rpp: ROI conversion (grid limit 0.89) | 0.170 | 0.169 |
+| rpp: fill (grid limit 12.5) | 6.96 | 11.27 |
+| rpp: resize_mirror_normalize | 54.69 | 69.31 |
+| rpp: channel_permute | 77.74 | 82.49 (5.6 points between processes, cause unknown) |
+
+- achieved % = 100 x sum(SQ_WAVE_CYCLES) / sum(GRBM_GUI_ACTIVE) / 896. A calibration with known wave counts fixed the factor at 1. The formula stated here before, waves per SIMD = 4 x sum(SQ_WAVE_CYCLES) / max(GRBM_GUI_ACTIVE) / 56, was wrong by that factor 4; `e21_rpp_profile.py` still has it.
+- The denominator is the GPU-active time, launch overhead included. It is not Nsight Compute's definition, so the values are not directly comparable with the RTX 4090's.
+- The core ran at about 1,495 MHz, against 2,930.5-3,227 MHz (row medians) in the printed runs. The printed times are unchanged.
+
+**Why the first profiling (2026-12-21) read 0.** It ran at the level `auto`, where SQ_WAVE_CYCLES reads 0 on gfx1200; at STABLE_STD it counts.
+- At `auto` the other per-wave SQ counters tried on the FKL kernel at N = 150 also read 0: SQ_INSTS_VALU, SQ_INSTS_SALU, SQ_INST_LEVEL_LDS, SQ_ACCUM_PREV, SQ_WAIT_ANY, SQ_INST_CYCLES_VALU, and the derived OccupancyPercent (`profiling/counter-probes/`). They were not tried again at STABLE_STD.
+- SQ_WAVES, SQ_BUSY_CYCLES and GRBM_GUI_ACTIVE counted at `auto` too.
+- `profiling.csv` keeps that run's counters as read: the 0 in its `achieved_waves_per_simd` column is not a measurement.
 
 ## Code count of the rpp row (`code-count/`)
 
@@ -247,5 +264,6 @@ Mutation tests (copies of `counts.csv`), each exiting 1 with the difference name
 - **`profiling/`:**
   - `profiling.csv`, `kernel-trace-profiled-calls.csv` and `counters-profiled-calls.csv` (`e21_rpp_profile.py`);
   - `commands.txt`, `agent_info.csv`, `pmc-trace.sha256`;
-  - `code-objects/`, `counter-probes/`, `occupancy-model/`.
+  - `code-objects/`, `counter-probes/`, `occupancy-model/`;
+  - `achieved-occupancy/`: the achieved occupancy at STABLE_STD, with its own README.
 - **`code-count/`:** `count_statements.py`, `counts.csv`, `alternatives.csv`, `output-cee6249.txt`, `output-a1a8174.txt`.
