@@ -293,7 +293,7 @@ def main():
     ap.add_argument("--warmup", type=int, default=10)
     ap.add_argument("--warmup-ms", type=float, default=300.0, help="the warm-up lasts at least this much GPU time")
     ap.add_argument("--rotate", type=int, default=0, help="offset of the order of the groups of variants (the long runs use 0, 1, 2)")
-    ap.add_argument("--profile", action="store_true", help="one call per row and no timing, for Nsight Compute (as E16_PROFILE=1 of the C++ programs)")
+    ap.add_argument("--profile", action="store_true", help="no timing, one call per row in an NVTX range 'E16 <variant> D=<d> S=<seq> causal=<0|1>', for Nsight Compute (ncu --nvtx --nvtx-include 'regex:E16.*/')")
     ap.add_argument("--max-math-gb", type=float, default=2.0)
     ap.add_argument("--epi-a", type=float, default=1.25)
     ap.add_argument("--epi-b", type=float, default=0.5)
@@ -462,9 +462,12 @@ def main():
                     def run(name, fn, ref_for, position, schedule=""):
                         try:
                             out = fn()
-                            if a.profile:
+                            if a.profile:   # a second call, inside an NVTX range that names the row: PyTorch launches other kernels too (reference, conversions)
                                 torch.cuda.synchronize()
-                                emit(name, position, blocks=0, schedule=clean(schedule), note="profile run: one call, not timed")
+                                with torch.cuda.nvtx.range(f"E16 {name} D={d} S={seq} causal={int(causal)}"):
+                                    fn()
+                                    torch.cuda.synchronize()
+                                emit(name, position, blocks=0, schedule=clean(schedule), note="profile run: one call in an NVTX range, not timed")
                                 return
                             ms, lo, hi, single, reps, t0, t1 = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
                             nk, names = kernels_of(fn)
