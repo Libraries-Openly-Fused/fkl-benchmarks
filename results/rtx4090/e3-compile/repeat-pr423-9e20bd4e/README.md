@@ -1,5 +1,7 @@
 # E3 controlled compile repeat at the head of FKL PR #423 (9e20bd4e), 2026-11-06, against the repeat at c8fcbe8 (2026-11-02)
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 **Dated note, 2026-11-27.** This record backs the paper's printed compile times (Oscar's answers of 2026-11-27). The re-measure at FKL 304492a, `../repeat-304492a/`, agrees with it within 5 % in wall time and peak memory at every length and backs no printed number.
 
 **Measured again (dated note, 2026-11-27).** These compiles were measured again at FKL 304492a in `../repeat-304492a/` (#78), with this repeat's protocol, scripts and translation units (byte-identical). One difference: there the temporaries were on disk (TMPDIR), here on the RAM disk /tmp. Oscar's order of 2026-11-26. This record's numbers are unchanged.

@@ -1,5 +1,7 @@
 # E3 with and without `-lineinfo`: binary size, code and compile time, FKL ad1dbbb (2026-12-20)
 
+**Dated note, 2026-12-25.** Which record is behind which printed number: `results/paper-facing-provenance.md`. It replaces what this README says about the paper.
+
 Task E3-LINEINFO (the coordinator, 2026-12-20; Oscar's questions, relayed: does the line information affect the compile time, and the binary size?). The paper prints E3's binary size from `../repeat-pr423-9e20bd4e/e3_table_chains.csv` (variant A, `cubin_bytes`: 13,266,080 B at N = 1,000 and 197,023,392 B at N = 4,000), and every E3 compile uses `-lineinfo`. Here the same translation units are compiled with (L) and without (N) `-lineinfo`. Compile only: no program was run, and no GPU work was done.
 
 ## Conditions
