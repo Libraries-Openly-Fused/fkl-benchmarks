@@ -34,6 +34,17 @@ fklb_add_benchmark(e16_attention
     BACKENDS cu LIBS fkl
     SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/attention/e16_attention.cu")
 
+# E16 with FP8 inputs: FKL's attention with both products on FP8 tensor cores (e4m3), next to its plain bf16 row (results/rtx5050/). CUDA only; it needs sm_89 or newer. Baselines:
+# attention-libraries/e16_fp8_cutlass.cu and pytorch-attention/e16_fp8_baselines.py.
+if(FKLB_CUDA_ARCH GREATER_EQUAL 89)
+    fklb_add_benchmark(e16_fp8
+        BACKENDS cu LIBS fkl
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/attention/e16_fp8.cu")
+    if(TARGET e16_fp8_cu)
+        target_link_libraries(e16_fp8_cu PRIVATE CUDA::cuda_driver)   # captureFacts of attention-libraries/e16_library_common.h reads the kernel nodes through the driver API
+    endif()
+endif()
+
 # E16 query-tile experiment (fused int8 attention against bf16 at several BLOCK_Q, plus a TIMING-ONLY no-dequantise variant). The patched copy of flash_attention_mma.h in attention/nodq comes FIRST in the
 # include path (the library header has an include guard, so the unpatched one is not read); the library is not changed. See the header comment of the program.
 fklb_add_benchmark(e16_query_tile
