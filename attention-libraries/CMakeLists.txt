@@ -56,14 +56,16 @@ if(TARGET e16_fp8_cutlass_cu)
     target_link_libraries(e16_fp8_cutlass_cu PRIVATE CUDA::cuda_driver)
 endif()
 
-# E16 with CUTLASS's example 77, the attention for GPUs with tensor memory: only for sm_100a and sm_103a. --use_fast_math is the example's own flag
+# E16 with CUTLASS's example 77, the attention for GPUs with tensor memory: only for sm_100a and sm_103a. --use_fast_math is the example's own flag,
+# for its kernels only: the fp32 reference is in a file of its own without it
 if(FKLB_CUDA_ARCH MATCHES "^10[03]a$")
     fklb_add_benchmark(e16_cutlass77
         BACKENDS cu
-        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e16_cutlass77.cu"
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e16_cutlass77.cu" "${CMAKE_CURRENT_SOURCE_DIR}/e16_cutlass77_reference.cu"
         INCLUDE_DIRS "${FKLB_CUTLASS_DIR}/include" "${FKLB_CUTLASS_DIR}/examples/77_blackwell_fmha")
     if(TARGET e16_cutlass77_cu)
-        target_compile_options(e16_cutlass77_cu PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr --use_fast_math>)
+        target_compile_options(e16_cutlass77_cu PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+        set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/e16_cutlass77.cu" PROPERTIES COMPILE_OPTIONS "--use_fast_math")
         target_link_libraries(e16_cutlass77_cu PRIVATE CUDA::cuda_driver)
     endif()
 endif()

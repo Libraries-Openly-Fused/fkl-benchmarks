@@ -18,8 +18,8 @@
 //   cutlass77_fp8_persistent, cutlass77_bf16_persistent   the same with the example's other tile scheduler; only when E16_VARIANTS names them (the tile check)
 // The kernel is used as the example's driver uses it (77_blackwell_fmha.cu): the same main loop, epilogue, kernel and device classes, its tiles (256 x 128) and its default scheduler (individual).
 // The types are template arguments that the driver sets: the input is e4m3 or bf16, and the output is bf16 as in every other row of E16 (the driver writes fp16). No line of the example changes.
-// The example's kernel does not write the log-sum-exp, so no buffer is passed for it. The target has the example's own flag --use_fast_math; it also applies to the fp32 reference of this
-// program. No FKL object. Environment: E16's variables and E16_FP8_INPUT_DIR.
+// The example's kernel does not write the log-sum-exp, so no buffer is passed for it. This file is compiled with the example's own flag --use_fast_math; the fp32 reference is in
+// e16_cutlass77_reference.cu, without the flag, as in every E16 program. No FKL object. Environment: E16's variables and E16_FP8_INPUT_DIR.
 #include <common/main.h>
 
 #include "e16_fp8_common.h"
@@ -36,6 +36,10 @@
 #include "kernel/sm100_fmha_fwd_kernel_tma_warpspecialized.hpp"
 
 #include <type_traits>
+
+// e16_cutlass77_reference.cu
+void e16GatherHeads(const __nv_bfloat16* x, float* out, int d, int seq, int bh);
+void e16ErrorAgainst(const __nv_bfloat16* o, const float* const (&ref)[3], int d, int seq, int bh, bool causal, double& maxErr, double& meanErr);
 
 namespace {
 
@@ -113,7 +117,7 @@ struct Runner {
         FKLB_CUDA_CHECK(cudaGetLastError());
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
         double maxErr = 0.0, meanErr = 0.0;
-        errorAgainst(pt, o, ref[0], ref[1], ref[2], maxErr, meanErr, 1.f, 0.f);
+        e16ErrorAgainst(o, ref, D, pt.seq, pt.bh, pt.causal, maxErr, meanErr);
         const bool profile = envString("E16_PROFILE", "0") == "1";   // one call per row and no timing: for Nsight Compute
         if (peaked || profile) {
             writeRow(csv, gpu, pt, name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, text.str(), 256, 128, 0, "false", peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
@@ -163,10 +167,8 @@ struct Runner {
             __nv_bfloat16* const x[3]{uploaded(in.q), uploaded(in.k), uploaded(in.v)};
             for (int t = 0; t < 3; ++t) {
                 FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&ref16[t]), 2 * perHead * sizeof(float)));
-                gatherHeadsF32<false><<<static_cast<int>((2 * perHead + 255) / 256), 256>>>(x[t], ref16[t], static_cast<long>(perHead), 0, pt.bh - 1, static_cast<long>(perHead));
+                e16GatherHeads(x[t], ref16[t], D, pt.seq, pt.bh);
             }
-            FKLB_CUDA_CHECK(cudaGetLastError());
-            FKLB_CUDA_CHECK(cudaDeviceSynchronize());
             b16.q = x[0]; b16.k = x[1]; b16.v = x[2];
         }
         const float* const r8[3]{ref8.x[0], ref8.x[1], ref8.x[2]};
@@ -200,7 +202,7 @@ int launch() {
     {
         fklb::CsvWriter csv("e16_cutlass77.csv", "E16 with CUTLASS's example 77 (attention for GPUs with tensor memory), in fp8 and in bf16", E16_LIBRARY_COLUMNS,
                             std::string(E16_FP8_COMMON_NOTES) + "; cutlass77_fp8 = both products in fp8; cutlass77_bf16 = both products in bf16, on E16's bf16 inputs, its error against their fp32 attention; "
-                            "the kernel, tiles (256 x 128) and default scheduler of the example; output bf16; compiled with the example's --use_fast_math, the reference too; rows *_persistent only on "
+                            "the kernel, tiles (256 x 128) and default scheduler of the example; output bf16; compiled with the example's --use_fast_math, the reference without it; rows *_persistent only on "
                             "request; ORDER: the fp8 and the bf16 rows change places from one configuration to the next and with E16_ROTATE; columns block_q, block_kv = the tiles, num_warps not used (0)" + inputNotes);
         for (const int d : dims) {
             if (d == 64) { runDim<64>(csv, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
