@@ -3,8 +3,8 @@
 Figures and tables are named by their LaTeX labels. The RX 9060 is System 3 in the paper, and the RTX 4090 is System 4. Older READMEs use the
 figure, table and system numbers of earlier drafts ("Figure 15" there is `fig:E4pipeline`). Where a README names another record as the paper's
 source, this table replaces it. Results of 2025 are not in the table. The paper prints no result of `rtx4090/e0-cpu-time-*`, `rx9060/fkl-self`,
-`rtx4090/e1-*`, `rtx4090/e2-chain*`, `rtx4090/cleanup-window-c`, `rtx4090/cleanup-window-e`, `rx9060/e3-compile-limits` or the single-thread CPU
-back-end (`cpu-5800x3d/*`), although READMEs of these folders may say so.
+`rtx4090/e1-*`, `rtx4090/e2-chain*`, `rtx4090/cleanup-window-c`, `rtx4090/cleanup-window-e`, `rx9060/e3-compile-limits` or the CPU back-end
+(`cpu-5800x3d/*`), although READMEs of these folders may say so.
 
 The text below this section was written on 2026-11-06 and 2026-11-27 and is kept as history.
 
