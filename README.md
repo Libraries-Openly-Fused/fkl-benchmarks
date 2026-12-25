@@ -18,7 +18,7 @@ The libraries are pinned as submodules; the benchmarks were moved here from thei
 | `npp/` | FastNPP against NPP |
 | `handwritten-cuda/`, `triton/`, `torch-inductor/`, `pytorch-attention/` | baselines added in revision 2 (to come) |
 | `cross-library/` | E21: one pre-processing sequence (crop, bilinear resize, swap, normalise) in FKL, a hand-written kernel, Thrust (`-DFKLB_BUILD_CROSS_LIBRARY`, default ON), and in PyTorch eager, torch.compile, JAX/XLA and TVM (Python, their own virtual environments); see `results/rtx4090/e21-cross-library/README.md` |
-| `attention-libraries/` | E16-COMPOSE: E16's plain, epilogue and fp8 rows composed from cuDNN (cudnn-frontend graphs) and from CUTLASS's example-41 attention kernel with hand CUDA kernels for the separate steps (`-DFKLB_BUILD_ATTENTION_LIBRARIES`, default OFF; needs `FKLB_CUDNN_ROOT`, `FKLB_CUDNN_FRONTEND_DIR`, `FKLB_NVRTC_LIB`, `FKLB_CUTLASS_DIR`; `e16_cudnn_cu` checks the cuDNN and NVRTC it loads, so run it without an `LD_LIBRARY_PATH`, e.g. under `env -i`); the matching Python rows are in `pytorch-attention/e16_baselines.py`, in their own invocation (`--backends epilogue_flashattn,fp8dequant_flash,fp8dequant_compiled_flash,fp8dequant_flashattn,fp8dequant_compiled_flashattn`) |
+| `attention-libraries/` | E16-COMPOSE: E16's plain, epilogue and fp8 rows composed from cuDNN (cudnn-frontend graphs) and from CUTLASS's example-41 attention kernel with hand CUDA kernels for the separate steps (`-DFKLB_BUILD_ATTENTION_LIBRARIES`, default OFF; needs `FKLB_CUDNN_ROOT`, `FKLB_CUDNN_FRONTEND_DIR`, `FKLB_NVRTC_LIB`, `FKLB_CUTLASS_DIR`; `e16_cudnn_cu` checks the cuDNN and NVRTC it loads, so run it without an `LD_LIBRARY_PATH`, e.g. under `env -i`); the matching Python rows are in `pytorch-attention/e16_baselines.py`, in their own invocation (`--backends epilogue_flashattn,fp8dequant_flash,fp8dequant_compiled_flash,fp8dequant_flashattn,fp8dequant_compiled_flashattn`); `--backends rows4` selects the rows of flash-attention 4 and of cuDNN's Python engine, for the RTX 5050 |
 | `scripts/` | SASS/PTX tools, system-info dump, one script per figure (to come) |
 | `results/` | committed CSVs: `results/<system>/<experiment>/`, plus `results/<system>/system-info/` |
 
@@ -76,6 +76,7 @@ a run is measuring**: a CUDA context on the GPU being measured disturbs the row 
   system build outside this repository. Consequence: the `opencv-cuda/` benchmarks run on the RTX 4090 only.
 - Host: AMD Ryzen 9 5950X, g++ 15.2, Ubuntu 26.04.
 - Python baselines: `venv-torch` (see `PROVENANCE.md`): torch 2.14.1+cu130, triton 3.8.0 using the 13.4 `ptxas`, flash-attn 2.8.3.
+  On the RTX 5050 `venv-bw`: the same versions, with flash-attention 4 (`flash-attn-4` 4.0.0b45) and cuDNN's Python frontend 1.35.1.
 
 ## Fixes made while moving the benchmarks
 

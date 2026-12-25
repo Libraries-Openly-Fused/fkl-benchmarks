@@ -19,6 +19,8 @@
   the E16-COMPOSE rows, in their own invocation (the script refuses a --backends that mixes them with the rows above, so that the groups, the rotation and the per-configuration
   work of the rows above stay those of the earlier records):
   ... --backends epilogue_flashattn,fp8dequant_flash,fp8dequant_compiled_flash,fp8dequant_flashattn,fp8dequant_compiled_flashattn
+  the rows of flash-attention 4 and of cuDNN's Python engines (RTX 5050, 2026-12-25), in a third invocation for the same reason:
+  ... --backends rows4        (all of ROWS4)
 
 The same configurations and the same input bytes as the C++ program: the file e16_input_d<D>_s<S>_bh<BH>.bin of --input-dir, written by whichever FKL program runs first (fkl-self/attention/
 e16_attention.cu or e16_query_tile.cu; raw bytes in the native little-endian order: Q, K, V in bf16, then K and V
@@ -46,15 +48,32 @@ math backend in fp32, for the first and the last head, the heads the FKL program
   fp8dequant_compiled_flash   the e4m3 dequantisation of K and V compiled by torch.compile (TorchInductor; fp8 -> fp32, times the scale, -> bf16), then flash
   fp8dequant_flashattn     the eager e4m3 dequantisation of fp8dequant_flash, then flash_attn
   fp8dequant_compiled_flashattn   the compiled e4m3 dequantisation of fp8dequant_compiled_flash, then flash_attn
+  rows of flash-attention 4 and of cuDNN's Python engines (2026-12-25):
+  flash_attn4              flash_attn.cute.flash_attn_func of the flash-attn-4 package, the kernel that it chooses for the GPU, compiled at the first call (CuTe DSL). The package only has the
+                           folder flash_attn/cute, so it lives in one environment with flash-attn 2
+  cudnn_python             cuDNN's Python graph API, one scaled dot product attention node on bf16 Q, K, V, with the plan that cuDNN puts first: on compute capability 12.0 it is its own Python
+                           engine, ahead of the engine built into the cuDNN library that the C++ program (attention-libraries/e16_cudnn.cu) uses. The column schedule has the plan that ran
+  *_flashattn4_64x64, flash_attn4_64x64   the same rows with tiles of 64 x 64, through the argument config of flash_attn_func; only where the package's own choice is another one. On an
+                           RTX 5050 they are the fastest of the four choices (64 or 128 for each side) at D = 64, causal; elsewhere the package's own choice is (12 configurations, 2026-12-25)
+  cudnn_python_128x64      cudnn_python with TILE_M = 128 and TILE_N = 64 in place of cuDNN's 128 x 128, through create_execution_plan. On an RTX 5050 it is the fastest of the four choices at
+                           D = 128, S = 512; elsewhere cuDNN's own choice is, or equals it
+  epilogue_flashattn4      flash_attn4, then the elementwise kernel of epilogue_flash
+  fp8dequant_flashattn4    the eager e4m3 dequantisation of fp8dequant_flash, then flash_attn4
+  fp8dequant_compiled_flashattn4   the compiled e4m3 dequantisation of fp8dequant_compiled_flash, then flash_attn4
+COMPUTE PRECISION: the rows of flash-attn 2, of flash-attention 4 and of cuDNN's Python engine compute both matrix products in bf16 with fp32 accumulation (HMMA.16816.F32.BF16, counted on an
+RTX 5050). The fp8dequant_* rows store K and V in e4m3 and convert them to bf16 first: no row computes in fp8.
 dequant_flash, dequant_compiled_flash, epilogue_flash and the E16-COMPOSE rows are compositions of off-the-shelf pieces that a user has today (elementwise kernels around the flash kernel). They are NOT a hand-fused quantised-cache attention
 kernel such as the ones in serving systems, and not the best that could be written for these two cases.
 A variant that cannot run a configuration (not supported on the GPU, out of memory) writes a row with its message in `note` and no time.
 Preparation: none (column prep_us_per_call = "none"). The tensors exist before timing, and torch.compile and Triton's autotuner run once before timing (the probe, the first call of every variant).
 """
 import argparse
+import contextlib
 import csv
+import dataclasses
 import datetime
 import hashlib
+import importlib.metadata
 import math
 import os
 import platform
@@ -69,6 +88,10 @@ from torch.nn.attention import SDPBackend, sdpa_kernel
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "triton"))
+
+# the rows of flash-attention 4 and of cuDNN's Python engine: they run in their own invocation (--backends rows4 selects them all)
+ROWS4 = ["flash_attn4", "flash_attn4_64x64", "cudnn_python", "cudnn_python_128x64", "epilogue_flashattn4", "epilogue_flashattn4_64x64", "fp8dequant_flashattn4", "fp8dequant_flashattn4_64x64",
+         "fp8dequant_compiled_flashattn4", "fp8dequant_compiled_flashattn4_64x64"]
 
 COLUMNS = ["gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max", "single_ms_median", "tflops_median",
            "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call"]
@@ -117,6 +140,22 @@ def kernels_of(fn):
         return len(names), " ; ".join(n[:70] for n in names)
     except Exception as e:  # noqa: BLE001
         return -1, f"profiler failed: {type(e).__name__}"
+
+
+@contextlib.contextmanager
+def flash_attn4_choices(interface):
+    """The list of the configurations that flash-attention 4 selects for the calls inside the block (for the column schedule; no timed call is inside)."""
+    chosen, select = [], interface.select_fwd_config
+
+    def recorded(*args, **kwargs):
+        chosen.append(select(*args, **kwargs))
+        return chosen[-1]
+
+    interface.select_fwd_config = recorded
+    try:
+        yield chosen
+    finally:
+        interface.select_fwd_config = select
 
 
 def _sdpa_call(backend, q, k, v, causal):
@@ -185,7 +224,7 @@ def file_sha256(path):
     return h.hexdigest()
 
 
-def header_lines(probes, unavailable, inputs):
+def header_lines(probes, unavailable, inputs, rows4):
     lines = ["# experiment: E16 forward attention baselines (PyTorch SDPA backends, flash-attn, Triton)", f"# date: {datetime.datetime.now().isoformat(timespec='seconds')}"]
     props = torch.cuda.get_device_properties(0)
     lines += os_kernel_lines()
@@ -220,6 +259,19 @@ def header_lines(probes, unavailable, inputs):
     lines.append("# fp8dequant_* (eager): .to(bfloat16), exact for e4m3, then torch.mul by the fp32 scales into bf16: two elementwise kernels per tensor (PyTorch refuses fp8 x fp32); the result is "
                  "bf16(float(e4m3) * scale), the arithmetic of the FKL program; the E16-COMPOSE rows run in their own invocation, never with the other rows; their ORDER: the groups {epilogue_flashattn}, "
                  "{fp8dequant_flash, fp8dequant_compiled_flash}, {fp8dequant_flashattn, fp8dequant_compiled_flashattn}, rotated by (configuration index + --rotate) mod 3")
+    if rows4:
+        versions = []
+        for name in ("flash-attn-4", "nvidia-cutlass-dsl", "quack-kernels", "nvidia-cudnn-frontend", "nvidia-cudnn-cu13"):
+            try:
+                versions.append(f"{name} {importlib.metadata.version(name)}")
+            except importlib.metadata.PackageNotFoundError:
+                versions.append(f"{name} not installed")
+        lines.append(f"# versions of the rows flash_attn4*, cudnn_python* and *_flashattn4: {'; '.join(versions)}")
+        lines.append("# flash_attn4* and cudnn_python*: compiled at the first call and before the timed calls (CuTe DSL), one kernel per call; cudnn_python* writes into an output buffer allocated "
+                     "before timing, as the C++ cuDNN program does; the plan is the first one of cuDNN's own order (heuristic mode A), see the column schedule; their ORDER: the groups "
+                     "{flash_attn4*}, {cudnn_python*}, {epilogue_flashattn4*}, {fp8dequant_flashattn4*, fp8dequant_compiled_flashattn4*}, rotated by (configuration index + --rotate) mod 4")
+        lines.append("# rows that end in _64x64 or _128x64: the same calls with other tiles than the package's own choice (measured, see the docstring); no _64x64 row where the package itself chooses 64 x 64")
+        lines.append("# compute precision: both matrix products of every row in bf16, fp32 accumulation; the fp8dequant_* rows store K and V in e4m3 and convert them to bf16 first")
     for path, size, digest in inputs:
         lines.append(f"# input file: {path} {size} bytes sha256 {digest}")
     return lines
@@ -241,15 +293,22 @@ def main():
     ap.add_argument("--warmup", type=int, default=10)
     ap.add_argument("--warmup-ms", type=float, default=300.0, help="the warm-up lasts at least this much GPU time")
     ap.add_argument("--rotate", type=int, default=0, help="offset of the order of the groups of variants (the long runs use 0, 1, 2)")
+    ap.add_argument("--profile", action="store_true", help="one call per row and no timing, for Nsight Compute (as E16_PROFILE=1 of the C++ programs)")
     ap.add_argument("--max-math-gb", type=float, default=2.0)
     ap.add_argument("--epi-a", type=float, default=1.25)
     ap.add_argument("--epi-b", type=float, default=0.5)
     ap.add_argument("--input-dir", required=True, help="the folder of the input files e16_input_d<D>_s<S>_bh<BH>.bin of the FKL program")
     a = ap.parse_args()
-    backends = a.backends.split(",")
+    backends = ROWS4 if a.backends == "rows4" else a.backends.split(",")
     compose = [name for name in backends if name in ("epilogue_flashattn", "fp8dequant_flash", "fp8dequant_compiled_flash", "fp8dequant_flashattn", "fp8dequant_compiled_flashattn")]
     if compose and len(compose) != len(backends):
         raise SystemExit(f"--backends mixes the E16-COMPOSE rows ({', '.join(compose)}) with other rows ({', '.join(n for n in backends if n not in compose)}): they run in their own invocation")
+    rows4 = [name for name in backends if name in ROWS4]
+    if rows4 and len(rows4) != len(backends):
+        raise SystemExit(f"--backends mixes the flash-attention 4 and cuDNN Python rows ({', '.join(rows4)}) with other rows ({', '.join(n for n in backends if n not in rows4)}): "
+                         "they run in their own invocation")
+    if "cudnn_python_128x64" in rows4 and "cudnn_python" not in rows4:
+        raise SystemExit("--backends: cudnn_python_128x64 needs cudnn_python (it takes the engine and the other settings of that row's plan)")
     dev = torch.device("cuda", 0)
     gpu = torch.cuda.get_device_name(0)
     unavailable = {}
@@ -269,6 +328,25 @@ def main():
             for name in flashattn_rows:
                 unavailable[name] = clean(f"import failed, {first_line(e)}")
             print(f"flash_attn unavailable ({', '.join(flashattn_rows)}): {clean(f'import failed, {first_line(e)}')}")
+    flash_attn4_func = None
+    flashattn4_rows = [name for name in rows4 if not name.startswith("cudnn_python")]
+    if flashattn4_rows:
+        try:
+            from flash_attn.cute import flash_attn_func as flash_attn4_func
+            from flash_attn.cute import interface as flash_attn4_interface
+        except Exception as e:  # noqa: BLE001
+            for name in flashattn4_rows:
+                unavailable[name] = clean(f"import failed, {first_line(e)}")
+            print(f"flash-attention 4 unavailable ({', '.join(flashattn4_rows)}): {clean(f'import failed, {first_line(e)}')}")
+    cudnn = None
+    cudnn_rows = sorted(name for name in rows4 if name.startswith("cudnn_python"))   # cudnn_python first
+    if cudnn_rows:
+        try:
+            import cudnn
+        except Exception as e:  # noqa: BLE001
+            for name in cudnn_rows:
+                unavailable[name] = clean(f"import failed, {first_line(e)}")
+            print(f"cuDNN's Python frontend unavailable ({', '.join(cudnn_rows)}): {clean(f'import failed, {first_line(e)}')}")
     deq_compiled = None
     if "dequant_compiled_flash" in backends:
         try:
@@ -281,7 +359,7 @@ def main():
             print(f"dequant_compiled_flash unavailable: {unavailable['dequant_compiled_flash']}")
     # the e4m3 dequantisation compiled by TorchInductor (E16-COMPOSE): e4m3 -> fp32 (exact), times the per-token scale, -> bf16 (one rounding)
     deq8_compiled = None
-    deq8_rows = [name for name in ("fp8dequant_compiled_flash", "fp8dequant_compiled_flashattn") if name in backends]
+    deq8_rows = [name for name in ("fp8dequant_compiled_flash", "fp8dequant_compiled_flashattn", "fp8dequant_compiled_flashattn4") if name in backends]
     if deq8_rows:
         try:
             from torch import _dynamo
@@ -297,6 +375,8 @@ def main():
     calls = {name: (lambda q, k, v, c, name=name: _sdpa_call(sdpa[name], q, k, v, c)) for name in ("flash", "cudnn", "efficient", "math") if name in backends}
     if flash_attn_func is not None and "flash_attn" in backends:
         calls["flash_attn"] = lambda q, k, v, c: flash_attn_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=c)
+    if flash_attn4_func is not None and "flash_attn4" in backends:
+        calls["flash_attn4"] = lambda q, k, v, c: flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=c)[0]
     if triton_fwd is not None:
         calls["triton"] = lambda q, k, v, c: triton_fwd(q, k, v, c)
     if deq_compiled is not None:
@@ -319,7 +399,7 @@ def main():
     for name, result in probes.items():
         print(f"probe {name}: {result}", flush=True)
     with open(a.out, "w", newline="") as f:
-        for line in header_lines(probes, unavailable, inputs):
+        for line in header_lines(probes, unavailable, inputs, rows4):
             f.write(line + "\n")
         w = csv.writer(f)
         w.writerow(COLUMNS)
@@ -344,7 +424,8 @@ def main():
                 v8 = part("v8").view(torch.int8).reshape(1, bh, seq, d).to(dev)
                 ks = part("ks").view(torch.float32).reshape(1, bh, seq).to(dev)
                 vs = part("vs").view(torch.float32).reshape(1, bh, seq).to(dev)
-                fp8_rows = any(name in backends for name in ("fp8dequant_flash", "fp8dequant_compiled_flash", "fp8dequant_flashattn", "fp8dequant_compiled_flashattn"))
+                fp8_rows = any(name in backends for name in ("fp8dequant_flash", "fp8dequant_compiled_flash", "fp8dequant_flashattn", "fp8dequant_compiled_flashattn",
+                                                             "fp8dequant_flashattn4", "fp8dequant_compiled_flashattn4"))
                 kf8 = part("kf8").view(torch.float8_e4m3fn).reshape(1, bh, seq, d).to(dev) if fp8_rows else None    # the e4m3 K and V of the FKL program (e4m3fn: NVIDIA's E4M3)
                 vf8 = part("vf8").view(torch.float8_e4m3fn).reshape(1, bh, seq, d).to(dev) if fp8_rows else None
                 kf8s = part("kf8s").view(torch.float32).reshape(1, bh, seq).to(dev) if fp8_rows else None
@@ -362,7 +443,7 @@ def main():
                         vd32 = v8[:, heads].float() * vs[:, heads, :, None]
                         with sdpa_kernel(SDPBackend.MATH):
                             ref_deq = F.scaled_dot_product_attention(q[:, heads].float(), kd32, vd32, is_causal=causal)
-                    if "epilogue_flash" in backends or "epilogue_flashattn" in backends:
+                    if "epilogue_flash" in backends or "epilogue_flashattn" in backends or "epilogue_flashattn4" in backends:
                         ref_epi = ref * a.epi_a + a.epi_b
                     ref_deq8 = None
                     if fp8_rows:
@@ -378,15 +459,19 @@ def main():
                         f.flush()
                         print(" ".join(str(row.get(c, "")) for c in COLUMNS[:19] + ["note"]), flush=True)   # without the kernel names (long), with the note (the reason of a failure)
 
-                    def run(name, fn, ref_for, position):
+                    def run(name, fn, ref_for, position, schedule=""):
                         try:
                             out = fn()
+                            if a.profile:
+                                torch.cuda.synchronize()
+                                emit(name, position, blocks=0, schedule=clean(schedule), note="profile run: one call, not timed")
+                                return
                             ms, lo, hi, single, reps, t0, t1 = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
                             nk, names = kernels_of(fn)
                             mx, mean = errors(out.reshape(1, bh, seq, d), ref if ref_for is None else ref_for, heads)
                             emit(name, position, blocks=a.iters, calls_per_block=reps, t_start_ms=t0, t_end_ms=t1, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}", single_ms_median=f"{single:.5f}",
                                  tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", kernels=nk, kernel_facts=clean(names),
-                                 prep_us_per_call="none")
+                                 schedule=clean(schedule), prep_us_per_call="none")
                         except Exception as e:  # noqa: BLE001
                             emit(name, position, blocks=0, note=clean(first_line(e)))
                             torch.cuda.empty_cache()
@@ -442,6 +527,78 @@ def main():
                         kk, vv = deq8_compiled(kf8, kf8s, vf8, vf8s)
                         return flash_attn_func(q.transpose(1, 2), kk.transpose(1, 2), vv.transpose(1, 2), causal=causal).transpose(1, 2)
 
+                    # the rows of flash-attention 4 (the package's cute folder), with the same separate steps as the rows of flash-attn 2: with the configuration that the package chooses for
+                    # this call (config=None), and with the same one and tiles of 64 x 64 (the names end in _64x64), where the package chooses others. fa4_config is that choice, read back
+                    # from a first call: for the column schedule and for the second configuration
+                    schedules, fa4_plain, fa4_epilogue, fa4_fp8 = {}, [], [], []
+                    if flash_attn4_func is not None:
+                        with flash_attn4_choices(flash_attn4_interface) as choices:
+                            flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal)
+                        fa4_config = choices[0]
+                        for tiles, config in (("", None), ("_64x64", dataclasses.replace(fa4_config, tile_m=64, tile_n=64))):
+                            if config == fa4_config:
+                                continue
+
+                            def fn_flashattn4(config=config):
+                                return flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
+
+                            def fn_epi_flashattn4(config=config):
+                                o = flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
+                                return torch.addcmul(epi_b, o, epi_a)
+
+                            def fn_fp8deq_flashattn4(config=config):
+                                kk = torch.mul(kf8.to(torch.bfloat16), kf8s[..., None], out=torch.empty_like(k))
+                                vv = torch.mul(vf8.to(torch.bfloat16), vf8s[..., None], out=torch.empty_like(v))
+                                return flash_attn4_func(q.transpose(1, 2), kk.transpose(1, 2), vv.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
+
+                            def fn_fp8deq_compiled_flashattn4(config=config):
+                                kk, vv = deq8_compiled(kf8, kf8s, vf8, vf8s)
+                                return flash_attn4_func(q.transpose(1, 2), kk.transpose(1, 2), vv.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
+
+                            fa4_plain.append(("flash_attn4" + tiles, fn_flashattn4, None))
+                            fa4_epilogue.append(("epilogue_flashattn4" + tiles, fn_epi_flashattn4, None))
+                            fa4_fp8.append(("fp8dequant_flashattn4" + tiles, fn_fp8deq_flashattn4, None))
+                            if deq8_compiled is not None:
+                                fa4_fp8.append(("fp8dequant_compiled_flashattn4" + tiles, fn_fp8deq_compiled_flashattn4, None))
+                            for name in ("flash_attn4", "epilogue_flashattn4", "fp8dequant_flashattn4", "fp8dequant_compiled_flashattn4"):
+                                schedules[name + tiles] = f"flash-attention 4 with {'its own choice' if config is None else 'its own choice, but tile_m=64 and tile_n=64'}: {config or fa4_config}"
+
+                    # cuDNN's Python graph of this configuration, its calls written out: bf16 Q, K, V of dimensions (BH, 1, S, D), contiguous, as in the C++ cuDNN program -> bf16 O.
+                    # cudnn_python: the plans in cuDNN's own order (heuristic mode A), the first one runs. cudnn_python_128x64: one plan, the engine and the settings of that first plan with
+                    # TILE_M = 128 and TILE_N = 64. A graph that cannot be built writes its message in the row
+                    cudnn_calls, first_plan = [], None
+                    for cudnn_row in cudnn_rows if cudnn is not None else []:
+                        try:
+                            dims, strides = [bh, 1, seq, d], [seq * d, seq * d, d, 1]
+                            graph = cudnn.pygraph(io_data_type=cudnn.data_type.BFLOAT16, intermediate_data_type=cudnn.data_type.FLOAT, compute_data_type=cudnn.data_type.FLOAT)
+                            qt = graph.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="Q")
+                            kt = graph.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="K")
+                            vt = graph.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="V")
+                            ot, _ = graph.sdpa(qt, kt, vt, attn_scale=1.0 / math.sqrt(d), generate_stats=False, use_causal_mask=causal)
+                            ot.set_output(True).set_data_type(cudnn.data_type.BFLOAT16).set_dim(dims).set_stride(strides)
+                            graph.validate()
+                            graph.build_operation_graph()
+                            if cudnn_row == "cudnn_python":
+                                graph.create_execution_plans([cudnn.heur_mode.A])
+                                first_plan = graph.get_engine_and_knobs_at_index(0)
+                            else:
+                                graph.create_execution_plan(first_plan[0], {**first_plan[1], cudnn.knob_type.TILE_M: 128, cudnn.knob_type.TILE_N: 64})
+                            graph.check_support()
+                            graph.build_plans()
+                            schedules[cudnn_row] = (f"cuDNN {cudnn.backend_version()} frontend {cudnn.__version__} plan {graph.get_plan_name_at_index(0)}; engine id "
+                                                    f"{graph.get_engine_and_knobs_at_index(0)[0]}; {'a Python engine' if graph.selected_engine is not None else 'an engine of the cuDNN library'}; "
+                                                    f"first of {graph.get_execution_plan_count()} plans")
+                            workspace = torch.empty(max(graph.get_workspace_size(), 1), device=dev, dtype=torch.uint8)
+                            o_cudnn = torch.empty(dims, device=dev, dtype=torch.bfloat16)
+                            pack = {qt: q.view(dims), kt: k.view(dims), vt: v.view(dims), ot: o_cudnn}
+
+                            def fn_cudnn_python(graph=graph, pack=pack, workspace=workspace, o_cudnn=o_cudnn):
+                                graph.execute(pack, workspace)
+                                return o_cudnn
+                            cudnn_calls.append((cudnn_row, fn_cudnn_python, None))
+                        except Exception as e:  # noqa: BLE001
+                            emit(cudnn_row, 0, blocks=0, note=clean(first_line(e)))
+
                     # the variants of this configuration in GROUPS; a group is measured together (its members are adjacent): {flash, epilogue_flash, dequant_flash, dequant_compiled_flash}, then one group per other baseline.
                     # ORDER: the groups are rotated by (configuration index + --rotate) mod (number of groups) and the members of the first group are reversed when that shift is odd.
                     quad = []
@@ -483,6 +640,11 @@ def main():
                         pair.append(("fp8dequant_compiled_flashattn", fn_fp8deq_compiled_flashattn, ref_deq8))
                     if pair:
                         groups.append(pair)
+                    # flash-attention 4 and cuDNN's Python engine (their own invocation: these are the only groups then)
+                    for group in ([x for x in fa4_plain if x[0] in backends], cudnn_calls, [(name, fn, ref_epi) for name, fn, _ in fa4_epilogue if name in backends],
+                                  [(name, fn, ref_deq8) for name, fn, _ in fa4_fp8 if name in backends]):
+                        if group:
+                            groups.append(group)
                     if groups:
                         shift = (config_index + a.rotate) % len(groups)
                         groups = groups[shift:] + groups[:shift]
@@ -493,7 +655,7 @@ def main():
                                 members.reverse()
                             for name, fn, ref_for in members:
                                 position += 1
-                                run(name, fn, ref_for, position)
+                                run(name, fn, ref_for, position, schedules.get(name, ""))
                     config_index += 1
                 del q, k, v, k8, v8, ks, vs, kf8, vf8, kf8s, vf8s
                 torch.cuda.empty_cache()

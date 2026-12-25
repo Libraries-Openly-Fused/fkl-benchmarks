@@ -76,3 +76,9 @@ Every file below was taken verbatim (first commit of this repository) from the s
 - `torch 2.14.1+cu130` (CUDA runtime 13.0) with the bundled `triton 3.8.0`, from the PyTorch cu130 index; Python 3.12 (uv-managed).
 - Triton is pointed at the CUDA 13.4 `ptxas`, `cuobjdump` and `nvdisasm` (`scripts/triton_env.sh`); Triton's bundled copies are CUDA 12.9. `scripts/triton_ptxas_check.py` verifies that a compiled cubin carries the 13.4 toolchain string.
 - `flash-attn 2.8.3.post2` built from the PyPI source distribution (no wheel exists for this torch/CUDA). Two build-time changes, neither in code that is part of FKL or of this repository: `setup.py`'s `-std=c++17` is raised to `-std=c++20`, because the torch 2.14.1 C++ headers require C++20 (the first error of the C++17 attempt, `c10/util/intrusive_ptr.h(775): namespace "std" has no member "strong_ordering"`, is in `results/venv-setup/flash-attn-cxx17-evidence.txt`); and the sm_89 target, which `setup.py` does not list, is added with `NVCC_APPEND_FLAGS="-gencode arch=compute_89,code=sm_89"` next to `FLASH_ATTN_CUDA_ARCHS=120`. FKL and all code in this repository are C++17.
+
+### On the RTX 5050 (Python environment `venv-bw`, outside this repository)
+
+- `torch 2.14.1+cu130`, `triton 3.8.0` and `flash-attn 2.8.3.post2` as above; flash-attn is the same built file, which has kernels for sm_89 and for sm_120.
+- Flash-attention 4 from PyPI: `flash-attn-4 4.0.0b45`, with `nvidia-cutlass-dsl 4.9.0` (CuTe DSL, which compiles its kernels at the first call) and `quack-kernels 0.6.5`. The package only has the folder `flash_attn/cute`, so it lives next to flash-attn 2 in one environment.
+- cuDNN's Python frontend from PyPI: `nvidia-cudnn-frontend 1.35.1`, on `nvidia-cudnn-cu13 9.24.0.43`, the cuDNN of this torch. The C++ program `attention-libraries/e16_cudnn.cu` uses cuDNN 9.29.0, as on the RTX 4090.
