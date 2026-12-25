@@ -53,10 +53,11 @@ math backend in fp32, for the first and the last head, the heads the FKL program
                            folder flash_attn/cute, so it lives in one environment with flash-attn 2
   cudnn_python             cuDNN's Python graph API, one scaled dot product attention node on bf16 Q, K, V, with the plan that cuDNN puts first: on compute capability 12.0 it is its own Python
                            engine, ahead of the engine built into the cuDNN library that the C++ program (attention-libraries/e16_cudnn.cu) uses. The column schedule has the plan that ran
-  *_flashattn4_64x64, flash_attn4_64x64   the same rows with tiles of 64 x 64, through the argument config of flash_attn_func; only where the package's own choice is another one. On an
-                           RTX 5050 they are the fastest of the four choices (64 or 128 for each side) at D = 64, causal; elsewhere the package's own choice is (12 configurations, 2026-12-25)
-  cudnn_python_128x64      cudnn_python with TILE_M = 128 and TILE_N = 64 in place of cuDNN's 128 x 128, through create_execution_plan. On an RTX 5050 it is the fastest of the four choices at
-                           D = 128, S = 512; elsewhere cuDNN's own choice is, or equals it
+  *_alt                    the same row with another plan of the library than its own choice. Before the timed rounds, a check times the other choices (--plans all: rows <row>@<number>),
+                           scripts/e16_plan_choices.py writes the fastest one of every configuration into a file, and the timed rounds read it (--plan-choices): the row is only there
+                           where another plan was faster. cuDNN: the plans of its own list, which a user takes with select_plan(). flash-attention 4 has no list (its tuner,
+                           flash_attn/cute/autotune.py, takes the candidates from the caller), so the check offers its own choice with other tiles (64, 128 or 256 queries, 64 or 128 keys), with and
+                           without two-CTA instructions, and with its three schedulers (individual, static persistent, CLC): what the package accepts, through the argument config
   epilogue_flashattn4      flash_attn4, then the elementwise kernel of epilogue_flash
   fp8dequant_flashattn4    the eager e4m3 dequantisation of fp8dequant_flash, then flash_attn4
   fp8dequant_compiled_flashattn4   the compiled e4m3 dequantisation of fp8dequant_compiled_flash, then flash_attn4
@@ -73,6 +74,7 @@ import csv
 import dataclasses
 import datetime
 import hashlib
+import itertools
 import importlib.metadata
 import math
 import os
@@ -90,8 +92,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "triton"))
 
 # the rows of flash-attention 4 and of cuDNN's Python engine: they run in their own invocation (--backends rows4 selects them all)
-ROWS4 = ["flash_attn4", "flash_attn4_64x64", "cudnn_python", "cudnn_python_128x64", "epilogue_flashattn4", "epilogue_flashattn4_64x64", "fp8dequant_flashattn4", "fp8dequant_flashattn4_64x64",
-         "fp8dequant_compiled_flashattn4", "fp8dequant_compiled_flashattn4_64x64"]
+ROWS4 = ["flash_attn4", "cudnn_python", "epilogue_flashattn4", "fp8dequant_flashattn4", "fp8dequant_compiled_flashattn4"]
 
 COLUMNS = ["gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max", "single_ms_median", "tflops_median",
            "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call"]
@@ -156,6 +157,24 @@ def flash_attn4_choices(interface):
         yield chosen
     finally:
         interface.select_fwd_config = select
+
+
+def flash_attn4_name(config):
+    return " ".join(f"{field}={getattr(config, field)}" for field in ("tile_m", "tile_n", "use_2cta_instrs", "use_clc_scheduler", "is_static_persistent"))
+
+
+def flash_attn4_others(own):
+    """The choices that the check offers next to the package's own one; the package refuses those that its kernels do not support."""
+    tiles_and_schedulers = itertools.product((64, 128, 256), (64, 128), (False, True), ((False, False), (True, False), (False, True)))
+    configs = [dataclasses.replace(own, tile_m=m, tile_n=n, use_2cta_instrs=two, use_clc_scheduler=clc, is_static_persistent=static) for m, n, two, (clc, static) in tiles_and_schedulers]
+    return [config for config in configs if config != own]
+
+
+def read_plan_choices(path):
+    """(row, D, S, causal) -> the plan that was faster than the library's own choice, from the file of scripts/e16_plan_choices.py."""
+    with open(path) as f:
+        rows = [line.rstrip("\n").split("\t") for line in f if not line.startswith("#")]
+    return {(row[0], *map(int, row[1:4])): row[4] for row in rows}
 
 
 def _sdpa_call(backend, q, k, v, causal):
@@ -224,7 +243,7 @@ def file_sha256(path):
     return h.hexdigest()
 
 
-def header_lines(probes, unavailable, inputs, rows4):
+def header_lines(probes, unavailable, inputs, rows4, plan_choices_file):
     lines = ["# experiment: E16 forward attention baselines (PyTorch SDPA backends, flash-attn, Triton)", f"# date: {datetime.datetime.now().isoformat(timespec='seconds')}"]
     props = torch.cuda.get_device_properties(0)
     lines += os_kernel_lines()
@@ -270,7 +289,8 @@ def header_lines(probes, unavailable, inputs, rows4):
         lines.append("# flash_attn4* and cudnn_python*: compiled at the first call and before the timed calls (CuTe DSL), one kernel per call; cudnn_python* writes into an output buffer allocated "
                      "before timing, as the C++ cuDNN program does; the plan is the first one of cuDNN's own order (heuristic mode A), see the column schedule; their ORDER: the groups "
                      "{flash_attn4*}, {cudnn_python*}, {epilogue_flashattn4*}, {fp8dequant_flashattn4*, fp8dequant_compiled_flashattn4*}, rotated by (configuration index + --rotate) mod 4")
-        lines.append("# rows that end in _64x64 or _128x64: the same calls with other tiles than the package's own choice (measured, see the docstring); no _64x64 row where the package itself chooses 64 x 64")
+        lines.append("# rows *_alt: the same calls with another plan than the library's own choice, where the check before the timed rounds found a faster one (see the docstring): "
+                     + (f"{plan_choices_file} sha256 {file_sha256(plan_choices_file)}" if plan_choices_file else "--plan-choices not given: no such rows"))
         lines.append("# compute precision: both matrix products of every row in bf16, fp32 accumulation; the fp8dequant_* rows store K and V in e4m3 and convert them to bf16 first")
     for path, size, digest in inputs:
         lines.append(f"# input file: {path} {size} bytes sha256 {digest}")
@@ -298,6 +318,8 @@ def main():
     ap.add_argument("--epi-a", type=float, default=1.25)
     ap.add_argument("--epi-b", type=float, default=0.5)
     ap.add_argument("--input-dir", required=True, help="the folder of the input files e16_input_d<D>_s<S>_bh<BH>.bin of the FKL program")
+    ap.add_argument("--plans", choices=("own", "all"), default="own", help="all: the check before the timed rounds: flash_attn4 and cudnn_python with every other choice too, as rows <row>@<number>")
+    ap.add_argument("--plan-choices", default="", help="the file of scripts/e16_plan_choices.py: adds the rows *_alt")
     a = ap.parse_args()
     backends = ROWS4 if a.backends == "rows4" else a.backends.split(",")
     compose = [name for name in backends if name in ("epilogue_flashattn", "fp8dequant_flash", "fp8dequant_compiled_flash", "fp8dequant_flashattn", "fp8dequant_compiled_flashattn")]
@@ -307,8 +329,7 @@ def main():
     if rows4 and len(rows4) != len(backends):
         raise SystemExit(f"--backends mixes the flash-attention 4 and cuDNN Python rows ({', '.join(rows4)}) with other rows ({', '.join(n for n in backends if n not in rows4)}): "
                          "they run in their own invocation")
-    if "cudnn_python_128x64" in rows4 and "cudnn_python" not in rows4:
-        raise SystemExit("--backends: cudnn_python_128x64 needs cudnn_python (it takes the engine and the other settings of that row's plan)")
+    plan_choices = read_plan_choices(a.plan_choices) if a.plan_choices else {}
     dev = torch.device("cuda", 0)
     gpu = torch.cuda.get_device_name(0)
     unavailable = {}
@@ -339,7 +360,7 @@ def main():
                 unavailable[name] = clean(f"import failed, {first_line(e)}")
             print(f"flash-attention 4 unavailable ({', '.join(flashattn4_rows)}): {clean(f'import failed, {first_line(e)}')}")
     cudnn = None
-    cudnn_rows = sorted(name for name in rows4 if name.startswith("cudnn_python"))   # cudnn_python first
+    cudnn_rows = [name for name in rows4 if name == "cudnn_python"]
     if cudnn_rows:
         try:
             import cudnn
@@ -399,7 +420,7 @@ def main():
     for name, result in probes.items():
         print(f"probe {name}: {result}", flush=True)
     with open(a.out, "w", newline="") as f:
-        for line in header_lines(probes, unavailable, inputs, rows4):
+        for line in header_lines(probes, unavailable, inputs, rows4, a.plan_choices):
             f.write(line + "\n")
         w = csv.writer(f)
         w.writerow(COLUMNS)
@@ -531,17 +552,20 @@ def main():
                         return flash_attn_func(q.transpose(1, 2), kk.transpose(1, 2), vv.transpose(1, 2), causal=causal).transpose(1, 2)
 
                     # the rows of flash-attention 4 (the package's cute folder), with the same separate steps as the rows of flash-attn 2: with the configuration that the package chooses for
-                    # this call (config=None), and with the same one and tiles of 64 x 64 (the names end in _64x64), where the package chooses others. fa4_config is that choice, read back
-                    # from a first call: for the column schedule and for the second configuration
+                    # this call (config=None), and with another one (rows *_alt; the check has the rows flash_attn4@<number>). own is the package's choice, read back from a first call
                     schedules, fa4_plain, fa4_epilogue, fa4_fp8 = {}, [], [], []
                     if flash_attn4_func is not None:
                         with flash_attn4_choices(flash_attn4_interface) as choices:
                             flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal)
-                        fa4_config = choices[0]
-                        for tiles, config in (("", None), ("_64x64", dataclasses.replace(fa4_config, tile_m=64, tile_n=64))):
-                            if config == fa4_config:
-                                continue
-
+                        own, chosen = choices[0], plan_choices.get(("flash_attn4", d, seq, int(causal)))
+                        fa4_configs = [("", None, own)]
+                        if a.plans == "all":
+                            fa4_configs += [(f"@{i}", config, config) for i, config in enumerate(flash_attn4_others(own), 1)]
+                        elif chosen:
+                            fa4_configs += [("_alt", config, config) for config in flash_attn4_others(own) if flash_attn4_name(config) == chosen]
+                            if len(fa4_configs) != 2:
+                                raise SystemExit(f"{a.plan_choices}: flash-attention 4 has no choice {chosen} next to its own, {flash_attn4_name(own)}")
+                        for suffix, config, used in fa4_configs:
                             def fn_flashattn4(config=config):
                                 return flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
 
@@ -558,19 +582,20 @@ def main():
                                 kk, vv = deq8_compiled(kf8, kf8s, vf8, vf8s)
                                 return flash_attn4_func(q.transpose(1, 2), kk.transpose(1, 2), vv.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
 
-                            fa4_plain.append(("flash_attn4" + tiles, fn_flashattn4, None))
-                            fa4_epilogue.append(("epilogue_flashattn4" + tiles, fn_epi_flashattn4, None))
-                            fa4_fp8.append(("fp8dequant_flashattn4" + tiles, fn_fp8deq_flashattn4, None))
-                            if deq8_compiled is not None:
-                                fa4_fp8.append(("fp8dequant_compiled_flashattn4" + tiles, fn_fp8deq_compiled_flashattn4, None))
+                            fa4_plain.append(("flash_attn4" + suffix, fn_flashattn4, None))
+                            if a.plans == "own":   # the check times the attention alone: it is the same in the four rows
+                                fa4_epilogue.append(("epilogue_flashattn4" + suffix, fn_epi_flashattn4, None))
+                                fa4_fp8.append(("fp8dequant_flashattn4" + suffix, fn_fp8deq_flashattn4, None))
+                                if deq8_compiled is not None:
+                                    fa4_fp8.append(("fp8dequant_compiled_flashattn4" + suffix, fn_fp8deq_compiled_flashattn4, None))
                             for name in ("flash_attn4", "epilogue_flashattn4", "fp8dequant_flashattn4", "fp8dequant_compiled_flashattn4"):
-                                schedules[name + tiles] = f"flash-attention 4 with {'its own choice' if config is None else 'its own choice, but tile_m=64 and tile_n=64'}: {config or fa4_config}"
+                                schedules[name + suffix] = f"flash-attention 4 with {'its own choice' if config is None else 'another choice than its own'}: {used} | plan {flash_attn4_name(used)}"
 
                     # cuDNN's Python graph of this configuration, its calls written out: bf16 Q, K, V of dimensions (BH, 1, S, D), contiguous, as in the C++ cuDNN program -> bf16 O.
-                    # cudnn_python: the plans in cuDNN's own order (heuristic mode A), the first one runs. cudnn_python_128x64: one plan, the engine and the settings of that first plan with
-                    # TILE_M = 128 and TILE_N = 64. A graph that cannot be built writes its message in the row
-                    cudnn_calls, first_plan = [], None
-                    for cudnn_row in cudnn_rows if cudnn is not None else []:
+                    # cudnn_python: the plans in cuDNN's own order (heuristic mode A), the first one that builds runs. Then another plan of that list, on a graph of its own: the one chosen for
+                    # this configuration (cudnn_python_alt) or, in the check, every other one (cudnn_python@<place in the list>). A graph that cannot be built writes its message in the row
+                    cudnn_calls, cudnn_graphs = [], [("cudnn_python", None)] if cudnn is not None and "cudnn_python" in backends else []
+                    for cudnn_row, place in cudnn_graphs:
                         try:
                             dims, strides = [bh, 1, seq, d], [seq * d, seq * d, d, 1]
                             graph = cudnn.pygraph(io_data_type=cudnn.data_type.BFLOAT16, intermediate_data_type=cudnn.data_type.FLOAT, compute_data_type=cudnn.data_type.FLOAT)
@@ -581,16 +606,22 @@ def main():
                             ot.set_output(True).set_data_type(cudnn.data_type.BFLOAT16).set_dim(dims).set_stride(strides)
                             graph.validate()
                             graph.build_operation_graph()
-                            if cudnn_row == "cudnn_python":
-                                graph.create_execution_plans([cudnn.heur_mode.A])
-                                first_plan = graph.get_engine_and_knobs_at_index(0)
-                            else:
-                                graph.create_execution_plan(first_plan[0], {**first_plan[1], cudnn.knob_type.TILE_M: 128, cudnn.knob_type.TILE_N: 64})
+                            graph.create_execution_plans([cudnn.heur_mode.A])
+                            if place is not None:
+                                graph.select_plan(place)   # strict: build_plans() stops if this plan does not build
                             graph.check_support()
                             graph.build_plans()
-                            schedules[cudnn_row] = (f"cuDNN {cudnn.backend_version()} frontend {cudnn.__version__} plan {graph.get_plan_name_at_index(0)}; engine id "
-                                                    f"{graph.get_engine_and_knobs_at_index(0)[0]}; {'a Python engine' if graph.selected_engine is not None else 'an engine of the cuDNN library'}; "
-                                                    f"first of {graph.get_execution_plan_count()} plans")
+                            names = [clean(graph.get_plan_name_at_index(i)) for i in range(graph.get_execution_plan_count())]
+                            if place is None:
+                                place, chosen = getattr(graph, "_plan_index", 0), plan_choices.get(("cudnn_python", d, seq, int(causal)))
+                                if a.plans == "all":
+                                    cudnn_graphs += [(f"cudnn_python@{i}", i) for i in range(len(names)) if i != place]
+                                elif chosen:
+                                    if chosen not in names or chosen == names[place]:
+                                        raise SystemExit(f"{a.plan_choices}: cuDNN has no plan {chosen} next to its own choice, {names[place]}")
+                                    cudnn_graphs.append(("cudnn_python_alt", names.index(chosen)))
+                            schedules[cudnn_row] = (f"cuDNN {cudnn.backend_version()} frontend {cudnn.__version__}; engine id {graph.get_engine_and_knobs_at_index(place)[0]}; "
+                                                    f"{'a Python engine' if graph.selected_engine is not None else 'an engine of the cuDNN library'}; plan {place} of 0 to {len(names) - 1} | plan {names[place]}")
                             workspace = torch.empty(max(graph.get_workspace_size(), 1), device=dev, dtype=torch.uint8)
                             o_cudnn = torch.empty(dims, device=dev, dtype=torch.bfloat16)
                             pack = {qt: q.view(dims), kt: k.view(dims), vt: v.view(dims), ot: o_cudnn}
@@ -644,8 +675,8 @@ def main():
                     if pair:
                         groups.append(pair)
                     # flash-attention 4 and cuDNN's Python engine (their own invocation: these are the only groups then)
-                    for group in ([x for x in fa4_plain if x[0] in backends], cudnn_calls, [(name, fn, ref_epi) for name, fn, _ in fa4_epilogue if name in backends],
-                                  [(name, fn, ref_deq8) for name, fn, _ in fa4_fp8 if name in backends]):
+                    for group in ([x for x in fa4_plain if x[0].partition("@")[0].removesuffix("_alt") in backends], cudnn_calls, [(name, fn, ref_epi) for name, fn, _ in fa4_epilogue if name.removesuffix("_alt") in backends],
+                                  [(name, fn, ref_deq8) for name, fn, _ in fa4_fp8 if name.removesuffix("_alt") in backends]):
                         if group:
                             groups.append(group)
                     if groups:
