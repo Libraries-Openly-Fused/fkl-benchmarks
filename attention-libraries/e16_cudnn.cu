@@ -38,8 +38,14 @@
 // probes on the RTX 4090 (sm_89, 2026-12-21; E16-COMPOSE record). On the RTX 5050 (sm_120, 2026-12-25, cuDNN 9.29 only) the same graphs fail at the same steps in
 // all 20 configurations; cuDNN's engine for sm_120 also gives "unexpected op in graph" (NVRTC's log was not read there). So the rows use cuDNN's separate graphs,
 // which are cuDNN's own form of this work on these GPUs. Other GPUs were not probed.
-// Plans: heuristics mode A, the first supported plan (BuildPlanPolicy_t::HEURISTICS_CHOICE), no autotuning; built once per configuration before the
-// measurements (the plan names go in the column schedule). Graph building is not timed (as the compile of FKL's kernels).
+// Plans: cudnn_sdpa, cudnn_epilogue and cudnn_fp8dequant run cuDNN's own choice: heuristics mode A, the first supported plan (BuildPlanPolicy_t::HEURISTICS_CHOICE),
+// no autotuning. cuDNN's list can hold a faster plan, and autotune() is cuDNN's own way to find it: it times every plan of the list on the user's buffers and keeps the
+// fastest one. The rows *_autotune are the same three calls after autotune(), for a user one more statement per graph (BuildPlanPolicy_t::ALL takes the place of
+// HEURISTICS_CHOICE). They are there in every configuration, also where autotune() keeps cuDNN's own choice, because its choice between equally fast plans changes from run
+// to run. autotune() runs on the graphs that offer more than one plan: cuDNN 9.29 lists 3 (D = 64) and 1 (D = 128) for the attention on sm_89, 4 and 2 on sm_120, 14 for the
+// affine step and 1 for the dequantisation on both. A line "AUTOTUNE" per configuration has the length of the lists, cuDNN's own choices and the plans kept.
+// Everything is built and tuned once per configuration before the measurements (the plan names go in the column schedule); that is not timed (as the compile of FKL's
+// kernels). With E16_PROFILE=1 the call of every row is in an NVTX range (ncu --nvtx --nvtx-include 'regex:E16.*/'), so that the calls of autotune() are not profiled.
 // The program stops when the cuDNN or the NVRTC it loaded is not the configured one (E16_CUDNN_LIBRARY, E16_NVRTC_LIBRARY: set by CMake from FKLB_CUDNN_ROOT and
 // FKLB_NVRTC_LIB), for instance through an LD_LIBRARY_PATH, which the loader searches before the binary's run path.
 // Environment: E16's (E16_INPUT_DIR, E16_DIMS, E16_SEQS, E16_TOKENS, E16_BH, E16_MIN_BH, E16_CAUSAL, E16_VARIANTS, E16_ITERS, E16_BLOCK_MS, E16_WARMUP,
@@ -52,6 +58,7 @@
 #include <cudnn_frontend.h>
 #include <dlfcn.h>
 #include <nvrtc.h>
+#include <nvtx3/nvToolsExt.h>
 
 #include <memory>
 #include <set>
@@ -145,41 +152,63 @@ struct Runner {
         const std::vector<int64_t> bhsdDims = {pt.bh, 1, pt.seq, D}, bhsdStrides = {static_cast<int64_t>(pt.seq) * D, static_cast<int64_t>(pt.seq) * D, D, 1};
         const std::vector<int64_t> tokDims = {tokens, D, 1, 1}, tokStrides = {D, 1, 1, 1}, scaleDims = {tokens, 1, 1, 1}, scaleStrides = {1, 1, 1, 1};
 
-        // SDPA: bf16 Q, K, V -> bf16 O
-        cudnn_frontend::graph::Graph sdpa;
-        sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
-        {
-            const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
-            const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
-            const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
-            auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
-            if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
-            auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
-            (void)stats;
-            ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
-        }
-        E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
-        E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
-        E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
-        E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
-        E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+        // The attention and the affine graph are built twice by the same lines: [0] with cuDNN's own choice, [1] with autotune() on the buffers of the composition. The
+        // dequantisation graph offers one plan and is built once
+        struct Built { cudnn_frontend::graph::Graph graph; std::string plan; int64_t plans{0}, workspaceBytes{0}; void* workspace{nullptr}; };
+        Built sdpas[2], affines[2];
+        std::unordered_map<int64_t, void*> sdpaPack{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, ot}}, affinePack{{UID_X, ot}, {UID_Y, o}};
 
-        // the affine step: bf16 X -> X * a + b -> bf16 Y (MUL then ADD, fp32 compute)
-        cudnn_frontend::graph::Graph affine;
-        affine.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
-        {
-            const auto xt = affine.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("X").set_uid(UID_X).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
-            const auto mul = affine.pointwise(xt, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiA)),
-                                              cudnn_frontend::graph::Pointwise_attributes().set_name("mul_a").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
-            const auto yt = affine.pointwise(mul, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiB)),
-                                             cudnn_frontend::graph::Pointwise_attributes().set_name("add_b").set_mode(cudnn_frontend::PointwiseMode_t::ADD).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
-            yt->set_output(true).set_uid(UID_Y).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+        for (Built& built : sdpas) {
+            const bool tuned = &built == &sdpas[1];
+            // SDPA: bf16 Q, K, V -> bf16 O
+            cudnn_frontend::graph::Graph& sdpa = built.graph;
+            sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+            {
+                const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+                const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+                const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+                auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+                if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+                auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+                (void)stats;
+                ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+            }
+            E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+            E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+            E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+            E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+            E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+            if (tuned) { built.workspaceBytes = sdpa.get_autotune_workspace_size(); } else { E16_CUDNN_CHECK("sdpa get_workspace_size", sdpa.get_workspace_size(built.workspaceBytes)); }
+            if (built.workspaceBytes > 0) { FKLB_CUDA_CHECK(cudaMalloc(&built.workspace, static_cast<size_t>(built.workspaceBytes))); }
+            if (tuned) { E16_CUDNN_CHECK("sdpa autotune", sdpa.autotune(handle, sdpaPack, built.workspace)); }
+            E16_CUDNN_CHECK("sdpa get_plan_name", sdpa.get_plan_name(built.plan));
+            built.plans = sdpa.get_execution_plan_count();
         }
-        E16_CUDNN_CHECK("affine validate", affine.validate());
-        E16_CUDNN_CHECK("affine build_operation_graph", affine.build_operation_graph(handle));
-        E16_CUDNN_CHECK("affine create_execution_plans", affine.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
-        E16_CUDNN_CHECK("affine check_support", affine.check_support());
-        E16_CUDNN_CHECK("affine build_plans", affine.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+        for (Built& built : affines) {
+            const bool tuned = &built == &affines[1];
+            // the affine step: bf16 X -> X * a + b -> bf16 Y (MUL then ADD, fp32 compute)
+            cudnn_frontend::graph::Graph& affine = built.graph;
+            affine.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+            {
+                const auto xt = affine.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("X").set_uid(UID_X).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+                const auto mul = affine.pointwise(xt, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiA)),
+                                                  cudnn_frontend::graph::Pointwise_attributes().set_name("mul_a").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+                const auto yt = affine.pointwise(mul, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiB)),
+                                                 cudnn_frontend::graph::Pointwise_attributes().set_name("add_b").set_mode(cudnn_frontend::PointwiseMode_t::ADD).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+                yt->set_output(true).set_uid(UID_Y).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+            }
+            E16_CUDNN_CHECK("affine validate", affine.validate());
+            E16_CUDNN_CHECK("affine build_operation_graph", affine.build_operation_graph(handle));
+            E16_CUDNN_CHECK("affine create_execution_plans", affine.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+            E16_CUDNN_CHECK("affine check_support", affine.check_support());
+            E16_CUDNN_CHECK("affine build_plans", affine.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+            if (tuned) { built.workspaceBytes = affine.get_autotune_workspace_size(); } else { E16_CUDNN_CHECK("affine get_workspace_size", affine.get_workspace_size(built.workspaceBytes)); }
+            if (built.workspaceBytes > 0) { FKLB_CUDA_CHECK(cudaMalloc(&built.workspace, static_cast<size_t>(built.workspaceBytes))); }
+            if (tuned) { E16_CUDNN_CHECK("affine autotune", affine.autotune(handle, affinePack, built.workspace)); }
+            E16_CUDNN_CHECK("affine get_plan_name", affine.get_plan_name(built.plan));
+            built.plans = affine.get_execution_plan_count();
+        }
 
         // the dequantisation of K and V in one graph: e4m3 x fp32 per-token scale -> bf16, each
         cudnn_frontend::graph::Graph dequant;
@@ -201,26 +230,16 @@ struct Runner {
         E16_CUDNN_CHECK("dequant build_plans", dequant.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
         const double buildS = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count() - buildStart;
 
-        // the plans, their workspaces (allocated here, owned by the program) and the text of the column schedule
-        std::string sdpaPlan, affinePlan, dequantPlan;
-        int64_t sdpaWs = 0, affineWs = 0, dequantWs = 0;
-        E16_CUDNN_CHECK("sdpa get_plan_name", sdpa.get_plan_name(sdpaPlan));
-        E16_CUDNN_CHECK("affine get_plan_name", affine.get_plan_name(affinePlan));
+        // the plan and the workspace of the dequantisation graph (allocated here, owned by the program, as the others)
+        std::string dequantPlan;
+        int64_t dequantWs = 0;
         E16_CUDNN_CHECK("dequant get_plan_name", dequant.get_plan_name(dequantPlan));
-        E16_CUDNN_CHECK("sdpa get_workspace_size", sdpa.get_workspace_size(sdpaWs));
-        E16_CUDNN_CHECK("affine get_workspace_size", affine.get_workspace_size(affineWs));
         E16_CUDNN_CHECK("dequant get_workspace_size", dequant.get_workspace_size(dequantWs));
-        void *sdpaWorkspace = nullptr, *affineWorkspace = nullptr, *dequantWorkspace = nullptr;
-        if (sdpaWs > 0) { FKLB_CUDA_CHECK(cudaMalloc(&sdpaWorkspace, static_cast<size_t>(sdpaWs))); }
-        if (affineWs > 0) { FKLB_CUDA_CHECK(cudaMalloc(&affineWorkspace, static_cast<size_t>(affineWs))); }
+        void* dequantWorkspace = nullptr;
         if (dequantWs > 0) { FKLB_CUDA_CHECK(cudaMalloc(&dequantWorkspace, static_cast<size_t>(dequantWs))); }
-        std::ostringstream planText;
-        planText << "cuDNN " << cudnnGetVersion() << " plans (heuristics A; first supported plan; no autotuning; graphs built in " << std::setprecision(3) << buildS << " s): sdpa " << sdpaPlan
-                 << " (workspace " << sdpaWs << " B)";
-        const std::string sdpaText = planText.str();
-        const std::string affineText = sdpaText + "; affine " + affinePlan + " (workspace " + std::to_string(affineWs) + " B)";
-        const std::string dequantText = sdpaText + "; dequant K+V " + dequantPlan + " (workspace " + std::to_string(dequantWs) + " B)";
-        std::cout << "cuDNN graphs D=" << D << " S=" << pt.seq << " causal=" << pt.causal << ": " << affineText << "; dequant K+V " << dequantPlan << std::endl;
+        std::cout << "AUTOTUNE D=" << D << " S=" << pt.seq << " causal=" << pt.causal << " | attention, " << sdpas[0].plans << " in the list: own choice " << sdpas[0].plan << ", kept " << sdpas[1].plan
+                  << " | affine, " << affines[0].plans << " in the list: own choice " << affines[0].plan << ", kept " << affines[1].plan << " | dequantisation, " << dequant.get_execution_plan_count()
+                  << " in the list: own choice " << dequantPlan << ", no autotune()" << std::endl;
 
         // The rows: each builds the argument set of one call (prepare: cuDNN's variant packs, uid -> device pointer) and launches it (launch: the cuDNN calls written out).
         // timeCall gives every call its own set; once is one call, for the error check, the graph capture and the profile run.
@@ -233,38 +252,52 @@ struct Runner {
             float a, b;
             std::string schedule;
             int group;   // 0 plain, 1 epilogue, 2 fp8 dequant
+            bool tuned;  // *_autotune
         };
         std::vector<V> variants;
         const auto add = [&](const std::string& name, const auto& prepare, const auto& launch, const float* kr, const float* vr, const float a, const float b, const std::string& schedule,
-                             const int group) {
-            variants.push_back({name, [=] { launch(prepare()); }, [=] { return timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs); }, kr, vr, a, b, schedule, group});
+                             const int group, const bool tuned) {
+            variants.push_back({name, [=] { launch(prepare()); }, [=] { return timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs); }, kr, vr, a, b, schedule, group, tuned});
         };
-        add("cudnn_sdpa",
-            [&] { return std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, o}}; },
-            [&](auto&& pack) { E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, pack, sdpaWorkspace)); },
-            ref.k, ref.v, 1.f, 0.f, sdpaText, 0);
-        add("cudnn_epilogue",
-            [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, ot}}, std::unordered_map<int64_t, void*>{{UID_X, ot}, {UID_Y, o}}); },
-            [&](auto&& packs) {
-                E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.first, sdpaWorkspace));
-                E16_CUDNN_CHECK("affine execute", affine.execute(handle, packs.second, affineWorkspace));
-            },
-            ref.k, ref.v, epiA, epiB, affineText, 1);
-        add("cudnn_fp8dequant",
-            [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_K8, kf8}, {UID_KS, kf8s}, {UID_V8, vf8}, {UID_VS, vf8s}, {UID_KD, kd}, {UID_VD, vd}},
-                                        std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, kd}, {UID_V, vd}, {UID_O, o}}); },
-            [&](auto&& packs) {
-                E16_CUDNN_CHECK("dequant execute", dequant.execute(handle, packs.first, dequantWorkspace));
-                E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.second, sdpaWorkspace));
-            },
-            ref.kF8, ref.vF8, 1.f, 0.f, dequantText, 2);
+        for (const bool tuned : {false, true}) {
+            cudnn_frontend::graph::Graph &sdpa = sdpas[tuned].graph, &affine = affines[tuned].graph;
+            void *const sdpaWorkspace = sdpas[tuned].workspace, *const affineWorkspace = affines[tuned].workspace;
+            const std::string suffix = tuned ? "_autotune" : "";
+            std::ostringstream planText;
+            planText << "cuDNN " << cudnnGetVersion() << " plans (heuristics A; " << (tuned ? "the plan that autotune() kept" : "first supported plan; no autotuning") << "; graphs built in "
+                     << std::setprecision(3) << buildS << " s): sdpa " << sdpas[tuned].plan << " (" << sdpas[tuned].plans << " in the list, workspace " << sdpas[tuned].workspaceBytes << " B)";
+            const std::string sdpaText = planText.str();
+            const std::string affineText = sdpaText + "; affine " + affines[tuned].plan + " (" + std::to_string(affines[tuned].plans) + " in the list, workspace " + std::to_string(affines[tuned].workspaceBytes) + " B)";
+            const std::string dequantText = sdpaText + "; dequant K+V " + dequantPlan + " (workspace " + std::to_string(dequantWs) + " B)";
+            add("cudnn_sdpa" + suffix,
+                [&] { return std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, o}}; },
+                [&, sdpaWorkspace](auto&& pack) { E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, pack, sdpaWorkspace)); },
+                ref.k, ref.v, 1.f, 0.f, sdpaText, 0, tuned);
+            add("cudnn_epilogue" + suffix,
+                [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, ot}}, std::unordered_map<int64_t, void*>{{UID_X, ot}, {UID_Y, o}}); },
+                [&, sdpaWorkspace, affineWorkspace](auto&& packs) {
+                    E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.first, sdpaWorkspace));
+                    E16_CUDNN_CHECK("affine execute", affine.execute(handle, packs.second, affineWorkspace));
+                },
+                ref.k, ref.v, epiA, epiB, affineText, 1, tuned);
+            add("cudnn_fp8dequant" + suffix,
+                [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_K8, kf8}, {UID_KS, kf8s}, {UID_V8, vf8}, {UID_VS, vf8s}, {UID_KD, kd}, {UID_VD, vd}},
+                                            std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, kd}, {UID_V, vd}, {UID_O, o}}); },
+                [&, sdpaWorkspace](auto&& packs) {
+                    E16_CUDNN_CHECK("dequant execute", dequant.execute(handle, packs.first, dequantWorkspace));
+                    E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.second, sdpaWorkspace));
+                },
+                ref.kF8, ref.vF8, 1.f, 0.f, dequantText, 2, tuned);
+        }
 
         // ORDER: the groups {plain}, {epilogue}, {fp8 dequant} are rotated by (configuration index + E16_ROTATE) mod 3, so that over the configurations and the runs
-        // every row is measured at every position
-        const int shift = (configIndex()++ + rotateOffset()) % 3;
+        // every row is measured at every position; the two rows of a group (own choice, autotune) change places when that number is odd
+        const int turn = configIndex()++ + rotateOffset();
         std::vector<const V*> ordered;
         for (int gi = 0; gi < 3; ++gi) {
-            for (const V& v : variants) { if (v.group == (gi + shift) % 3) { ordered.push_back(&v); } }
+            for (const bool tuned : {turn % 2 != 0, turn % 2 == 0}) {
+                for (const V& v : variants) { if (v.group == (gi + turn) % 3 && v.tuned == tuned) { ordered.push_back(&v); } }
+            }
         }
         const bool profile = envString("E16_PROFILE", "0") == "1";   // one call per row and no timing: for Nsight Compute
         int position = 0;
@@ -272,9 +305,11 @@ struct Runner {
             if (!variantWanted(variant->name)) { continue; }
             ++position;
             FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, n * sizeof(__nv_bfloat16), stream));
+            if (profile) { nvtxRangePushA(("E16 " + variant->name + " D=" + std::to_string(D) + " S=" + std::to_string(pt.seq) + " causal=" + std::to_string(pt.causal ? 1 : 0)).c_str()); }
             variant->once();
             FKLB_CUDA_CHECK(cudaGetLastError());
             FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
+            if (profile) { nvtxRangePop(); }
             double maxErr = 0.0, meanErr = 0.0;
             errorAgainst(pt, o, ref.q, variant->kRefP, variant->vRefP, maxErr, meanErr, variant->a, variant->b);
             if (profile) {
@@ -287,7 +322,7 @@ struct Runner {
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
         for (void* p : {static_cast<void*>(q), static_cast<void*>(k), static_cast<void*>(v), static_cast<void*>(o), static_cast<void*>(ot), static_cast<void*>(kd), static_cast<void*>(vd),
-                        static_cast<void*>(kf8), static_cast<void*>(vf8), static_cast<void*>(kf8s), static_cast<void*>(vf8s), sdpaWorkspace, affineWorkspace, dequantWorkspace}) {
+                        static_cast<void*>(kf8), static_cast<void*>(vf8), static_cast<void*>(kf8s), static_cast<void*>(vf8s), sdpas[0].workspace, sdpas[1].workspace, affines[0].workspace, affines[1].workspace, dequantWorkspace}) {
             FKLB_CUDA_CHECK(cudaFree(p));
         }
     }
@@ -358,7 +393,9 @@ int launch() {
                                 "in the same process. These are the probes on the RTX 4090 (sm_89, 2026-12-21; E16-COMPOSE record). On the RTX 5050 (sm_120, 2026-12-25, cuDNN 9.29 "
                                 "only) the same graphs fail at the same steps in all 20 configurations; cuDNN's engine for sm_120 also gives 'unexpected op in graph' (NVRTC's log was "
                                 "not read there). So the rows use cuDNN's separate graphs, which are cuDNN's own form of this work on these GPUs; other GPUs were not probed; "
-                                "plans: heuristics A, the first supported plan, no autotuning, graph building not timed; the columns block_q, block_kv, num_warps and split_kv are not used "
+                                "plans: heuristics A, the first supported plan, no autotuning; the rows *_autotune are the same calls after cuDNN's autotune() on the graphs that offer more "
+                                "than one plan (the attention and the affine step), before the timing and on the same buffers: the plan that it kept is in the column schedule; graph "
+                                "building and autotuning not timed; the columns block_q, block_kv, num_warps and split_kv are not used "
                                 "(0, empty)" + inputNotes);
         for (const int d : dims) {
             if (d == 64) { runDim<64>(csv, stream, handle, seqs, causals, tokens, minBh, fixedBh, prop.name); }
