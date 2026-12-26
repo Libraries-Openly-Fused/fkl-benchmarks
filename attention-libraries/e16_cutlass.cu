@@ -25,14 +25,14 @@
 // CUTLASS has no stand-alone elementwise operator in its library API (its epilogues are inside its GEMM and attention kernels, and putting the affine there would be
 // fusion, not this composition), so the separate steps are plain CUDA kernels written in this program, vectorised hand kernels: affineBf16x8 (8 bf16 per thread,
 // one 16-byte load and one 16-byte store) and dequantKVe4m3x16<D> (16 e4m3 values of one token per thread, one 16-byte load and two 16-byte stores; K and V in one
-// kernel). Their per-element arithmetic is that of E16's separate kernels (affineBf16 of mma_epilogue_separate and dequantKV<D, true> of mma_fp8kv_unfused in
+// kernel). Their per-element arithmetic is that of E16's separate kernels (affineBf16 of mma_epilogue_separate and fk::TokenDequantStage of mma_fp8kv_separate in
 // e16_attention.cu, one element per thread), so their outputs are bitwise those of E16's kernels (checked against them on the E16 inputs before the record);
 // FKL's separate rows keep E16's one-element-per-thread kernels.
 // Rows (FKL's row of the same kind is in e16_attention.csv):
 //   cutlass_fmha         the attention kernel: bf16 Q, K, V -> bf16 O. FKL's row of the same kind: mma_raw
 //   cutlass_epilogue     the attention kernel, then affineBf16x8 (o = o * a + b in place). FKL's row: mma_epilogue_fused (and mma_epilogue_separate, with E16's affineBf16)
 //   cutlass_fp8dequant   dequantKVe4m3x16<D> (e4m3 x fp32 per-token scale -> bf16, K and V in one kernel), then the attention kernel on the bf16 K and V.
-//                        FKL's row: mma_fp8kv_fused (and mma_fp8kv_unfused, with E16's dequantKV<D, true>)
+//                        FKL's row: mma_fp8kv_fused (and mma_fp8kv_separate, with the library's fk::TokenDequantStage)
 // Environment: E16's (E16_INPUT_DIR, E16_DIMS, E16_SEQS, E16_TOKENS, E16_BH, E16_MIN_BH, E16_CAUSAL, E16_VARIANTS, E16_ITERS, E16_BLOCK_MS, E16_WARMUP,
 // E16_WARMUP_MS, E16_ROTATE, E16_PROFILE, E16_EPI_A, E16_EPI_B), with the same defaults.
 #include <common/main.h>
@@ -47,7 +47,7 @@
 namespace {
 
 // The separate dequantisation, K and V (z = 0, 1) to bf16 buffers in one kernel: 16 e4m3 values of one token per thread (D is a multiple of 16), read with one 16-byte
-// load and written with two 16-byte stores. Per element the arithmetic of E16's dequantKV<D, true> (e16_attention.cu): the e4m3 value to float, times the fp32 scale
+// load and written with two 16-byte stores. Per element the arithmetic of fk::TokenDequantStage<__nv_fp8_e4m3> (mma_fp8kv_separate of e16_attention.cu): the e4m3 value to float, times the fp32 scale
 // of its token, rounded once to bf16
 template <int D>
 __global__ void dequantKVe4m3x16(const int8_t* kq, const float* ks, const int8_t* vq, const float* vs, __nv_bfloat16* ko, __nv_bfloat16* vo, const long tokens) {
@@ -225,7 +225,7 @@ struct Runner {
                 dequantKVe4m3x16<D><<<dqGrid, 256, 0, stream>>>(kf8, kf8s, vf8, vf8s, kd, vd, tokens);
                 attention_kernel_batched_impl<AK><<<p.getBlocksGrid(), p.getThreadsGrid(), smem, stream>>>(p);
             },
-            ref.kF8, ref.vF8, 1.f, 0.f, "dequantKVe4m3x16<D> (vectorised hand kernel; E16's dequantKV<D; true> arithmetic); then " + attentionText, 2);
+            ref.kF8, ref.vF8, 1.f, 0.f, "dequantKVe4m3x16<D> (vectorised hand kernel; the arithmetic of fk::TokenDequantStage); then " + attentionText, 2);
 
         // ORDER: the groups {plain}, {epilogue}, {fp8 dequant} are rotated by (configuration index + E16_ROTATE) mod 3, so that over the configurations and the runs
         // every row is measured at every position
@@ -298,7 +298,7 @@ int launch() {
                                 envString("E16_EPI_B", "0.5") + " in place, 8 bf16 per thread, one 16-byte load and one 16-byte store); cutlass_fp8dequant = dequantKVe4m3x16<D> (e4m3 x "
                                 "fp32 per-token scale -> bf16, 16 e4m3 values of one token per thread, one 16-byte load and two 16-byte stores, K and V in one kernel), then the attention "
                                 "kernel; CUTLASS has no stand-alone elementwise operator, so the separate steps are vectorised hand CUDA kernels written in this program, with the per-element "
-                                "arithmetic of E16's separate kernels (affineBf16 of mma_epilogue_separate and dequantKV<D, true> of mma_fp8kv_unfused, one element per thread) and outputs "
+                                "arithmetic of E16's separate kernels (affineBf16 of mma_epilogue_separate and fk::TokenDequantStage of mma_fp8kv_separate) and outputs "
                                 "bitwise equal to those kernels' outputs; FKL's separate rows keep E16's one-element-per-thread kernels; "
                                 "columns block_q, block_kv, num_warps = the kernel's kQueriesPerBlock, kKeysPerBlock, kNumWarpsPerBlock; split_kv = false" + inputNotes);
         for (const int d : dims) {
