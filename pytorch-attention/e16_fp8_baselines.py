@@ -14,7 +14,7 @@
 # limitations under the License.
 """E16 with FP8 inputs, the Python baselines: forward attention on the Q, K and V of the FKL program fkl-self/attention/e16_fp8.cu (e4m3, one fp32 scale for each of the three).
 
-  python pytorch-attention/e16_fp8_baselines.py --out e16_fp8_baselines.csv --input-dir <E16_FP8_INPUT_DIR of the FKL program, which writes the files> [--rotate r] [--profile]
+  python pytorch-attention/e16_fp8_baselines.py --out e16_fp8_baselines.csv --input-dir <E16_FP8_INPUT_DIR of the FKL program, which writes the files> [--rows ...] [--rotate r] [--profile]
 
 Rows, with the precision in which both matrix products are COMPUTED (the column schedule has it too):
   cudnn_fp8_python                FP8. cuDNN's FP8 attention node (sdpa_fp8) through its Python frontend, with the plan that cuDNN puts first; on compute capability 12.0 a Python engine (id 20542).
@@ -47,6 +47,7 @@ from e16_baselines import (COLUMNS, clean, errors, file_sha256, first_line, flas
 
 PEAKED = (64, 4096, 4)   # D, S, BH of the check input
 PEAKED_OUTPUT = 4095 * math.exp(-8) / (1 + 4095 * math.exp(-8))
+ROWS = ["cudnn_fp8_python", "flashattn_fp8in", "flashattn_fp8in_compiled", "flashattn4_fp8in", "flashattn4_fp8in_compiled"]
 FP8, CONVERTS = "both products in fp8", "both products in bf16 after a conversion of the e4m3 inputs"
 
 
@@ -67,11 +68,15 @@ def main():
     ap.add_argument("--warmup", type=int, default=10)
     ap.add_argument("--warmup-ms", type=float, default=300.0)
     ap.add_argument("--rotate", type=int, default=0, help="offset of the order of the groups of rows")
+    ap.add_argument("--rows", default=",".join(ROWS), help="the rows to run; the rows *_alt and <row>@<number> come with their row")
     ap.add_argument("--profile", action="store_true", help="no timing, one call per row in an NVTX range 'E16 <variant> D=<d> S=<seq> causal=<0|1>', for Nsight Compute")
     ap.add_argument("--input-dir", required=True, help="E16_FP8_INPUT_DIR of the FKL program")
     ap.add_argument("--plans", choices=("own", "all"), default="own", help="all: the check before the timed rounds: cuDNN and flash-attention 4 with every other choice too, as rows <row>@<number>")
     ap.add_argument("--plan-choices", default="", help="the file of scripts/e16_plan_choices.py: adds the rows *_alt")
     a = ap.parse_args()
+    selected = a.rows.split(",")
+    if not set(selected) <= set(ROWS):
+        raise SystemExit(f"--rows: {', '.join(sorted(set(selected) - set(ROWS)))} is not one of {', '.join(ROWS)}")
     plan_choices = read_plan_choices(a.plan_choices) if a.plan_choices else {}
 
     import cudnn
@@ -104,7 +109,8 @@ def main():
                      "# compute precision: cudnn_fp8_python computes both matrix products in fp8; every other row CONVERTS Q, K and V from e4m3 to bf16 and computes both products in bf16",
                      "# rows, inputs, scales, reference and the check input: see the docstring of pytorch-attention/e16_fp8_baselines.py; timing as in e16_baselines.py (blocks of back-to-back calls between two CUDA "
                      "events, after a warm-up); compiled kernels are built before the timed calls",
-                     "# ORDER: the groups {cudnn_fp8_python*}, {flashattn_fp8in*}, {flashattn4_fp8in*} rotated by (configuration index + --rotate) mod 3, the members of a group reversed when that shift is odd",
+                     "# ORDER: the groups {cudnn_fp8_python*}, {flashattn_fp8in*}, {flashattn4_fp8in*} rotated by (configuration index + --rotate) mod the number of groups that run, the members of a group reversed when that shift is odd",
+                     f"# rows selected with --rows: {a.rows}",
                      "# rows *_alt: the same calls with another plan than the library's own choice, where the check before the timed rounds found a faster one: "
                      + (f"{a.plan_choices} sha256 {file_sha256(a.plan_choices)}" if a.plan_choices else "--plan-choices not given: no such rows"),
                      *(f"# input file: {p} {os.path.getsize(p)} bytes sha256 {h}" for p, h in files)]:
@@ -237,7 +243,8 @@ def main():
                 if a.plans == "own":   # the check times the attention once: it is the same in both rows
                     flash4_group.append(("flashattn4_fp8in_compiled" + suffix, fn_flashattn4_compiled, f"{CONVERTS}: torch.compile; then {text}"))
 
-            groups = [group for group in (cudnn_group, others_group, flash4_group) if group]
+            groups = [[row for row in group if row[0].split("@")[0].removesuffix("_alt") in selected] for group in (cudnn_group, others_group, flash4_group)]
+            groups = [group for group in groups if group]
             shift = 0 if peaked or not groups else (index - 1 + a.rotate) % len(groups)
             position = 0
             for group in groups[shift:] + groups[:shift]:
