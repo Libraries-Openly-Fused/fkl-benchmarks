@@ -10,7 +10,7 @@
 exec 2> /dev/null
 LC_ALL=C; PYTHONDONTWRITEBYTECODE=1; export LC_ALL PYTHONDONTWRITEBYTECODE; unset CDPATH
 PATH=$PATH:/usr/sbin:/sbin
-GPU_WANTED=10.3; DRIVER_WANTED=580; GLIBC_WANTED=2.28; DISK_WANTED=40; MEMORY_WANTED=32; DOWNLOAD_GB=7
+GPU_WANTED=10.3; DRIVER_WANTED=580; GLIBC_WANTED=2.28; DISK_WANTED=30; MEMORY_WANTED=32; DOWNLOAD_GB=7
 MISSING=""; WARN=""; NL='
 '
 say() { printf '%-27s %s\n' "$1:" "$2"; }
@@ -122,7 +122,7 @@ fi
 # could we reset a GPU, or restart the machine, ourselves? Only what is known without trying: a reset needs an administrator, and no program on the GPU
 if [ "$(id -u)" = 0 ]; then RESET="as root"; [ "$INSIDE" = no ] || RESET="perhaps: root, but inside a container"
 elif have sudo && id -Gn | tr ' ' '\n' | grep -q -x -E 'sudo|wheel|admin'; then RESET="perhaps: with sudo (not tried)"; else RESET="no: no administrator rights"; fi
-say "GPU reset or restart by us" "$RESET; $(echo "$GPUS" | grep -c '^[0-9]') GPUs; MIG $(echo "$GPUS" | awk -F', *' 'NF > 7 { print $8 }' | sort -u | tr '\n' ' ')"
+say "GPU reset or restart by us" "$RESET; $(echo "$GPUS" | grep -c '^[0-9]') GPUs; MIG $(echo "$GPUS" | awk -F', *' 'NF > 7 { print $8; n = 1 } END { if (!n) print "not known (no GPU found)" }' | sort -u | tr '\n' ' ')"
 if [ $SMI = answers ]; then      # a container can have nvidia-smi without the library that the programs need
   LIB=missing; ldconfig -p | grep -q 'libcuda\.so\.1 ' && LIB=present
   for f in /usr/lib/*/libcuda.so.1 /usr/lib64/libcuda.so.1 /usr/lib/libcuda.so.1 /usr/lib/wsl/lib/libcuda.so.1; do [ -e "$f" ] && LIB=present; done

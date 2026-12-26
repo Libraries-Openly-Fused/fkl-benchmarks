@@ -56,7 +56,7 @@ opencv|OpenCV 4.14.0 and opencv_contrib, the sources|$OCV_MB
 pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|97"
 want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 say() { echo "$(date +%H:%M:%S) $*"; }
-echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 29G are needed). Expected times at $RATE MB/s:"
+echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 30G are needed). Expected times at $RATE MB/s:"
 printf '%s\n' "$ITEMS" | awk -F'|' -v r=$RATE -v only=" ${ONLY:-} " -v ready="${CUDA_READY:-}" '
   only != "  " && index(only, " " $1 " ") == 0 { next } { mb = ($1 == "toolkit" && ready != "") ? 0 : $3; t += mb; printf "  %-9s %5d MB  %5.1f min alone   %s\n", $1, mb, mb / r / 60, $2 }
   END { printf "  %-9s %5d MB  %5.1f min for all, side by side\n", "total", t, t / r / 60 }'

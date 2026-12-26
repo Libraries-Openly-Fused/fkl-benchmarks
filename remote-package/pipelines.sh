@@ -7,12 +7,16 @@
 # Every process checks its outputs before it times them, and pipelines_check.py reads these checks: a program with a failed check is not timed any further, the others go on.
 # Environment:
 #   PIPELINES="e19 e20"   only these programs (default: e4 npp e19 e20)
+#   HOSTCXX=g++-14        another C++ compiler, for both steps: pipelines runs the programs that pipebuild made with it
 #   CAP=10.3              pipebuild for this compute capability, also on a machine without a GPU (default: that of the measured GPU)
 CAP=${CAP:-$($SMI --query-gpu=compute_cap --format=csv,noheader 2> /dev/null)}
 PSRC=$W/fkl-benchmarks-pipelines; PCOMMIT=b358fa00635614f08ed8a83ca32a870b723c28a5; PFKL=37a47fd4a22beef3ef4fff6b51a71ede05655c0e
-OCV=$W/opencv-4.14.0-$CAP; PBLD=$W/build-pipelines-$CAP; PIPELINES=${PIPELINES:-e4 npp e19 e20}
+# The C++ compiler and its version are in the names of the build folders: in the folder of another compiler CMake drops its options, and make keeps the old objects
+CXXP=$(command -v "${HOSTCXX:-g++}"); CXXV=$([ -n "$CXXP" ] && "$CXXP" -dumpfullversion 2> /dev/null); BTAG=$CAP-$(basename "${CXXP:-none}" | tr + x)-$CXXV
+OCV=$W/opencv-4.14.0-$BTAG; PBLD=$W/build-pipelines-$BTAG; PIPELINES=${PIPELINES:-e4 npp e19 e20}
 ANYCORE=$(taskset -pc $$ | awk '{ print $NF }')   # every core that this script may use
 PTARGETS="e4_preprocessing_cu benchmark_npp_batchresize_x_split3D_cu e19_crop_sweep_cu e20_reductions_cu"
+declare -A PROGRAM=([e4]=e4_preprocessing_cu [npp]=benchmark_npp_batchresize_x_split3D_cu [e19]=e19_crop_sweep_cu [e20]=e20_reductions_cu)
 [[ $CAP =~ ^[0-9]+\.[0-9]$ ]] || [[ " $STEPS " != *" pip"* ]] || { echo "the compute capability of GPU $GPU is not known ($CAP): name it, for example CAP=10.3"; exit 1; }
 for p in $PIPELINES; do [[ " e4 npp e19 e20 " == *" $p "* ]] || { echo "PIPELINES: unknown program $p (e4 npp e19 e20)"; exit 1; }; done
 
@@ -23,13 +27,20 @@ quiet() {
   log "== $1 waits until $([ $1 = pipebuild ] && echo 'the timed step has' || echo 'pipebuild, a build in another terminal, has') ended"; flock 7
 }
 
+own() {   # own <folder> <compiler>: a build folder that pipebuild made for this compiler. One of a compiler with the same name and version from another place is emptied
+  [ ! -e $1 ] || [ -f $1/made-by-pipebuild ] || { say "  $1 is there, but pipebuild did not make it: move it away"; return 1; }
+  [ "$(cat $1/made-by-pipebuild 2> /dev/null)" = "$2" ] && return
+  [ ! -e $1 ] || say "  ${1##*/} is from another compiler ($(cut -d, -f1 $1/made-by-pipebuild)): it is built again"
+  rm -rf $1 && mkdir $1 && echo "$2" > $1/made-by-pipebuild
+}
 do_pipebuild() {   # OpenCV with only the modules that the programs use, then the programs, for the measured GPU. Nothing is timed and no GPU is used
   need $CMAKE $PSRC $W/opencv $W/opencv_contrib $CUDA/include/npp.h && compiler_ok || return 1
-  local cxx cc b=$W/build-opencv-$CAP bad=0 t s m; cxx=$(command -v ${HOSTCXX:-g++}); cc=$(dirname $cxx)/$(basename $cxx | sed 's/g++/gcc/')
+  local cxx=$CXXP cc b=$W/build-opencv-$BTAG bad=0 t s m; cc=$(dirname $cxx)/$(basename $cxx | sed 's/g++/gcc/')
   [ -x $cc ] || { say "  THERE IS NO C COMPILER $(basename $cc) next to $(basename $cxx): OpenCV needs both"; return 1; }
   [ -L $CUDA ] || need $CUDA/npp-complete || return 1   # an interrupted unpacking of NPP
+  for t in $OCV $b $PBLD; do own $t "$cxx, $($cxx --version | head -1)" || return 1; done
   local E=(env -i HOME=$HOME TMPDIR=$W/tmp LANG=C.UTF-8 PATH=$CUDA/bin:$(dirname $cxx):/usr/bin:/bin FKLB_CUDA_HOME=$CUDA LD_LIBRARY_PATH=$CUDA/lib64 OPENCV_DOWNLOAD_PATH=$W/downloads/opencv CUDA_VISIBLE_DEVICES=)
-  if [ -e $OCV/complete ]; then say "  OpenCV for compute capability $CAP is there"; else
+  if [ -e $OCV/complete ]; then say "  OpenCV for compute capability $CAP is there (${OCV##*/})"; else
     s=$(date +%s)
     # The options of the OpenCV of the printed records. What differs is outside the functions that the programs call: only these modules, no cuBLAS and cuFFT (1.1 GB; for gemm and dft),
     # no image formats, nothing that would be taken from the machine when it has it (zlib, LAPACK, Eigen, video), and on Arm no KleidiCV (a download, for functions on the CPU)
@@ -46,7 +57,7 @@ do_pipebuild() {   # OpenCV with only the modules that the programs use, then th
       grep -m1 'To be built:' $OUT/opencv-configure.log | grep -qw $m || { say "  OpenCV: the module $m would not be built (opencv-configure.log)"; return 1; }
     done
     "${E[@]}" make -C $b -j$JOBS install > $OUT/opencv-build.log 2>&1 || { say "  OpenCV: NOT BUILT: $(grep -m1 -E 'error|Error' $OUT/opencv-build.log | cut -c1-200)"; return 1; }
-    : > $OCV/complete; say "  built OpenCV 4.14.0 for compute capability $CAP in $(( $(date +%s) - s )) s"
+    : > $OCV/complete; say "  built OpenCV 4.14.0 for compute capability $CAP with $cxx $CXXV in $(( $(date +%s) - s )) s"
   fi
   s=$(date +%s)
   "${E[@]}" $CMAKE -S $PSRC -B $PBLD -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_COMPILER=$CUDA/bin/nvcc -DCMAKE_CXX_COMPILER=$cxx -DCMAKE_CUDA_HOST_COMPILER=$cxx -DFKLB_REQUIRED_NVCC=13.4 \
@@ -57,12 +68,13 @@ do_pipebuild() {   # OpenCV with only the modules that the programs use, then th
       cp $PBLD/bin/$t $OUT/bin/; say "  built $t, sha256 $(sha256sum < $PBLD/bin/$t | cut -c1-16)"
     else say "  NOT BUILT, or not as expected: $t (build-$t.log)"; bad=1; fi
   done
-  ( cd $OUT/bin && sha256sum * ) > $OUT/programs.sha256; cp $OUT/programs.sha256 $PBLD/programs.sha256
+  ( cd $OUT/bin && sha256sum * 2> /dev/null ) > $OUT/programs.sha256; cp $OUT/programs.sha256 $PBLD/programs.sha256
   say "  the programs took $(( $(date +%s) - s )) s"; return $bad
 }
 program_ok() {   # the commits in the program are the fixed ones, without local changes, and CUDA, NPP and OpenCV come from the work folder (or from the toolkit that CUDA_READY names)
   local libs; libs=$(env -i PATH=/usr/bin:/bin ldd $1) || return 1
   grep -aq $PCOMMIT $1 && grep -aq $PFKL $1 && ! grep -aqE '[0-9a-f]{40}-dirty' $1 || { say "  $(basename $1) does not carry the expected commits"; return 1; }
+  grep -aqF "GNU $CXXV" $1 || { say "  $(basename $1) was not compiled with $CXXP $CXXV"; return 1; }   # its CSV files name the host compiler of nvcc
   echo "$libs" > $OUT/libraries-$(basename $1).txt
   echo "$libs" | grep -q 'not found' && { say "  $(basename $1) does not find $(echo "$libs" | awk '/not found/ { printf "%s ", $1 }')"; return 1; }
   echo "$libs" | awk '/libcudart|libnpp|libopencv/ { print $3 }' | while read -r t; do case $(readlink -f $t) in $(readlink -f $W)/*|$(readlink -f $CUDA)/*) ;; *) exit 1;; esac; done \
@@ -105,10 +117,17 @@ pipe_e20() {
   one $OUT/e20/nsys 1800 e20 $CUDA/bin/nsys profile --trace=cuda,nvtx --sample=none --cpuctxsw=none -o $OUT/e20/nsys/e20 $p   # not a time: what every call enqueues, and whether the spin covers it
 }
 do_pipelines() {
-  need $PY $PBLD/programs.sha256 || return 1; local p t bad=0
+  need $PY || return 1; local p t bad=0 d
+  if [ ! -s $PBLD/programs.sha256 ]; then
+    say "  no programs from pipebuild for compute capability $CAP with ${CXXP:-g++} $CXXV"
+    for d in $W/build-pipelines-$CAP-*; do [ -s $d/programs.sha256 ] && say "  there are programs of another compiler: HOSTCXX=$(cut -d, -f1 $d/made-by-pipebuild) bash run.sh $W pipelines"; done; return 1
+  fi
   ( cd $PBLD/bin && sha256sum -c --quiet ../programs.sha256 ) || { say "  the programs are not the ones that pipebuild checked: run pipebuild again"; return 1; }
   exec 8>> $W/state/fetch.lock; flock -n 8 || { say "  fetch.sh still runs: nothing is timed beside downloads"; return 1; }
-  cp $PBLD/programs.sha256 $OUT/; cp $W/versions.txt $OUT/ 2> /dev/null; say "  compute capability $CAP, programs: $PIPELINES, cores $CORES (npp: not pinned)"; sampler
-  for p in $PIPELINES; do t=$(date +%s); if pipe_$p; then say "  $p complete, $(( ($(date +%s) - t + 30) / 60 )) min"; else say "  $p: NOT COMPLETE"; bad=1; fi; done
+  cp $PBLD/programs.sha256 $OUT/; cp $W/versions.txt $OUT/ 2> /dev/null; cp $PBLD/made-by-pipebuild $OUT/compiler.txt; say "  ${PBLD##*/}: programs of $(cat $OUT/compiler.txt); $PIPELINES on the cores $CORES (npp: not pinned)"; sampler
+  for p in $PIPELINES; do
+    grep -q "^[0-9a-f]*  ${PROGRAM[$p]}\$" $PBLD/programs.sha256 || { say "  $p: NOT COMPLETE: pipebuild did not build it, or did not accept it"; bad=1; continue; }
+    t=$(date +%s); if pipe_$p; then say "  $p complete, $(( ($(date +%s) - t + 30) / 60 )) min"; else say "  $p: NOT COMPLETE"; bad=1; fi
+  done
   kill $SAMPLER; flock -u 8; return $bad
 }
