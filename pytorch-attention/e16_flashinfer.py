@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+# Copyright 2026 Oscar Amoros Huguet
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+"""E16: FlashInfer 0.7.8 in the three cases of the attention section, a first test (development only). The environment and the commands are in e16_flashinfer.md.
+
+  CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 python pytorch-attention/e16_flashinfer.py --out e16_flashinfer.csv --input-dir DIR
+      [--dims 64,128] [--seqs 512,1024,2048,4096,8192] [--tokens 262144] [--bh 0] [--causal 0,1] [--rows flashinfer,flashinfer_epilogue_fused,flashinfer_fp8kv] [--rotate 0] [--profile]
+
+The same configurations, input files, reference, error check, timing and columns as pytorch-attention/e16_baselines.py, whose functions this program imports (measure, reference, errors). FKL's rows
+come from fkl-self/attention/e16_attention.cu in the same session. Rows:
+  flashinfer                  bf16 Q, K, V -> bf16 O
+  flashinfer_epilogue_fused   the same with O * a + b inside the kernel: a variant of the user (the C++ struct AFFINE_VARIANT below) that replaces the library's output step. a and b are arguments of the call
+  flashinfer_fp8kv            K and V in e4m3 with one fp32 scale per token (the argument kv_cache_sf), bf16 Q, bf16 O
+
+THE MAPPING. Q, K, V of the FKL program are (BH, S, D), contiguous: BH independent sequences. BatchPrefillWithRaggedKVCacheWrapper with one head takes them as they are: a ragged batch of BH requests of
+S tokens each is (BH x S, 1, D), a view of the same memory, and its output has our layout too. No row copies or transposes anything inside the timed call.
+
+PREPARED ONCE, OUTSIDE THE TIMED CALL (as the graph building of cuDNN): the workspace (128 MiB, the size that the library's documentation recommends), the wrapper object, plan() (it cuts the batch into
+blocks on the host and copies the lists to the GPU; its time is in the column schedule), and the compilation of the kernels with nvcc (at the first plan() of a type and D, and for the
+variant of the user in the constructor of the wrapper; the library keeps the result in $FLASHINFER_WORKSPACE_BASE/.cache/flashinfer).
+
+THE LIBRARY'S OPTIONS, and what this program uses (read in the sources of tag v0.7.8):
+  backend="fa2"           the only one of the class that serves compute capability 8.9: auto resolves to it there, a variant of the user must name it, and kv_cache_sf with token scales only exists in it.
+                          fa3 is for 9.0; the sources describe cute-dsl*, cutile, cutlass and fmha_v2 for Blackwell or later. cudnn would time cuDNN's kernel, which has its own rows
+  use_fp16_qk_reduction   left at False: Q K^T accumulates in fp32. With a bf16 query the fa2 kernel accumulates in fp32 whatever this option says (it is fp16 only for an fp16 query)
+  q_data_type             bf16, given explicitly: plan() assumes fp16 otherwise
+  tiles                   no option: the library takes 128 queries for S > 64 and D < 256, and the keys from the shared memory. The columns block_q and block_kv have the tile of the kernel that ran
+  fixed_split_size, disable_split_kv   left at their defaults: the library splits the keys of a request into chunks only when all the blocks then fit into two per SM. With 262,144 tokens they do not
+                          (2,048 blocks), so one kernel runs per call. With few tokens (--tokens) it can split, and a second kernel merges the chunks: see the columns split_kv and kernels
+  return_lse              left at False
+"""
+import argparse
+import csv
+import datetime
+import importlib.metadata
+import math
+import os
+import re
+import subprocess
+import time
+
+import flashinfer
+import torch
+import torch.nn.functional as F
+from torch.nn.attention import SDPBackend, sdpa_kernel
+
+from e16_baselines import COLUMNS, clean, errors, file_sha256, first_line, flops, measure, os_kernel_lines, reference
+
+ROWS = ["flashinfer", "flashinfer_epilogue_fused", "flashinfer_fp8kv"]
+
+# The attention variant that the user writes for the fused o * a + b (GPU code). The library's own softmax attention (DefaultAttention in flashinfer/attention/variants.cuh) without its options, and
+# with one more step in the output hook, which gets the fp32 output before it is rounded to bf16.
+AFFINE_VARIANT = r"""
+struct AffineAttention : AttentionVariantBase {
+  static constexpr bool use_softmax = true;
+  uint32_t qo_len, kv_len, window_left;
+  float sm_scale_log2, alpha, beta;
+
+  template <typename Params>
+  __device__ __host__ AffineAttention(const Params& params, uint32_t batch_idx, uint8_t* smem_ptr) {
+    qo_len = params.get_qo_len(batch_idx);
+    kv_len = params.get_kv_len(batch_idx);
+    window_left = kv_len;
+    sm_scale_log2 = params.sm_scale * math::log2e;
+    alpha = params.alpha;
+    beta = params.beta;
+  }
+
+  REGISTER_OUTPUT_TRANSFORM(params, output, batch_idx, qo_idx, qo_head_idx, m, d, scale, {
+    float d_rcp = (m != -math::inf) ? math::ptx_rcp(d) : 0.f;
+    return output * d_rcp * alpha + beta;
+  })
+};
+"""
+
+
+def kernels_of(fn):
+    """The full names of the kernels of one call, from CUPTI through torch.profiler (e16_baselines.py cuts them to 70 characters; here the template arguments say which tile and types ran)."""
+    from torch.profiler import ProfilerActivity, profile
+    torch.cuda.synchronize()
+    with profile(activities=[ProfilerActivity.CUDA]) as prof:
+        fn()
+        torch.cuda.synchronize()
+    return [e.name for e in prof.events() if e.device_type == torch.autograd.DeviceType.CUDA and not e.name.startswith(("Memcpy", "Memset"))]
+
+
+def tile_of(names):
+    """(queries, keys, warps) of the attention kernel: KernelTraits<mask, CTA_TILE_Q, NUM_MMA_Q, NUM_MMA_KV, NUM_MMA_D_QK, NUM_MMA_D_VO, NUM_WARPS_Q, NUM_WARPS_KV, ...>, one MMA being 16 queries or keys."""
+    for name in names:
+        found = re.search(r"KernelTraits<\s*\(?[^,]*,((?:\s*\(?(?:unsigned int\)?)?\s*\d+u?l*\s*,){7})", name)
+        if found:
+            tile_q, _, mma_kv, _, _, warps_q, warps_kv = (int(x) for x in re.findall(r"\d+", found.group(1)))
+            return tile_q, 16 * mma_kv, warps_q * warps_kv
+    return "", "", ""
+
+
+def version_of(package):
+    try:
+        return importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError:
+        return "not installed"
+
+
+def header_lines(inputs):
+    from flashinfer.jit import cpp_ext
+    props = torch.cuda.get_device_properties(0)
+    lines = ["# experiment: E16 forward attention, FlashInfer (a first test, development only)", f"# date: {datetime.datetime.now().isoformat(timespec='seconds')}"]
+    lines += os_kernel_lines()
+    lines.append(f"# gpu: {props.name}, cc {props.major}.{props.minor}, {props.multi_processor_count} SMs, {props.total_memory // 2**20} MiB")
+    lines.append(f"# torch: {torch.__version__}, cuda {torch.version.cuda}")
+    lines.append("# packages: " + "; ".join(f"{name} {version_of(name)}" for name in ("flashinfer-python", "apache-tvm-ffi", "flashinfer-jit-cache", "flashinfer-cubin")))
+    lines.append(f"# nvcc of the library's compilation: {cpp_ext.get_cuda_version()} in {cpp_ext.get_cuda_path()}")
+    lines.append("# environment: " + "; ".join(f"{name}={value}" for name, value in sorted(os.environ.items()) if name.startswith("FLASHINFER_")))
+    try:
+        smi = subprocess.run(["nvidia-smi", "-i", os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0], "--query-gpu=driver_version,clocks.sm,clocks.max.sm,power.limit", "--format=csv,noheader"],
+                             capture_output=True, text=True, timeout=30).stdout.strip()
+        lines.append(f"# nvidia-smi (driver, sm clock now, max sm clock, power limit): {smi}")
+    except Exception:  # noqa: BLE001
+        pass
+    lines.append("# input: the files e16_input_d<D>_s<S>_bh<BH>.bin of the FKL program (bf16 Q, K, V; e4m3 K and V with fp32 per-token scales); every row reads views of (BH, S, D) contiguous tensors, no copy; "
+                 "time = per call from blocks of back-to-back calls between two CUDA events, single = one synchronised call; warm-up before; fp32 accumulation inside the kernels")
+    lines.append("# preparation: outside the timed call and not in prep_us_per_call: workspace, wrapper, plan() (its time is in the column schedule) and the compilation of the kernels; the output buffer exists before timing")
+    lines.append("# ORDER: the rows are rotated by (configuration index + --rotate) mod (number of rows)")
+    for path, size, digest in inputs:
+        lines.append(f"# input file: {path} {size} bytes sha256 {digest}")
+    return lines
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--dims", default="64,128")
+    ap.add_argument("--seqs", default="512,1024,2048,4096,8192")
+    ap.add_argument("--tokens", type=int, default=262144, help="BH x S of every configuration")
+    ap.add_argument("--bh", type=int, default=0, help="fixed number of heads for every S (0: tokens / S)")
+    ap.add_argument("--min-bh", type=int, default=4)
+    ap.add_argument("--causal", default="0,1")
+    ap.add_argument("--rows", default=",".join(ROWS))
+    ap.add_argument("--iters", type=int, default=15, help="blocks, and single calls")
+    ap.add_argument("--block-ms", type=float, default=20.0)
+    ap.add_argument("--warmup", type=int, default=10)
+    ap.add_argument("--warmup-ms", type=float, default=300.0, help="the warm-up lasts at least this much GPU time")
+    ap.add_argument("--rotate", type=int, default=0, help="offset of the order of the rows")
+    ap.add_argument("--profile", action="store_true", help="no timing, one call per row in an NVTX range 'E16 <variant> D=<d> S=<seq> causal=<0|1>', for Nsight Compute (ncu --nvtx --nvtx-include 'regex:E16.*/')")
+    ap.add_argument("--epi-a", type=float, default=1.25)
+    ap.add_argument("--epi-b", type=float, default=0.5)
+    ap.add_argument("--input-dir", required=True, help="the folder of the input files e16_input_d<D>_s<S>_bh<BH>.bin of the FKL program")
+    a = ap.parse_args()
+    selected = a.rows.split(",")
+    if not set(selected) <= set(ROWS):
+        raise SystemExit(f"--rows: {', '.join(sorted(set(selected) - set(ROWS)))} is not one of {', '.join(ROWS)}")
+    dims, seqs = [int(x) for x in a.dims.split(",")], [int(x) for x in a.seqs.split(",")]
+    dev = torch.device("cuda", 0)
+    gpu = torch.cuda.get_device_name(0)
+
+    # every configuration's input file is checked and hashed before the CSV is opened: a missing file must not leave a partial CSV
+    inputs = []
+    for d in dims:
+        for seq in seqs:
+            bh = a.bh if a.bh > 0 else max(a.min_bh, a.tokens // seq)
+            path = os.path.join(a.input_dir, f"e16_input_d{d}_s{seq}_bh{bh}.bin")
+            size = 10 * bh * seq * d + 16 * bh * seq
+            if not os.path.isfile(path) or os.path.getsize(path) != size:
+                raise SystemExit(f"{path}: missing or not {size} bytes (run an FKL E16 program with E16_INPUT_DIR={a.input_dir} first)")
+            inputs.append((path, size, file_sha256(path)))
+
+    with open(a.out, "w", newline="") as f:
+        for line in header_lines(inputs):
+            f.write(line + "\n")
+        w = csv.writer(f)
+        w.writerow(COLUMNS)
+        config_index = 0
+        wrappers = []   # every wrapper lives until the end of the program (the libraries of compiled kernels stay loaded)
+        for d in dims:
+            # ---- what the user makes once: the workspace and one wrapper per case. The third one compiles the variant (one module per D, because D is a template argument)
+            workspace = torch.empty(128 * 1024 * 1024, dtype=torch.uint8, device=dev)
+            plain = flashinfer.BatchPrefillWithRaggedKVCacheWrapper(workspace, kv_layout="NHD", backend="fa2")
+            fp8kv = flashinfer.BatchPrefillWithRaggedKVCacheWrapper(workspace, kv_layout="NHD", backend="fa2")
+            affine, failed = None, {}
+            if "flashinfer_epilogue_fused" in selected:
+                try:
+                    # name of the module, types of Q, K and V, O and the index arrays, D of Q and K, D of V, the extra tensors (none) and their types, the extra scalars and their types, name and text of the variant
+                    jit_args = (f"e16_affine_bf16_d{d}", torch.bfloat16, torch.bfloat16, torch.bfloat16, torch.int32, d, d, [], [], ["sm_scale", "alpha", "beta"], ["double", "double", "double"],
+                                "AffineAttention", AFFINE_VARIANT)
+                    affine = flashinfer.BatchPrefillWithRaggedKVCacheWrapper(workspace, kv_layout="NHD", backend="fa2", jit_args=jit_args)
+                except Exception as e:  # noqa: BLE001
+                    failed["flashinfer_epilogue_fused"] = e
+                    print(f"flashinfer_epilogue_fused, D={d}: {e}", flush=True)
+            wrappers += [plain, fp8kv, affine]
+            for seq in seqs:
+                bh = a.bh if a.bh > 0 else max(a.min_bh, a.tokens // seq)
+                # the inputs of the FKL program, read from its file (the layout is in the docstring of e16_baselines.py; the int8 K and V are not used here)
+                n, tokens = bh * seq * d, bh * seq
+                raw = torch.from_file(os.path.join(a.input_dir, f"e16_input_d{d}_s{seq}_bh{bh}.bin"), shared=False, size=10 * n + 16 * tokens, dtype=torch.uint8)
+                part, at = {}, 0
+                for name, size in (("q", 2 * n), ("k", 2 * n), ("v", 2 * n), ("k8", n), ("ks", 4 * tokens), ("v8", n), ("vs", 4 * tokens), ("kf8", n), ("kf8s", 4 * tokens), ("vf8", n), ("vf8s", 4 * tokens)):
+                    part[name] = raw[at:at + size]
+                    at += size
+                q4, k4, v4 = (part[name].view(torch.bfloat16).reshape(1, bh, seq, d).to(dev) for name in ("q", "k", "v"))
+                kf4, vf4 = (part[name].view(torch.float8_e4m3fn).reshape(1, bh, seq, d).to(dev) for name in ("kf8", "vf8"))
+                ks4, vs4 = (part[name].view(torch.float32).reshape(1, bh, seq).to(dev) for name in ("kf8s", "vf8s"))
+                del raw, part
+                # the same memory as FlashInfer's ragged batch of BH requests with one head: (tokens, heads, D), and (tokens, heads) for the scales
+                q, k, v, kf8, vf8 = (x.view(tokens, 1, d) for x in (q4, k4, v4, kf4, vf4))
+                ks, vs = ks4.view(tokens, 1), vs4.view(tokens, 1)
+                o = torch.empty(tokens, 1, d, dtype=torch.bfloat16, device=dev)
+                for causal in [bool(int(x)) for x in a.causal.split(",")]:
+                    heads = [0, bh - 1] if bh > 1 else [0]   # the first and the last head, as the FKL program
+                    ref = reference(q4, k4, v4, causal, heads)
+                    ref_epi = ref * a.epi_a + a.epi_b
+                    with sdpa_kernel(SDPBackend.MATH):
+                        ref_fp8 = F.scaled_dot_product_attention(q4[:, heads].float(), kf4[:, heads].float() * ks4[:, heads, :, None], vf4[:, heads].float() * vs4[:, heads, :, None], is_causal=causal)
+
+                    def emit(name, position, **values):
+                        row = {"gpu": gpu, "variant": name, "d": d, "seq": seq, "bh": bh, "causal": int(causal), "position": position}
+                        row.update(values)
+                        w.writerow([row.get(c, "") for c in COLUMNS])
+                        f.flush()
+                        print(" ".join(str(row.get(c, "")) for c in COLUMNS[:19] + ["note"]), flush=True)
+
+                    def run(name, wrapper, plan, fn, ref_for, position):
+                        try:
+                            if name in failed:
+                                raise failed[name]
+                            plan()    # the first one of a type and D compiles; the second one is timed for the column schedule
+                            torch.cuda.synchronize()
+                            t = time.perf_counter()
+                            plan()
+                            torch.cuda.synchronize()
+                            plan_ms = (time.perf_counter() - t) * 1e3
+                            info = wrapper._plan_info   # PrefillPlanInfo::ToVector of scheduler.cuh: [0] blocks, [3] queries per block, [14] the keys are split
+                            schedule = f"FlashInfer {flashinfer.__version__} backend {wrapper._backend}; {info[0]} blocks of {info[3]} queries; plan() {plan_ms:.3f} ms, once and outside the timed call"
+                            out = fn()
+                            if a.profile:
+                                torch.cuda.synchronize()
+                                with torch.cuda.nvtx.range(f"E16 {name} D={d} S={seq} causal={int(causal)}"):
+                                    fn()
+                                    torch.cuda.synchronize()
+                                emit(name, position, blocks=0, schedule=clean(schedule), split_kv=int(info[14]), note="profile run: one call in an NVTX range, not timed")
+                                return
+                            ms, lo, hi, single, reps, t0, t1 = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                            mx, mean = errors(out.reshape(1, bh, seq, d), ref_for, heads)
+                            try:
+                                names = kernels_of(fn)
+                                kernels, facts = len(names), " ; ".join(names)
+                            except Exception as e:  # noqa: BLE001
+                                names, kernels, facts = [], -1, f"profiler failed: {type(e).__name__}"
+                            block_q, block_kv, warps = tile_of(names)
+                            emit(name, position, blocks=a.iters, calls_per_block=reps, t_start_ms=t0, t_end_ms=t1, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}",
+                                 single_ms_median=f"{single:.5f}", tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", kernels=kernels,
+                                 kernel_facts=clean(facts), schedule=clean(schedule), block_q=block_q, block_kv=block_kv, num_warps=warps, split_kv=int(info[14]), prep_us_per_call="none")
+                        except Exception as e:  # noqa: BLE001
+                            emit(name, position, blocks=0, note=clean(first_line(e)))
+                            torch.cuda.empty_cache()
+
+                    # ---- the library's calls, written out: per case the plan (once per configuration, outside the timing) and the timed call
+                    offsets = torch.arange(0, tokens + 1, seq, dtype=torch.int32, device=dev)   # where every request starts: BH requests of S tokens, the same for Q and for K and V
+                    sm_scale = 1.0 / math.sqrt(d)   # the library's own default; a variant of the user takes it as one of its scalars
+
+                    def plan_plain():
+                        plain.plan(offsets, offsets, 1, 1, d, causal=causal, q_data_type=torch.bfloat16, kv_data_type=torch.bfloat16)
+
+                    def call_plain():
+                        return plain.run(q, k, v, out=o)
+
+                    def plan_affine():
+                        affine.plan(offsets, offsets, 1, 1, d, causal=causal, q_data_type=torch.bfloat16, kv_data_type=torch.bfloat16)
+
+                    def call_affine():
+                        return affine.run(q, k, v, sm_scale, a.epi_a, a.epi_b, out=o)
+
+                    def plan_fp8kv():
+                        fp8kv.plan(offsets, offsets, 1, 1, d, causal=causal, q_data_type=torch.bfloat16, kv_data_type=torch.float8_e4m3fn, use_token_head_sf=True)
+
+                    def call_fp8kv():
+                        return fp8kv.run(q, kf8, vf8, kv_cache_sf=(ks, vs), out=o)
+
+                    rows = [("flashinfer", plain, plan_plain, call_plain, ref), ("flashinfer_epilogue_fused", affine, plan_affine, call_affine, ref_epi), ("flashinfer_fp8kv", fp8kv, plan_fp8kv, call_fp8kv, ref_fp8)]
+                    rows = [row for row in rows if row[0] in selected]
+                    shift = (config_index + a.rotate) % len(rows)
+                    for position, (name, wrapper, plan, fn, ref_for) in enumerate(rows[shift:] + rows[:shift], 1):
+                        run(name, wrapper, plan, fn, ref_for, position)
+                    config_index += 1
+                del q, k, v, kf8, vf8, ks, vs, o, q4, k4, v4, kf4, vf4, ks4, vs4
+                torch.cuda.empty_cache()
+
+
+if __name__ == "__main__":
+    main()
