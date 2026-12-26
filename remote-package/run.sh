@@ -137,15 +137,15 @@ smoke() {   # smoke <folder>: one small case of every program; fails if a progra
   built_e16 || return 1; programs $1 0 0 "E16_DIMS=64 E16_SEQS=512 E16_CAUSAL=0 E16_ITERS=3" "--dims 64 --seqs 512 --causal 0 --iters 3"; local rc=$?
   $PY -I -B - $1 <<'PYEOF' | tee $1/summary.txt
 import csv, glob, re, sys
-bad = 0
+bad = rows = 0
 for p in sorted(glob.glob(sys.argv[1] + '/*/e16_*.csv')):
     for x in csv.DictReader((l for l in open(p) if not l.startswith('#')), skipinitialspace=True):
         t = float(x['time_ms_median'] or 0); m = re.search(r'should be ([0-9.]+); got (\S+) to (\S+)', x['note'].replace(',', ';'))
         if t: e = float(x['mean_abs_err']); wrong = not e < 0.005; text = f"{t:8.4f} ms, mean error {e:.2e}, kernels {x['kernels']}"
         elif m: want, lo, hi = map(float, m.groups()); wrong = not (abs(lo - want) < 0.02 and abs(hi - want) < 0.02); text = f'check input: {lo} to {hi}, should be {want}'
         else: wrong = False; text = x['note'][:150]   # a row that the library refuses is not a failure of the machine
-        bad += wrong; print(f"  {'WRONG ' if wrong else ''}{x['variant']:28s} D{x['d']} S{x['seq']} {text}")
-print(f'OUTPUTS WRONG: {bad}' if bad else 'outputs right')
+        rows += 1; bad += wrong; print(f"  {'WRONG ' if wrong else ''}{x['variant']:28s} D{x['d']} S{x['seq']} {text}")
+print(f'OUTPUTS WRONG: {bad}' if bad else 'outputs right' if rows else 'NO ROWS: no program wrote one, so no output was checked')
 PYEOF
   grep -q '^outputs right' $1/summary.txt || rc=1; return $rc
 }

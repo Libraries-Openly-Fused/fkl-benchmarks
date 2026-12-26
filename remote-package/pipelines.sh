@@ -111,14 +111,10 @@ pipe_e20() {
   one $OUT/e20/nsys 1800 e20 $CUDA/bin/nsys profile --trace=cuda,nvtx --sample=none --cpuctxsw=none -o $OUT/e20/nsys/e20 $p   # not a time: what every call enqueues, and whether the spin covers it
 }
 do_pipelines() {
-  need $PY || return 1; local p t bad=0 d
-  if [ ! -s $PBLD/programs.sha256 ]; then
-    say "  no programs from pipebuild for compute capability $CAP with ${CXXP:-g++} $CXXV"
-    for d in $W/build-pipelines-$CAP-*; do [ -s $d/programs.sha256 ] && say "  there are programs of another compiler: HOSTCXX=$(cut -d, -f1 $d/made-by-pipebuild) bash run.sh $W pipelines"; done; return 1
-  fi
+  need $PY && built pipebuild $PBLD $W/build-pipelines-$CAP-* && need $PBLD/programs.sha256 || return 1; local p t bad=0
   ( cd $PBLD/bin && sha256sum -c --quiet ../programs.sha256 ) || { say "  the programs are not the ones that pipebuild checked: run pipebuild again"; return 1; }
   exec 8>> $W/state/fetch.lock; flock -n 8 || { say "  fetch.sh still runs: nothing is timed beside downloads"; return 1; }
-  cp $PBLD/programs.sha256 $OUT/; cp $W/versions.txt $OUT/ 2> /dev/null; cp $PBLD/made-by-pipebuild $OUT/compiler.txt; say "  ${PBLD##*/}: programs of $(cat $OUT/compiler.txt); $PIPELINES on the cores $CORES (npp: not pinned)"; sampler
+  cp $PBLD/programs.sha256 $OUT/; cp $W/versions.txt $OUT/ 2> /dev/null; say "  $PIPELINES on the cores $CORES (npp: not pinned)"; sampler
   for p in $PIPELINES; do
     grep -q "^[0-9a-f]*  ${PROGRAM[$p]}\$" $PBLD/programs.sha256 || { say "  $p: NOT COMPLETE: pipebuild did not build it, or did not accept it"; bad=1; continue; }
     t=$(date +%s); if pipe_$p; then say "  $p complete, $(( ($(date +%s) - t + 30) / 60 )) min"; else say "  $p: NOT COMPLETE"; bad=1; fi

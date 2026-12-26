@@ -2,7 +2,7 @@
 
 Everything runs in one work folder, without root, without a password and without a credential. The programs get a home folder of their own in it. All repositories are public.
 
-The package comes with `git clone --depth 1 -b remote-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git`, in the folder `remote-package`. The machine needs git, curl, tar, xz, make
+The package comes with `git clone --depth 1 -b remote-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git`, in the folder `remote-package`; the whole clone takes 554 MB on the disk, 90 MB of them in `.git`. The machine needs git, curl, tar, xz, make
 and a g++ of version 11 to 16 with its gcc. If the default g++ is another one, `HOSTCXX=g++-14` names one, at every start of `run.sh`: each compiler has build folders
 of its own, and a step runs only the programs of the named one and says so in its log. **The path of the work folder must not contain a space**: both scripts stop then.
 
@@ -17,7 +17,7 @@ of its own, and a step runs only the programs of the named one and says so in it
 | step | what it gives |
 |---|---|
 | machine | what the machine has, without host names, addresses or serial numbers |
-| build | the programs, with every log. `precision.py` proves from the machine code in which precision each FKL and CUTLASS row computes. If a kernel does not fit the name of its row, the script stops |
+| build | the programs, with every log (about 3 minutes with 16 jobs; the build in `b4test` about 2). `precision.py` proves from the machine code in which precision each FKL and CUTLASS row computes. If a kernel does not fit the name of its row, the script stops |
 | inputs | the input files; the bf16 ones must have the checksums of the RTX 4090 record |
 | smoke | one small case of every program, with a check of its output |
 | b4test | FKL's attention on tensor memory: the build must have the examined machine code, then its two tests, on the measured GPU or on the one that `B4_GPU` names (only a GPU that is ours). **Send the output of both tests to AMD at once.** Then the smoke programs run again; if one fails, the script stops before any timed run |
