@@ -27,6 +27,10 @@
 //   fkl_tmem_fp8_pack4                          the four values of a word of P are packed at once (fk::PackE4m3x4AtOnce), with one instruction less than in two casts (fk::PackE4m3x4)
 //   fkl_tmem_fp8_s64, fkl_tmem_fp8_s32          tiles of 128 keys whose scores are read from tensor memory in parts of 64 or 32 columns, not in one of 128
 //   fkl_tmem_bf16_s64, fkl_tmem_bf16_s32        the same in bf16
+// The same choices together. If two of them win for the same type and D, the row with both has to be measured, because the plain call of the library will then have both:
+//   fkl_tmem_fp8_scalar_kv64, fkl_tmem_bf16_scalar_kv64, fkl_tmem_bf16_scalar_kv128, fkl_tmem_fp8_kv64_pack4, fkl_tmem_fp8_scalar_pack4, fkl_tmem_fp8_scalar_kv64_pack4, fkl_tmem_fp8_sum_pack4,
+//   fkl_tmem_fp8_scalar_sum, fkl_tmem_fp8_scalar_sum_pack4
+// There is no row with _sum and _kv64: with the third product, smaller tiles do not let more blocks fit on an SM (the columns of tensor memory are the limit)
 // The inputs, the reference and the check input are described in attention-libraries/e16_fp8_common.h; the timing, the columns and the environment variables are E16's
 // (attention-libraries/e16_library_common.h), with two differences: E16_FP8_INPUT_DIR is the folder of the FP8 input files, and E16_VARIANTS is a list of complete names, not of prefixes
 // (default: fkl_tmem_fp8,fkl_tmem_bf16).
@@ -172,6 +176,29 @@ struct Runner {
                                                         fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
                                          fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
                                              reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); };
+        // the rows _pack4: the FP8 ones with the other operation for the words of P
+        const auto prepareFp8Pack4 =
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_fp8_e4m3>(q8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(k8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(v8, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+                                         fk::make_tuple(fk::MmaTmemE4m3::build(), fk::MmaTmemE4m3::build()),
+                                         fk::make_tuple(fk::AttentionInitPair::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledShiftedRowMax::build({scale8, 8.f}), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbabilityPair::build(scale8), fk::Exp2ScaledEdgeProbabilityPair::build(scale8),
+                                                        fk::AddPair::build(), fk::MulPair::build(),
+                                                        fk::PackE4m3x4AtOnce::build(), fk::InvSumPair::build().then(fk::Mul<float>::build(scaleV)), fk::MulPair::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); };
+        const auto prepareFp8ScalarPack4 =
+            [&] { return std::make_tuple(fk::makeAttentionRead<__nv_fp8_e4m3>(q8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(k8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(v8, pt.bh, pt.seq, D),
+                                         fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+                                         fk::make_tuple(fk::MmaTmemE4m3::build(), fk::MmaTmemE4m3::build()),
+                                         fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+                                                        fk::ScaledShiftedRowMax::build({scale8, 8.f}), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+                                                        fk::Exp2ScaledProbability::build(scale8), fk::Exp2ScaledEdgeProbability::build(scale8),
+                                                        fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+                                                        fk::PackE4m3x4AtOnce::build(), fk::InvSum::build().then(fk::Mul<float>::build(scaleV)), fk::Mul<float, float, float, fk::UnaryType>::build()),
+                                         fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); };
 #endif
         // the column schedule: the products, the values that the softmax operations take at a time, and the tiles
         const std::string products8 = "both products in fp8 (tcgen05; MmaTmemE4m3); softmax in fp32", products16 = "both products in bf16 (tcgen05; MmaTmemBf16), on E16's bf16 inputs; softmax in fp32";
@@ -189,7 +216,7 @@ struct Runner {
                 fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(stream, details, qr, kr, vr, stages, products, softmax, output);
             }, qRef, kRef, vRef, inBf16 + tile16);
 #if !defined(E16_TMEM_STAND_IN)
-        const auto withOneValue = [&](const auto& set) {
+        const auto withTilesOfTheLibrary = [&](const auto& set) {
             const auto& [qr, kr, vr, stages, products, softmax, output] = set;
             fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(stream, details, qr, kr, vr, stages, products, softmax, output);
         };
@@ -201,6 +228,16 @@ struct Runner {
             const auto& [qr, kr, vr, stages, products, softmax, output] = set;
             fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 0, 128>>(stream, details, qr, kr, vr, stages, products, softmax, output);
         };
+        const auto withSumOfPairs = [&](const auto& set) {
+            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(
+                stream, details, qr, kr, vr, stages, fk::make_tuple(fk::get<0>(products), fk::get<1>(products), fk::AddPair::build()), softmax, output);
+        };
+        const auto withSumOfOneValue = [&](const auto& set) {
+            const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+            fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(
+                stream, details, qr, kr, vr, stages, fk::make_tuple(fk::get<0>(products), fk::get<1>(products), fk::Add<float, float, float, fk::UnaryType>::build()), softmax, output);
+        };
         const auto inPartsOf64 = [&](const auto& set) {
             const auto& [qr, kr, vr, stages, products, softmax, output] = set;
             fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 64, 128>>(stream, details, qr, kr, vr, stages, products, softmax, output);
@@ -209,30 +246,30 @@ struct Runner {
             const auto& [qr, kr, vr, stages, products, softmax, output] = set;
             fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D, void, void, void, void, void, void, void, 32, 128>>(stream, details, qr, kr, vr, stages, products, softmax, output);
         };
-        add("fkl_tmem_fp8_scalar", prepareFp8Scalar, withOneValue, ref8.x[0], ref8.x[1], ref8.x[2], products8 + ", one value at a time" + tile8);
-        add("fkl_tmem_bf16_scalar", prepareBf16Scalar, withOneValue, qRef, kRef, vRef, products16 + ", one value at a time" + tile16);
+        const std::string oneInFp8 = products8 + ", one value at a time", oneInBf16 = products16 + ", one value at a time";
+        const std::string added = "; the tiles summed by an fp32 addition", packed = "; the four values of a word of P packed at once";
+        add("fkl_tmem_fp8_scalar", prepareFp8Scalar, withTilesOfTheLibrary, ref8.x[0], ref8.x[1], ref8.x[2], oneInFp8 + tile8);
+        add("fkl_tmem_bf16_scalar", prepareBf16Scalar, withTilesOfTheLibrary, qRef, kRef, vRef, oneInBf16 + tile16);
         add("fkl_tmem_fp8_kv64", prepareFp8, withTilesOf64Keys, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 64 keys");
         add("fkl_tmem_fp8_kv128", prepareFp8, withTilesOf128Keys, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 128 keys");
         add("fkl_tmem_bf16_kv64", prepareBf16, withTilesOf64Keys, qRef, kRef, vRef, inBf16 + "; tiles of 64 keys");
         add("fkl_tmem_bf16_kv128", prepareBf16, withTilesOf128Keys, qRef, kRef, vRef, inBf16 + "; tiles of 128 keys");
-        add("fkl_tmem_fp8_sum", prepareFp8,
-            [&](const auto& set) {
-                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
-                fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(
-                    stream, details, qr, kr, vr, stages, fk::make_tuple(fk::get<0>(products), fk::get<1>(products), fk::AddPair::build()), softmax, output);
-            }, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + tile8 + "; the tiles summed by an fp32 addition");
-        add("fkl_tmem_fp8_pack4", prepareFp8,
-            [&](const auto& set) {
-                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
-                fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(
-                    stream, details, qr, kr, vr, stages, products,
-                    fk::make_tuple(fk::get<0>(softmax), fk::get<1>(softmax), fk::get<2>(softmax), fk::get<3>(softmax), fk::get<4>(softmax), fk::get<5>(softmax), fk::get<6>(softmax), fk::get<7>(softmax),
-                                   fk::get<8>(softmax), fk::get<9>(softmax), fk::get<10>(softmax), fk::PackE4m3x4AtOnce::build(), fk::get<12>(softmax), fk::get<13>(softmax)), output);
-            }, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + tile8 + "; the four values of a word of P packed at once");
+        add("fkl_tmem_fp8_sum", prepareFp8, withSumOfPairs, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + tile8 + added);
+        add("fkl_tmem_fp8_pack4", prepareFp8Pack4, withTilesOfTheLibrary, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + tile8 + packed);
         add("fkl_tmem_fp8_s64", prepareFp8, inPartsOf64, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 128 keys, scores in parts of 64 columns");
         add("fkl_tmem_fp8_s32", prepareFp8, inPartsOf32, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 128 keys, scores in parts of 32 columns");
         add("fkl_tmem_bf16_s64", prepareBf16, inPartsOf64, qRef, kRef, vRef, inBf16 + "; tiles of 128 keys, scores in parts of 64 columns");
         add("fkl_tmem_bf16_s32", prepareBf16, inPartsOf32, qRef, kRef, vRef, inBf16 + "; tiles of 128 keys, scores in parts of 32 columns");
+        // two or three of these choices at once
+        add("fkl_tmem_fp8_scalar_kv64", prepareFp8Scalar, withTilesOf64Keys, ref8.x[0], ref8.x[1], ref8.x[2], oneInFp8 + "; tiles of 64 keys");
+        add("fkl_tmem_bf16_scalar_kv64", prepareBf16Scalar, withTilesOf64Keys, qRef, kRef, vRef, oneInBf16 + "; tiles of 64 keys");
+        add("fkl_tmem_bf16_scalar_kv128", prepareBf16Scalar, withTilesOf128Keys, qRef, kRef, vRef, oneInBf16 + "; tiles of 128 keys");
+        add("fkl_tmem_fp8_kv64_pack4", prepareFp8Pack4, withTilesOf64Keys, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 64 keys" + packed);
+        add("fkl_tmem_fp8_scalar_pack4", prepareFp8ScalarPack4, withTilesOfTheLibrary, ref8.x[0], ref8.x[1], ref8.x[2], oneInFp8 + tile8 + packed);
+        add("fkl_tmem_fp8_scalar_kv64_pack4", prepareFp8ScalarPack4, withTilesOf64Keys, ref8.x[0], ref8.x[1], ref8.x[2], oneInFp8 + "; tiles of 64 keys" + packed);
+        add("fkl_tmem_fp8_sum_pack4", prepareFp8Pack4, withSumOfPairs, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + tile8 + added + packed);
+        add("fkl_tmem_fp8_scalar_sum", prepareFp8Scalar, withSumOfOneValue, ref8.x[0], ref8.x[1], ref8.x[2], oneInFp8 + tile8 + added);
+        add("fkl_tmem_fp8_scalar_sum_pack4", prepareFp8ScalarPack4, withSumOfOneValue, ref8.x[0], ref8.x[1], ref8.x[2], oneInFp8 + tile8 + added + packed);
 #endif
 
         // the rows of this run: the ones that E16_VARIANTS names, of them the FP8 ones for the check input
@@ -294,7 +331,7 @@ int launch() {
                         std::string(E16_TMEM_WARNING) + E16_FP8_COMMON_NOTES + "; fkl_tmem_bf16 = the same DPP with bf16 products on E16's bf16 inputs, its error against their fp32 attention; both rows: the softmax "
                         "operations take two neighbouring values at a time, and the library chooses the tiles (bf16 with D 128: 64 keys, else 128); rows with _scalar: the same with operations for one value; "
                         "rows with _kv64 and _kv128: tiles of 64 or 128 keys, one of them is the kernel of the row without it; rows with _sum: the tiles are summed by an fp32 addition, a third product of "
-                        "the call; rows with _pack4: the four values of a word of P are packed at once, in the other FP8 rows in two casts; rows with _s64 and _s32: tiles of 128 keys, and the scores are read from tensor memory in parts of 64 or 32 columns, in the other rows in one part; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; the columns block_q, "
+                        "the call; rows with _pack4: the four values of a word of P are packed at once, in the other FP8 rows in two casts; rows with _s64 and _s32: tiles of 128 keys, and the scores are read from tensor memory in parts of 64 or 32 columns, in the other rows in one part; a name with two or three of these endings: these choices together; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; the columns block_q, "
                         "block_kv, num_warps and split_kv are not used (0, empty): the tiles are in the grid and the kernel name" + inputNotes);
     for (const int d : dims) {
         if (d == 64) { runDim<64>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }
