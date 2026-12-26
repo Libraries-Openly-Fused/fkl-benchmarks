@@ -11,8 +11,7 @@
 #   CAP=10.3              pipebuild for this compute capability, also on a machine without a GPU (default: that of the measured GPU)
 CAP=${CAP:-$($SMI --query-gpu=compute_cap --format=csv,noheader 2> /dev/null)}
 PSRC=$W/fkl-benchmarks-pipelines; PCOMMIT=b358fa00635614f08ed8a83ca32a870b723c28a5; PFKL=37a47fd4a22beef3ef4fff6b51a71ede05655c0e
-# The C++ compiler and its version are in the names of the build folders: in the folder of another compiler CMake drops its options, and make keeps the old objects
-CXXP=$(command -v "${HOSTCXX:-g++}"); CXXV=$([ -n "$CXXP" ] && "$CXXP" -dumpfullversion 2> /dev/null); BTAG=$CAP-$(basename "${CXXP:-none}" | tr + x)-$CXXV
+BTAG=$CAP-$CXXTAG   # the C++ compiler and its version, see run.sh
 OCV=$W/opencv-4.14.0-$BTAG; PBLD=$W/build-pipelines-$BTAG; PIPELINES=${PIPELINES:-e4 npp e19 e20}
 ANYCORE=$(taskset -pc $$ | awk '{ print $NF }')   # every core that this script may use
 PTARGETS="e4_preprocessing_cu benchmark_npp_batchresize_x_split3D_cu e19_crop_sweep_cu e20_reductions_cu"
@@ -27,18 +26,12 @@ quiet() {
   log "== $1 waits until $([ $1 = pipebuild ] && echo 'the timed step has' || echo 'pipebuild, a build in another terminal, has') ended"; flock 7
 }
 
-own() {   # own <folder> <compiler>: a build folder that pipebuild made for this compiler. One of a compiler with the same name and version from another place is emptied
-  [ ! -e $1 ] || [ -f $1/made-by-pipebuild ] || { say "  $1 is there, but pipebuild did not make it: move it away"; return 1; }
-  [ "$(cat $1/made-by-pipebuild 2> /dev/null)" = "$2" ] && return
-  [ ! -e $1 ] || say "  ${1##*/} is from another compiler ($(cut -d, -f1 $1/made-by-pipebuild)): it is built again"
-  rm -rf $1 && mkdir $1 && echo "$2" > $1/made-by-pipebuild
-}
 do_pipebuild() {   # OpenCV with only the modules that the programs use, then the programs, for the measured GPU. Nothing is timed and no GPU is used
   need $CMAKE $PSRC $W/opencv $W/opencv_contrib $CUDA/include/npp.h && compiler_ok || return 1
   local cxx=$CXXP cc b=$W/build-opencv-$BTAG bad=0 t s m; cc=$(dirname $cxx)/$(basename $cxx | sed 's/g++/gcc/')
   [ -x $cc ] || { say "  THERE IS NO C COMPILER $(basename $cc) next to $(basename $cxx): OpenCV needs both"; return 1; }
   [ -L $CUDA ] || need $CUDA/npp-complete || return 1   # an interrupted unpacking of NPP
-  for t in $OCV $b $PBLD; do own $t "$cxx, $($cxx --version | head -1)" || return 1; done
+  for t in $OCV $b $PBLD; do own $t pipebuild || return 1; done
   local E=(env -i HOME=$HOME TMPDIR=$W/tmp LANG=C.UTF-8 PATH=$CUDA/bin:$(dirname $cxx):/usr/bin:/bin FKLB_CUDA_HOME=$CUDA LD_LIBRARY_PATH=$CUDA/lib64 OPENCV_DOWNLOAD_PATH=$W/downloads/opencv CUDA_VISIBLE_DEVICES=)
   if [ -e $OCV/complete ]; then say "  OpenCV for compute capability $CAP is there (${OCV##*/})"; else
     s=$(date +%s)

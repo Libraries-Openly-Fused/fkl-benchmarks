@@ -3,7 +3,8 @@
 Everything runs in one work folder, without root, without a password and without a credential. The programs get a home folder of their own in it. All repositories are public.
 
 The package comes with `git clone --depth 1 -b remote-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git`, in the folder `remote-package`. The machine needs git, curl, tar, xz, make
-and a g++ of version 11 to 16 with its gcc. If the default g++ is another one, `HOSTCXX=g++-14` names one, at every start of `run.sh`.
+and a g++ of version 11 to 16 with its gcc. If the default g++ is another one, `HOSTCXX=g++-14` names one, at every start of `run.sh`: each compiler has build folders
+of its own, and a step runs only the programs of the named one and says so in its log. **The path of the work folder must not contain a space.**
 
 1. **Machine:** `sh machine-check.sh` says whether the machine fits (GPU, driver, free disk, cores, other users of the GPU, whether we could reset a GPU ourselves). It changes nothing and tries nothing.
 2. **Downloads, first and in parallel:** `bash fetch.sh <work folder> [MB/s]` prints the size and the expected time of every item, then fetches all of them side by side. Every item has a fixed version, and
@@ -25,7 +26,7 @@ and a g++ of version 11 to 16 with its gcc. If the default g++ is another one, `
 | nsys | kernel times |
 | ncu | registers, occupancy and instruction types of every row |
 | b4 | FKL's attention on tensor memory: the first complete run. `b4-day-tuning.md` says how to go on. After a failed test it waits for `B4_GO=1`. `B4_VERSION=fallback` runs `b4test` and `b4` with the fallback version; we choose that, never the script |
-| pack | one archive of all records so far, with its checksum |
+| pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder |
 
 One more step only runs when it is named, `printed`: the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
 example 77 and flash-attention 4, all products in bf16. For K and V stored in FP8 it also has cuDNN's own kernels, which convert them inside: `cudnn_fp8kv_python` is what cuDNN chooses by itself (only D = 128),
@@ -50,7 +51,7 @@ the protocol of its printed RTX 4090 record.
    for 13.4.3. For these steps alone: `ONLY="toolkit uv env npp opencv pipelines" bash fetch.sh <work folder>`.
 2. **Build, early:** `bash run.sh <work folder> pipebuild` compiles OpenCV 4.14.0 and then the four programs for the compute capability of the measured GPU. It uses no GPU and times nothing, so it may run in a
    second terminal while people read or test. It never runs beside a timed step: the later one waits. `CAP=10.3` names the compute capability on a machine without a GPU.
-   It took 8 minutes with 8 jobs here, and 7.5 minutes and 6.4 GB of memory with 16 jobs on another machine. Every compiler (`HOSTCXX`) gets build folders of its own.
+   It took 8 minutes with 8 jobs here, and 7.5 minutes and 6.4 GB of memory with 16 jobs on another machine.
 3. **Runs:** `bash run.sh <work folder> pipelines`, with the same `HOSTCXX` as `pipebuild`; the log names the build that runs. It took 38 minutes on the RTX 4090, 16 of them only waiting for a load below 0.5 in `e19`. `PIPELINES="e19 e20"` runs only these (`e4 npp e19 e20`).
 
 **When it stops.** `pipebuild` accepts a program only if it carries the two commits without local changes and loads CUDA, NPP and OpenCV from the work folder. `pipelines` starts only with exactly these files, and

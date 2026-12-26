@@ -15,7 +15,7 @@
 #        nsys     the same once under Nsight Systems: kernel times
 #        ncu      once under Nsight Compute: registers, occupancy, instruction types
 #        b4       FKL's attention on tensor memory: the first complete run, three rounds (b4-day-tuning.md says how to go on)
-#        pack     one archive of all records so far, with its checksum
+#        pack     all records so far in one archive, and the files above 100 MB in a second one, each with its checksum. The first one goes home first and names what is in the second
 # One more step, which only runs when it is named (nobody starts it before the list of experiments is agreed):
 #        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu, example 77 of
 #                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. Its own check of the plans, three rounds, nsys and ncu, about an hour
@@ -23,7 +23,7 @@
 #        pipelines  the runs of these programs, about 40 minutes. pipelines.sh has both steps and their options
 # records/day.log has every line of all steps. A step that fails does not stop the others, but the exit code is 1 then; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=3
-#   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16)
+#   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16), at every start: each compiler has build folders of its own, and a step runs only the programs of the named one
 #   B4_VERSION=fallback   the steps b4test and b4 use the fallback version of B4, with its own tests and rows (default: final). We choose it, the script never does
 #   B4_GPU=1              the GPU for the tests of b4test; name only a GPU that is ours (default: the measured one)
 #   B4_ROWS=row,row,...   other rows for the step b4;  B4_GO=1: run b4 although a test failed, on AMD's word
@@ -31,7 +31,10 @@ set -u; ulimit -c 0   # no core files: they are large and can hold anything
 W=$(cd "${1:?usage: bash run.sh <work folder> [step ...]}" && pwd) || exit 1; shift
 GPU=${GPU:-0}; TOKENS=${TOKENS:-262144}; ARCH=${ARCH:-103a}; ROUNDS=${ROUNDS:-3}; HERE=$(cd "$(dirname "$0")" && pwd)
 ALL="machine build inputs smoke b4test check timed nsys ncu b4 pack"; STEPS=${*:-$ALL}
-REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PLAIN=${ARCH%a}; BLD=$W/build-$ARCH; BLDP=$W/build-$PLAIN; PY=$W/venv/bin/python; CMAKE=$W/venv/bin/cmake; I16=$W/inputs-$TOKENS; I8=$W/inputs-fp8-$TOKENS
+REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PLAIN=${ARCH%a}; PY=$W/venv/bin/python; CMAKE=$W/venv/bin/cmake; I16=$W/inputs-$TOKENS; I8=$W/inputs-fp8-$TOKENS
+# The C++ compiler and its version are in the names of the build folders: in the folder of another compiler CMake drops its options, and a second start gives a build of both compilers
+CXXP=$(command -v "${HOSTCXX:-g++}"); CXXV=$([ -n "$CXXP" ] && "$CXXP" -dumpfullversion 2> /dev/null); CXXID="$CXXP, $([ -n "$CXXP" ] && "$CXXP" --version 2> /dev/null | head -1)"; CXXTAG=$(basename "${CXXP:-none}" | tr + x)-$CXXV
+BLD=$W/build-$ARCH-$CXXTAG; BLDP=$W/build-$PLAIN-$CXXTAG
 for s in $STEPS; do [[ " $ALL printed pipebuild pipelines " == *" $s "* ]] || { echo "unknown step: $s (steps: $ALL, and printed, pipebuild, pipelines)"; exit 1; }; done
 [ -x $CUDA/bin/nvcc ] || { echo "no toolkit in $CUDA: run fetch.sh first"; exit 1; }
 for p in $W/*; do [ ! -L "$p" ] || [ "$p" = $CUDA ] || { echo "STOP: $p is a link to $(readlink "$p"). The steps write into the work folder, and must not change files outside it"; exit 1; }; done
@@ -65,7 +68,20 @@ native() { echo "$PY -B $SRC/pytorch-attention/e16_fp8_baselines.py --out e16_na
 chosen() { [ -n "$CHOICES" ] && echo "--plan-choices $CHOICES"; }
 
 do_machine() { bash $HERE/machine-check.sh > $OUT/machine.txt 2>&1; cp $W/versions.txt $OUT/ 2> /dev/null; tail -3 $OUT/machine.txt; }
-CXX_OPT=(${HOSTCXX:+-DCMAKE_CXX_COMPILER=$HOSTCXX -DCMAKE_CUDA_HOST_COMPILER=$HOSTCXX})
+CXX_OPT=(-DCMAKE_CXX_COMPILER=$CXXP -DCMAKE_CUDA_HOST_COMPILER=$CXXP)   # always: without them CMake takes the machine's c++, which can be another compiler than g++
+own() {   # own <folder> <step>: a build folder that this step made for the named compiler. One of a compiler with the same name and version from another place is emptied
+  [ ! -e $1 ] || [ -f $1/made-by-$2 ] || { say "  $1 is there, but the step $2 did not make it: move it away"; return 1; }
+  [ "$(cat $1/made-by-$2 2> /dev/null)" = "$CXXID" ] && return
+  [ ! -e $1 ] || say "  ${1##*/} is from another compiler ($(cut -d, -f1 $1/made-by-$2)): it is built again"
+  rm -rf $1 && mkdir $1 && echo "$CXXID" > $1/made-by-$2
+}
+built() {   # built <step> <its build folder> <its build folders of all compilers ...>: before a step runs programs: are they of the named compiler? The log says which one it is
+  local s=$1 d=$2 o; shift 2
+  [ "$(cat $d/made-by-$s 2> /dev/null)" = "$CXXID" ] && { echo "$CXXID" > $OUT/compiler.txt; say "  ${d#$W/}: programs of $CXXID"; return; }
+  say "  no programs from the step $s with ${CXXP:-g++} $CXXV"
+  for o in "$@"; do [ -s $o/made-by-$s ] && say "  there are programs of another compiler: start again with HOSTCXX=$(cut -d, -f1 $o/made-by-$s)"; done; return 1
+}
+built_e16() { built build $BLDP $W/build-$PLAIN-*; }
 compiler_ok() {   # before every build: is there a C++ compiler that nvcc 13.4 accepts?
   local c=${HOSTCXX:-g++} v o=""; v=$($c -dumpfullversion -dumpversion 2> /dev/null | head -1)
   [ -n "$v" ] && [ ${v%%.*} -ge 11 ] && [ ${v%%.*} -le 16 ] && return 0
@@ -85,7 +101,7 @@ precision() {   # precision <program> <type=instruction ...>: a program whose ke
 }
 do_build() {   # FKL's mma attention and the programs without tensor memory for sm_103: their kernels must not depend on what the library does with tensor memory
   need $CMAKE $SRC $W/cudnn929 $W/cutlass-v4.9.0 $W/cudnn-frontend-v1.35.1 || return 1
-  compiler_ok || return 1; local bad=0 t b; mkdir -p $OUT/bin; configure $PLAIN $BLDP && { [ $ARCH = $PLAIN ] || configure $ARCH $BLD; } || return 1
+  compiler_ok || return 1; local bad=0 t b; mkdir -p $OUT/bin; own $BLDP build && own $BLD build || return 1; configure $PLAIN $BLDP && { [ $ARCH = $PLAIN ] || configure $ARCH $BLD; } || return 1
   for t in e16_attention_cu e16_fp8_cu e16_fp8_cudnn_cu e16_cutlass77_cu; do   # each on its own: one that does not build does not take the others with it
     b=$BLDP; [ $t = e16_cutlass77_cu ] && b=$BLD
     if make -C $b -j$JOBS $t VERBOSE=1 > $OUT/build-$t.log 2>&1; then
@@ -100,7 +116,7 @@ do_build() {   # FKL's mma attention and the programs without tensor memory for 
   return $bad
 }
 do_inputs() {   # written by FKL's E16 program, which runs no row here; the FP8 files by the cuDNN program
-  need $BLDP/bin/e16_attention_cu $BLDP/bin/e16_fp8_cudnn_cu || return 1
+  built_e16 && need $BLDP/bin/e16_attention_cu $BLDP/bin/e16_fp8_cudnn_cu || return 1
   go $OUT/bf16 1200 env E16_VARIANTS=none $BLDP/bin/e16_attention_cu && go $OUT/fp8 1200 env E16_VARIANTS=none $BLDP/bin/e16_fp8_cudnn_cu || return 1
   ( cd $I16 && sha256sum *.bin ) > $OUT/inputs-bf16.sha256; ( cd $I8 && sha256sum *.bin ) > $OUT/inputs-fp8.sha256
   if [ $TOKENS = 262144 ]; then diff $OUT/inputs-bf16.sha256 $HERE/inputs-bf16-262144.sha256 > $OUT/inputs-diff.txt && say "  the bf16 files are the ones of the RTX 4090 record" || { say "  the bf16 files differ from the RTX 4090 record (inputs-diff.txt)"; return 1; }; fi
@@ -117,7 +133,7 @@ programs() {   # programs <folder> <rotate> <order: 0 or 1> <extra environment f
   done; return $bad
 }
 smoke() {   # smoke <folder>: one small case of every program; fails if a program fails, or if an output is wrong
-  programs $1 0 0 "E16_DIMS=64 E16_SEQS=512 E16_CAUSAL=0 E16_ITERS=3" "--dims 64 --seqs 512 --causal 0 --iters 3"; local rc=$?
+  built_e16 || return 1; programs $1 0 0 "E16_DIMS=64 E16_SEQS=512 E16_CAUSAL=0 E16_ITERS=3" "--dims 64 --seqs 512 --causal 0 --iters 3"; local rc=$?
   $PY -I -B - $1 <<'PYEOF' | tee $1/summary.txt
 import csv, glob, re, sys
 bad = 0
@@ -140,10 +156,10 @@ do_check() {   # no time of this step is a result. cuDNN from C++ needs no check
   CHOICES=$OUT/plan-choices.tsv; [ -e $CHOICES ] || CHOICES=""; return $bad
 }
 sampler() { ${SCORE:+taskset -c $SCORE} $SMI --query-gpu=timestamp,clocks.sm,clocks.mem,pstate,utilization.gpu,power.draw,temperature.gpu,pcie.link.gen.current,pcie.link.width.current --format=csv,noheader -lms 100 > $OUT/gpu_clocks.csv 2> /dev/null 9>&- & SAMPLER=$!; }
-do_timed() { need $PY || return 1; [ -n "$CHOICES" ] && cp $CHOICES $OUT/ || say "  no check yet: only the libraries' own choices are timed"; local r bad=0; sampler; for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  round $r"; programs $OUT/round$r $r $(( r % 2 )) "E16_PROFILE=0" "" || bad=1; done; kill $SAMPLER; return $bad; }
-do_nsys() { need $PY || return 1; programs $OUT 0 0 "E16_PROFILE=0" "" "$CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o %D"; }
+do_timed() { need $PY && built_e16 || return 1; [ -n "$CHOICES" ] && cp $CHOICES $OUT/ || say "  no check yet: only the libraries' own choices are timed"; local r bad=0; sampler; for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  round $r"; programs $OUT/round$r $r $(( r % 2 )) "E16_PROFILE=0" "" || bad=1; done; kill $SAMPLER; return $bad; }
+do_nsys() { need $PY && built_e16 || return 1; programs $OUT 0 0 "E16_PROFILE=0" "" "$CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o %D"; }
 do_ncu() {
-  need $PY || return 1; local m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes all --export %D" n="--nvtx --nvtx-include regex:E16.*/" bad=0
+  need $PY && built_e16 || return 1; local m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes all --export %D" n="--nvtx --nvtx-include regex:E16.*/" bad=0
   [ -x $BLDP/bin/e16_fp8_cudnn_cu ] && { go $OUT/cudnn 3600 env E16_PROFILE=1 ${m//%D/$OUT/cudnn/cudnn} $n $BLDP/bin/e16_fp8_cudnn_cu || bad=1; }
   [ -x $BLDP/bin/e16_fp8_cu ] && { go $OUT/fkl 3600 env E16_PROFILE=1 E16_VARIANTS=$ROWSFKL ${m//%D/$OUT/fkl/fkl} --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel" $BLDP/bin/e16_fp8_cu || bad=1; }
   [ -x $BLD/bin/e16_cutlass77_cu ] && { go $OUT/cutlass77 3600 env E16_PROFILE=1 E16_VARIANTS=$ROWS77 ${m//%D/$OUT/cutlass77/cutlass77} --kernel-name-base demangled --kernel-name "regex:cutlass::device_kernel" $BLD/bin/e16_cutlass77_cu || bad=1; }
@@ -157,15 +173,18 @@ case $B4_VERSION in   # see b4-day-tuning.md: the sha256 of kernels.tsv (final: 
   *) echo "B4_VERSION is final or fallback, not $B4_VERSION"; exit 1;;
 esac
 B4BIN=$SRC4/build/b300-tmem/bin/e16_tmem_cu; B4TESTS=$SRC4/build/fkl-tests-103a/bin/Release
+built_b4() { built b4test $SRC4/build/b300-tmem $SRC4/build/b300-tmem; }
 b4_build() {   # b4_build <clone> <record folder>: as b4-day-tuning.md, section 0: the benchmark with its code record, then the two tests
+  rm -rf $1/build/b300-tmem $1/build/fkl-tests-103a   # --fresh alone keeps objects of an earlier version of the same compiler
   ( cd $1 && export FKLB_CUDA_HOME=$CUDA CUDA_VISIBLE_DEVICES=$GPU PATH=$CUDA/bin:$PATH && $CMAKE --fresh --preset b300-tmem "${CXX_OPT[@]}" && $CMAKE --build --preset b300-tmem -j $JOBS -- VERBOSE=1 ) > $2/build-tmem.log 2>&1 \
     && $PY -I -B $1/scripts/cuda_code_record.py record $1/build/b300-tmem/bin/e16_tmem_cu $2/code $2/build-tmem.log > $2/code-record.log 2>&1 \
     && ( cd $1 && $CMAKE --fresh -S external/fkl -B build/fkl-tests-103a -DCMAKE_BUILD_TYPE=Release -DCUDA_ARCH=103a -DCMAKE_CUDA_FLAGS=-DFKL_TEST_TCGEN05 -DCMAKE_CUDA_COMPILER=$CUDA/bin/nvcc -DENABLE_CPU=OFF -DENABLE_HIP=OFF "${CXX_OPT[@]}" \
-      && $CMAKE --build build/fkl-tests-103a -j $JOBS --target utest_flash_attention_tmem_instructions_cu utest_flash_attention_tmem_gpu_cu ) > $2/build-tests.log 2>&1
+      && $CMAKE --build build/fkl-tests-103a -j $JOBS --target utest_flash_attention_tmem_instructions_cu utest_flash_attention_tmem_gpu_cu ) > $2/build-tests.log 2>&1 \
+    && echo "$CXXID" > $1/build/b300-tmem/made-by-b4test
 }
 do_b4test() {   # early in the day: AMD needs the output of the tests at once
-  need $CMAKE $PY $SRC4 && compiler_ok || return 1; local got bad=0 t; mkdir -p $OUT/build; cp $HERE/b4-day-tuning.md $OUT/; echo $B4_VERSION > $OUT/version.txt; say "  B4, $B4_VERSION version: $(git -C $SRC4 rev-parse HEAD), FKL $(git -C $SRC4/external/fkl rev-parse HEAD)"
-  b4_build $SRC4 $OUT/build || { say "  THE BUILD FAILED: see build/*.log"; return 1; }
+  need $CMAKE $PY $SRC4 && compiler_ok && built_e16 || return 1; local got bad=0 t; mkdir -p $OUT/build; cp $HERE/b4-day-tuning.md $OUT/; echo $B4_VERSION > $OUT/version.txt; say "  B4, $B4_VERSION version: $(git -C $SRC4 rev-parse HEAD), FKL $(git -C $SRC4/external/fkl rev-parse HEAD)"
+  b4_build $SRC4 $OUT/build || { say "  THE BUILD FAILED: see build/*.log"; return 1; }; built_b4 || return 1
   got=$(sha256sum < $OUT/build/code/kernels.tsv | cut -c1-64)
   if [ "$got" = $B4_KERNELS ]; then say "  the kernels have the machine code that is known from before the day ($(grep -vc '^#' $OUT/build/code/kernels.tsv) kernels)"; else say "  OTHER MACHINE CODE ($got): send build/code/kernels.tsv to AMD"; bad=1; fi
   precision $B4BIN fp8=UTCQMMA bf16=UTCHMMA || return 1
@@ -189,13 +208,13 @@ after_b4test() {   # the measured GPU after the first tensor-memory kernels of F
   say "STOP: a smoke program fails on GPU $GPU after B4's tests (smoke-again/summary.txt). Nothing was timed. Ask before going on"; ABORT=1; return 1
 }
 do_b4() {   # b4-day-tuning.md, section 2: the first complete run; section 5: the second one, with other rows
-  need $B4BIN || return 1; ls $REC/b4test*/passed-$B4_VERSION > /dev/null 2>&1 || [ "${B4_GO:-0}" = 1 ] || { say "  the tests of the $B4_VERSION version have not passed: ask AMD, then B4_GO=1 bash run.sh $W b4"; return 1; }
+  need $B4BIN && built_b4 || return 1; ls $REC/b4test*/passed-$B4_VERSION > /dev/null 2>&1 || [ "${B4_GO:-0}" = 1 ] || { say "  the tests of the $B4_VERSION version have not passed: ask AMD, then B4_GO=1 bash run.sh $W b4"; return 1; }
   local r bad=0 rows=${B4_ROWS:-$B4_FIRST}; cp $HERE/b4-day-tuning.md $OUT/; echo $B4_VERSION > $OUT/version.txt; say "  B4, $B4_VERSION version, rows $rows"; sampler
   for r in $(seq 0 $(( ROUNDS - 1 ))); do go $OUT/round$r 3600 env E16_ROTATE=$r E16_VARIANTS=$rows $B4BIN || bad=1; done; kill $SAMPLER
   say "  the run is complete. How to go on: b4-day-tuning.md (B4_ROWS=... bash run.sh $W b4 runs other rows)"; return $bad
 }
 do_printed() {   # the programs of E16's record, for sm_103: FKL's kernels do not use tensor memory
-  need $BLDP/bin/e16_attention_cu $PY $I16/e16_input_d64_s512_bh$(( TOKENS / 512 )).bin $I8/e16_fp8_d64_s512_bh$(( TOKENS / 512 )).bin && compiler_ok || return 1; local bad=0 r p order prog c n m base
+  need $BLDP/bin/e16_attention_cu $PY $I16/e16_input_d64_s512_bh$(( TOKENS / 512 )).bin $I8/e16_fp8_d64_s512_bh$(( TOKENS / 512 )).bin && compiler_ok && built_e16 || return 1; local bad=0 r p order prog c n m base
   make -C $BLDP -j$JOBS e16_cudnn_cu VERBOSE=1 > $OUT/build-e16_cudnn_cu.log 2>&1 && say "  built e16_cudnn_cu, sha256 $(sha256sum < $BLDP/bin/e16_cudnn_cu | cut -c1-16)" || { say "  NOT BUILT: e16_cudnn_cu (build-e16_cudnn_cu.log)"; return 1; }
   # K and V stored in e4m3 are converted to bf16 in the kernel: every product of this program is in bf16
   precision $BLDP/bin/e16_attention_cu dequantised=HMMA.16816.F32.BF16 bf16=HMMA.16816.F32.BF16 || return 1
@@ -218,9 +237,21 @@ do_printed() {   # the programs of E16's record, for sm_103: FKL's kernels do no
   [ -x $BLD/bin/e16_cutlass77_cu ] && { go $OUT/ncu/cutlass77 3600 env E16_PROFILE=1 E16_VARIANTS=$v77 $m --export $OUT/ncu/cutlass77/cutlass77 --kernel-name-base demangled --kernel-name "regex:cutlass::device_kernel|affineBf16x8|dequantKVe4m3x16" ${CMD[cutlass77]} || bad=1; }
   go $OUT/ncu/rows4 3600 $m --export $OUT/ncu/rows4/rows4 $n ${CMD[rows4]} --profile || bad=1; return $bad
 }
-do_pack() {
-  local f=$W/records-$(date +%Y%m%d-%H%M).tar.gz; tar -czf $f -C $W --exclude="records/$(basename $OUT)" records && sha256sum $f | sed "s#$W/##" | tee $f.sha256
-  say "  $(du -m $f | cut -f1) MB: copy $f and its .sha256 home. Not for publishing as it is: profiler reports hold the machine's name"
+do_pack() {   # two archives, which unpack into the same folder. Nothing is said while the first one is written: day.log is in it
+  local n=records-$(date +%Y%m%d-%H%M%S) bad=0; while [ -n "$(ls $W/$n* 2> /dev/null)" ]; do sleep 1; n=records-$(date +%Y%m%d-%H%M%S); done   # no archive is overwritten
+  ( cd $W && find records -path records/$(basename $OUT) -prune -o -printf '%y %s %p\n' ) | sort -k3 > $OUT/all.txt
+  awk '$1 == "f" && $2 > 100000000' $OUT/all.txt | cut -d' ' -f3- > $OUT/large.txt; awk '!($1 == "f" && $2 > 100000000)' $OUT/all.txt | cut -d' ' -f3- > $OUT/small.txt
+  if [ -s $OUT/large.txt ]; then echo "# Files above 100 MB, in the second archive $n-large.tar.gz: SHA-256, path"; ( cd $W && xargs -d '\n' sha256sum < $OUT/large.txt ) || bad=1
+  else echo "# There is no file above 100 MB and no second archive"; fi > $OUT/large-files.txt
+  if archive $n.tar.gz $OUT/small.txt -C $OUT large-files.txt; then say "  TAKE THIS ONE HOME FIRST, with its .sha256: everything except the files above 100 MB ($(wc -l < $OUT/large.txt)), which large-files.txt in it names"; else bad=1; fi
+  if [ -s $OUT/large.txt ]; then archive $n-large.tar.gz $OUT/large.txt && say "  then this one, with its .sha256: the files above 100 MB" || bad=1; fi
+  say "  Not for publishing as they are: profiler reports hold the machine's name"; return $bad
+}
+archive() {   # archive <name> <file with the paths> <more for tar ...>
+  local f=$1 l=$2 rc; shift 2; tar -czf $W/$f -C $W --no-recursion --verbatim-files-from -T $l "$@" 2> $OUT/$f.log; rc=$?
+  [ $rc -lt 2 ] || { rm -f $W/$f; say "  $f: NOT WRITTEN: $(head -1 $OUT/$f.log)"; return 1; }
+  ( cd $W && sha256sum $f | tee $f.sha256 ); say "  $f: $(du -m $W/$f | cut -f1) MB, $(wc -l < $l) entries"
+  [ $rc = 0 ] || { say "  $f: a file changed while it was read ($(head -1 $OUT/$f.log)). Run pack again when nothing else runs"; return 1; }
 }
 log() { say "$@" | tee -a $REC/day.log; }
 . $HERE/pipelines.sh   # the steps pipebuild and pipelines
