@@ -36,6 +36,7 @@
 
 #include <cuda.h>
 #include <cuda_bf16.h>
+#include <cuda_fp16.h>
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
 
@@ -216,8 +217,12 @@ struct Point {
     bool causal;
 };
 
-// error of the output o (bf16, BH x S x D) against the reference of two heads (E16's Runner::errorAgainst)
-void errorAgainst(const Point& pt, const __nv_bfloat16* o, const float* qRef, const float* kRef, const float* vRef, double& maxErr, double& meanErr, const float affA, const float affB) {
+float outputValue(const __nv_bfloat16 x) { return __bfloat162float(x); }
+float outputValue(const __half x) { return __half2float(x); }
+
+// error of the output o (bf16 or fp16, BH x S x D) against the reference of two heads (E16's Runner::errorAgainst)
+template <typename T>
+void errorAgainst(const Point& pt, const T* o, const float* qRef, const float* kRef, const float* vRef, double& maxErr, double& meanErr, const float affA, const float affB) {
     const size_t perHead = static_cast<size_t>(pt.seq) * pt.d;
     float* ref = nullptr;
     FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&ref), 2 * perHead * sizeof(float)));
@@ -229,14 +234,14 @@ void errorAgainst(const Point& pt, const __nv_bfloat16* o, const float* qRef, co
     std::vector<float> hRef(2 * perHead);
     FKLB_CUDA_CHECK(cudaMemcpy(hRef.data(), ref, hRef.size() * sizeof(float), cudaMemcpyDeviceToHost));
     FKLB_CUDA_CHECK(cudaFree(ref));
-    std::vector<__nv_bfloat16> hOut(2 * perHead);
-    FKLB_CUDA_CHECK(cudaMemcpy(hOut.data(), o, perHead * sizeof(__nv_bfloat16), cudaMemcpyDeviceToHost));
-    FKLB_CUDA_CHECK(cudaMemcpy(hOut.data() + perHead, o + static_cast<size_t>(pt.bh - 1) * perHead, perHead * sizeof(__nv_bfloat16), cudaMemcpyDeviceToHost));
+    std::vector<T> hOut(2 * perHead);
+    FKLB_CUDA_CHECK(cudaMemcpy(hOut.data(), o, perHead * sizeof(T), cudaMemcpyDeviceToHost));
+    FKLB_CUDA_CHECK(cudaMemcpy(hOut.data() + perHead, o + static_cast<size_t>(pt.bh - 1) * perHead, perHead * sizeof(T), cudaMemcpyDeviceToHost));
     maxErr = 0.0;
     double sum = 0.0;
     for (size_t i = 0; i < hRef.size(); ++i) {
         const double r = static_cast<double>(hRef[i]) * affA + affB;
-        const double e = std::fabs(static_cast<double>(__bfloat162float(hOut[i])) - r);
+        const double e = std::fabs(static_cast<double>(outputValue(hOut[i])) - r);
         maxErr = fklb::maxKeepNaN(maxErr, e);
         sum += e;
     }
