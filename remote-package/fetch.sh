@@ -17,7 +17,7 @@ for p in "$W"/* "$W"/downloads/*; do   # to write through a link would change fi
   [ -n "${CUDA_READY:-}" ] || { echo "STOP: $p is a link to $(readlink "$p"), a toolkit that this script did not make. Start again with CUDA_READY=$(readlink "$p"), or use another work folder"; exit 1; }
 done
 mkdir -p "$W"/{downloads,logs,tmp,state,home} || { echo "cannot write to $W"; exit 1; }
-exec 9> "$W/state/fetch.lock"; flock -n 9 || { echo "fetch.sh already runs on $W"; exit 1; }
+exec 9> "$W/state/fetch.lock"; flock -n 9 || { echo "fetch.sh already runs on $W, or run.sh times the pipelines now"; exit 1; }
 ARCH=$(uname -m); case $ARCH in x86_64|aarch64) ;; *) echo "this package knows x86_64 and aarch64, not $ARCH"; exit 1;; esac
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME XDG_BIN_HOME
 export HOME=$W/home TMPDIR=$W/tmp GIT_TERMINAL_PROMPT=0 UV_CACHE_DIR=$W/uv-cache UV_PYTHON_INSTALL_DIR=$W/python UV_PYTHON_INSTALL_BIN=0 UV_NO_CONFIG=1 PYTHONNOUSERSITE=1
@@ -56,7 +56,6 @@ opencv|OpenCV 4.14.0 and opencv_contrib, the sources|$OCV_MB
 pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|97"
 want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 say() { echo "$(date +%H:%M:%S) $*"; }
-exec 8>> "$W/state/fetch.lock"; flock -n -s 8 || { echo "run.sh times the pipelines now: start this again afterwards"; exit 1; }
 echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 29G are needed). Expected times at $RATE MB/s:"
 printf '%s\n' "$ITEMS" | awk -F'|' -v r=$RATE -v only=" ${ONLY:-} " -v ready="${CUDA_READY:-}" '
   only != "  " && index(only, " " $1 " ") == 0 { next } { mb = ($1 == "toolkit" && ready != "") ? 0 : $3; t += mb; printf "  %-9s %5d MB  %5.1f min alone   %s\n", $1, mb, mb / r / 60, $2 }
@@ -140,13 +139,14 @@ do_b4() { repo $BENCH $B4 "$W/fkl-benchmarks-b4" external/fkl; }
 do_b4old() { repo $BENCH $B4_OLD "$W/fkl-benchmarks-b4-fallback" external/fkl; }
 do_cutlass() { repo https://github.com/NVIDIA/cutlass.git $CUTLASS "$W/cutlass-v4.9.0"; }
 do_frontend() { repo https://github.com/NVIDIA/cudnn-frontend.git $FRONTEND "$W/cudnn-frontend-v1.35.1"; }
-do_npp() {   # the toolkit comes without it
+do_npp() {   # the toolkit comes without it. It goes only into a toolkit that this script made; npp-complete is written last, and pipebuild asks for it
   local C=$W/cuda-13.4.3
-  while want toolkit && [ ! -L "$C" ] && [ ! -e "$C/complete" ] && [ ! -e "$W/state/toolkit.failed" ]; do sleep 1; done
+  while want toolkit && [ "$(maker "$C")" = nobody ] && [ ! -e "$W/state/toolkit.failed" ]; do sleep 1; done
   if [ -L "$C" ]; then [ -e "$C/include/npp.h" ] && [ -e "$C/lib64/libnppif.so" ] || { echo "the toolkit of CUDA_READY has no NPP"; return 1; }; return 0; fi
-  [ -e "$C/complete" ] || { echo "the toolkit is not there: fetch the item toolkit first, or name it too"; return 1; }
-  [ -e "$C/npp-complete" ] && return 0
-  get "https://developer.download.nvidia.com/compute/cuda/redist/$NPP" "$W/downloads/${NPP##*/}" $NPP_SHA && tar -xJf "$W/downloads/${NPP##*/}" -C "$C" --strip-components 1 --exclude='*_static*.a' && : > "$C/npp-complete"
+  case $(maker "$C") in nobody) echo "the toolkit is not there: fetch the item toolkit first, or name it too"; return 1;; other) foreign "$C"; return 1;; esac
+  if [ -e "$C/npp-complete" ]; then [ "$(cat "$C/npp-complete")" = $NPP_SHA ] || { echo "the NPP in $C is from another version of this package: use another work folder"; return 1; }; return 0; fi
+  get "https://developer.download.nvidia.com/compute/cuda/redist/$NPP" "$W/downloads/${NPP##*/}" $NPP_SHA && tar -xJf "$W/downloads/${NPP##*/}" -C "$C" --strip-components 1 --exclude='*_static*.a' --exclude='*/LICENSE' || return 1
+  echo $NPP_SHA > "$C/npp-complete"
 }
 do_opencv() {
   repo https://github.com/opencv/opencv.git $OPENCV "$W/opencv" && repo https://github.com/opencv/opencv_contrib.git $CONTRIB "$W/opencv_contrib" || return 1

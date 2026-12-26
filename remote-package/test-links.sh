@@ -34,12 +34,20 @@ ONLY=env fetch "$T/w5"; r=$?; [ $r != 0 ] && ! grep -q pip "$T/w5/uv-calls" && [
 printf 'home = /usr/bin\n' > "$T/w5/venv/pyvenv.cfg"; ONLY=env fetch "$T/w5"; r=$?; [ $r != 0 ] && ! grep -q pip "$T/w5/uv-calls"; ok "4c an environment that uv did not make: stops, installs nothing" $?
 work w6; stub w6; mkdir "$T/w6/cudnn929"; echo x > "$T/w6/cudnn929/file"; h6=$(tree "$T/w6/cudnn929"); ONLY=cudnn929 fetch "$T/w6"; r=$?
 [ $r != 0 ] && ! grep -q install "$T/w6/uv-calls" && [ "$(tree "$T/w6/cudnn929")" = "$h6" ]; ok "5 a cuDNN folder of somebody else: stops, installs nothing" $?
-for i in rows:fkl-benchmarks b4:fkl-benchmarks-b4 b4old:fkl-benchmarks-b4-fallback cutlass:cutlass-v4.9.0 frontend:cudnn-frontend-v1.35.1; do
+for i in rows:fkl-benchmarks b4:fkl-benchmarks-b4 b4old:fkl-benchmarks-b4-fallback cutlass:cutlass-v4.9.0 frontend:cudnn-frontend-v1.35.1 opencv:opencv pipelines:fkl-benchmarks-pipelines; do
   d=${i#*:}; work w7; g="git -C $T/w7/$d -c user.name=x -c user.email=x@x"; git init -q "$T/w7/$d" && $g commit -q --allow-empty -m x; $g remote add origin "$T/none"; h7=$(tree "$T/w7/$d"); ONLY=${i%:*} fetch "$T/w7"; r=$?
   [ $r != 0 ] && [ "$(tree "$T/w7/$d")" = "$h7" ]; ok "6 a repository of somebody else ($d): stops, unchanged" $?; rm -rf "$T/w7"
 done
-for n in cuda-13.4.3 cuda-13.4.3.part uv uv-cache python venv cudnn929 fkl-benchmarks fkl-benchmarks-b4 fkl-benchmarks-b4-fallback cutlass-v4.9.0 cudnn-frontend-v1.35.1 downloads downloads/toolkit downloads/one.tar.xz state home tmp logs versions.txt; do
-  w=$T/w8-${n//\//-}; mkdir -p "$w" "$T/target"; [ ! -e "$T/target/keep" ] && echo keep > "$T/target/keep"; mkdir -p "$(dirname "$w/$n")"; ln -s "$T/target" "$w/$n"; h8=$(tree "$T/target"); ONLY="toolkit uv env cudnn929 rows b4 b4old cutlass frontend" fetch "$w"; r=$?
+# NPP goes into the toolkit: a stand-in archive with its hash in the copy of fetch.sh
+mkdir -p "$T/src/p/include" "$T/src/p/lib"; echo npp > "$T/src/p/include/npp.h"; echo so > "$T/src/p/lib/libnppif.so"; echo a > "$T/src/p/lib/libnppif_static.a"; f=$(grep -m2 -oE 'libnpp-linux-[a-z0-9_]+-[0-9.]+-archive\.tar\.xz' "$P/fetch.sh" | sed -n "$([ $ARCH = x86_64 ] && echo 1 || echo 2)p")
+tar -cJf "$T/$f" -C "$T/src" p; sed -i "s/NPP_SHA=[0-9a-f]\{64\}/NPP_SHA=$(sha256sum < "$T/$f" | cut -c1-64)/" "$P/fetch.sh"
+npp() { mkdir -p "$T/$1/downloads" && cp "$T/$f" "$T/$1/downloads/"; }; there() { [ "$(cat "$1/include/npp.h" "$1/lib/libnppif.so" 2> /dev/null | tr '\n' ' ')" = "npp so " ] && [ -s "$1/npp-complete" ] && [ ! -e "$1/lib/libnppif_static.a" ]; }
+work n1; npp n1; ONLY="toolkit npp" fetch "$T/n1"; r=$?; [ $r = 0 ] && there "$T/n1/cuda-13.4.3"; ok "10a NPP into our own toolkit: ready" $?
+rm "$T/n1/cuda-13.4.3/npp-complete"; echo ha > "$T/n1/cuda-13.4.3/lib/libnppif.so"; ONLY=npp fetch "$T/n1"; r=$?; [ $r = 0 ] && there "$T/n1/cuda-13.4.3"; ok "10b NPP after an interrupted unpacking: ready, the half file is replaced" $?
+work n2; npp n2; READY=$T/ready ONLY="toolkit npp" fetch "$T/n2"; r=$?; [ $r != 0 ] && [ "$(tree "$T/ready")" = "$h" ]; ok "10c NPP with CUDA_READY, a toolkit without it: not ready, the toolkit of the machine is unchanged" $?
+work n3; npp n3; cp -a "$T/ready" "$T/n3/cuda-13.4.3"; h3=$(tree "$T/n3/cuda-13.4.3"); ONLY=npp fetch "$T/n3"; r=$?; [ $r != 0 ] && [ "$(tree "$T/n3/cuda-13.4.3")" = "$h3" ]; ok "10d NPP, a toolkit folder of somebody else: stops, unchanged" $?
+for n in cuda-13.4.3 cuda-13.4.3.part uv uv-cache python venv cudnn929 fkl-benchmarks fkl-benchmarks-b4 fkl-benchmarks-b4-fallback cutlass-v4.9.0 cudnn-frontend-v1.35.1 opencv opencv_contrib fkl-benchmarks-pipelines downloads downloads/toolkit downloads/opencv downloads/one.tar.xz state home tmp logs versions.txt; do
+  w=$T/w8-${n//\//-}; mkdir -p "$w" "$T/target"; [ ! -e "$T/target/keep" ] && echo keep > "$T/target/keep"; mkdir -p "$(dirname "$w/$n")"; ln -s "$T/target" "$w/$n"; h8=$(tree "$T/target"); ONLY="toolkit uv env cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines" fetch "$w"; r=$?
   [ $r != 0 ] && grep -q "^STOP: $w/$n is a link" "$T/out.txt" && [ "$(tree "$T/target")" = "$h8" ]; ok "7 $n is a link: stops before the first item, target unchanged" $?
 done
 ln -s "$T/target" "$T/w2/records"; h9=$(tree "$T/target"); env -i PATH="$PATH" HOME="$T/caller" bash "$P/run.sh" "$T/w2" machine > "$T/out.txt" 2>&1; r=$?; [ $r != 0 ] && grep -q '^STOP: .*records is a link' "$T/out.txt" && [ "$(tree "$T/target")" = "$h9" ]; ok "8 run.sh: records is a link: stops, target unchanged" $?

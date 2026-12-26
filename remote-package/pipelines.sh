@@ -27,7 +27,7 @@ do_pipebuild() {   # OpenCV with only the modules that the programs use, then th
   need $CMAKE $PSRC $W/opencv $W/opencv_contrib $CUDA/include/npp.h && compiler_ok || return 1
   local cxx cc b=$W/build-opencv-$CAP bad=0 t s m; cxx=$(command -v ${HOSTCXX:-g++}); cc=$(dirname $cxx)/$(basename $cxx | sed 's/g++/gcc/')
   [ -x $cc ] || { say "  THERE IS NO C COMPILER $(basename $cc) next to $(basename $cxx): OpenCV needs both"; return 1; }
-  for t in $OCV $b $PBLD; do [ ! -L $t ] || { say "  $t is a link: a build only writes into a folder of its own"; return 1; }; done
+  [ -L $CUDA ] || need $CUDA/npp-complete || return 1   # an interrupted unpacking of NPP
   local E=(env -i HOME=$HOME TMPDIR=$W/tmp LANG=C.UTF-8 PATH=$CUDA/bin:$(dirname $cxx):/usr/bin:/bin FKLB_CUDA_HOME=$CUDA LD_LIBRARY_PATH=$CUDA/lib64 OPENCV_DOWNLOAD_PATH=$W/downloads/opencv CUDA_VISIBLE_DEVICES=)
   if [ -e $OCV/complete ]; then say "  OpenCV for compute capability $CAP is there"; else
     s=$(date +%s)
