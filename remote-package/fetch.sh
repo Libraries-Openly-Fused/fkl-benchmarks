@@ -6,8 +6,7 @@
 # repository by its commit. The CUDA toolkit comes as NVIDIA's archives (cuda-13.4.3-<CPU>.txt), which are only unpacked: no installer runs.
 # As soon as an item is there it is installed, while the others still download. The last lines say what is ready. Options (environment):
 #   CUDA_READY=<folder>   use a CUDA 13.4 toolkit that is already on the machine: no download of it
-#   ONLY="uv env"         only these items (toolkit uv env cudnn929 rows b4 b4old cutlass frontend)
-#   ONLY="npp opencv pipelines"   what the application pipelines need besides toolkit, uv and env: these three are only fetched when they are named
+#   ONLY="uv env"         only these items (toolkit uv env cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines; the application pipelines need toolkit uv env npp opencv pipelines)
 set -u
 W=${1:?usage: bash fetch.sh <work folder> [MB/s]}; RATE=${2:-8}; HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$W"/{downloads,logs,tmp,state,home} && W=$(cd "$W" && pwd) || { echo "cannot write to $W"; exit 1; }
@@ -43,15 +42,14 @@ rows|fkl-benchmarks with FKL|97
 b4|fkl-benchmarks with FKL, tensor-memory version|95
 b4old|the same, fallback version|95
 cutlass|CUTLASS 4.9.0|48
-frontend|cudnn-frontend 1.35.1|47"
-[ -n "${ONLY:-}" ] && ITEMS="$ITEMS
+frontend|cudnn-frontend 1.35.1|47
 npp|NPP 13.2.0.58, NVIDIA's archive, into the toolkit|$NPP_MB
 opencv|OpenCV 4.14.0 and opencv_contrib, the sources|$OCV_MB
 pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|97"
 want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 say() { echo "$(date +%H:%M:%S) $*"; }
 exec 8>> "$W/state/fetch.lock"; flock -n -s 8 || { echo "run.sh times the pipelines now: start this again afterwards"; exit 1; }
-echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 25G are needed). Expected times at $RATE MB/s:"
+echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 29G are needed). Expected times at $RATE MB/s:"
 printf '%s\n' "$ITEMS" | awk -F'|' -v r=$RATE -v only=" ${ONLY:-} " -v ready="${CUDA_READY:-}" '
   only != "  " && index(only, " " $1 " ") == 0 { next } { mb = ($1 == "toolkit" && ready != "") ? 0 : $3; t += mb; printf "  %-9s %5d MB  %5.1f min alone   %s\n", $1, mb, mb / r / 60, $2 }
   END { printf "  %-9s %5d MB  %5.1f min for all, side by side\n", "total", t, t / r / 60 }'

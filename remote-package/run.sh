@@ -20,7 +20,7 @@
 #        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu, example 77 of
 #                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. Its own check of the plans, three rounds, nsys and ncu, about an hour
 #        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
-#        pipelines  the runs of these programs, about half an hour. pipelines.sh has both steps and their options; fetch.sh fetches for them only what is named (README.md)
+#        pipelines  the runs of these programs, about half an hour. pipelines.sh has both steps and their options
 # records/day.log has every line of all steps. A step that fails does not stop the others; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=3
 #   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16)

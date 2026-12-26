@@ -1,10 +1,10 @@
 # One day on a rented GPU with tensor memory (B300, sm_103a)
 
-Everything runs in one work folder, without root, without a password and without a credential. The programs get a home folder of their own in it. All five repositories are public.
+Everything runs in one work folder, without root, without a password and without a credential. The programs get a home folder of their own in it. All repositories are public.
 
 1. **Machine:** `sh machine-check.sh` says whether the machine fits (GPU, driver, free disk, cores, other users of the GPU, whether we could reset a GPU ourselves). It changes nothing and tries nothing.
 2. **Downloads, first and in parallel:** `bash fetch.sh <work folder> [MB/s]` prints the size and the expected time of every item, then fetches all of them side by side. Every item has a fixed version, and
-   every file a SHA-256. A file with a wrong hash is deleted and reported. Run it again after a failure: finished items are kept. About 25 GB of free disk are needed. The CUDA toolkit comes as
+   every file a SHA-256. A file with a wrong hash is deleted and reported. Run it again after a failure: finished items are kept. About 29 GB of free disk are needed. The CUDA toolkit comes as
    NVIDIA's archives, which are only unpacked: no installer runs.
 3. **The day:** `bash run.sh <work folder>` runs these steps in this order. Each one has its own folder with a log, the state of the GPU and checksums, so the day can be cut after any of them.
 
@@ -41,8 +41,8 @@ the protocol of its printed RTX 4090 record.
 | `e19_crop_sweep_cu` | `e19-crop-sweep-retime-94fd215` | a warm-up sweep, then 3; one process for each of the 16 numbers of crops | all of it |
 | `e20_reductions_cu` | `e20-reductions` | one unused, then 3, then one under Nsight Systems | the 3; the last one shows what every call enqueues |
 
-1. **Downloads:** `ONLY="toolkit uv env npp opencv pipelines" bash fetch.sh <work folder>`. Name them all: `npp`, `opencv` and `pipelines` are never fetched without being named. They are about 600 MB, on top of
-   the toolkit and the Python environment, which are shared with the other steps. NPP goes into the toolkit, by the hash in NVIDIA's list for 13.4.3.
+1. **Downloads:** the full call of `fetch.sh` brings everything. Three of its items are only for these steps, about 600 MB: `npp`, `opencv` and `pipelines`. NPP goes into the toolkit, by the hash in NVIDIA's list
+   for 13.4.3. For these steps alone: `ONLY="toolkit uv env npp opencv pipelines" bash fetch.sh <work folder>`.
 2. **Build, early:** `bash run.sh <work folder> pipebuild` compiles OpenCV 4.14.0 and then the four programs for the compute capability of the measured GPU. It uses no GPU and times nothing, so it may run in a
    second terminal while people read or test. It never runs beside a timed step: the later one waits. `CAP=10.3` names the compute capability on a machine without a GPU.
 3. **Runs:** `bash run.sh <work folder> pipelines`. The printed windows took about 28 minutes together on the RTX 4090, one of them with other programs in it. `PIPELINES="e19 e20"` runs only these (`e4 npp e19 e20`).
@@ -50,6 +50,7 @@ the protocol of its printed RTX 4090 record.
 **When it stops.** `pipebuild` accepts a program only if it carries the two commits without local changes and loads CUDA, NPP and OpenCV from the work folder. `pipelines` starts only with exactly these files, and
 not beside `fetch.sh`. Before each run it waits up to 5 minutes for a load below 0.5; on a machine that stays busier it says so and goes on. It does not start a run while another program uses the GPU. After each
 run `pipelines_check.py` reads the program's own checks of its outputs. If one failed, or a time is missing, that program is not timed any further and the others go on.
+`python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines/results/rtx4090` tests that script with the printed records and six damaged copies of them.
 
 **OpenCV** is built with the options of the printed records, except: only the eight modules that the programs need, no cuBLAS and cuFFT (only for `gemm` and `dft`), no image formats, and nothing that would be taken
 from the machine if it is there (zlib, LAPACK, Eigen, video).
