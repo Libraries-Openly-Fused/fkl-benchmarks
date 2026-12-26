@@ -49,7 +49,8 @@ the protocol of its printed RTX 4090 record.
 
 **When it stops.** `pipebuild` accepts a program only if it carries the two commits without local changes and loads CUDA, NPP and OpenCV from the work folder. `pipelines` starts only with exactly these files, and
 not beside `fetch.sh`. It waits up to 5 minutes for a load below 0.5: before every run of `e19` and `e20`, and only before the first one of `e4` and `npp`, whose printed runs followed each other at once. On a
-machine that stays busier it says so and goes on. It does not start a run while another program uses the GPU. After each run `pipelines_check.py` reads the program's own checks of its outputs. If one failed, or a
+machine that stays busier it says so and goes on. It does not start a run while another program uses the GPU, and a run does not count if
+another program on the GPU or a compiler shows up during it (looked at every 2 s, `monitor.txt`). After each run `pipelines_check.py` reads the program's own checks of its outputs. If one failed, or a
 time is missing, that program is not timed any further and the others go on.
 `python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines/results/rtx4090` tests that script with the printed records and six damaged copies of them.
 

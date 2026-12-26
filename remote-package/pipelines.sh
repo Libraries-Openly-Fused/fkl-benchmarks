@@ -82,11 +82,20 @@ idle() {   # before a run: no other program on the GPU, and a quiet machine, for
   [ $n = 0 ] || { say "  ${1#$OUT/} NOT STARTED: another program uses GPU $GPU"; return 1; }
   IDLE=$(awk -v l=$l 'BEGIN { print l + 0.5 }'); say "  after 5 minutes the load of this machine is still $l, from other programs. The runs go on, from now on below $IDLE"
 }
+COMPILERS='cc1plus|cc1|cudafe\+\+|cicc|ptxas|nvlink|lto1|rustc|clang|clang\+\+'
+watch() {   # watch <folder>: every 2 s during a run, a line in monitor.txt when the GPU has another program than the run's own (also a second one without a name), or a compiler works
+  local a c; renice -n 19 $BASHPID > /dev/null; [ -z "$SCORE" ] || taskset -pc $SCORE $BASHPID > /dev/null
+  while sleep 2 && kill -0 $$ 2> /dev/null; do
+    a=$($SMI --query-compute-apps=process_name --format=csv,noheader | grep -v '^/usr/'); c=$(pgrep -lx "$COMPILERS" | cut -d' ' -f2 | sort -u | tr '\n' ' ')
+    [ -z "$c" ] && [ $(echo "$a" | grep -c .) -le 1 ] && ! echo "$a" | grep -qv -e "^$PBLD/bin/" -e '^\[' -e '^$' || echo "$(date +%T) on the GPU: $(echo $a); compilers: ${c:-none}" >> $1/monitor.txt
+  done
+}
 one() {   # one <folder> <time limit in s> <kind of check> <command ...>: one run, then its checks
-  local d=$1 t=$2 kind=$3; shift 3; idle $d || return 1; mkdir -p $d; echo "before $(cat /proc/loadavg)" > $d/load.txt
-  go $d $t "$@" || return 1; echo "after $(cat /proc/loadavg)" >> $d/load.txt
+  local d=$1 t=$2 kind=$3 k rc; shift 3; idle $d || return 1; mkdir -p $d; echo "before $(cat /proc/loadavg)" > $d/load.txt; : > $d/monitor.txt
+  watch $d 7>&- 8>&- 9>&- & k=$!; go $d $t "$@"; rc=$?; kill $k; wait $k 2> /dev/null; [ $rc = 0 ] || return 1; echo "after $(cat /proc/loadavg)" >> $d/load.txt
   $PY -I -B $HERE/pipelines_check.py $kind $d || return 1
-  [ $(others) = 0 ] || { say "  ${d#$OUT/}: another program uses GPU $GPU now: this run does not count"; return 1; }
+  for k in 1 2 3 4 5; do [ $(others) = 0 ] && break; sleep 1; done   # its own entry can stay for a moment
+  [ $(others) = 0 ] && [ ! -s $d/monitor.txt ] || { say "  ${d#$OUT/}: another program ran beside it, so this run does not count: $(head -1 $d/monitor.txt | cut -c1-150)"; return 1; }
 }
 pipe_e4() { local n FOLLOWS=0 p=$PBLD/bin/e4_preprocessing_cu; one $OUT/e4/warmup 1800 e4 env E4_EXPERIMENTS=E4a E4_BATCHES_ONLY=300 $p || return 1; FOLLOWS=1; for n in 1 2 3; do one $OUT/e4/quiet-run$n 1800 e4 $p || return 1; done; }
 pipe_npp() { local n FOLLOWS=0; for n in 1 2 3; do one $OUT/npp/run$n 1200 npp taskset -c $ANYCORE $PBLD/bin/benchmark_npp_batchresize_x_split3D_cu || return 1; FOLLOWS=1; done; }
