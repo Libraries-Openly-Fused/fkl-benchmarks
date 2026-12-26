@@ -1,0 +1,23 @@
+# experiment: E16 with FP8 inputs, FKL: both products on FP8 tensor cores (fkl_fp8), next to the plain bf16 row (fkl_bf16) and the same in fp16 (fkl_fp16)
+# notes: Q, K and V (BH, S, D) contiguous in e4m3, one fp32 scale for each of the three (max|x| / 448 of E16's bf16 tensor; nearest, ties to even, saturated), bf16 output; the column schedule says in which precision the products are computed; time_ms_* = per call, from `blocks` blocks of `calls_per_block` calls enqueued back to back between two CUDA events, after a warm-up of at least E16_WARMUP_MS of GPU time (E16's timeCall); position = place of the row in the order of its configuration; t_start_ms and t_end_ms = wall clock of the blocks, for the join with the clock sampler; single_ms_median = median of `blocks` single calls, each synchronised; TFLOP/s = 4 BH S^2 D (halved for causal) / time_ms_median; error against an fp32 attention of the dequantised e4m3 inputs, first and last head; kernels and per-kernel facts from capturing one call into a CUDA graph; one row with blocks = 0 is the check input, see its note; fkl_bf16 = E16's plain row (mma_raw) on E16's bf16 inputs, its error against their fp32 attention; fkl_fp16 = the same attention with both products in fp16 on these inputs rounded to fp16, fp16 output, its error against the fp32 attention of the fp16 values; ORDER: the first row moves on by one place from one configuration to the next and with E16_ROTATE; the columns block_q, block_kv, num_warps and split_kv are not used (0, empty): the tiles are in the grid and the kernel name; FP8 input files (E16_FP8_INPUT_DIR; checked against the quantisation of E16's bf16 files): e16_fp8_d64_s512_bh128.bin 12582924 bytes sha256 dc797e628f553b868dddbdbfcf1bf4ff3488a14b1186cd06e40211602d7f47a0; from e16_input_d64_s512_bh128.bin sha256 284a8073594aca1ffeda1d29c1199e1e3ffe89c8b14b81aef0d1f3cd184923cb; e16_fp8_peaked_d64_s4096_bh4.bin 3145740 bytes sha256 f8a7d2b48712f808d1f81c88156a920b26151176b3a5764082fb10aa822749b9;
+# repo: fkl-benchmarks cd1780de4360459acd0ded354509f8f0dfeb6feb
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 120, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 5050, cc 12.0, 20 SMs, 7746 MiB, PCI 0000:05:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 180 MHz, 405 MHz, 3090 MHz, 10001 MHz
+# power limit, temperature at start: 130.00 W, 46
+gpu,variant,d,seq,bh,causal,position,blocks,calls_per_block,t_start_ms,t_end_ms,time_ms_median,time_ms_min,time_ms_max,single_ms_median,tflops_median,max_abs_err,mean_abs_err,kernels,schedule,block_q,block_kv,num_warps,split_kv,kernel_facts,note,prep_us_per_call
+NVIDIA GeForce RTX 5050,fkl_fp8,64,4096,4,0,1,0,0,0,0,0,0,0,0,0,0.000585734844,0.000585734844,-1,both products in fp8 (e4m3 x e4m3 -> fp32; MmaM16N8K32E4m3); softmax in fp32; tiles: the library's choice,0,0,0,,,check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125,
+NVIDIA GeForce RTX 5050,fkl_fp8,64,512,128,0,1,0,0,0,0,0,0,0,0,0,0.00851355493,0.00139183486,-1,both products in fp8 (e4m3 x e4m3 -> fp32; MmaM16N8K32E4m3); softmax in fp32; tiles: the library's choice,0,0,0,,,profile run: one call; not timed,
+NVIDIA GeForce RTX 5050,fkl_bf16,64,512,128,0,2,0,0,0,0,0,0,0,0,0,0.00194042921,0.000181845926,-1,both products in bf16 (bf16 x bf16 -> fp32; MmaM16N8K16Bf16); on E16's bf16 inputs; softmax in fp32; tiles: the library's choice,0,0,0,,,profile run: one call; not timed,
+NVIDIA GeForce RTX 5050,fkl_fp16,64,512,128,0,3,0,0,0,0,0,0,0,0,0,0.000292539597,2.26605155e-05,-1,both products in fp16 (fp16 x fp16 -> fp32; MmaM16N8K16F16); on E16's bf16 inputs rounded to fp16; fp16 output; softmax in fp32; tiles: the library's choice,0,0,0,,,profile run: one call; not timed,

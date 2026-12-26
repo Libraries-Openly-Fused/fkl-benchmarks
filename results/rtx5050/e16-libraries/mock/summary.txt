@@ -1,0 +1,88 @@
+# 2026-12-26T21:29:38+01:00 mock tests r1 start (nice 19); window.sh sha256 a0f33b7147f41c86b1cfd695fac9f2177ea701f2c5e8d6fb73fb821a7a7e3d25
+PASS r1-guard: exit 0 (expected 0), console line '^guard ok at '; 1 s
+PASS r1-ok: exit 0 (expected 0), console line 'GPU window [a-z0-9-]+ ended \(GPU steps\)'; 41 s
+PASS r1-fail-fkl: exit 1 (expected 1), console line 'STOPPED after timed/e16-attention/run1 \(exit 1\)'; 6 s
+PASS r1-fail-fi: exit 1 (expected 1), console line 'STOPPED after timed/e16-flashinfer/run1 \(exit 1\)'; 7 s
+PASS r1-compiled: exit 1 (expected 1), console line 'FlashInfer's modules changed during timed/e16-flashinfer/run2'; 6 s
+PASS r1-compiled-stops: exit 1 (expected 1), console line 'STOPPED after nsys/e16-flashinfer \(exit 0\)'; 42 s
+PASS r1-untimed-fi: exit 1 (expected 1), console line 'STOPPED after timed/e16-flashinfer/run3 \(exit 0\)'; 11 s
+PASS r1-short: exit 1 (expected 1), console line 'STOPPED after timed/e16-fp8/run2 \(exit 0\)'; 11 s
+PASS r1-untimed: exit 1 (expected 1), console line 'STOPPED after timed/e16-cudnn/run3 \(exit 0\)'; 12 s
+PASS r1-nan: exit 1 (expected 1), console line 'STOPPED after timed/e16-fp8/run1 \(exit 0\)'; 6 s
+PASS r1-wrongfkl: exit 1 (expected 1), console line 'e16_fp8.csv does not name fkl-benchmarks [0-9a-f]{40} and FKL [0-9a-f]{40} in its header'; 7 s
+PASS r1-incomplete: exit 1 (expected 1), console line 'STOPPED after timed/e16-cutlass/run3 \(exit 0\)'; 11 s
+PASS r1-check-fail: exit 1 (expected 1), console line 'STOPPED after check/check-pass2 \(exit 1\)'; 1 s
+PASS r1-check8-short: exit 1 (expected 1), console line 'STOPPED after check/check8-pass1 \(exit 0\)'; 7 s
+PASS r1-choices-fail: exit 1 (expected 1), console line 'STOPPED after check \(e16_plan_choices.py failed\)'; 6 s
+PASS r1-choices8-fail: exit 1 (expected 1), console line 'STOPPED after check8 \(e16_plan_choices.py failed\)'; 7 s
+PASS r1-short-py8: exit 1 (expected 1), console line 'STOPPED after timed/e16-fp8-baselines/run2 \(exit 0\)'; 6 s
+PASS r1-wrongfkl-cutlass: exit 1 (expected 1), console line 'e16_fp8_cutlass.csv does not name'; 6 s
+PASS r1-probe-py: exit 1 (expected 1), console line 'STOPPED after timed/e16-baselines/run2 \(exit 0\)'; 7 s
+PASS r1-nsys-noreport: exit 1 (expected 1), console line 'STOPPED after nsys/e16-fp8 \(exit 0\)'; 26 s
+PASS r1-ncu-noreport: exit 1 (expected 1), console line 'STOPPED after ncu/e16-flashinfer \(exit 0\)'; 42 s
+PASS r1-ncu-nokernels: exit 1 (expected 1), console line 'STOPPED after ncu/e16-fp8 \(exit 0\)'; 41 s
+PASS r1-ncu-timed: exit 1 (expected 1), console line 'STOPPED after ncu/e16-attention \(exit 0\)'; 41 s
+PASS r1-agent-other: exit 1 (expected 1), console line 'STOPPED after nsys/e16-flashinfer \(another job appeared during it'; 42 s
+PASS r1-module-changed: exit 1 (expected 1), console line 'are not the prepared ones .*: not starting'; 0 s
+PASS r1-module-extra: exit 1 (expected 1), console line 'are not the prepared ones .*: not starting'; 0 s
+PASS r1-module-debug: exit 1 (expected 1), console line 'or one is a debug build: not starting'; 0 s
+PASS r1-dirty: exit 1 (expected 1), console line 'dirty/e16_cudnn_cu carries a -dirty or unknown commit: not starting'; 0 s
+PASS r1-nofkl: exit 1 (expected 1), console line 'nofkl/e16_attention_cu does not carry FKL [0-9a-f]{40}: not starting'; 0 s
+PASS r1-manifest: exit 1 (expected 1), console line 'is not the prepared one: not starting'; 0 s
+PASS r1-manifest6: exit 1 (expected 1), console line 'the manifest does not name 10 files: not starting'; 0 s
+PASS r1-filechanged: exit 1 (expected 1), console line 'a file differs from the manifest: not starting'; 0 s
+PASS r1-tmpfull: exit 1 (expected 1), console line 'is not empty: not starting'; 1 s
+PASS r1-foreign: exit 1 (expected 1), console line 'a program uses a GPU: not starting'; 0 s
+PASS r1-rdp-start: exit 1 (expected 1), console line 'a remote-desktop connection is open: not starting'; 0 s
+PASS r1-exists: exit 1 (expected 1), console line 'window exists: not starting'; 0 s
+PASS r1-nameless-own: exit 0 (expected 0), console line 'GPU window [a-z0-9-]+ ended \(GPU steps\)'; 52 s
+PASS r1-nameless-other: exit 1 (expected 1), console line 'STOPPED after timed/e16-flashinfer/run1 \(another job appeared during it'; 11 s
+PASS r1-ptxas-own: exit 0 (expected 0), console line 'GPU window [a-z0-9-]+ ended \(GPU steps\)'; 52 s
+PASS r1-ptxas-other: exit 1 (expected 1), console line 'STOPPED after timed/e16-fp8/run1 \(another job appeared during it'; 11 s
+PASS r1-rdp-during: exit 1 (expected 1), console line 'STOPPED after timed/e16-cudnn/run1 \(another job appeared during it'; 11 s
+PASS r1-sampler: exit 1 (expected 1), console line 'STOPPED before timed/e16-cudnn/run1 \(the sampler or the logger died\)'; 12 s
+PASS r1-term: exit 1 (expected 1), console line 'STOPPED \(interrupted\)'; 11 s
+PASS r1-realscript: exit 1 (expected 1), refuses MOCK
+PASS ok: the 46 runs in order: holds '^order ok: 46 runs'
+PASS ok: 3 clean timed runs of e16-attention: 3 lines match
+PASS ok: clean nsys run of e16-attention: 1 lines match
+PASS ok: clean ncu run of e16-attention: 1 lines match
+PASS ok: ncu report e16-attention: holds 'MOCK ncu report'
+PASS ok: nsys report e16-attention: holds 'MOCK nsys report'
+PASS ok: 3 clean timed runs of e16-cudnn: 3 lines match
+PASS ok: clean nsys run of e16-cudnn: 1 lines match
+PASS ok: clean ncu run of e16-cudnn: 1 lines match
+PASS ok: ncu report e16-cudnn: holds 'MOCK ncu report'
+PASS ok: nsys report e16-cudnn: holds 'MOCK nsys report'
+PASS ok: 3 clean timed runs of e16-cutlass: 3 lines match
+PASS ok: clean nsys run of e16-cutlass: 1 lines match
+PASS ok: clean ncu run of e16-cutlass: 1 lines match
+PASS ok: ncu report e16-cutlass: holds 'MOCK ncu report'
+PASS ok: nsys report e16-cutlass: holds 'MOCK nsys report'
+PASS ok: 3 clean timed runs of e16-fp8: 3 lines match
+PASS ok: clean nsys run of e16-fp8: 1 lines match
+PASS ok: clean ncu run of e16-fp8: 1 lines match
+PASS ok: ncu report e16-fp8: holds 'MOCK ncu report'
+PASS ok: nsys report e16-fp8: holds 'MOCK nsys report'
+PASS ok: 3 clean timed runs of e16-fp8-cutlass: 3 lines match
+PASS ok: clean nsys run of e16-fp8-cutlass: 1 lines match
+PASS ok: clean ncu run of e16-fp8-cutlass: 1 lines match
+PASS ok: ncu report e16-fp8-cutlass: holds 'MOCK ncu report'
+PASS ok: nsys report e16-fp8-cutlass: holds 'MOCK nsys report'
+PASS ok: 3 clean timed runs of e16-fp8-baselines: 3 lines match
+PASS ok: clean nsys run of e16-fp8-baselines: 1 lines match
+PASS ok: clean ncu run of e16-fp8-baselines: 1 lines match
+PASS ok: ncu report e16-fp8-baselines: holds 'MOCK ncu report'
+PASS ok: nsys report e16-fp8-baselines: holds 'MOCK nsys report'
+PASS ok: 3 clean timed runs of e16-baselines: 3 lines match
+PASS ok: clean nsys run of e16-baselines: 1 lines match
+PASS ok: clean ncu run of e16-baselines: 1 lines match
+PASS ok: ncu report e16-baselines: holds 'MOCK ncu report'
+PASS ok: nsys report e16-baselines: holds 'MOCK nsys report'
+PASS ok: 3 clean timed runs of e16-flashinfer: 3 lines match
+PASS ok: clean nsys run of e16-flashinfer: 1 lines match
+PASS ok: clean ncu run of e16-flashinfer: 1 lines match
+PASS ok: ncu report e16-flashinfer: holds 'MOCK ncu report'
+PASS ok: nsys report e16-flashinfer: holds 'MOCK nsys report'
+PASS no address in any output: 0 lines match
+# 2026-12-26T21:38:54+01:00 mock tests r1 end: 86 passed, 0 failed
