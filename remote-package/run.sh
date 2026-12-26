@@ -162,8 +162,8 @@ do_check() {   # no time of this step is a result. cuDNN from C++ needs no check
 sampler() { ${SCORE:+taskset -c $SCORE} $SMI --query-gpu=timestamp,clocks.sm,clocks.mem,pstate,utilization.gpu,power.draw,temperature.gpu,pcie.link.gen.current,pcie.link.width.current --format=csv,noheader -lms 100 > $OUT/gpu_clocks.csv 2> /dev/null 9>&- & SAMPLER=$!; }
 do_timed() { need $PY && built_e16 || return 1; [ -n "$CHOICES" ] && cp $CHOICES $OUT/ || say "  no check yet: only the libraries' own choices are timed"; local r bad=0; sampler; for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  round $r"; programs $OUT/round$r $r $(( r % 2 )) "E16_PROFILE=0" "" || bad=1; done; kill $SAMPLER; return $bad; }
 do_nsys() { need $PY && built_e16 || return 1; programs $OUT 0 0 "E16_PROFILE=0" "" "$CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o %D"; }
-do_ncu() {
-  need $PY && built_e16 || return 1; local m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes all --export %D" n="--nvtx --nvtx-include regex:E16.*/" bad=0
+do_ncu() {   # application-only, here and in do_printed: every program launches its kernels itself, and ncu can hang when it follows child processes (5 of 14 calls, against 0 of 22)
+  need $PY && built_e16 || return 1; local m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only --export %D" n="--nvtx --nvtx-include regex:E16.*/" bad=0
   [ -x $BLDP/bin/e16_fp8_cudnn_cu ] && { go $OUT/cudnn 3600 env E16_PROFILE=1 ${m//%D/$OUT/cudnn/cudnn} $n $BLDP/bin/e16_fp8_cudnn_cu || bad=1; }
   [ -x $BLDP/bin/e16_fp8_cu ] && { go $OUT/fkl 3600 env E16_PROFILE=1 E16_VARIANTS=$ROWSFKL ${m//%D/$OUT/fkl/fkl} --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel" $BLDP/bin/e16_fp8_cu || bad=1; }
   [ -x $BLD/bin/e16_cutlass77_cu ] && { go $OUT/cutlass77 3600 env E16_PROFILE=1 E16_VARIANTS=$ROWS77 ${m//%D/$OUT/cutlass77/cutlass77} --kernel-name-base demangled --kernel-name "regex:cutlass::device_kernel" $BLD/bin/e16_cutlass77_cu || bad=1; }
@@ -235,7 +235,7 @@ do_printed() {   # the programs of E16's record, for sm_103: FKL's kernels do no
     for p in $order; do go $OUT/round$r/$p 3600 env E16_ROTATE=$r $([ $p = cutlass77 ] && echo E16_VARIANTS=$v77) ${CMD[$p]} $([ $p = rows4 ] && echo --rotate $r) || bad=1; done
   done
   for p in $all; do go $OUT/nsys/$p 3600 $([ $p = cutlass77 ] && echo env E16_VARIANTS=$v77) $CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o $OUT/nsys/$p/$p ${CMD[$p]} || bad=1; done
-  kill $SAMPLER; m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes all"; n="--nvtx --nvtx-include regex:E16.*/"
+  kill $SAMPLER; m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only"; n="--nvtx --nvtx-include regex:E16.*/"
   go $OUT/ncu/fkl 3600 env E16_PROFILE=1 $m --export $OUT/ncu/fkl/fkl --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel|affineBf16" ${CMD[fkl]} || bad=1
   go $OUT/ncu/cudnn 3600 env E16_PROFILE=1 $m --export $OUT/ncu/cudnn/cudnn $n ${CMD[cudnn]} || bad=1
   [ -x $BLD/bin/e16_cutlass77_cu ] && { go $OUT/ncu/cutlass77 3600 env E16_PROFILE=1 E16_VARIANTS=$v77 $m --export $OUT/ncu/cutlass77/cutlass77 --kernel-name-base demangled --kernel-name "regex:cutlass::device_kernel|affineBf16x8|dequantKVe4m3x16" ${CMD[cutlass77]} || bad=1; }
