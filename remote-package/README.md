@@ -29,6 +29,36 @@ example 77 and flash-attention 4, all products in bf16. For K and V stored in FP
 `bash run.sh <work folder> check timed` runs only these two. A repeated step gets a new folder, nothing is overwritten. A failed step does not stop the others, except where the table says so, and a row that a
 library refuses says so in its CSV. `records/day.log` has every line of the day.
 
+## The application pipelines of the paper
+
+Two more steps, `pipebuild` and `pipelines`, only run when they are named. They time the paper's preprocessing and reduction programs on this GPU, unchanged (fkl-benchmarks b358fa0 with FKL 37a47fd), each with
+the protocol of its printed RTX 4090 record.
+
+| program | printed record | runs | what counts |
+|---|---|---|---|
+| `e4_preprocessing_cu` | `e4-build-once` | a warm-up (E4a, batch 300), then 3 | all of it |
+| `benchmark_npp_batchresize_x_split3D_cu` | `cleanup-window-a` | 3, not pinned to cores | only the variant `No_CPU_Overhead`. One process always runs both of its tests |
+| `e19_crop_sweep_cu` | `e19-crop-sweep-retime-94fd215` | a warm-up sweep, then 3; one process for each of the 16 numbers of crops | all of it |
+| `e20_reductions_cu` | `e20-reductions` | one unused, then 3, then one under Nsight Systems | the 3; the last one shows what every call enqueues |
+
+1. **Downloads:** `ONLY="toolkit uv env npp opencv pipelines" bash fetch.sh <work folder>`. Name them all: `npp`, `opencv` and `pipelines` are never fetched without being named. They are about 600 MB, on top of
+   the toolkit and the Python environment, which are shared with the other steps. NPP goes into the toolkit, by the hash in NVIDIA's list for 13.4.3.
+2. **Build, early:** `bash run.sh <work folder> pipebuild` compiles OpenCV 4.14.0 and then the four programs for the compute capability of the measured GPU. It uses no GPU and times nothing, so it may run in a
+   second terminal while people read or test. It never runs beside a timed step: the later one waits. `CAP=10.3` names the compute capability on a machine without a GPU.
+3. **Runs:** `bash run.sh <work folder> pipelines`. The printed windows took about 28 minutes together on the RTX 4090, one of them with other programs in it. `PIPELINES="e19 e20"` runs only these (`e4 npp e19 e20`).
+
+**When it stops.** `pipebuild` accepts a program only if it carries the two commits without local changes and loads CUDA, NPP and OpenCV from the work folder. `pipelines` starts only with exactly these files, and
+not beside `fetch.sh`. Before each run it waits up to 5 minutes for a load below 0.5; on a machine that stays busier it says so and goes on. It does not start a run while another program uses the GPU. After each
+run `pipelines_check.py` reads the program's own checks of its outputs. If one failed, or a time is missing, that program is not timed any further and the others go on.
+
+**OpenCV** is built with the options of the printed records, except: only the eight modules that the programs need, no cuBLAS and cuFFT (only for `gemm` and `dft`), no image formats, and nothing that would be taken
+from the machine if it is there (zlib, LAPACK, Eigen, video).
+
+**What nobody could test before:** anything on an Arm CPU. There NPP is another archive, and OpenCV is built without IPP and KleidiCV, which only concern functions on the CPU. No program of this list has run on
+compute capability 10.3 either: they compile for it without a change, and that is all we know.
+
+## Notes on the rows and on publishing
+
 **Rows of the libraries.** The library's own choice always keeps its row. cuDNN from C++ has a second row after cuDNN's own `autotune()` (`*_autotune`). cuDNN from Python and flash-attention 4 have one with the
 choice of the check (`*_alt`), where another plan was faster. CUTLASS's example 77 has a row for each of its two schedulers.
 

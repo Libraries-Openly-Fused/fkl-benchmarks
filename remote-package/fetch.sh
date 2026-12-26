@@ -7,6 +7,7 @@
 # As soon as an item is there it is installed, while the others still download. The last lines say what is ready. Options (environment):
 #   CUDA_READY=<folder>   use a CUDA 13.4 toolkit that is already on the machine: no download of it
 #   ONLY="uv env"         only these items (toolkit uv env cudnn929 rows b4 b4old cutlass frontend)
+#   ONLY="npp opencv pipelines"   what the application pipelines need besides toolkit, uv and env: these three are only fetched when they are named
 set -u
 W=${1:?usage: bash fetch.sh <work folder> [MB/s]}; RATE=${2:-8}; HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$W"/{downloads,logs,tmp,state,home} && W=$(cd "$W" && pwd) || { echo "cannot write to $W"; exit 1; }
@@ -17,8 +18,10 @@ for t in curl git tar xz sha256sum awk; do command -v $t > /dev/null || { echo "
 # ---- what is fetched: fixed versions
 if [ $ARCH = x86_64 ]; then
   UV_SHA=e12c4cda2fe8c305510a78380a88f2c32a27e90cdcd123cefd2873388f0ebb5f; ENV_MB=3353; DNN_MB=557
+  NPP=libnpp/linux-x86_64/libnpp-linux-x86_64-13.2.0.58-archive.tar.xz; NPP_SHA=6e219a5472d28d7e038e88c2a5d1ab18f936f3a13cc8dd4c62f08c0e6233780a; NPP_MB=338; OCV_MB=170   # from redistrib_13.4.3.json, as the toolkit
 else
   UV_SHA=1873a77350f6621279ae1a0d2227f2bd8b67131598f14a7eb0ba2215d3da2c98; ENV_MB=3482; DNN_MB=639
+  NPP=libnpp/linux-sbsa/libnpp-linux-sbsa-13.2.0.58-archive.tar.xz; NPP_SHA=64deb4d377a3a257bacfbb1aa0141461dcaade53c72ed21eb0b9b412ac7568d5; NPP_MB=296; OCV_MB=143
 fi
 UV_V=0.11.23; PY_V=3.12.13; TK_LIST=$HERE/cuda-13.4.3-$ARCH.txt; TK_MB=$(awk '!/^#/ { s += $3 } END { printf "%d", s / 1e6 }' "$TK_LIST")
 BENCH=https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git
@@ -27,6 +30,10 @@ B4=8eac05d2872d1d7179172f7e318fa7b8bc01d231   # FKL's attention on tensor memory
 B4_OLD=e12968a36dfa722d9ab9b4fef040cb9179a5486c   # its fallback (FKL d93064a), see b4-day-tuning.md
 CUTLASS=0383f97e16189dd5872503395e2f9be7dcf26c3f    # v4.9.0
 FRONTEND=9fcfa0e86cff618778fcfb9eb0e96b541dcf2cef   # cudnn-frontend v1.35.1
+OPENCV=0654a42e19215ef25b1d367d822f3c630447e7c7     # 4.14.0
+CONTRIB=a8e9acd62cabd30419dba83007f2ac0d07de5e2c    # 4.14.0
+IPP=8338862a733cb3980d8b51d8e14917fe0e695f71/ippicv/ippicv_2026.0.0_lnx_intel64_20260630_general.tgz   # what OpenCV 4.14.0 downloads by itself on x86-64: here with a SHA-256
+PIPES=b358fa00635614f08ed8a83ca32a870b723c28a5   # the application pipelines (FKL 37a47fd)
 # item | what | MB
 ITEMS="toolkit|CUDA toolkit 13.4.3 (NVIDIA's archives: compiler, runtime, profilers)|$TK_MB
 uv|uv $UV_V and Python $PY_V|55
@@ -37,8 +44,13 @@ b4|fkl-benchmarks with FKL, tensor-memory version|95
 b4old|the same, fallback version|95
 cutlass|CUTLASS 4.9.0|48
 frontend|cudnn-frontend 1.35.1|47"
+[ -n "${ONLY:-}" ] && ITEMS="$ITEMS
+npp|NPP 13.2.0.58, NVIDIA's archive, into the toolkit|$NPP_MB
+opencv|OpenCV 4.14.0 and opencv_contrib, the sources|$OCV_MB
+pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|97"
 want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 say() { echo "$(date +%H:%M:%S) $*"; }
+exec 8>> "$W/state/fetch.lock"; flock -n -s 8 || { echo "run.sh times the pipelines now: start this again afterwards"; exit 1; }
 echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 25G are needed). Expected times at $RATE MB/s:"
 printf '%s\n' "$ITEMS" | awk -F'|' -v r=$RATE -v only=" ${ONLY:-} " -v ready="${CUDA_READY:-}" '
   only != "  " && index(only, " " $1 " ") == 0 { next } { mb = ($1 == "toolkit" && ready != "") ? 0 : $3; t += mb; printf "  %-9s %5d MB  %5.1f min alone   %s\n", $1, mb, mb / r / 60, $2 }
@@ -95,6 +107,20 @@ do_b4() { repo $BENCH $B4 "$W/fkl-benchmarks-b4" external/fkl; }
 do_b4old() { repo $BENCH $B4_OLD "$W/fkl-benchmarks-b4-fallback" external/fkl; }
 do_cutlass() { repo https://github.com/NVIDIA/cutlass.git $CUTLASS "$W/cutlass-v4.9.0"; }
 do_frontend() { repo https://github.com/NVIDIA/cudnn-frontend.git $FRONTEND "$W/cudnn-frontend-v1.35.1"; }
+do_npp() {   # the toolkit comes without it
+  local C=$W/cuda-13.4.3
+  while want toolkit && [ ! -L "$C" ] && [ ! -e "$C/complete" ] && [ ! -e "$W/state/toolkit.failed" ]; do sleep 1; done
+  if [ -L "$C" ]; then [ -e "$C/include/npp.h" ] && [ -e "$C/lib64/libnppif.so" ] || { echo "the toolkit of CUDA_READY has no NPP"; return 1; }; return 0; fi
+  [ -e "$C/complete" ] || { echo "the toolkit is not there: fetch the item toolkit first, or name it too"; return 1; }
+  [ -e "$C/npp-complete" ] && return 0
+  get "https://developer.download.nvidia.com/compute/cuda/redist/$NPP" "$W/downloads/${NPP##*/}" $NPP_SHA && tar -xJf "$W/downloads/${NPP##*/}" -C "$C" --strip-components 1 --exclude='*_static*.a' && : > "$C/npp-complete"
+}
+do_opencv() {
+  repo https://github.com/opencv/opencv.git $OPENCV "$W/opencv" && repo https://github.com/opencv/opencv_contrib.git $CONTRIB "$W/opencv_contrib" || return 1
+  mkdir -p "$W/downloads/opencv/ippicv" || return 1; [ $ARCH = x86_64 ] || return 0   # OpenCV's configure takes the file from this folder and downloads nothing
+  get https://raw.githubusercontent.com/opencv/opencv_3rdparty/$IPP "$W/downloads/opencv/ippicv/a77e60db544e07a126ae98f5ffe83be1-${IPP##*/}" f67d5705558cce690716ede0223346f8a45deccad7495117d71f5469126790fa
+}
+do_pipelines() { repo $BENCH $PIPES "$W/fkl-benchmarks-pipelines" external/fkl external/cvGPUSpeedup external/FastNPP; }
 # ---- all items side by side
 T0=$(date +%s); NAMES=$(printf '%s\n' "$ITEMS" | cut -d'|' -f1); PIDS=()
 trap 'for p in "${PIDS[@]}"; do kill -TERM -- -$p; done 2> /dev/null; echo; say "stopped; start the script again to go on"; exit 1' INT TERM HUP
@@ -110,4 +136,6 @@ bad=0; for i in $NAMES; do want $i && [ ! -e "$W/state/$i.ok" ] && bad=$((bad + 
 { echo "fetched on $(date +%F) for $ARCH"; echo "toolkit $("$W/cuda-13.4.3/bin/nvcc" --version 2> /dev/null | grep -oE 'V[0-9.]+')"; echo "uv $UV_V, Python $PY_V"
   for d in fkl-benchmarks fkl-benchmarks/external/fkl fkl-benchmarks-b4 fkl-benchmarks-b4/external/fkl fkl-benchmarks-b4-fallback fkl-benchmarks-b4-fallback/external/fkl cutlass-v4.9.0 cudnn-frontend-v1.35.1; do echo "$d $(git -C "$W/$d" rev-parse HEAD 2> /dev/null)"; done
   sha256sum "$HERE"/*.lock "$TK_LIST" | sed "s#$HERE/##"; } > "$W/versions.txt"
+for d in opencv opencv_contrib fkl-benchmarks-pipelines fkl-benchmarks-pipelines/external/{fkl,cvGPUSpeedup,FastNPP}; do [ -e "$W/$d/.git" ] && echo "$d $(git -C "$W/$d" rev-parse HEAD)"; done >> "$W/versions.txt"
+[ -e "$W/cuda-13.4.3/npp-complete" ] && echo "NPP ${NPP##*/}" >> "$W/versions.txt"
 if [ $bad = 0 ]; then say "ALL READY after $(( ($(date +%s) - T0) / 60 )) min $(( ($(date +%s) - T0) % 60 )) s. Next: bash $HERE/run.sh $W"; else say "$bad item(s) not ready; start the script again to repeat only these"; exit 1; fi

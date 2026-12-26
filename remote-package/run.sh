@@ -19,6 +19,8 @@
 # One more step, which only runs when it is named (nobody starts it before the list of experiments is agreed):
 #        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu, example 77 of
 #                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. Its own check of the plans, three rounds, nsys and ncu, about an hour
+#        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
+#        pipelines  the runs of these programs, about half an hour. pipelines.sh has both steps and their options; fetch.sh fetches for them only what is named (README.md)
 # records/day.log has every line of all steps. A step that fails does not stop the others; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=3
 #   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16)
@@ -30,11 +32,11 @@ W=$(cd "${1:?usage: bash run.sh <work folder> [step ...]}" && pwd) || exit 1; sh
 GPU=${GPU:-0}; TOKENS=${TOKENS:-262144}; ARCH=${ARCH:-103a}; ROUNDS=${ROUNDS:-3}; HERE=$(cd "$(dirname "$0")" && pwd)
 ALL="machine build inputs smoke b4test check timed nsys ncu b4 pack"; STEPS=${*:-$ALL}
 REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PLAIN=${ARCH%a}; BLD=$W/build-$ARCH; BLDP=$W/build-$PLAIN; PY=$W/venv/bin/python; CMAKE=$W/venv/bin/cmake; I16=$W/inputs-$TOKENS; I8=$W/inputs-fp8-$TOKENS
-for s in $STEPS; do [[ " $ALL printed " == *" $s "* ]] || { echo "unknown step: $s (steps: $ALL, and printed)"; exit 1; }; done
+for s in $STEPS; do [[ " $ALL printed pipebuild pipelines " == *" $s "* ]] || { echo "unknown step: $s (steps: $ALL, and printed, pipebuild, pipelines)"; exit 1; }; done
 [ -x $CUDA/bin/nvcc ] || { echo "no toolkit in $CUDA: run fetch.sh first"; exit 1; }
 mkdir -p $REC $W/tmp $I16 $I8; unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME; mkdir -p $W/home; export HOME=$W/home TMPDIR=$W/tmp CUOBJDUMP=$CUDA/bin/cuobjdump   # CUOBJDUMP: for cuda_code_record.py
-exec 9> $W/run.lock; flock -n 9 || { echo "run.sh already runs on $W"; exit 1; }
-SMI="nvidia-smi -i $GPU"; $SMI --query-gpu=name --format=csv,noheader > /dev/null 2>&1 || { echo "nvidia-smi finds no GPU $GPU"; exit 1; }
+exec 9> $W/$([ "$STEPS" = pipebuild ] && echo pipebuild || echo run).lock; flock -n 9 || { echo "run.sh already runs on $W"; exit 1; }
+SMI="nvidia-smi -i $GPU"; $SMI --query-gpu=name --format=csv,noheader > /dev/null 2>&1 || [ "$STEPS${CAP:+ named}" = "pipebuild named" ] || { echo "nvidia-smi finds no GPU $GPU"; exit 1; }
 # the CPU cores next to this GPU (first 8), and build jobs
 BUS=$($SMI --query-gpu=pci.bus_id --format=csv,noheader | tr 'A-Z' 'a-z' | sed 's/^0000//'); CPUS=$(cat /sys/bus/pci/devices/$BUS/local_cpulist 2> /dev/null)
 CORES=$(taskset -pc $$ | awk '{ print $NF }' | awk -v near="${CPUS:-}" 'function list(t, a,   n, p, i, j, r) { n = split(t, p, ","); for (i = 1; i <= n; i++) { split(p[i], r, "-"); for (j = r[1]; j <= (r[2] == "" ? r[1] : r[2]); j++) a[j] = 1 } }
@@ -219,13 +221,16 @@ do_pack() {
   say "  $(du -m $f | cut -f1) MB: copy $f and its .sha256 home. Not for publishing as it is: profiler reports hold the machine's name"
 }
 log() { say "$@" | tee -a $REC/day.log; }
+. $HERE/pipelines.sh   # the steps pipebuild and pipelines
 main() {
 declare -A RESULT; trap 'kill ${CHILD:-} ${SAMPLER:-} 2> /dev/null; echo; log "stopped"; exit 1' INT TERM HUP
 for s in $STEPS; do
+  quiet $s   # pipelines.sh: a timed step and pipebuild wait for each other
   k=""; while [ -e $REC/$s$k ]; do k=-$(( ${k#-} + 1 )); done; OUT=$REC/$s$k; mkdir -p $OUT; t=$(date +%s); log "== $s (records/$s$k)"
   { gpu_state; echo "cores $CORES, tokens $TOKENS, arch $ARCH"; } > $OUT/start.txt 2>&1
   ABORT=0; do_$s > >(tee -a $OUT/console.txt $REC/day.log) 2>&1; rc=$?; sleep 0.2
   [ $s = b4test ] && [ $ABORT = 0 ] && { after_b4test > >(tee -a $OUT/console.txt $REC/day.log) 2>&1 || rc=1; sleep 0.2; }
+  flock -u 7 2> /dev/null
   ( cd $OUT && find . -type f ! -name SHA256SUMS | sort | xargs -d '\n' sha256sum > SHA256SUMS ); RESULT[$s]="$([ $rc = 0 ] && echo ok || echo "NOT COMPLETE"), $(( ($(date +%s) - t + 30) / 60 )) min"; log "== $s: ${RESULT[$s]}"; [ $ABORT = 0 ] || exit 1
 done
 echo; for s in $STEPS; do printf '%-9s %s\n' $s "${RESULT[$s]}"; done
