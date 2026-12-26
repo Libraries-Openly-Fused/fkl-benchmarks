@@ -15,6 +15,8 @@
 // E16 with cuDNN from C++, with FP8 inputs: cuDNN's fused attention node through cudnn-frontend's graph API, as e16_cudnn.cu uses it (the same cuDNN, NVRTC and checks of the loaded libraries).
 //   cudnn_fp8    the FP8 attention node (sdpa_fp8): Q, K and V in e4m3 with one descale each (the three scales of e16_fp8_common.h), both products in fp8, bf16 output
 //   cudnn_bf16   the attention node (sdpa) on E16's bf16 inputs, both products in bf16: the graph of cudnn_sdpa in e16_cudnn.cu
+//   cudnn_fp8_autotune, cudnn_bf16_autotune   the same calls after cuDNN's autotune(), which times every plan of its list on these buffers and keeps the fastest one (see e16_cudnn.cu);
+//                these rows only exist where the list has more than one plan
 // Plans: heuristics mode A, the first plan that builds. For every configuration the program also prints the list of the plans that the library offers for this GPU. A graph without a plan for this
 // GPU writes cuDNN's message into its row (blocks = 0) and the program goes on: cuDNN's library has no FP8 plan for compute capability 12.0, for example.
 // No FKL object. Environment: E16's variables and E16_FP8_INPUT_DIR; run it without an LD_LIBRARY_PATH (as e16_cudnn_cu).
@@ -26,6 +28,7 @@
 #include <cudnn_frontend.h>
 #include <dlfcn.h>
 #include <nvrtc.h>
+#include <nvtx3/nvToolsExt.h>
 
 #include <memory>
 #include <set>
@@ -91,8 +94,8 @@ struct Runner {
     const double blockMs, warmupMs;
     std::string gpu;
 
-    // builds the graph of one row: the attention node of cuDNN's graph API on (BH, 1, S, D), contiguous, scale 1/sqrt(D), causal = top-left diagonal, no statistics
-    void build(cudnn_frontend::graph::Graph& graph, const Point& pt, const bool fp8, std::string& schedule) const {
+    // builds the graph of one row up to its list of plans, whose length it returns: the attention node of cuDNN's graph API on (BH, 1, S, D), contiguous, scale 1/sqrt(D), causal = top-left diagonal, no statistics
+    int64_t build(cudnn_frontend::graph::Graph& graph, const Point& pt, const bool fp8, const bool tuned, std::string& listText) const {
         const std::vector<int64_t> dims = {pt.bh, 1, pt.seq, D}, strides = {static_cast<int64_t>(pt.seq) * D, static_cast<int64_t>(pt.seq) * D, D, 1}, one = {1, 1, 1, 1};
         const auto type = fp8 ? cudnn_frontend::DataType_t::FP8_E4M3 : cudnn_frontend::DataType_t::BFLOAT16;
         graph.set_io_data_type(type).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
@@ -129,27 +132,14 @@ struct Runner {
             E16_CUDNN_CHECK("get_plan_name_at_index", graph.get_plan_name_at_index(i, name));
             list << (i ? "; " : "") << name;
         }
-        std::cout << "plans " << (fp8 ? "fp8" : "bf16") << " D=" << D << " S=" << pt.seq << " causal=" << pt.causal << ": " << plans << ": " << list.str() << std::endl;
+        if (!tuned) { std::cout << "plans " << (fp8 ? "fp8" : "bf16") << " D=" << D << " S=" << pt.seq << " causal=" << pt.causal << ": " << plans << ": " << list.str() << std::endl; }
         E16_CUDNN_CHECK("check_support", graph.check_support());
-        E16_CUDNN_CHECK("build_plans", graph.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
-        std::string plan;
-        E16_CUDNN_CHECK("get_plan_name", graph.get_plan_name(plan));
-        schedule = std::string(fp8 ? "both products in fp8" : "both products in bf16") + "; cuDNN plan " + plan + "; first that builds of " + std::to_string(plans) + " plans (" + list.str() + ")";
+        listText = std::to_string(plans) + " plans (" + list.str() + ")";
+        return plans;
     }
 
-    void row(const std::string& name, const Point& pt, const bool fp8, void* q, void* k, void* v, void* const (&scales)[4], __nv_bfloat16* o, const float* const (&ref)[3], const int position, const bool peaked) {
-        cudnn_frontend::graph::Graph graph;
-        std::string schedule;
-        try {
-            build(graph, pt, fp8, schedule);
-        } catch (const std::exception& e) {
-            writeRow(csv, gpu, pt, name, position, 0, Timing{}, NAN, NAN, KernelFacts{}, fp8 ? "both products in fp8" : "both products in bf16", 0, 0, 0, "", std::string("not run, cuDNN stopped at ") + e.what());
-            return;
-        }
-        int64_t workspaceBytes = 0;
-        E16_CUDNN_CHECK("get_workspace_size", graph.get_workspace_size(workspaceBytes));
-        void* workspace = nullptr;
-        if (workspaceBytes > 0) { FKLB_CUDA_CHECK(cudaMalloc(&workspace, static_cast<size_t>(workspaceBytes))); }
+    void row(const Point& pt, const bool fp8, const bool tuned, void* q, void* k, void* v, void* const (&scales)[4], __nv_bfloat16* o, const float* const (&ref)[3], int& position, const bool peaked) {
+        const std::string name = std::string(fp8 ? "cudnn_fp8" : "cudnn_bf16") + (tuned ? "_autotune" : "");
         const auto prepare = [&] {
             std::unordered_map<int64_t, void*> pack = {{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, o}};
             if (fp8) {
@@ -158,14 +148,42 @@ struct Runner {
             }
             return pack;
         };
+        cudnn_frontend::graph::Graph graph;
+        std::string schedule = fp8 ? "both products in fp8" : "both products in bf16";
+        void* workspace = nullptr;
+        int64_t plans = 0;
+        try {
+            std::string list, plan;
+            plans = build(graph, pt, fp8, tuned, list);
+            if (tuned && plans < 2) { return; }   // one plan: nothing to choose
+            E16_CUDNN_CHECK("build_plans", graph.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+            int64_t workspaceBytes = 0;
+            if (tuned) { workspaceBytes = graph.get_autotune_workspace_size(); } else { E16_CUDNN_CHECK("get_workspace_size", graph.get_workspace_size(workspaceBytes)); }
+            if (workspaceBytes > 0) { FKLB_CUDA_CHECK(cudaMalloc(&workspace, static_cast<size_t>(workspaceBytes))); }
+            if (tuned) {
+                std::unordered_map<int64_t, void*> pack = prepare();
+                E16_CUDNN_CHECK("autotune", graph.autotune(handle, pack, workspace));
+                FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
+            }
+            E16_CUDNN_CHECK("get_plan_name", graph.get_plan_name(plan));
+            schedule += "; cuDNN plan " + plan + (tuned ? "; kept by autotune() from " : "; first that builds of ") + list;
+        } catch (const std::exception& e) {
+            FKLB_CUDA_CHECK(cudaFree(workspace));
+            if (tuned && plans == 0) { return; }   // no plan for this GPU: the row with cuDNN's own choice has the message
+            writeRow(csv, gpu, pt, name, ++position, 0, Timing{}, NAN, NAN, KernelFacts{}, schedule, 0, 0, 0, "", std::string("not run, cuDNN stopped at ") + e.what());
+            return;
+        }
+        ++position;
         const auto launch = [&](std::unordered_map<int64_t, void*> pack) { E16_CUDNN_CHECK("execute", graph.execute(handle, pack, workspace)); };
         FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, static_cast<size_t>(pt.bh) * pt.seq * D * sizeof(__nv_bfloat16), stream));
+        const bool profile = envString("E16_PROFILE", "0") == "1";   // one call per row, in an NVTX range, and no timing: for Nsight Compute (ncu --nvtx --nvtx-include 'regex:E16.*/')
+        if (profile && !peaked) { nvtxRangePushA(("E16 " + name + " D=" + std::to_string(D) + " S=" + std::to_string(pt.seq) + " causal=" + std::to_string(pt.causal ? 1 : 0)).c_str()); }
         launch(prepare());
         FKLB_CUDA_CHECK(cudaGetLastError());
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
+        if (profile && !peaked) { nvtxRangePop(); }
         double maxErr = 0.0, meanErr = 0.0;
         errorAgainst(pt, o, ref[0], ref[1], ref[2], maxErr, meanErr, 1.f, 0.f);
-        const bool profile = envString("E16_PROFILE", "0") == "1";   // one call per row and no timing: for Nsight Compute
         if (peaked || profile) {
             writeRow(csv, gpu, pt, name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, schedule, 0, 0, 0, "", peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
         } else {
@@ -173,7 +191,7 @@ struct Runner {
             const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs);
             writeRow(csv, gpu, pt, name, position, iters, t, maxErr, meanErr, facts, schedule, 0, 0, 0, "", "");
         }
-        if (workspace) { FKLB_CUDA_CHECK(cudaFree(workspace)); }
+        FKLB_CUDA_CHECK(cudaFree(workspace));
     }
 
     // one configuration; peaked: the check input (fp8 only, not timed)
@@ -201,12 +219,15 @@ struct Runner {
         }
         const float* const r8[3]{ref8.x[0], ref8.x[1], ref8.x[2]};
         const float* const r16[3]{ref16[0], ref16[1], ref16[2]};
-        // ORDER: the two rows change places from one configuration to the next and with E16_ROTATE
+        // ORDER: fp8 and bf16 change places from one configuration to the next and with E16_ROTATE, and so do own choice and autotune
         const bool swap = !peaked && (configIndex()++ + rotateOffset()) % 2 == 1;
         int position = 0;
         for (const bool fp8 : {!swap, swap}) {
-            if (fp8 && variantWanted("cudnn_fp8")) { row("cudnn_fp8", pt, true, x8[0], x8[1], x8[2], scales, o, r8, ++position, peaked); }
-            if (!fp8 && !peaked && variantWanted("cudnn_bf16")) { row("cudnn_bf16", pt, false, x16[0], x16[1], x16[2], scales, o, r16, ++position, false); }
+            for (const bool tuned : {swap, !swap}) {
+                if (peaked && tuned) { continue; }
+                if (fp8 && variantWanted("cudnn_fp8")) { row(pt, true, tuned, x8[0], x8[1], x8[2], scales, o, r8, position, peaked); }
+                if (!fp8 && !peaked && variantWanted("cudnn_bf16")) { row(pt, false, tuned, x16[0], x16[1], x16[2], scales, o, r16, position, false); }
+            }
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
         for (void* p : {static_cast<void*>(x8[0]), static_cast<void*>(x8[1]), static_cast<void*>(x8[2]), static_cast<void*>(scaleBuffer), static_cast<void*>(x16[0]), static_cast<void*>(x16[1]),
@@ -266,8 +287,9 @@ int launch() {
         fklb::CsvWriter csv("e16_fp8_cudnn.csv", "E16 with cuDNN from C++: its fused attention node in fp8 (sdpa_fp8) and in bf16 (sdpa)", E16_LIBRARY_COLUMNS,
                             std::string(E16_FP8_COMMON_NOTES) + "; " + versions.str() + "; cudnn_fp8 = the FP8 attention node on e4m3 Q, K, V with one descale each, both products in fp8, bf16 output; "
                             "cudnn_bf16 = the attention node on E16's bf16 inputs, both products in bf16, its error against their fp32 attention; BHSD dims (BH, 1, S, D), scale 1/sqrt(D), causal = "
-                            "top-left diagonal, no statistics; plans: heuristics A, the first plan that builds; the column schedule has it and the list of the offered plans; a row without a plan for this "
-                            "GPU has blocks = 0, the step that failed and cuDNN's message; ORDER: the two rows change places from one configuration to the next and with E16_ROTATE; block_q, block_kv, num_warps, split_kv "
+                            "top-left diagonal, no statistics; plans: heuristics A, the first plan that builds; the rows *_autotune: the same calls with the plan that cuDNN's autotune() kept, before the timing "
+                            "and on the same buffers, only where the list has more than one plan; the column schedule has the plan and the list; a row without a plan for this "
+                            "GPU has blocks = 0, the step that failed and cuDNN's message; ORDER: fp8 and bf16, and own choice and autotune, change places from one configuration to the next and with E16_ROTATE; block_q, block_kv, num_warps, split_kv "
                             "not used" + inputNotes);
         for (const int d : dims) {
             if (d == 64) { runDim<64>(csv, stream, handle, seqs, causals, tokens, minBh, fixedBh, prop.name); }

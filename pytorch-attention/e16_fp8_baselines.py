@@ -17,16 +17,18 @@
   python pytorch-attention/e16_fp8_baselines.py --out e16_fp8_baselines.csv --input-dir <E16_FP8_INPUT_DIR of the FKL program, which writes the files> [--rotate r] [--profile]
 
 Rows, with the precision in which both matrix products are COMPUTED (the column schedule has it too):
-  cudnn_fp8_python                FP8. cuDNN's FP8 attention node (sdpa_fp8) through its Python frontend, with the plan that cuDNN puts first; on compute capability 12.0 a Python engine (id 20542) with its
-                                  tiles of 128 x 128, which are also its fastest of the four choices (RTX 5050, 2026-12-25). It takes the three scales as descale_q, descale_k, descale_v; bf16 output
+  cudnn_fp8_python                FP8. cuDNN's FP8 attention node (sdpa_fp8) through its Python frontend, with the plan that cuDNN puts first; on compute capability 12.0 a Python engine (id 20542).
+                                  It takes the three scales as descale_q, descale_k, descale_v; bf16 output
   flashattn_fp8in                 bf16. flash-attn 2 has no FP8 operands, so the row converts first: .to(bfloat16) (exact) and a multiplication by the scale into bf16 for each of the three, eager
   flashattn_fp8in_compiled        bf16. The same conversion compiled by torch.compile, then flash-attn 2
   flashattn4_fp8in, flashattn4_fp8in_compiled   bf16. The same two with flash-attention 4, whose FP8 path does not run on this GPU
-  flashattn4_fp8in_64x64, flashattn4_fp8in_compiled_64x64   the same with tiles of 64 x 64, where the package chooses others (its fastest choice at D = 64, causal)
+  *_alt                           cudnn_fp8_python and flashattn4_fp8in* with another plan or other tiles than the package's own choice, where a check before the timed rounds found a faster one
+                                  (--plans all, scripts/e16_plan_choices.py, --plan-choices: as in e16_baselines.py)
 With --rows native, for GPUs with tensor memory (sm_100, sm_103), where both packages have FP8 kernels of their own (--bf16-input-dir: E16's bf16 files):
   cudnn_fp8_python, cudnn_bf16_python   cuDNN's first plan through its Python frontend, on the e4m3 and on the bf16 inputs. The column schedule has the list of all its plans
   flashattn4_fp8                  FP8. flash-attention 4 on the e4m3 inputs, with one scale per head for Q, K and V (TensorwiseScales; the same value for every head here); bf16 output
   flashattn4_bf16                 bf16. flash-attention 4 on the bf16 inputs
+  *_alt                           each of the four with another plan or other tiles, as above
 Configurations, timing, order rule, checks and columns are those of e16_baselines.py, whose functions this program uses. The error is against an fp32 attention (math backend) of the dequantised inputs, first
 and last head. One more row per variant, with blocks = 0, is the check input (one key far above 4095 equal ones; attention-libraries/e16_fp8_common.h): its note has the output range.
 """
@@ -46,11 +48,12 @@ import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from e16_baselines import COLUMNS, clean, errors, file_sha256, first_line, flash_attn4_choices, flops, kernels_of, measure, os_kernel_lines  # noqa: E402
+from e16_baselines import (COLUMNS, clean, errors, file_sha256, first_line, flash_attn4_choices, flash_attn4_name, flash_attn4_others, flops, kernels_of, measure,  # noqa: E402
+                           os_kernel_lines, read_plan_choices)
 
 PEAKED = (64, 4096, 4)   # D, S, BH of the check input
 PEAKED_OUTPUT = 4095 * math.exp(-8) / (1 + 4095 * math.exp(-8))
-FP8, CONVERTS = "both products in fp8", "both products in bf16 after a conversion of the e4m3 inputs"
+FP8, BF16, CONVERTS = "both products in fp8", "both products in bf16", "both products in bf16 after a conversion of the e4m3 inputs"
 
 
 def name_of(d, seq, bh, peaked=False):
@@ -74,7 +77,10 @@ def main():
     ap.add_argument("--input-dir", required=True, help="E16_FP8_INPUT_DIR of the FKL program")
     ap.add_argument("--rows", choices=("fp8in", "native"), default="fp8in", help="native: the rows for GPUs with tensor memory, see the docstring")
     ap.add_argument("--bf16-input-dir", help="E16_INPUT_DIR of the FKL program, for --rows native")
+    ap.add_argument("--plans", choices=("own", "all"), default="own", help="all: the check before the timed rounds: cuDNN and flash-attention 4 with every other choice too, as rows <row>@<number>")
+    ap.add_argument("--plan-choices", default="", help="the file of scripts/e16_plan_choices.py: adds the rows *_alt")
     a = ap.parse_args()
+    plan_choices = read_plan_choices(a.plan_choices) if a.plan_choices else {}
 
     native = a.rows == "native"
     if native and not a.bf16_input_dir:
@@ -117,14 +123,18 @@ def main():
                      "# compute precision: cudnn_fp8_python computes both matrix products in fp8; every other row CONVERTS Q, K and V from e4m3 to bf16 and computes both products in bf16",
                      "# rows, inputs, scales, reference and the check input: see the docstring of pytorch-attention/e16_fp8_baselines.py; timing as in e16_baselines.py (blocks of back-to-back calls between two CUDA "
                      "events, after a warm-up); compiled kernels are built before the timed calls",
-                     "# ORDER: the groups {cudnn_fp8_python, cudnn_bf16_python}, {flashattn4_fp8, flashattn4_bf16} rotated by (configuration index + --rotate) mod 2, the members of a group reversed when that shift is odd"
+                     "# ORDER: the groups {cudnn_*_python*}, {flashattn4_fp8*, flashattn4_bf16*} rotated by (configuration index + --rotate) mod 2, the members of a group reversed when that shift is odd"
                      if native else
-                     "# ORDER: the groups {cudnn_fp8_python}, {flashattn_fp8in*}, {flashattn4_fp8in*} rotated by (configuration index + --rotate) mod 3, the members of a group reversed when that shift is odd",
+                     "# ORDER: the groups {cudnn_fp8_python*}, {flashattn_fp8in*}, {flashattn4_fp8in*} rotated by (configuration index + --rotate) mod 3, the members of a group reversed when that shift is odd",
+                     "# rows *_alt: the same calls with another plan than the library's own choice, where the check before the timed rounds found a faster one: "
+                     + (f"{a.plan_choices} sha256 {file_sha256(a.plan_choices)}" if a.plan_choices else "--plan-choices not given: no such rows"),
                      *(f"# input file: {p} {os.path.getsize(p)} bytes sha256 {h}" for p, h in files)]:
             f.write(line + "\n")
         w = csv.writer(f)
         w.writerow(COLUMNS)
         for index, (d, seq, bh, causal, peaked) in enumerate([(*PEAKED, False, True)] + configs):
+            if peaked and a.plans == "all":
+                continue
             n = bh * seq * d
             raw = torch.from_file(os.path.join(a.input_dir, name_of(d, seq, bh, peaked)), shared=False, size=3 * n + 12, dtype=torch.uint8)
             q8, k8, v8 = (raw[t * n:(t + 1) * n].view(torch.float8_e4m3fn).reshape(1, bh, seq, d).to(dev) for t in range(3))
@@ -166,6 +176,16 @@ def main():
                     emit(name, position, blocks=0, note=clean(first_line(e)))
                     torch.cuda.empty_cache()
 
+            def chosen_or_all(row, others, name_of_plan):
+                """The rows next to the package's own choice: [(suffix, plan)]: in the check every other plan, otherwise the one that the check chose for this configuration."""
+                if a.plans == "all" and not peaked:
+                    return [(f"@{number}", plan) for number, plan in others]
+                chosen = plan_choices.get((row, d, seq, int(causal))) if not peaked else None
+                found = [("_alt", plan) for _, plan in others if name_of_plan(plan) == chosen] if chosen else []
+                if chosen and len(found) != 1:
+                    raise SystemExit(f"{a.plan_choices}: {row} has no plan {chosen} next to its own choice")
+                return found
+
             q16 = k16 = v16 = ref16 = None
             if native and not peaked:
                 raw = torch.from_file(os.path.join(a.bf16_input_dir, f"e16_input_d{d}_s{seq}_bh{bh}.bin"), shared=False, size=10 * n + 16 * bh * seq, dtype=torch.uint8)
@@ -174,117 +194,113 @@ def main():
                 with sdpa_kernel(SDPBackend.MATH):
                     ref16 = F.scaled_dot_product_attention(q16[:, heads].float(), k16[:, heads].float(), v16[:, heads].float(), is_causal=causal)
 
-            # cuDNN's FP8 attention, its calls written out: Q, K, V of dimensions (BH, 1, S, D), contiguous, with one descale each -> bf16 O. The scales of the softmax output (descale_s, scale_s)
-            # and of the output (scale_o) are 1: P is an internal tensor of the engine and the output is bf16
+            # cuDNN from Python, its calls written out: Q, K, V of dimensions (BH, 1, S, D), contiguous -> bf16 O. FP8: one descale for each of the three; the scales of the softmax output
+            # (descale_s, scale_s) and of the output (scale_o) are 1, because P is an internal tensor of the engine and the output is bf16. The first graph runs cuDNN's own choice, the first
+            # plan of its list that builds; another plan is taken with select_plan() on a graph of its own
             dims, strides = [bh, 1, seq, d], [seq * d, seq * d, d, 1]
-            graph = cudnn.pygraph(io_data_type=cudnn.data_type.FP8_E4M3, intermediate_data_type=cudnn.data_type.FLOAT, compute_data_type=cudnn.data_type.FLOAT)
-            qt = graph.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.FP8_E4M3, name="Q")
-            kt = graph.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.FP8_E4M3, name="K")
-            vt = graph.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.FP8_E4M3, name="V")
-            dq, dk, dv, ds, ss, so = (graph.tensor(dim=[1, 1, 1, 1], stride=[1, 1, 1, 1], data_type=cudnn.data_type.FLOAT, name=x)
-                                      for x in ("descale_q", "descale_k", "descale_v", "descale_s", "scale_s", "scale_o"))
-            ot, _, _, _ = graph.sdpa_fp8(qt, kt, vt, dq, dk, dv, ds, ss, so, attn_scale=1.0 / math.sqrt(d), generate_stats=False, use_causal_mask=causal)
-            ot.set_output(True).set_data_type(cudnn.data_type.BFLOAT16).set_dim(dims).set_stride(strides)
-            graph.validate()
-            graph.build_operation_graph()
-            graph.create_execution_plans([cudnn.heur_mode.A])
-            graph.check_support()
-            graph.build_plans()
-            cudnn_text = (f"{FP8}; cuDNN {cudnn.backend_version()} frontend {cudnn.__version__} plan {graph.get_plan_name_at_index(0)}; engine id {graph.get_engine_and_knobs_at_index(0)[0]}; "
-                          f"{'a Python engine' if graph.selected_engine is not None else 'an engine of the cuDNN library'}; first of {graph.get_execution_plan_count()} plans" + (
-                              ": " + " | ".join(graph.get_plan_name_at_index(i) for i in range(graph.get_execution_plan_count())) if native else ""))
             one = torch.ones(1, device=dev)
-            workspace = torch.empty(max(graph.get_workspace_size(), 1), device=dev, dtype=torch.uint8)
             o_cudnn = torch.empty(dims, device=dev, dtype=torch.bfloat16)
-            pack = {qt: q8.view(dims), kt: k8.view(dims), vt: v8.view(dims), dq: sq.view(1), dk: sk.view(1), dv: sv.view(1), ds: one, ss: one, so: one, ot: o_cudnn}
+            cudnn_group, others_group, flash4_group = [], [], []
+            inputs = [("fp8", (q8, k8, v8), ref)] + ([("bf16", (q16, k16, v16), ref16)] if native and not peaked else [])
+            for kind, x, against in inputs:
+                what = FP8 if kind == "fp8" else BF16
+                graphs = [(f"cudnn_{kind}_python", None)]
+                for name, place in graphs:   # grows after the first graph: its list of plans is known then
+                    try:
+                        t = cudnn.data_type.FP8_E4M3 if kind == "fp8" else cudnn.data_type.BFLOAT16
+                        graph = cudnn.pygraph(io_data_type=t, intermediate_data_type=cudnn.data_type.FLOAT, compute_data_type=cudnn.data_type.FLOAT)
+                        qt, kt, vt = (graph.tensor(dim=dims, stride=strides, data_type=t, name=n) for n in "QKV")
+                        if kind == "fp8":
+                            dq, dk, dv, ds, ss, so = (graph.tensor(dim=[1, 1, 1, 1], stride=[1, 1, 1, 1], data_type=cudnn.data_type.FLOAT, name=n)
+                                                      for n in ("descale_q", "descale_k", "descale_v", "descale_s", "scale_s", "scale_o"))
+                            ot = graph.sdpa_fp8(qt, kt, vt, dq, dk, dv, ds, ss, so, attn_scale=1.0 / math.sqrt(d), generate_stats=False, use_causal_mask=causal)[0]
+                            pack = {dq: sq.view(1), dk: sk.view(1), dv: sv.view(1), ds: one, ss: one, so: one}
+                        else:
+                            ot = graph.sdpa(qt, kt, vt, attn_scale=1.0 / math.sqrt(d), generate_stats=False, use_causal_mask=causal)[0]
+                            pack = {}
+                        ot.set_output(True).set_data_type(cudnn.data_type.BFLOAT16).set_dim(dims).set_stride(strides)
+                        graph.validate()
+                        graph.build_operation_graph()
+                        graph.create_execution_plans([cudnn.heur_mode.A])
+                        if place is not None:
+                            graph.select_plan(place)   # strict: build_plans() stops if this plan does not build
+                        graph.check_support()
+                        graph.build_plans()
+                        plans = [clean(graph.get_plan_name_at_index(i)) for i in range(graph.get_execution_plan_count())]
+                        text = "another plan"
+                        if place is None:
+                            place, text = getattr(graph, "_plan_index", 0), f"its own choice from the list {'; '.join(plans)}"
+                            graphs += [(name + suffix, other) for suffix, other in chosen_or_all(name, [(i, i) for i in range(len(plans)) if i != place], plans.__getitem__)]
+                        workspace = torch.empty(max(graph.get_workspace_size(), 1), device=dev, dtype=torch.uint8)
+                        pack.update({qt: x[0].view(dims), kt: x[1].view(dims), vt: x[2].view(dims), ot: o_cudnn})
+                    except Exception as e:  # noqa: BLE001
+                        emit(name, 0, blocks=0, schedule=what, note=clean(f"not run, cuDNN stopped: {first_line(e)}"))
+                        continue
 
-            def fn_cudnn_fp8():
-                graph.execute(pack, workspace)
-                return o_cudnn
-
-            def fn_flashattn():
-                q, k, v = torch.mul(q8.to(torch.bfloat16), fq), torch.mul(k8.to(torch.bfloat16), fk), torch.mul(v8.to(torch.bfloat16), fv)
-                return flash_attn_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal).transpose(1, 2)
-
-            def fn_flashattn_compiled():
-                q, k, v = convert(q8, k8, v8, sq, sk, sv)
-                return flash_attn_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal).transpose(1, 2)
-
-            if native:   # cuDNN's bf16 attention and flash-attention 4 on their own inputs, the calls written out
-                rows = [("cudnn_fp8_python", fn_cudnn_fp8, cudnn_text, ref)]
-                per_head = [torch.full((1, bh), x, device=dev, dtype=torch.float32) for x in (fq, fk, fv)]
-                own = [("flashattn4_fp8", lambda: flash_attn4_func(q8.transpose(1, 2), k8.transpose(1, 2), v8.transpose(1, 2), causal=causal,
-                                                                    scales=flash_attn4_interface.TensorwiseScales(*per_head))[0].transpose(1, 2), f"{FP8}; flash-attention 4 with its own choice", ref)]
-                if not peaked:
-                    graph16 = cudnn.pygraph(io_data_type=cudnn.data_type.BFLOAT16, intermediate_data_type=cudnn.data_type.FLOAT, compute_data_type=cudnn.data_type.FLOAT)
-                    qt16 = graph16.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="Q")
-                    kt16 = graph16.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="K")
-                    vt16 = graph16.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="V")
-                    ot16, _ = graph16.sdpa(qt16, kt16, vt16, attn_scale=1.0 / math.sqrt(d), generate_stats=False, use_causal_mask=causal)
-                    ot16.set_output(True).set_data_type(cudnn.data_type.BFLOAT16).set_dim(dims).set_stride(strides)
-                    graph16.validate()
-                    graph16.build_operation_graph()
-                    graph16.create_execution_plans([cudnn.heur_mode.A])
-                    graph16.check_support()
-                    graph16.build_plans()
-                    text16 = (f"both products in bf16; cuDNN {cudnn.backend_version()} frontend {cudnn.__version__} plan {graph16.get_plan_name_at_index(0)}; engine id "
-                              f"{graph16.get_engine_and_knobs_at_index(0)[0]}; {'a Python engine' if graph16.selected_engine is not None else 'an engine of the cuDNN library'}; first of "
-                              f"{graph16.get_execution_plan_count()} plans: " + " | ".join(graph16.get_plan_name_at_index(i) for i in range(graph16.get_execution_plan_count())))
-                    workspace16 = torch.empty(max(graph16.get_workspace_size(), 1), device=dev, dtype=torch.uint8)
-                    pack16 = {qt16: q16.view(dims), kt16: k16.view(dims), vt16: v16.view(dims), ot16: o_cudnn}
-
-                    def fn_cudnn_bf16():
-                        graph16.execute(pack16, workspace16)
+                    def fn_cudnn(graph=graph, pack=pack, workspace=workspace):
+                        graph.execute(pack, workspace)
                         return o_cudnn
 
-                    rows.append(("cudnn_bf16_python", fn_cudnn_bf16, text16, ref16))
-                    own.append(("flashattn4_bf16", lambda: flash_attn4_func(q16.transpose(1, 2), k16.transpose(1, 2), v16.transpose(1, 2), causal=causal)[0].transpose(1, 2),
-                                "both products in bf16; flash-attention 4 with its own choice", ref16))
-                shift = 0 if peaked else (index - 1 + a.rotate) % 2
-                position = 0
-                for group in ([rows, own] if shift == 0 else [own, rows]):
-                    for name, fn, schedule, against in reversed(group) if shift == 1 else group:
-                        position += 1
-                        if name.startswith("flashattn4"):   # what the package chooses for this call, for the column schedule; a call that it refuses leaves its message in the row
-                            with flash_attn4_choices(flash_attn4_interface) as choices:
-                                try:
-                                    fn()
-                                except Exception:  # noqa: BLE001
-                                    pass
-                            schedule += f": {choices[0]}" if choices else ""
-                        run(name, fn, position, schedule, against)
-                del q8, k8, v8, q16, k16, v16, ref, ref16, pack, o_cudnn
-                torch.cuda.empty_cache()
-                continue
+                    cudnn_group.append((name, fn_cudnn, f"{what}; cuDNN {cudnn.backend_version()} frontend {cudnn.__version__}; engine id {graph.get_engine_and_knobs_at_index(place)[0]}; "
+                                        f"{'a Python engine' if graph.selected_engine is not None else 'an engine of the cuDNN library'}; {text} | plan {plans[place]}", against))
 
-            groups = [[("cudnn_fp8_python", fn_cudnn_fp8, cudnn_text)],
-                      [("flashattn_fp8in", fn_flashattn, f"{CONVERTS}: eager; then flash-attn {flash_attn.__version__}"),
-                       ("flashattn_fp8in_compiled", fn_flashattn_compiled, f"{CONVERTS}: torch.compile; then flash-attn {flash_attn.__version__}")], []]
-            with flash_attn4_choices(flash_attn4_interface) as choices:   # what flash-attention 4 chooses for this call: for the column schedule and for the rows with 64 x 64 tiles
-                x = torch.zeros(1, seq, bh, d, device=dev, dtype=torch.bfloat16)
-                flash_attn4_func(x, x, x, causal=causal)
-                del x
-            for tiles, config in (("", None), ("_64x64", dataclasses.replace(choices[0], tile_m=64, tile_n=64))):
-                if config == choices[0]:
+            # flash-attention 4 on its own inputs (--rows native), the calls written out; a call that the package refuses leaves its message in the row
+            per_head = flash_attn4_interface.TensorwiseScales(*(torch.full((1, bh), x, device=dev, dtype=torch.float32) for x in (fq, fk, fv))) if native else None
+            for kind, x, against in inputs if native else []:
+                what, scales4 = (FP8, per_head) if kind == "fp8" else (BF16, None)
+                try:
+                    with flash_attn4_choices(flash_attn4_interface) as choices:   # what the package chooses for this call
+                        flash_attn4_func(*(y.transpose(1, 2) for y in x), causal=causal, scales=scales4)
+                except Exception as e:  # noqa: BLE001
+                    emit(f"flashattn4_{kind}", 0, blocks=0, schedule=what, note=clean(f"not run, flash-attention 4 stopped: {type(e).__name__}: {first_line(e)}"))
                     continue
+                for suffix, config in [("", None), *chosen_or_all(f"flashattn4_{kind}", list(enumerate(flash_attn4_others(choices[0]), 1)), flash_attn4_name)]:
 
-                def fn_flashattn4(config=config):
+                    def fn_flash4(x=x, scales4=scales4, config=config):
+                        return flash_attn4_func(x[0].transpose(1, 2), x[1].transpose(1, 2), x[2].transpose(1, 2), causal=causal, scales=scales4, config=config)[0].transpose(1, 2)
+
+                    flash4_group.append((f"flashattn4_{kind}{suffix}", fn_flash4, f"{what}; flash-attention 4 with {'its own choice' if config is None else 'another choice than its own'}: "
+                                         f"{config or choices[0]} | plan {flash_attn4_name(config or choices[0])}", against))
+
+            if not native:   # flash-attn 2 and flash-attention 4 after a conversion of the FP8 inputs to bf16
+                def fn_flashattn():
                     q, k, v = torch.mul(q8.to(torch.bfloat16), fq), torch.mul(k8.to(torch.bfloat16), fk), torch.mul(v8.to(torch.bfloat16), fv)
-                    return flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
+                    return flash_attn_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal).transpose(1, 2)
 
-                def fn_flashattn4_compiled(config=config):
+                def fn_flashattn_compiled():
                     q, k, v = convert(q8, k8, v8, sq, sk, sv)
-                    return flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
+                    return flash_attn_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal).transpose(1, 2)
 
-                text = f"flash-attention 4 with {'its own choice' if config is None else 'its own choice, but tile_m=64 and tile_n=64'}: {config or choices[0]}"
-                groups[2] += [("flashattn4_fp8in" + tiles, fn_flashattn4, f"{CONVERTS}: eager; then {text}"), ("flashattn4_fp8in_compiled" + tiles, fn_flashattn4_compiled, f"{CONVERTS}: torch.compile; then {text}")]
-            shift = 0 if peaked else (index - 1 + a.rotate) % 3
+                if a.plans == "own":   # flash-attn 2 has no other choice, so the check leaves it out
+                    others_group += [("flashattn_fp8in", fn_flashattn, f"{CONVERTS}: eager; then flash-attn {flash_attn.__version__}", ref),
+                                     ("flashattn_fp8in_compiled", fn_flashattn_compiled, f"{CONVERTS}: torch.compile; then flash-attn {flash_attn.__version__}", ref)]
+                with flash_attn4_choices(flash_attn4_interface) as choices:   # what flash-attention 4 chooses for this call
+                    x = torch.zeros(1, seq, bh, d, device=dev, dtype=torch.bfloat16)
+                    flash_attn4_func(x, x, x, causal=causal)
+                    del x
+                for suffix, config in [("", None), *chosen_or_all("flashattn4_fp8in", list(enumerate(flash_attn4_others(choices[0]), 1)), flash_attn4_name)]:
+
+                    def fn_flashattn4(config=config):
+                        q, k, v = torch.mul(q8.to(torch.bfloat16), fq), torch.mul(k8.to(torch.bfloat16), fk), torch.mul(v8.to(torch.bfloat16), fv)
+                        return flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
+
+                    def fn_flashattn4_compiled(config=config):
+                        q, k, v = convert(q8, k8, v8, sq, sk, sv)
+                        return flash_attn4_func(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), causal=causal, config=config)[0].transpose(1, 2)
+
+                    text = (f"flash-attention 4 with {'its own choice' if config is None else 'another choice than its own'}: {config or choices[0]} | plan {flash_attn4_name(config or choices[0])}")
+                    flash4_group.append(("flashattn4_fp8in" + suffix, fn_flashattn4, f"{CONVERTS}: eager; then {text}", ref))
+                    if a.plans == "own":   # the check times the attention once: it is the same in both rows
+                        flash4_group.append(("flashattn4_fp8in_compiled" + suffix, fn_flashattn4_compiled, f"{CONVERTS}: torch.compile; then {text}", ref))
+
+            groups = [group for group in (cudnn_group, others_group, flash4_group) if group]
+            shift = 0 if peaked or not groups else (index - 1 + a.rotate) % len(groups)
             position = 0
             for group in groups[shift:] + groups[:shift]:
-                for name, fn, schedule in reversed(group) if shift % 2 == 1 else group:
+                for name, fn, schedule, against in reversed(group) if shift % 2 == 1 else group:
                     position += 1
-                    run(name, fn, position, schedule)
-            del q8, k8, v8, ref, pack, o_cudnn
+                    run(name, fn, position, schedule, against)
+            del q8, k8, v8, q16, k16, v16, ref, ref16, cudnn_group, others_group, flash4_group, groups, o_cudnn
             torch.cuda.empty_cache()
 
 
