@@ -71,11 +71,12 @@ program_ok() {   # the commits in the program are the fixed ones, without local 
 
 # ---- the timed step
 others() { $SMI --query-compute-apps=process_name --format=csv,noheader | grep -v '^/usr/' | grep -c .; }   # programs on the measured GPU; /usr/ is a desktop session
-IDLE=0.5   # the printed runs started below this 1-minute load
-idle() {   # as the printed windows, before every run: no other program on the GPU, and a quiet machine, for which it waits up to 5 minutes
+IDLE=0.5; FOLLOWS=0   # the printed runs started below this 1-minute load
+idle() {   # before a run: no other program on the GPU, and a quiet machine, for which it waits up to 5 minutes. e19 and e20 wait before every run, as in their printed windows; e4 and npp only
+           # before their first one (FOLLOWS=1: the next runs start at once, as printed, so that e4's warm-up is right before its first timed run)
   local t0=$(date +%s) l n
   while :; do
-    l=$(cut -d' ' -f1 /proc/loadavg); n=$(others); [ $n = 0 ] && awk -v l=$l -v m=$IDLE 'BEGIN { exit !(l < m) }' && return 0
+    l=$(cut -d' ' -f1 /proc/loadavg); n=$(others); [ $n = 0 ] && { [ $FOLLOWS = 1 ] || awk -v l=$l -v m=$IDLE 'BEGIN { exit !(l < m) }'; } && return 0
     [ $(( $(date +%s) - t0 )) -ge 300 ] && break; sleep 5
   done
   [ $n = 0 ] || { say "  ${1#$OUT/} NOT STARTED: another program uses GPU $GPU"; return 1; }
@@ -87,8 +88,8 @@ one() {   # one <folder> <time limit in s> <kind of check> <command ...>: one ru
   $PY -I -B $HERE/pipelines_check.py $kind $d || return 1
   [ $(others) = 0 ] || { say "  ${d#$OUT/}: another program uses GPU $GPU now: this run does not count"; return 1; }
 }
-pipe_e4() { local n p=$PBLD/bin/e4_preprocessing_cu; one $OUT/e4/warmup 1800 e4 env E4_EXPERIMENTS=E4a E4_BATCHES_ONLY=300 $p || return 1; for n in 1 2 3; do one $OUT/e4/quiet-run$n 1800 e4 $p || return 1; done; }
-pipe_npp() { local n; for n in 1 2 3; do one $OUT/npp/run$n 1200 npp taskset -c $ANYCORE $PBLD/bin/benchmark_npp_batchresize_x_split3D_cu || return 1; done; }
+pipe_e4() { local n FOLLOWS=0 p=$PBLD/bin/e4_preprocessing_cu; one $OUT/e4/warmup 1800 e4 env E4_EXPERIMENTS=E4a E4_BATCHES_ONLY=300 $p || return 1; FOLLOWS=1; for n in 1 2 3; do one $OUT/e4/quiet-run$n 1800 e4 $p || return 1; done; }
+pipe_npp() { local n FOLLOWS=0; for n in 1 2 3; do one $OUT/npp/run$n 1200 npp taskset -c $ANYCORE $PBLD/bin/benchmark_npp_batchresize_x_split3D_cu || return 1; FOLLOWS=1; done; }
 pipe_e19() { local k n; for k in warmup quiet-run1 quiet-run2 quiet-run3; do for n in 1 $(seq 10 10 150); do one $OUT/e19/$k/N$(printf %03d $n) 600 e19 env E19_CROPS=$n $PBLD/bin/e19_crop_sweep_cu || return 1; done; done; }
 pipe_e20() {
   local k p=$PBLD/bin/e20_reductions_cu; for k in unused quiet-run1 quiet-run2 quiet-run3; do one $OUT/e20/$k 1800 e20 $p || return 1; done
