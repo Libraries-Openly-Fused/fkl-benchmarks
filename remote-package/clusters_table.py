@@ -21,15 +21,25 @@ LIBRARY, LIKE, ROWS = "library", "library without the mask question", 17
 problems, text = [], []
 
 
+def stopped(folder):   # clusters.sh writes this file when it stops a run
+    path = os.path.join(record, folder, "stopped.txt")
+    if os.path.exists(path):
+        problems.append(f"{folder} {open(path).read().strip()}")
+
+
 def rows(path):
     name = os.path.relpath(path, record)
+    stopped(os.path.dirname(name))
     if not os.path.exists(path):
         problems.append(f"{name} is missing")
         return []
     if os.path.exists(os.path.join(os.path.dirname(path), "does-not-count")):
         problems.append(f"{name} does not count: another program ran beside it")
         return []
-    return list(csv.DictReader(x for x in open(path) if not x.startswith("#")))
+    table = list(csv.DictReader(x for x in open(path) if not x.startswith("#")))
+    if any(None in x.values() for x in table):
+        problems.append(f"{name} ends inside a line")
+    return [x for x in table if None not in x.values()]
 
 
 def compare():
@@ -86,6 +96,7 @@ def compare():
 def probes():
     for m in ("ask", "look", "barrier", "pass", "rate"):
         path = os.path.join(record, "probes", m, "stdout.txt")
+        stopped(f"probes/{m}")
         if not os.path.exists(path) or f"{m}: complete" not in open(path, errors="replace").read().splitlines():
             problems.append(f"probes/{m} is missing or not complete")
         elif os.path.exists(os.path.join(os.path.dirname(path), "does-not-count")):

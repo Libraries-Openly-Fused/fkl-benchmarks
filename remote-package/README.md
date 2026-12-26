@@ -92,12 +92,19 @@ row with a wrong output is not timed. The rows named `limit` leave out a part of
 checksums of the RTX 4090 record; the step writes them if they are not there.
 
 **How to read it.** `clusters.md` in the record has the tables, `clusters.csv` the same numbers with the smallest and largest ratio of the rounds. A ratio is time / time inside one process, then the median of the
-rounds: below 1 is faster. Compare the cluster kernels with "library without the mask question", because they do not ask either whether a block-sparse mask skips a tile. The last line of the step says
+rounds: below 1 is faster. Compare the cluster kernels with "library without the mask question", because they do not ask either whether a block-sparse mask skips a tile. Look first at the row "library without the mask question launched as
+clusters" and at its column "blocks at a time": a GPU can run fewer blocks at a time when they are launched as clusters, and this alone costs time. An RTX 5050 runs 40 instead of 60 with D 64, and the same kernel
+takes 1.05 to 1.28 times as long. The last line of the step says
 COMPLETE or NOT COMPLETE, and the lines before it why.
 
+**A run that does not end.** The kernels wait for each other, so a fault can make one wait for ever. A probe is stopped after 120 s and a compare run after 300 s, and after a stopped run the same program does not
+start again. The step goes on with the other programs, ends NOT COMPLETE and names the run.
+This was only tested with programs that sleep. If the driver does not free the GPU from a kernel that never ends, the stopped program stays there: then somebody must look (`nvidia-smi`).
+
 **What was tested.** The whole step ran on an RTX 5050 with `TOKENS=65536 ARCH=120` and ended COMPLETE in 10 minutes, of which 5 were the wait for a quiet machine. Every byte of the multicast arrived there too,
-but at 1/320 to 1/1250 of the rate of the best load by every block alone: that GPU has no such instruction and the compiler calls a routine of the driver. So these rates say nothing about a data-center GPU. For
-sm_103 the programs are only compiled.
+but at 1/320 to 1/1250 of the rate of the best load by every block alone: that GPU has no such instruction and the compiler calls a routine of the driver. So these rates say nothing about a data-center GPU.
+One more round ran there with the full 262,144 tokens, in a work folder without input files. The files that the step wrote have the checksums of the RTX 4090 record, all outputs were right, and the two compare runs
+took 53 s (D 64) and 87 s (D 128). That run ended NOT COMPLETE, because a compiler from other work ran beside both compare runs, so its times do not count. For sm_103 the programs are only compiled.
 
 `CLUSTERS="probes"` or `CLUSTERS="compare"` runs one part, `CLUSTERS=build` only compiles.
 

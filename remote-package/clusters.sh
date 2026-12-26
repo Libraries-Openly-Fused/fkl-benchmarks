@@ -37,10 +37,19 @@ cluster_build() {
   for n in 64 128; do [ ! -x $PBLD/bin/clusters_compare_d$n ] || precision $PBLD/bin/clusters_compare_d$n dequantised=HMMA.16816.F32.BF16 bf16=HMMA.16816.F32.BF16 || return 1; done
   [ $(ls $PBLD/bin | wc -l) = 4 ]
 }
+# A kernel that waits for an exchange that never comes does not end by itself (the cluster kernels wait without a count). So the runs have short limits, and a run that was stopped is the last one of its
+# program: in the worst case the step loses two probe limits and one compare limit. A complete run needs a small part of its limit (RTX 5050: 26 s for the longest probe, 42 s for a compare run)
+PROBE_LIMIT=120; COMPARE_LIMIT=300
+cluster_stop() { STOPPED="$STOPPED $1"; REASON=$2; REASONS="$REASONS; $2"; }   # cluster_stop <programs that do not start again> <the reason, for the log and the last line of the step>
 cluster_run() {   # cluster_run <folder> <time limit in s> <last line of its output> <command ...>: a quiet machine before it, nothing else beside it (pipelines.sh), its own checks passed
-  local d=$1 t=$2 last=$3 k rc; shift 3; [ -x $1 ] || { say "  ${d#$OUT/}: NOT RUN: ${1##*/} was not built"; return 1; }
-  idle $d || return 1; FOLLOWS=1; mkdir -p $d; echo "before $(cat /proc/loadavg)" > $d/load.txt; : > $d/monitor.txt
+  local d=$1 t=$2 last=$3 k rc p s; shift 3; p=${1##*/}; p=${p%_d[0-9]*}; [ -x $1 ] || { say "  ${d#$OUT/}: NOT RUN: ${1##*/} was not built"; return 1; }
+  [[ " $STOPPED " != *" $p "* ]] || { say "  ${d#$OUT/}: NOT RUN: $REASON"; return 1; }
+  idle $d || { cluster_stop "clusters_multicast clusters_probe clusters_compare" "another program did not leave the GPU before ${d#$OUT/}"; return 1; }; FOLLOWS=1; s=$SECONDS; mkdir -p $d; echo "before $(cat /proc/loadavg)" > $d/load.txt; : > $d/monitor.txt
   watch $d 7>&- 8>&- 9>&- & k=$!; go $d $t "$@"; rc=$?; kill $k; wait $k 2> /dev/null; echo "after $(cat /proc/loadavg)" >> $d/load.txt
+  if [ $rc = 124 ] || [ $rc = 137 ]; then   # by timeout, or killed
+    echo "was stopped after $(( SECONDS - s )) s (exit $rc, time limit $t s)" > $d/stopped.txt; cluster_stop $p "${d#$OUT/} $(cat $d/stopped.txt)"
+    say "  $REASON: perhaps a wait that never ends. No further run of $p"; return 1
+  fi
   [ $rc = 0 ] && [ "$(tail -1 $d/stdout.txt)" = "$last" ] || { say "  ${d#$OUT/}: NOT RIGHT: $(grep -m1 -E 'WRONG|FAILED|\.(cu|h):[0-9]+ ' $d/stdout.txt | cut -c1-200)"; return 1; }
   for k in 1 2 3 4 5; do [ $(others) = 0 ] && break; sleep 1; done
   [ $(others) = 0 ] && [ ! -s $d/monitor.txt ] || { say "  ${d#$OUT/}: another program ran beside it, so this run does not count: $(head -1 $d/monitor.txt | cut -c1-150)"; : > $d/does-not-count; return 1; }
@@ -53,7 +62,7 @@ cluster_inputs() {   # cluster_inputs <D>: the input files of this D, written if
     || { say "  D $d: NOT RUN: the input files differ from the RTX 4090 record (inputs-d$d/diff.txt)"; return 1; }
 }
 do_clusters() {
-  local PBLD=$OUT/build FOLLOWS=0 bad=0 dims="" m r n   # PBLD: watch() of pipelines.sh knows our programs by it
+  local PBLD=$OUT/build FOLLOWS=0 bad=0 dims="" STOPPED="" REASON="" REASONS="" m r n   # PBLD: watch() of pipelines.sh knows our programs by it
   [ -x $PY ] || local PY=$(ls -d $W/python/cpython-3.12*/bin/python3.12 2> /dev/null | head -1)   # uv's Python is enough: this step needs no package
   [ -n "$PY" ] || { say "  no Python: fetch the item uv first"; return 1; }
   need $CSRC/include/fused_kernel && compiler_ok || return 1
@@ -65,16 +74,16 @@ do_clusters() {
   sampler
   if [[ " $CLUSTERS " == *" probes "* ]]; then
     # the multicast first: the RTX 5050 could test its logic, but not the instruction of a data-center GPU, so a fault shows in the first minute
-    cluster_run $OUT/probes/multicast 900 "multicast: complete" $PBLD/bin/clusters_multicast 8 64 || bad=1   # MiB: in the L2 cache, and as many as K and V in FP8 with D 128 and 262,144 tokens
-    for m in ask look barrier pass rate; do cluster_run $OUT/probes/$m 900 "$m: complete" $PBLD/bin/clusters_probe $m || bad=1; done
+    cluster_run $OUT/probes/multicast $PROBE_LIMIT "multicast: complete" $PBLD/bin/clusters_multicast 8 64 || bad=1   # MiB: in the L2 cache, and as many as K and V in FP8 with D 128 and 262,144 tokens
+    for m in ask look barrier pass rate; do cluster_run $OUT/probes/$m $PROBE_LIMIT "$m: complete" $PBLD/bin/clusters_probe $m || bad=1; done
   fi
   if [[ " $CLUSTERS " == *" compare "* ]]; then
     for n in 64 128; do cluster_inputs $n && dims="$dims $n" || bad=1; done
     for r in $(seq 0 $(( ROUNDS - 1 ))); do for n in $([ $(( r % 2 )) = 0 ] && echo $dims || echo $dims | awk '{ print $2, $1 }'); do
-      cluster_run $OUT/compare/round$r/d$n 1800 "outputs right" $PBLD/bin/clusters_compare_d$n run $(( r * 6 )) || bad=1
+      cluster_run $OUT/compare/round$r/d$n $COMPARE_LIMIT "outputs right" $PBLD/bin/clusters_compare_d$n run $(( r * 6 )) || bad=1
     done; done
   fi
   kill $SAMPLER; flock -u 8
   $PY -I -B $HERE/clusters_table.py $OUT $ROUNDS $CLUSTERS || bad=1
-  say "  clusters ($CLUSTERS): $([ $bad = 0 ] && echo COMPLETE || echo NOT COMPLETE)"; return $bad
+  say "  clusters ($CLUSTERS): $([ $bad = 0 ] && echo COMPLETE || echo "NOT COMPLETE${REASONS:+: ${REASONS#; }}")"; return $bad
 }
