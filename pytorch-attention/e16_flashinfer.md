@@ -35,12 +35,12 @@ The same variables for all of them. The library starts `ninja` from `PATH`; the 
 
 3. **Registers and achieved occupancy**, for the table of the paper (D = 64, dense, S = 512). `--profile` makes one call per row in an NVTX range, untimed.
 
-       ncu --section LaunchStats --section Occupancy --metrics smsp__inst_executed.sum --cache-control all --clock-control base \
-           --target-processes all --nvtx --nvtx-include 'regex:E16.*/' --export e16_flashinfer \
+       ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --cache-control all --clock-control base \
+           --target-processes application-only --nvtx --nvtx-include 'regex:E16.*/' --export e16_flashinfer \
            python -W ignore pytorch-attention/e16_flashinfer.py --profile --rows $ROWS --dims 64 --seqs 512 --causal 0 --out e16_flashinfer_profile.csv --input-dir <E16 input files>
 
-   The metric `sass__inst_executed_per_opcode_with_modifier_all`, which we use for the other libraries, is left out: with it `ncu` had not profiled one kernel after 10 minutes (without it: 10 s for four rows),
-   probably because it instruments every function of a module, and these modules have 104 to 164. The matrix instructions are read from the compiled modules instead.
+   `--target-processes application-only` is needed, although we use `all` for the other libraries: this program starts child processes (`ninja`, `cuobjdump`), and `ncu` hangs at random when it follows them.
+   Measured with this program: 5 of 14 calls hung with `all`, 0 of 22 with `application-only`.
 4. **The probe of the FP8 products** (section "No row with FP8 products"): one line per try, no times, no input files.
 
        python -W ignore pytorch-attention/e16_flashinfer.py --probe-fp8 --compile-only
@@ -111,6 +111,9 @@ of the user. For bf16 it accumulates in fp32 all the same (`fmha_v2_run.cu`), so
 - `flashinfer_fmha_v2`: the plain row with that option. On SM120 the kernel wants K and V interleaved per token, so `run()` **first copies K and V into one new tensor, inside every timed call** (`torch.stack`).
 - `flashinfer_fmha_v2_direct`: the same kernel through the public function `trtllm_fmha_v2_prefill`, without a plan. K and V are interleaved once before the timing (that time is in `schedule`), so the timed
   call is one kernel. It is the kernel without the copy, but it asks the user for another layout of the cache. Separate K and V are refused on SM120: the library generates no such kernel.
+
+**`fmha_v2` is slower in every configuration on the RTX 5050**, contrary to that comment: 1.28 to 3.19 times the time of the plain row through the wrapper, and 1.20 to 2.90 times through the function, without
+the copy (65,536 tokens, a development run of the NVIDIA session on 2026-12-26 at 110b55ae). So neither is a row of the official run.
 
 One tile for both D: 64 x 64, blocks of 128 threads. The library always runs the kernel with ALiBi and the statistics of the softmax built in (`..._alibi_softmax_...`), although nobody asks for them: the first of
 several equal conditions wins in its generated code. In the machine code for sm_120 the products are `HMMA.16816.F32.BF16`; the kernel for D = 64 has about 300 instructions that use local memory, the one for
