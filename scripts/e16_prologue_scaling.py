@@ -30,7 +30,7 @@ import sys
 
 import e16_summary as es
 
-WORKS = [("int8 K,V", "mma_int8kv_fused", "mma_int8kv_unfused"), ("fp8 e4m3 K,V", "mma_fp8kv_fused", "mma_fp8kv_unfused")]
+WORKS = [("int8 K,V", "mma_int8kv_fused"), ("fp8 e4m3 K,V", "mma_fp8kv_fused")]
 
 
 def span(values):
@@ -43,7 +43,8 @@ def main():
     keys = sorted({k for rows in runs.values() for k in rows if k[0] == "mma_raw"}, key=lambda k: (k[3], k[1], k[2]))
     gpu = next((row["gpu"] for rows in runs.values() for row in rows.values() if row.get("gpu")), "?")
     out, lines = [], []
-    for work, fused, unfused in WORKS:
+    for work, fused in WORKS:
+        unfused = es.separate_row(runs, fused)
         for causal in (0, 1):
             lines += [f"### {work}, {'causal' if causal else 'non-causal'}: the time of the fused kernel and of the unfused pair over the bf16 kernel (ms)", "",
                       "| D | S | BH | BLOCK_Q of the fused kernel | query tiles per head | mma_raw ms | fused - raw ms | (fused - raw) / S us | unfused - raw ms | (fused - raw) / (unfused - raw) |", "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]

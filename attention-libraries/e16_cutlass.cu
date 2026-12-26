@@ -26,8 +26,9 @@
 // fusion, not this composition), so the separate steps are plain CUDA kernels written in this program, vectorised hand kernels: affineBf16x8 (8 bf16 per thread,
 // one 16-byte load and one 16-byte store) and dequantKVe4m3x16<D> (16 e4m3 values of one token per thread, one 16-byte load and two 16-byte stores; K and V in one
 // kernel). Their per-element arithmetic is that of E16's separate kernels (affineBf16 of mma_epilogue_separate and fk::TokenDequantStage of mma_fp8kv_separate in
-// e16_attention.cu, one element per thread), so their outputs are bitwise those of E16's kernels (checked against them on the E16 inputs before the record);
-// FKL's separate rows keep E16's one-element-per-thread kernels.
+// e16_attention.cu), so their outputs are bitwise those of E16's separate steps. Checked for the conversion on 2026-12-26 with FKL 413df91a, on an
+// RTX 4090 and an RTX 5050: all K and V of E16's input files and random codes with random scales, no value different; for affineBf16x8 before the E16-COMPOSE record.
+// FKL's separate epilogue is affineBf16, one element per thread; its separate conversion of K and V is the library's step, 8 values per thread.
 // Rows (FKL's row of the same kind is in e16_attention.csv):
 //   cutlass_fmha         the attention kernel: bf16 Q, K, V -> bf16 O. FKL's row of the same kind: mma_raw
 //   cutlass_epilogue     the attention kernel, then affineBf16x8 (o = o * a + b in place). FKL's row: mma_epilogue_fused (and mma_epilogue_separate, with E16's affineBf16)
@@ -299,7 +300,7 @@ int launch() {
                                 "fp32 per-token scale -> bf16, 16 e4m3 values of one token per thread, one 16-byte load and two 16-byte stores, K and V in one kernel), then the attention "
                                 "kernel; CUTLASS has no stand-alone elementwise operator, so the separate steps are vectorised hand CUDA kernels written in this program, with the per-element "
                                 "arithmetic of E16's separate kernels (affineBf16 of mma_epilogue_separate and fk::TokenDequantStage of mma_fp8kv_separate) and outputs "
-                                "bitwise equal to those kernels' outputs; FKL's separate rows keep E16's one-element-per-thread kernels; "
+                                "bitwise equal to those kernels' outputs; FKL's separate epilogue handles one element per thread, its separate conversion of K and V 8 values; "
                                 "columns block_q, block_kv, num_warps = the kernel's kQueriesPerBlock, kKeysPerBlock, kNumWarpsPerBlock; split_kv = false" + inputNotes);
         for (const int d : dims) {
             if (d == 64) { runDim<64>(csv, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }

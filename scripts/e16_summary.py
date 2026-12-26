@@ -117,6 +117,16 @@ def global_bytes(work, form, tokens, d):
     return 4 * t * d
 
 
+def separate_row(runs, fused):
+    """The separate row of a fused one: mma_<work>_separate, or mma_<work>_unfused in the records up to FKL 37a47fd4 (the conversion of K and V was a kernel of the program then, two kernels per call
+    instead of three). It stops if the runs do not all have the fused row and the same one of the two: a pair is never left out silently."""
+    names = [fused.replace("_fused", x) for x in ("_separate", "_unfused")]
+    for name in names:
+        if all({fused, name} <= {k[0] for k in rows} for rows in runs.values()):
+            return name
+    raise SystemExit(f"not every run has {fused} and the same separate row, {' or '.join(names)}")
+
+
 CLOCK_TOLERANCE = 2.0   # percent: two members of a comparison whose SM clocks differ by more than this are marked
 
 
@@ -191,8 +201,8 @@ def main():
         w.writerows(core)
 
     # ---- fusion: the work before and after the pattern
-    pairs = [("int8 K,V prologue", "mma_int8kv_fused", "mma_int8kv_unfused", "dequant_flash", "flash", "dequant_compiled_flash"),
-             ("fp8 e4m3 K,V prologue", "mma_fp8kv_fused", "mma_fp8kv_unfused", None, None, None),
+    pairs = [("int8 K,V prologue", "mma_int8kv_fused", separate_row(runs, "mma_int8kv_fused"), "dequant_flash", "flash", "dequant_compiled_flash"),
+             ("fp8 e4m3 K,V prologue", "mma_fp8kv_fused", separate_row(runs, "mma_fp8kv_fused"), None, None, None),
              ("epilogue o*a+b", "mma_epilogue_fused", "mma_epilogue_separate", "epilogue_flash", "flash", None)]
     fusion = []
     print("\nFUSION (work around the pattern): time ratios, per run then median [smallest-largest]; >1 means the fused form is faster")

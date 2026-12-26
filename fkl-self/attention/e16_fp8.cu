@@ -223,8 +223,8 @@ int launch() {
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkFp8InputFiles(dims, seqs, tokens, minBh, fixedBh);
     fklb::CsvWriter csv("e16_fp8.csv", "E16 with FP8 inputs, FKL: both products on FP8 tensor cores (fkl_fp8), next to the plain bf16 row (fkl_bf16) and the same in fp16 (fkl_fp16)", E16_LIBRARY_COLUMNS,
-                        std::string(E16_FP8_COMMON_NOTES) + "; fkl_bf16 = E16's plain row (mma_raw) on E16's bf16 inputs, its error against their fp32 attention; fkl_fp16 = the same attention with both products in fp16 on these inputs rounded to fp16, fp16 output, its error against the fp32 attention of the fp16 values; fkl_fp8in_fp16 = the call of fkl_fp8 on a GPU without an FP8 product outside tensor memory (compute capability 9.0 to 11.x): e4m3 inputs, both "
-                        "products computed in fp16; ORDER: the first row moves on by one place from one "
+                        std::string(E16_FP8_COMMON_NOTES) + "; fkl_bf16 = E16's plain row (mma_raw) on E16's bf16 inputs, its error against their fp32 attention; fkl_fp16 = the same attention with both products in fp16 on these inputs rounded to fp16, fp16 output, its error against the fp32 attention of the fp16 values; "
+                        "ORDER: the first row moves on by one place from one "
                         "configuration to the next and with E16_ROTATE; the columns block_q, block_kv, num_warps and split_kv are not used (0, empty): the tiles are in the grid and the kernel name" + inputNotes);
     for (const int d : dims) {
         if (d == 64) { runDim<64>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }
