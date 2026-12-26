@@ -5,15 +5,23 @@
 # A second start goes on where the first one stopped. Every download is checked: the CUDA archives and uv by SHA-256, every Python package by the hashes of its lock file, every
 # repository by its commit. The CUDA toolkit comes as NVIDIA's archives (cuda-13.4.3-<CPU>.txt), which are only unpacked: no installer runs.
 # As soon as an item is there it is installed, while the others still download. The last lines say what is ready. Options (environment):
-#   CUDA_READY=<folder>   use a CUDA 13.4 toolkit that is already on the machine: no download of it
+#   CUDA_READY=<folder>   use a CUDA 13.4 toolkit that is already on the machine: no download of it. It is only read, through a link. Give it again at every start in this work folder
 #   ONLY="uv env"         only these items (toolkit uv env cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines; the application pipelines need toolkit uv env npp opencv pipelines)
+# What was there before is never changed: the script stops at a link in the work folder, and at a folder that it did not make itself (its own ones have the file made-by-fetch.sh).
 set -u
 W=${1:?usage: bash fetch.sh <work folder> [MB/s]}; RATE=${2:-8}; HERE=$(cd "$(dirname "$0")" && pwd)
-mkdir -p "$W"/{downloads,logs,tmp,state,home} && W=$(cd "$W" && pwd) || { echo "cannot write to $W"; exit 1; }
+mkdir -p "$W" && W=$(cd "$W" && pwd) || { echo "cannot write to $W"; exit 1; }
+for p in "$W"/* "$W"/downloads/*; do   # to write through a link would change files outside the work folder
+  [ ! -L "$p" ] && continue
+  if [ "$p" != "$W/cuda-13.4.3" ]; then echo "STOP: $p is a link to $(readlink "$p"). This script writes only into its own folders: remove the link, or use another work folder"; exit 1; fi
+  [ -n "${CUDA_READY:-}" ] || { echo "STOP: $p is a link to $(readlink "$p"), a toolkit that this script did not make. Start again with CUDA_READY=$(readlink "$p"), or use another work folder"; exit 1; }
+done
+mkdir -p "$W"/{downloads,logs,tmp,state,home} || { echo "cannot write to $W"; exit 1; }
+exec 9> "$W/state/fetch.lock"; flock -n 9 || { echo "fetch.sh already runs on $W"; exit 1; }
 ARCH=$(uname -m); case $ARCH in x86_64|aarch64) ;; *) echo "this package knows x86_64 and aarch64, not $ARCH"; exit 1;; esac
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME XDG_BIN_HOME
 export HOME=$W/home TMPDIR=$W/tmp GIT_TERMINAL_PROMPT=0 UV_CACHE_DIR=$W/uv-cache UV_PYTHON_INSTALL_DIR=$W/python UV_PYTHON_INSTALL_BIN=0 UV_NO_CONFIG=1 PYTHONNOUSERSITE=1
-for t in curl git tar xz sha256sum awk; do command -v $t > /dev/null || { echo "missing on this machine: $t"; exit 1; }; done
+for t in curl git tar xz sha256sum awk flock; do command -v $t > /dev/null || { echo "missing on this machine: $t"; exit 1; }; done
 # ---- what is fetched: fixed versions
 if [ $ARCH = x86_64 ]; then
   UV_SHA=e12c4cda2fe8c305510a78380a88f2c32a27e90cdcd123cefd2873388f0ebb5f; ENV_MB=3353; DNN_MB=557
@@ -59,9 +67,20 @@ get() {   # get <url> <file> <sha256>
   curl -sSL --fail --retry 5 --retry-delay 5 --connect-timeout 30 -C - -o "$2" "$1" || { rm -f "$2"; curl -sSL --fail --retry 5 --connect-timeout 30 -o "$2" "$1" || return 1; }
   echo "$3  $2" | sha256sum -c --quiet || { echo "WRONG HASH: $2"; rm -f "$2"; return 1; }
 }
+MARK=made-by-fetch.sh
+maker() {   # maker <folder> [file with the marker]: us, nobody (it is not there) or other
+  if [ -L "$1" ]; then echo other; elif [ ! -e "$1" ]; then echo nobody; elif [ -f "${2:-$1/$MARK}" ] && [ ! -L "${2:-$1/$MARK}" ]; then echo us; else echo other; fi
+}
+foreign() { echo "$1 is there, but this script did not make it: move it away, or use another work folder"; return 1; }
+part() {   # a new, empty folder next to the final one; what an interrupted start left there goes away
+  case $(maker "$1.part") in us) rm -rf "$1.part";; other) foreign "$1.part"; return 1;; esac; mkdir "$1.part" && : > "$1.part/$MARK"
+}
+finish() { echo "$2" > "$1.part/$MARK" && [ ! -e "$1" ] && [ ! -L "$1" ] && mv -T "$1.part" "$1"; }   # finish <folder> <its contents>: only a complete folder gets the final name
+same() { [ "$(cat "$1/$MARK")" = "$2" ] || { echo "$1 is from another version of this package: use another work folder"; return 1; }; }
 repo() {   # repo <url> <commit> <folder> [submodule ...]
   local u=$1 c=$2 d=$3; shift 3
-  if [ ! -d "$d/.git" ]; then git init -q "$d" && git -C "$d" remote add origin "$u" || return 1; fi
+  case $(maker "$d" "$d/.git/$MARK") in
+    us) ;; other) foreign "$d"; return 1;; nobody) git init -q "$d" && git -C "$d" remote add origin "$u" && : > "$d/.git/$MARK" || return 1;; esac
   [ "$(git -C "$d" rev-parse -q --verify HEAD 2>/dev/null)" = "$c" ] || { git -C "$d" fetch -q --depth 1 origin "$c" && git -C "$d" checkout -q --detach "$c" || return 1; }
   [ $# = 0 ] || git -C "$d" submodule update -q --init --depth 1 "$@" || return 1
   [ "$(git -C "$d" rev-parse HEAD)" = "$c" ] && [ -z "$(git -C "$d" status --porcelain)" ] || { echo "WRONG COMMIT or changed files in $d"; return 1; }
@@ -69,35 +88,51 @@ repo() {   # repo <url> <commit> <folder> [submodule ...]
 }
 wait_uv() { until [ -e "$W/state/uv.ok" ] || [ -e "$W/state/uv.failed" ]; do sleep 1; done; [ -e "$W/state/uv.ok" ]; }
 do_toolkit() {
-  local C=$W/cuda-13.4.3 p h b x d bad=0 pids=()
-  if [ -n "${CUDA_READY:-}" ]; then [ -d "$C" ] && [ ! -L "$C" ] || ln -sfn "$CUDA_READY" "$C"
-  elif [ ! -e "$C/complete" ]; then
-    mkdir -p "$W/downloads/toolkit" "$C"/{nsight-compute,nsight-systems} || return 1
+  local C=$W/cuda-13.4.3 N p h b x d bad=0 pids=() id; id=$(sha256sum < "$TK_LIST" | cut -c1-64)
+  if [ -n "${CUDA_READY:-}" ]; then
+    [ ! -e "$C" ] || [ -L "$C" ] || { echo "CUDA_READY is given, but $C is a folder already: start without CUDA_READY, or use another work folder"; return 1; }
+    d=$(cd "$CUDA_READY" && pwd) && [ -x "$d/bin/nvcc" ] || { echo "no toolkit in $CUDA_READY"; return 1; }
+    ln -sfnT "$d" "$C" || return 1
+  elif [ "$(maker "$C")" = us ]; then same "$C" "$id" || return 1
+  elif [ "$(maker "$C")" = other ]; then foreign "$C"; return 1
+  else
+    mkdir -p "$W/downloads/toolkit" || return 1
     while read -r p h b; do case $p in ""|\#*) continue;; esac; get "https://developer.download.nvidia.com/compute/cuda/redist/$p" "$W/downloads/toolkit/${p##*/}" $h & pids+=($!); done < "$TK_LIST"
     for x in "${pids[@]}"; do wait $x || bad=1; done; [ $bad = 0 ] || return 1
+    part "$C" && N=$C.part && mkdir "$N"/{nsight-compute,nsight-systems} || return 1
     while read -r p h b; do
-      case $p in ""|\#*) continue;; nsight_compute/*) d=$C/nsight-compute;; nsight_systems/*) d=$C/nsight-systems;; *) d=$C;; esac
+      case $p in ""|\#*) continue;; nsight_compute/*) d=$N/nsight-compute;; nsight_systems/*) d=$N/nsight-systems;; *) d=$N;; esac
       tar -xJf "$W/downloads/toolkit/${p##*/}" -C "$d" --strip-components 1 || return 1
     done < "$TK_LIST"
-    cp "$HERE/cuda-13.4.3-version.json" "$C/version.json" || return 1   # the installer writes this file; the CMake of FKL's tests reads two versions from it
-    ln -sfn lib "$C/lib64"; ln -sfn ../nsight-compute/ncu "$C/bin/ncu"; ln -sfn ../nsight-systems/bin/nsys "$C/bin/nsys"; : > "$C/complete"
+    cp "$HERE/cuda-13.4.3-version.json" "$N/version.json" || return 1   # the installer writes this file; the CMake of FKL's tests reads two versions from it
+    ln -s lib "$N/lib64" && ln -sfnT ../nsight-compute/ncu "$N/bin/ncu" && ln -sfnT ../nsight-systems/bin/nsys "$N/bin/nsys" && finish "$C" "$id" || return 1
   fi
   "$C/bin/nvcc" --version | grep -q 'V13\.4\.92' && "$C/bin/ncu" --version | grep -q 'Version 2026\.3\.1' && "$C/bin/nsys" --version | grep -q '2026\.3\.2' \
     || { echo "not the CUDA 13.4.3 toolkit: nvcc 13.4.92, ncu 2026.3.1, nsys 2026.3.2"; return 1; }
 }
 do_uv() {
   get https://github.com/astral-sh/uv/releases/download/$UV_V/uv-$ARCH-unknown-linux-gnu.tar.gz "$W/downloads/uv-$ARCH.tar.gz" $UV_SHA || return 1
-  mkdir -p "$W/uv" && tar -xzf "$W/downloads/uv-$ARCH.tar.gz" -C "$W/uv" --strip-components 1 && "$W/uv/uv" python install $PY_V
+  case $(maker "$W/uv") in
+    us) same "$W/uv" $UV_SHA || return 1;; other) foreign "$W/uv"; return 1;;
+    nobody) part "$W/uv" && tar -xzf "$W/downloads/uv-$ARCH.tar.gz" -C "$W/uv.part" --strip-components 1 && finish "$W/uv" $UV_SHA || return 1;; esac
+  "$W/uv/uv" python install $PY_V
 }
 do_env() {
   wait_uv || return 1
-  [ -x "$W/venv/bin/python" ] || "$W/uv/uv" venv -q --python $PY_V "$W/venv" || return 1
+  case $(maker "$W/venv") in
+    us) ;; other) foreign "$W/venv"; return 1;; nobody) "$W/uv/uv" venv -q --python $PY_V "$W/venv" && : > "$W/venv/$MARK" || return 1;; esac
+  # packages go only into this environment: a python without its own pyvenv.cfg would install into the system's Python
+  grep -q '^uv = ' "$W/venv/pyvenv.cfg" && [ ! -L "$W/venv/lib" ] && [ ! -L "$W/venv/bin" ] && [ "$("$W/venv/bin/python" -I -c 'import sys; print(sys.prefix)')" = "$W/venv" ] \
+    || { echo "$W/venv is not the environment that uv made here: move it away, or use another work folder"; return 1; }
   "$W/uv/uv" pip sync --python "$W/venv/bin/python" --require-hashes --index https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match "$HERE/env-$ARCH.lock" || return 1
   CUDA_VISIBLE_DEVICES= "$W/venv/bin/python" -c 'import cudnn, torch, importlib.metadata as m; from flash_attn.cute import flash_attn_func; print("torch", torch.__version__, "cudnn", cudnn.__version__, "flash-attn-4", m.version("flash-attn-4"))'
 }
 do_cudnn929() {
   wait_uv || return 1
-  "$W/uv/uv" pip install -q --python "$("$W/uv/uv" python find $PY_V)" --target "$W/cudnn929" --no-deps --require-hashes -r "$HERE/cudnn929-$ARCH.lock" || return 1
+  local D=$W/cudnn929 id; id=$(sha256sum < "$HERE/cudnn929-$ARCH.lock" | cut -c1-64)
+  if [ "$(maker "$D")" = us ]; then same "$D" "$id" || return 1
+  elif [ "$(maker "$D")" = other ]; then foreign "$D"; return 1
+  else part "$D" && "$W/uv/uv" pip install -q --python "$("$W/uv/uv" python find $PY_V)" --target "$D.part" --no-deps --require-hashes -r "$HERE/cudnn929-$ARCH.lock" && finish "$D" "$id" || return 1; fi
   [ -e "$W/cudnn929/nvidia/cudnn/lib/libcudnn.so.9" ] && [ -e "$W/cudnn929/nvidia/cu13/lib/libnvrtc.so.13" ]
 }
 do_rows() { repo $BENCH $ROWS "$W/fkl-benchmarks" external/fkl external/cvGPUSpeedup external/FastNPP; }
