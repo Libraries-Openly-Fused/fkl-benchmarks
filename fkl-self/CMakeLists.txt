@@ -44,6 +44,12 @@ if(FKLB_CUDA_ARCH GREATER_EQUAL 89)
     if(TARGET e16_fp8_cu)
         target_link_libraries(e16_fp8_cu PRIVATE CUDA::cuda_driver)   # captureFacts of attention-libraries/e16_library_common.h reads the kernel nodes through the driver API
     endif()
+    fklb_add_benchmark(e16_int8   # development only: both products in int8, next to FP8 and bf16
+        BACKENDS cu LIBS fkl
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/attention/e16_int8.cu")
+    if(TARGET e16_int8_cu)
+        target_link_libraries(e16_int8_cu PRIVATE CUDA::cuda_driver)
+    endif()
 endif()
 
 # E16 query-tile experiment (fused int8 attention against bf16 at several BLOCK_Q, plus a TIMING-ONLY no-dequantise variant). The patched copy of flash_attention_mma.h in attention/nodq comes FIRST in the
