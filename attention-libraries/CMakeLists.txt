@@ -43,3 +43,13 @@ if(TARGET e16_cutlass_cu)
     target_compile_options(e16_cutlass_cu PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
     target_link_libraries(e16_cutlass_cu PRIVATE CUDA::cuda_driver)
 endif()
+
+# E16 with FP8 inputs, CUTLASS's row: a conversion to bf16, then the same example 41 kernel
+fklb_add_benchmark(e16_fp8_cutlass
+    BACKENDS cu
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e16_fp8_cutlass.cu"
+    INCLUDE_DIRS "${FKLB_CUTLASS_DIR}/include" "${FKLB_CUTLASS_DIR}/examples/41_fused_multi_head_attention")
+if(TARGET e16_fp8_cutlass_cu)
+    target_compile_options(e16_fp8_cutlass_cu PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+    target_link_libraries(e16_fp8_cutlass_cu PRIVATE CUDA::cuda_driver)
+endif()

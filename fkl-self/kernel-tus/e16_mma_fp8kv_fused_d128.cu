@@ -13,8 +13,8 @@
 // limitations under the License.
 
 // Part E (the compile cost): E16's mma_fp8kv_fused call at D = 128, alone in its translation unit, with the short fk::FlashAttentionMmaDPP, whose
-// executor chooses the tiles at run time. So the unit compiles one kernel: the tile 64 x 32, 4 warps
-// (E16's rows launch it). The code is the program's (fkl-self/attention/e16_attention.cu): its includes of FKL, its Point, the variant's
+// executor chooses the tiles at run time. So the unit compiles two kernels, with 4 warps: the tile 128 x 32 (dense calls) and
+// 64 x 32 (causal ones). E16's rows launch both. Up to FKL 37a47fd4 it was one kernel, 64 x 32. The code is the program's (fkl-self/attention/e16_attention.cu): its includes of FKL, its Point, the variant's
 // argument set (its prepare) and its launch. It is compiled to an object (no main); the SASS of its kernels is identical to the program's.
 #include <fused_kernel/fused_kernel.h>
 #include <fused_kernel/algorithms/basic_ops/arithmetic.h>
