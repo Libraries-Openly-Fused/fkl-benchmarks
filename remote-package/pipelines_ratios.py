@@ -8,7 +8,8 @@
       computes the printed ratios again from the raw files of the records and compares them with the printed files. Exit 1 if one differs.
 
 The rule. Inside each run, then the median of the three runs. Never the quotient of two medians, which gives other numbers:
-  e4    gpu_mean_ms of the library / gpu_mean_ms of FKL (scripts/e4_summary.py)
+  e4    gpu_mean_ms of the library / gpu_mean_ms of FKL (scripts/e4_summary.py); for the hand-written version hand_roi_once / the mean of the two FKL versions that run before and after
+        it, fkl_fused_once and fkl_fused_once_after (e4_build_once_report.py)
   npp   the program's own column "Mean Speedup": the mean over the 100 iterations of NPP's time / FastNPP's time, not the quotient of the two mean times (cleanup_ab_report.py)
   e19   mean_ms of the library / mean_ms of fkl_batch, a run is one sweep over the numbers of crops (e19_retime_report.py)
   e20   mean_ms of the library / mean_ms of fkl, for NPP of fkl_half_pixel (e20_summary.py)"""
@@ -22,7 +23,8 @@ CROPS = [1, *range(10, 151, 10)]
 RUNS = {"e4": "quiet-run{}", "npp": "run{}", "e19": "quiet-run{}", "e20": "quiet-run{}"}
 FILES = {"e4": "e4_preprocessing.csv", "npp": "test_npp_batchresize_x_split3D_No_CPU_Overhead.csv", "e19": "e19_batched_box.csv", "e20": "e20_reductions.csv"}
 PRINTED = {"e4": "e4-build-once", "npp": "cleanup-window-a/cleaned/e0-npp", "e19": "e19-crop-sweep-retime-94fd215/window", "e20": "e20-reductions/window"}
-PAIRS = {"e4": [("opencv_percrop", "fkl_fused"), ("npp", "fkl_fused_half_pixel"), ("opencv_percrop", "fkl_fused_once"), ("npp", "fkl_fused_half_pixel_once"), ("opencv_percrop", "cvgs_fused_once")],
+PAIRS = {"e4": [("opencv_percrop", "fkl_fused"), ("npp", "fkl_fused_half_pixel"), ("opencv_percrop", "fkl_fused_once"), ("npp", "fkl_fused_half_pixel_once"), ("opencv_percrop", "cvgs_fused_once"),
+                ("hand_roi_once", "fkl_fused_once", "fkl_fused_once_after")],   # two versions of FKL: their mean
          "e19": [("opencv_cuda", "fkl_batch"), ("npp", "fkl_batch")], "e20": [("opencv_cuda", "fkl"), ("thrust", "fkl"), ("npp", "fkl_half_pixel")]}
 
 
@@ -46,7 +48,8 @@ def ratios(program, base):   # {(program, part, pair, crops): [the ratio of run 
                 time = {(f"{r['experiment']} {r['src_w']}", int(r["batch"]), r["version"]): float(r["gpu_mean_ms"]) for r in rows}
             else:
                 time = {(r["interval"], int(r["crops"]), r["version"]): float(r["mean_ms"]) for r in rows}
-            one = {(program, part, f"{a}/{b}", n): t / time[part, n, b] for a, b in PAIRS[program] for (part, n, v), t in time.items() if v == a and (part, n, b) in time}
+            one = {(program, part, f"{a}/{b[0]}" if len(b) == 1 else f"{a}/mean({', '.join(b)})", n): t / statistics.mean(time[part, n, x] for x in b)
+                   for a, *b in PAIRS[program] for (part, n, v), t in time.items() if v == a and all((part, n, x) in time for x in b)}
         for k, x in one.items():
             out.setdefault(k, []).append(x)
     assert out and all(len(x) == 3 for x in out.values()), f"{base}: the three runs do not have the same rows"
@@ -69,6 +72,9 @@ def check(printed):
     for name in ("e4_speedups.csv", "e4_speedups_once.csv"):
         for r in table(os.path.join(printed, "e4-build-once", name)):
             theirs["e4", f"{r['experiment']} {r['src_w']}", f"{r['baseline']}/{r['fused']}", int(r["batch"])] = r["speedup_median"], 2
+    for r in table(os.path.join(printed, "e4-build-once/e4-build-once-report.csv")):
+        if r["section"].startswith("hand_roi_once / mean("):
+            theirs["e4", "E4a 3840", r["section"].replace(" / ", "/"), int(r["batch"])] = r["ratio"], 9
     for r in table(os.path.join(printed, "cleanup-window-a/cleanup-windows-ab-report.csv")):
         if "No_CPU_Overhead" in r["table"] and r["number"].endswith(" speedup"):
             theirs["npp", "No_CPU_Overhead", "NPP/FastNPP", int(r["number"].split()[0])] = r["cleaned_median"], 6

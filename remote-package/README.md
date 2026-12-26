@@ -4,7 +4,7 @@ Everything runs in one work folder, without root, without a password and without
 
 The package comes with `git clone --depth 1 -b remote-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git`, in the folder `remote-package`. The machine needs git, curl, tar, xz, make
 and a g++ of version 11 to 16 with its gcc. If the default g++ is another one, `HOSTCXX=g++-14` names one, at every start of `run.sh`: each compiler has build folders
-of its own, and a step runs only the programs of the named one and says so in its log. **The path of the work folder must not contain a space.**
+of its own, and a step runs only the programs of the named one and says so in its log. **The path of the work folder must not contain a space**: both scripts stop then.
 
 1. **Machine:** `sh machine-check.sh` says whether the machine fits (GPU, driver, free disk, cores, other users of the GPU, whether we could reset a GPU ourselves). It changes nothing and tries nothing.
 2. **Downloads, first and in parallel:** `bash fetch.sh <work folder> [MB/s]` prints the size and the expected time of every item, then fetches all of them side by side. Every item has a fixed version, and
@@ -61,10 +61,11 @@ another program on the GPU or a compiler shows up during it (looked at every 2 s
 time is missing, that program is not timed any further and the others go on.
 
 **Ratios.** At its end the step writes `ratios.csv`: the ratio of each run, their median, smallest and largest, and the printed one of the RTX 4090. `pipelines_ratios.py` computes each ratio as its printed
-figure or table does: inside each run, then the median of the three runs; for `npp` from the program's own column "Mean Speedup". The quotient of two medians or of two mean times gives other numbers (35.18
+figure or table does: inside each run, then the median of the three runs; for `npp` from the program's own column "Mean Speedup", and
+for the hand-written version of `e4` against the mean of the two FKL versions that run before and after it. The quotient of two medians or of two mean times gives other numbers (35.18
 and not the printed 36.16 for NPP with 10 crops). `python3 pipelines_ratios.py <record> [<printed records>]` makes the file again. A program without three complete runs gets no ratios.
 
-`python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines/results/rtx4090` tests both scripts with the printed records and damaged copies of them: all 331 printed ratios must come out again.
+`python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines/results/rtx4090` tests both scripts with the printed records and damaged copies of them: all 361 printed ratios must come out again.
 
 **OpenCV** is built with the options of the printed records, except: only the eight modules that the programs need, no cuBLAS and cuFFT (only for `gemm` and `dft`), no image formats, and nothing that would be taken
 from the machine if it is there (zlib, LAPACK, Eigen, video).

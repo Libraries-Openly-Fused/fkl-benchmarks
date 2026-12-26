@@ -30,6 +30,7 @@
 set -u; ulimit -c 0   # no core files: they are large and can hold anything
 W=$(cd "${1:?usage: bash run.sh <work folder> [step ...]}" && pwd) || exit 1; shift
 GPU=${GPU:-0}; TOKENS=${TOKENS:-262144}; ARCH=${ARCH:-103a}; ROUNDS=${ROUNDS:-3}; HERE=$(cd "$(dirname "$0")" && pwd)
+[[ $W$HERE =~ [[:space:]] ]] && { echo "STOP: the path of the work folder or of this package has white space: '$W', '$HERE'. Use another path"; exit 1; }   # the scripts use it without quotes, also in rm -rf
 ALL="machine build inputs smoke b4test check timed nsys ncu b4 pack"; STEPS=${*:-$ALL}
 REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PLAIN=${ARCH%a}; PY=$W/venv/bin/python; CMAKE=$W/venv/bin/cmake; I16=$W/inputs-$TOKENS; I8=$W/inputs-fp8-$TOKENS
 # The C++ compiler and its version are in the names of the build folders: in the folder of another compiler CMake drops its options, and a second start gives a build of both compilers

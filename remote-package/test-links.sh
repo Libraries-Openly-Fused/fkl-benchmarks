@@ -51,5 +51,7 @@ for n in cuda-13.4.3 cuda-13.4.3.part uv uv-cache python venv cudnn929 fkl-bench
   [ $r != 0 ] && grep -q "^STOP: $w/$n is a link" "$T/out.txt" && [ "$(tree "$T/target")" = "$h8" ]; ok "7 $n is a link: stops before the first item, target unchanged" $?
 done
 ln -s "$T/target" "$T/w2/records"; h9=$(tree "$T/target"); env -i PATH="$PATH" HOME="$T/caller" bash "$P/run.sh" "$T/w2" machine > "$T/out.txt" 2>&1; r=$?; [ $r != 0 ] && grep -q '^STOP: .*records is a link' "$T/out.txt" && [ "$(tree "$T/target")" = "$h9" ]; ok "8 run.sh: records is a link: stops, target unchanged" $?
+fetch "$T/w 11"; r=$?; [ $r != 0 ] && grep -q '^STOP: .*white space' "$T/out.txt" && [ -z "$(ls -A "$T/w 11")" ]; ok "11a fetch.sh, a space in the path of the work folder: stops, writes nothing" $?
+env -i PATH="$PATH" HOME="$T/caller" bash "$P/run.sh" "$T/w 11" machine > "$T/out.txt" 2>&1; r=$?; [ $r != 0 ] && grep -q '^STOP: .*white space' "$T/out.txt" && [ -z "$(ls -A "$T/w 11")" ]; ok "11b run.sh, the same: stops, writes nothing" $?
 [ ! -e "$T/caller" ]; ok "9 nothing in the home folder of the caller" $?
 echo "$pass passed, $fail failed"; [ $fail = 0 ]

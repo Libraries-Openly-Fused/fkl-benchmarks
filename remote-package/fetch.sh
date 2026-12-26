@@ -11,6 +11,7 @@
 set -u
 W=${1:?usage: bash fetch.sh <work folder> [MB/s]}; RATE=${2:-8}; HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$W" && W=$(cd "$W" && pwd) || { echo "cannot write to $W"; exit 1; }
+[[ $W =~ [[:space:]] ]] && { echo "STOP: the path of the work folder has white space: '$W'. Use another path"; exit 1; }   # the scripts use it without quotes, also in rm -rf
 for p in "$W"/* "$W"/downloads/*; do   # to write through a link would change files outside the work folder
   [ ! -L "$p" ] && continue
   if [ "$p" != "$W/cuda-13.4.3" ]; then echo "STOP: $p is a link to $(readlink "$p"). This script writes only into its own folders: remove the link, or use another work folder"; exit 1; fi
