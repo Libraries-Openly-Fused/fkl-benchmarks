@@ -2,7 +2,7 @@
 
 `e16_flashinfer.py` runs FlashInfer in the three cases of the attention section: plain bf16 attention, the affine step `o * a + b` on the output, and K and V in FP8.
 Decision: Oscar, 2026-12-26, to a question of the fkl-paper session, relayed by the coordinator session ("Do you want the NVIDIA session to run a first test of FlashInfer on the RTX 4090, in the three cases of the attention section?" - "Yes").
-Nothing here was run on an NVIDIA GPU before the commit. Statements about the library come from its sources, tag v0.7.8 (00fe7abc3).
+The program was written without an NVIDIA GPU (commit 57d04be1). The NVIDIA session then ran it unchanged on the RTX 4090: 60 of 60 rows, one kernel per call. Statements about the library come from its sources, tag v0.7.8 (00fe7abc3).
 
 ## Environment and commands
 
@@ -17,7 +17,10 @@ The optional packages `flashinfer-jit-cache` and `flashinfer-cubin` (precompiled
     CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 venv-flashinfer/bin/python -W ignore pytorch-attention/e16_flashinfer.py --out e16_flashinfer.csv --input-dir <E16 input files>
 
 - The first run compiles six modules (three cases, two values of D), about one minute each with `MAX_JOBS=2` on the AMD machine; later runs load them from `$FLASHINFER_WORKSPACE_BASE/.cache/flashinfer`
-  (without the variable: from the home folder). `CC` and `CXX` select the host compiler. `FLASHINFER_JIT_VERBOSE=1` prints the nvcc commands.
+  (without the variable: from the home folder). `CC` and `CXX` select the host compiler.
+- To see the nvcc commands, set **both** `FLASHINFER_JIT_VERBOSE=1` and `FLASHINFER_JIT_DEBUG=0`. `FLASHINFER_JIT_VERBOSE=1` alone also makes a debug build (`-O0 -g --device-debug`): on the RTX 4090 a call
+  then took 388 ms instead of 0.47 ms. The program reads the options from the library's own functions, writes them into the CSV and stops before the first compilation if they make a debug build.
+  A debug build that is already in the cache does no harm: the library compiles again when the options change.
 - `--tokens N` runs another number of tokens; it needs the input files of an FKL program with the same number. `--profile` makes one call per row in an NVTX range for Nsight Compute, untimed.
 - The columns are those of `e16_baselines.py`, whose functions for the timing, the reference and the errors the program imports.
 

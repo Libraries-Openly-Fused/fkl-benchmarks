@@ -112,7 +112,19 @@ def version_of(package):
         return "not installed"
 
 
-def header_lines(inputs):
+def nvcc_options():
+    """The nvcc options with which the library compiles its kernels now, from its own functions. It stops the program if they make a debug build, whose times and instruction counts mean nothing:
+    FLASHINFER_JIT_VERBOSE=1 turns that on too, unless FLASHINFER_JIT_DEBUG=0 is set (gen_jit_spec in flashinfer/jit/core.py)."""
+    from flashinfer.jit import core, cpp_ext
+    options = [x for x in cpp_ext.build_cuda_cflags([], core.gen_jit_spec("e16_options_only", []).extra_cuda_cflags) if not x.startswith("$")]
+    debug = [x for x in options if x in ("-g", "--debug", "-G", "--device-debug", "-O0")]
+    if debug:
+        raise SystemExit(f"FlashInfer would compile a debug build ({' '.join(debug)}), which must not be timed: unset FLASHINFER_JIT_DEBUG and FLASHINFER_JIT_VERBOSE, or set FLASHINFER_JIT_DEBUG=0, "
+                         "which leaves only the printing of FLASHINFER_JIT_VERBOSE=1. FLASHINFER_EXTRA_CUDAFLAGS can hold such options too")
+    return options
+
+
+def header_lines(inputs, options):
     from flashinfer.jit import cpp_ext
     props = torch.cuda.get_device_properties(0)
     lines = ["# experiment: E16 forward attention, FlashInfer (a first test, development only)", f"# date: {datetime.datetime.now().isoformat(timespec='seconds')}"]
@@ -121,6 +133,7 @@ def header_lines(inputs):
     lines.append(f"# torch: {torch.__version__}, cuda {torch.version.cuda}")
     lines.append("# packages: " + "; ".join(f"{name} {version_of(name)}" for name in ("flashinfer-python", "apache-tvm-ffi", "flashinfer-jit-cache", "flashinfer-cubin")))
     lines.append(f"# nvcc of the library's compilation: {cpp_ext.get_cuda_version()} in {cpp_ext.get_cuda_path()}")
+    lines.append("# nvcc options of the library's kernels: " + " ".join(options))
     lines.append("# environment: " + "; ".join(f"{name}={value}" for name, value in sorted(os.environ.items()) if name.startswith("FLASHINFER_")))
     try:
         smi = subprocess.run(["nvidia-smi", "-i", os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0], "--query-gpu=driver_version,clocks.sm,clocks.max.sm,power.limit", "--format=csv,noheader"],
@@ -160,6 +173,7 @@ def main():
     selected = a.rows.split(",")
     if not set(selected) <= set(ROWS):
         raise SystemExit(f"--rows: {', '.join(sorted(set(selected) - set(ROWS)))} is not one of {', '.join(ROWS)}")
+    options = nvcc_options()
     dims, seqs = [int(x) for x in a.dims.split(",")], [int(x) for x in a.seqs.split(",")]
     dev = torch.device("cuda", 0)
     gpu = torch.cuda.get_device_name(0)
@@ -176,7 +190,7 @@ def main():
             inputs.append((path, size, file_sha256(path)))
 
     with open(a.out, "w", newline="") as f:
-        for line in header_lines(inputs):
+        for line in header_lines(inputs, options):
             f.write(line + "\n")
         w = csv.writer(f)
         w.writerow(COLUMNS)
