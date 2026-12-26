@@ -24,6 +24,7 @@
 //                                               more blocks fit on an SM (bf16 with D 128: 96 KB for a block, not 160 KB)
 //   fkl_tmem_bf16_kv64, fkl_tmem_bf16_kv128     the same in bf16
 //   fkl_tmem_fp8_sum                            a third product, an fp32 addition, sums the tiles: for tensor cores whose FP8 sum loses bits (the check input shows that)
+//   fkl_tmem_fp8_pack4                          the four values of a word of P are packed at once (fk::PackE4m3x4AtOnce), with one instruction less than in two casts (fk::PackE4m3x4)
 //   fkl_tmem_fp8_s64, fkl_tmem_fp8_s32          tiles of 128 keys whose scores are read from tensor memory in parts of 64 or 32 columns, not in one of 128
 //   fkl_tmem_bf16_s64, fkl_tmem_bf16_s32        the same in bf16
 // The inputs, the reference and the check input are described in attention-libraries/e16_fp8_common.h; the timing, the columns and the environment variables are E16's
@@ -220,6 +221,14 @@ struct Runner {
                 fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(
                     stream, details, qr, kr, vr, stages, fk::make_tuple(fk::get<0>(products), fk::get<1>(products), fk::AddPair::build()), softmax, output);
             }, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + tile8 + "; the tiles summed by an fp32 addition");
+        add("fkl_tmem_fp8_pack4", prepareFp8,
+            [&](const auto& set) {
+                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+                fk::executeOperations<fk::FlashAttentionTmemDPP<fk::ParArch::GPU_NVIDIA, D>>(
+                    stream, details, qr, kr, vr, stages, products,
+                    fk::make_tuple(fk::get<0>(softmax), fk::get<1>(softmax), fk::get<2>(softmax), fk::get<3>(softmax), fk::get<4>(softmax), fk::get<5>(softmax), fk::get<6>(softmax), fk::get<7>(softmax),
+                                   fk::get<8>(softmax), fk::get<9>(softmax), fk::get<10>(softmax), fk::PackE4m3x4AtOnce::build(), fk::get<12>(softmax), fk::get<13>(softmax)), output);
+            }, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + tile8 + "; the four values of a word of P packed at once");
         add("fkl_tmem_fp8_s64", prepareFp8, inPartsOf64, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 128 keys, scores in parts of 64 columns");
         add("fkl_tmem_fp8_s32", prepareFp8, inPartsOf32, ref8.x[0], ref8.x[1], ref8.x[2], inFp8 + "; tiles of 128 keys, scores in parts of 32 columns");
         add("fkl_tmem_bf16_s64", prepareBf16, inPartsOf64, qRef, kRef, vRef, inBf16 + "; tiles of 128 keys, scores in parts of 64 columns");
@@ -285,7 +294,7 @@ int launch() {
                         std::string(E16_TMEM_WARNING) + E16_FP8_COMMON_NOTES + "; fkl_tmem_bf16 = the same DPP with bf16 products on E16's bf16 inputs, its error against their fp32 attention; both rows: the softmax "
                         "operations take two neighbouring values at a time, and the library chooses the tiles (bf16 with D 128: 64 keys, else 128); rows with _scalar: the same with operations for one value; "
                         "rows with _kv64 and _kv128: tiles of 64 or 128 keys, one of them is the kernel of the row without it; rows with _sum: the tiles are summed by an fp32 addition, a third product of "
-                        "the call; rows with _s64 and _s32: tiles of 128 keys, and the scores are read from tensor memory in parts of 64 or 32 columns, in the other rows in one part; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; the columns block_q, "
+                        "the call; rows with _pack4: the four values of a word of P are packed at once, in the other FP8 rows in two casts; rows with _s64 and _s32: tiles of 128 keys, and the scores are read from tensor memory in parts of 64 or 32 columns, in the other rows in one part; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; the columns block_q, "
                         "block_kv, num_warps and split_kv are not used (0, empty): the tiles are in the grid and the kernel name" + inputNotes);
     for (const int d : dims) {
         if (d == 64) { runDim<64>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }
