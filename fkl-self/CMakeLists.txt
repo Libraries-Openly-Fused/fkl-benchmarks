@@ -34,7 +34,8 @@ fklb_add_benchmark(e16_attention
     BACKENDS cu LIBS fkl
     SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/attention/e16_attention.cu")
 
-# E16 with FP8 inputs: FKL's attention with both products on FP8 tensor cores (e4m3), next to its plain bf16 row (results/rtx5050/). CUDA only; it needs sm_89 or newer. Baselines:
+# E16 with FP8 inputs: FKL's attention with both products on FP8 tensor cores (e4m3), next to its plain bf16 row (results/rtx5050/). CUDA only; it needs sm_89 or
+# newer (sm_90 to sm_110 have no FP8 product outside tensor memory: the program gives that row another name there). Baselines:
 # attention-libraries/e16_fp8_cutlass.cu and pytorch-attention/e16_fp8_baselines.py.
 if(FKLB_CUDA_ARCH GREATER_EQUAL 89)
     fklb_add_benchmark(e16_fp8
