@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """In which precision does a program compute its matrix products? The answer from its machine code (CPU only, nothing runs).
 
-  python3 precision.py <cuobjdump> <program> fp8=<instruction> bf16=<instruction> [fp16=<instruction>]
+  python3 precision.py <cuobjdump> <program> <kind>=<instruction> ...
 
-Every attention kernel of the program is of the type of its operands (e4m3 or bf16, from the kernel's name). All its matrix instructions must be the given one, for example
-fp8=UTCQMMA bf16=UTCHMMA for tensor memory. Any other name than bf16 stands for the kernels with e4m3 operands: fp16=HMMA.16816.F32 says that they compute in half precision,
-dequantised=HMMA.16816.F32.BF16 that they convert them to bf16 first (the names of their rows must say so).
-Exit 1 if a kernel has another matrix instruction or none, or if a type that was named has no kernel."""
+Every attention kernel of the program is of the type of its operands (e4m3, fp16 or bf16, from the kernel's name). All its matrix instructions must be the given one, for example
+fp8=UTCQMMA bf16=UTCHMMA for tensor memory. The kinds bf16 and fp16 are the kernels with these operands, any other name stands for the kernels with e4m3 operands:
+fp8_in_fp16=HMMA.16816.F32 says that they compute in half precision, dequantised=HMMA.16816.F32.BF16 that they convert them to bf16 first (the names of their rows must say so).
+Exit 1 if a kernel has another matrix instruction or none, if a type that was named has no kernel, or if there are kernels of a type that was not named."""
 import collections
 import re
 import subprocess
@@ -23,9 +23,9 @@ for line in subprocess.run([tool, "-sass", program], capture_output=True, text=T
 found, bad = collections.defaultdict(list), 0
 for name, ops in kernels.items():
     if re.search(r"FlashAttention(Mma|Tmem)|device_kernel", name):   # the attention kernels that use the tensor cores
-        found["e4m3" if re.search(r"nv_fp8_e4m3|float_e4m3_t|float8|Fp8|E4m3", name) else "bf16"].append((name, ops))
+        found["e4m3" if re.search(r"nv_fp8_e4m3|float_e4m3_t|float8|Fp8|E4m3", name) else "fp16" if re.search(r"__half|MmaM16N8K16F16", name) else "bf16"].append((name, ops))
 for label, op in want.items():
-    group = found.pop("bf16" if label == "bf16" else "e4m3", [])
+    group = found.pop(label if label in ("bf16", "fp16") else "e4m3", [])
     others = sorted({o for _, ops in group for o in ops if not (o == op or o.startswith(op + ".") and not (op.endswith("F32") and "BF16" in o))} | ({"none"} if any(not ops for _, ops in group) else set()))
     total = sum((ops for _, ops in group), collections.Counter())
     ok = bool(group) and not others

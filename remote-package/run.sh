@@ -38,6 +38,9 @@ REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PLAIN=${ARCH%a}; PY=
 CXXP=$(command -v "${HOSTCXX:-g++}"); CXXV=$([ -n "$CXXP" ] && "$CXXP" -dumpfullversion 2> /dev/null); CXXID="$CXXP, $([ -n "$CXXP" ] && "$CXXP" --version 2> /dev/null | head -1)"; CXXTAG=$(basename "${CXXP:-none}" | tr + x)-$CXXV
 BLD=$W/build-$ARCH-$CXXTAG; BLDP=$W/build-$PLAIN-$CXXTAG
 for s in $STEPS; do [[ " $ALL printed pipebuild pipelines clusters " == *" $s "* ]] || { echo "unknown step: $s (steps: $ALL, and printed, pipebuild, pipelines, clusters)"; exit 1; }; done
+ROWSFKL=${FKL_ROWS:-fkl_bf16}   # the rows of e16_fp8_cu. It takes names as prefixes, and an empty one as every row: so the list is compared as a whole
+case $PLAIN in 89|12*) ROWSOK="fkl_bf16|fkl_fp16|fkl_fp8"; WHY="";; *) ROWSOK="fkl_bf16|fkl_fp16"; WHY=". Not fkl_fp8: without tensor memory this GPU has no FP8 product, and that row would compute in fp16 under an FP8 name";; esac
+FORM="^(,($ROWSOK))+\$"; [[ ,$ROWSFKL =~ $FORM ]] || { echo "FKL_ROWS=$ROWSFKL: the rows for sm_$PLAIN are ${ROWSOK//|/, }, with a comma between them$WHY"; exit 1; }
 [ -x $CUDA/bin/nvcc ] || { echo "no toolkit in $CUDA: run fetch.sh first"; exit 1; }
 for p in $W/*; do [ ! -L "$p" ] || [ "$p" = $CUDA ] || { echo "STOP: $p is a link to $(readlink "$p"). The steps write into the work folder, and must not change files outside it"; exit 1; }; done
 mkdir -p $REC $W/tmp $I16 $I8; unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME; mkdir -p $W/home; export HOME=$W/home TMPDIR=$W/tmp CUOBJDUMP=$CUDA/bin/cuobjdump   # CUOBJDUMP: for cuda_code_record.py
@@ -64,7 +67,6 @@ go() {
 }
 need() { local p; for p in "$@"; do [ -e "$p" ] || { say "  needs $p: run the earlier steps first"; return 1; }; done; }
 CHOICES=$(ls -td $REC/check*/plan-choices.tsv 2> /dev/null | head -1)
-ROWSFKL=${FKL_ROWS:-fkl_bf16}   # e16_fp8_cu. Not fkl_fp8: without tensor memory these GPUs compute an FP8 product in fp16 (HMMA.16816.F32 in its machine code)
 ROWS77=cutlass77_fp8,cutlass77_bf16,cutlass77_fp8_persistent,cutlass77_bf16_persistent   # both schedulers of the example
 native() { echo "$PY -B $SRC/pytorch-attention/e16_fp8_baselines.py --out e16_native.csv --rows native --tokens $TOKENS --input-dir $I8 --bf16-input-dir $I16"; }
 chosen() { [ -n "$CHOICES" ] && echo "--plan-choices $CHOICES"; }
@@ -110,8 +112,8 @@ do_build() {   # FKL's mma attention and the programs without tensor memory for 
       cp $b/bin/$t $OUT/bin/; say "  built $t in $(basename $b), sha256 $(sha256sum < $b/bin/$t | cut -c1-16)"
     else say "  NOT BUILT: $t (build-$t.log)"; bad=1; fi
   done
-  # e16_fp8_cu calls its FP8 row fkl_fp8 only on GPUs with an FP8 product outside tensor memory, elsewhere fkl_fp8in_fp16
-  [ -x $BLDP/bin/e16_fp8_cu ] && { precision $BLDP/bin/e16_fp8_cu $(case $PLAIN in 89|12*) echo fp8=QMMA.16832.F32.E4M3.E4M3;; *) echo fp16=HMMA.16816.F32;; esac) bf16=HMMA.16816.F32.BF16 || bad=1; }
+  # the kernels of fkl_fp8 are in the program for every GPU. Without an FP8 product outside tensor memory they compute in fp16, and FKL_ROWS refuses that row
+  [ -x $BLDP/bin/e16_fp8_cu ] && { precision $BLDP/bin/e16_fp8_cu $(case $PLAIN in 89|12*) echo fp8=QMMA.16832.F32.E4M3.E4M3;; *) echo fp8_in_fp16=HMMA.16816.F32;; esac) fp16=HMMA.16816.F32 bf16=HMMA.16816.F32.BF16 || bad=1; }
   # for the proof after a merge: the measured FKL program with its machine code, compiler and options
   [ -x $BLDP/bin/e16_fp8_cu ] && { $PY -I -B $W/fkl-benchmarks-b4/scripts/cuda_code_record.py record $BLDP/bin/e16_fp8_cu $OUT/code-e16_fp8 $OUT/build-e16_fp8_cu.log > $OUT/code-record.log 2>&1 || { say "  no code record of e16_fp8_cu (code-record.log)"; bad=1; }; }
   [ -x $BLD/bin/e16_cutlass77_cu ] && { precision $BLD/bin/e16_cutlass77_cu fp8=UTCQMMA bf16=UTCHMMA || bad=1; }
@@ -234,7 +236,7 @@ do_printed() {   # the programs of E16's record, for sm_103: FKL's kernels do no
   done
   for p in $all; do go $OUT/nsys/$p 3600 $([ $p = cutlass77 ] && echo env E16_VARIANTS=$v77) $CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o $OUT/nsys/$p/$p ${CMD[$p]} || bad=1; done
   kill $SAMPLER; m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes all"; n="--nvtx --nvtx-include regex:E16.*/"
-  go $OUT/ncu/fkl 3600 env E16_PROFILE=1 $m --export $OUT/ncu/fkl/fkl --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel|dequantKV|affineBf16" ${CMD[fkl]} || bad=1
+  go $OUT/ncu/fkl 3600 env E16_PROFILE=1 $m --export $OUT/ncu/fkl/fkl --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel|affineBf16" ${CMD[fkl]} || bad=1
   go $OUT/ncu/cudnn 3600 env E16_PROFILE=1 $m --export $OUT/ncu/cudnn/cudnn $n ${CMD[cudnn]} || bad=1
   [ -x $BLD/bin/e16_cutlass77_cu ] && { go $OUT/ncu/cutlass77 3600 env E16_PROFILE=1 E16_VARIANTS=$v77 $m --export $OUT/ncu/cutlass77/cutlass77 --kernel-name-base demangled --kernel-name "regex:cutlass::device_kernel|affineBf16x8|dequantKVe4m3x16" ${CMD[cutlass77]} || bad=1; }
   go $OUT/ncu/rows4 3600 $m --export $OUT/ncu/rows4/rows4 $n ${CMD[rows4]} --profile || bad=1; return $bad

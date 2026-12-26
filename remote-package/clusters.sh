@@ -10,6 +10,7 @@
 # At the end clusters_table.py writes clusters.csv and clusters.md, and says whether the record is complete.
 # Environment:
 #   CLUSTERS="probes"   only these parts (default: probes compare; "build" alone runs no program on the GPU)
+#   PROBE_LIMIT=120, COMPARE_LIMIT=300   seconds after which one run of a probe or of a compare program is stopped: more for a machine with a slow disk or CPU
 #   HOSTCXX, GPU, TOKENS, ARCH, ROUNDS   as for the other steps. The inputs are the files of the step inputs: if they are not there, this step writes them
 . $HERE/clusters-library.env
 CLUSTERS=${CLUSTERS:-probes compare}; CSRC=$W/fkl-clusters
@@ -39,7 +40,8 @@ cluster_build() {
 }
 # A kernel that waits for an exchange that never comes does not end by itself (the cluster kernels wait without a count). So the runs have short limits, and a run that was stopped is the last one of its
 # program: in the worst case the step loses two probe limits and one compare limit. A complete run needs a small part of its limit (RTX 5050: 26 s for the longest probe, 42 s for a compare run)
-PROBE_LIMIT=120; COMPARE_LIMIT=300
+PROBE_LIMIT=${PROBE_LIMIT:-120}; COMPARE_LIMIT=${COMPARE_LIMIT:-300}
+for p in "$PROBE_LIMIT" "$COMPARE_LIMIT"; do [[ $p =~ ^[1-9][0-9]*$ ]] || { echo "PROBE_LIMIT and COMPARE_LIMIT are whole seconds, not '$p'"; exit 1; }; done   # timeout takes 0 as no limit
 cluster_stop() { STOPPED="$STOPPED $1"; REASON=$2; REASONS="$REASONS; $2"; }   # cluster_stop <programs that do not start again> <the reason, for the log and the last line of the step>
 cluster_run() {   # cluster_run <folder> <time limit in s> <last line of its output> <command ...>: a quiet machine before it, nothing else beside it (pipelines.sh), its own checks passed
   local d=$1 t=$2 last=$3 k rc p s; shift 3; p=${1##*/}; p=${p%_d[0-9]*}; [ -x $1 ] || { say "  ${d#$OUT/}: NOT RUN: ${1##*/} was not built"; return 1; }

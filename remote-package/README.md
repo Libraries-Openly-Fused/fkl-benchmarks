@@ -30,7 +30,8 @@ of its own, and a step runs only the programs of the named one and says so in it
 
 One more step only runs when it is named, `printed`: the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
 example 77 and flash-attention 4, all products in bf16. For K and V stored in FP8 it also has cuDNN's own kernels, which convert them inside: `cudnn_fp8kv_python` is what cuDNN chooses by itself (only D = 128),
-`cudnn_fp8kv_bi_python` its kernel for both D, which a graph has to ask for with the note BATCH_INVARIANT. The step waits until the list of experiments is agreed.
+`cudnn_fp8kv_bi_python` its kernel for both D, which a graph has to ask for with the note BATCH_INVARIANT. FKL's rows `mma_int8kv_separate` and `mma_fp8kv_separate`
+are the separate step made with the library itself: it converts K, then V, to bf16 and then runs the attention, three kernels per call. The step waits until the list of experiments is agreed.
 
 `bash run.sh <work folder> check timed` runs only these two. A repeated step gets a new folder, nothing is overwritten. A failed step does not stop the others, except where the table says so, but `run.sh` ends with exit code 1, and a row that a
 library refuses says so in its CSV. `records/day.log` has every line of the day.
@@ -99,6 +100,8 @@ COMPLETE or NOT COMPLETE, and the lines before it why.
 
 **A run that does not end.** The kernels wait for each other, so a fault can make one wait for ever. A probe is stopped after 120 s and a compare run after 300 s, and after a stopped run the same program does not
 start again. The step goes on with the other programs, ends NOT COMPLETE and names the run.
+Slow or hanging? `stdout.txt` gets a line for every finished measurement: if the last one came shortly before the stop (compare the times of `stdout.txt` and `stopped.txt`), the run was only slow.
+Then start the step again with more time, in seconds: `PROBE_LIMIT=600 COMPARE_LIMIT=1500 bash run.sh <work folder> clusters`.
 This was only tested with programs that sleep. If the driver does not free the GPU from a kernel that never ends, the stopped program stays there: then somebody must look (`nvidia-smi`).
 
 **What was tested.** The whole step ran on an RTX 5050 with `TOKENS=65536 ARCH=120` and ended COMPLETE in 10 minutes, of which 5 were the wait for a quiet machine. Every byte of the multicast arrived there too,
@@ -113,8 +116,8 @@ took 53 s (D 64) and 87 s (D 128). That run ended NOT COMPLETE, because a compil
 **Rows of the libraries.** The library's own choice always keeps its row. cuDNN from C++ has a second row after cuDNN's own `autotune()` (`*_autotune`). cuDNN from Python and flash-attention 4 have one with the
 choice of the check (`*_alt`), where another plan was faster. CUTLASS's example 77 has a row for each of its two schedulers.
 
-**FKL's rows.** FP8 is `fkl_tmem_fp8` of the step b4. Without tensor memory these GPUs have no FP8 product: the compiler replaces it by two fp16 products. So `e16_fp8_cu` runs with its bf16 row only. As a reserve,
-`FKL_ROWS=fkl_fp8in_fp16,fkl_bf16` adds the row with FP8 inputs that computes in fp16, under that name.
+**FKL's rows.** FP8 is `fkl_tmem_fp8` of the step b4. Without tensor memory these GPUs have no FP8 product: the compiler replaces it by two fp16 products. So `e16_fp8_cu` runs with its bf16 row only. `FKL_ROWS=fkl_bf16,fkl_fp16`
+adds the same attention with products in fp16. `fkl_fp8` is refused on these GPUs, because it would compute in fp16 under an FP8 name.
 
 **Before anything is published:** the profiler reports hold the machine's name. The CSV files and the logs of `run.sh` do not, but they hold
 the path of the work folder. So give that folder a neutral path.

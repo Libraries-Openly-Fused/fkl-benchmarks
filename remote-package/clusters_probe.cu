@@ -481,6 +481,7 @@ void rateAll() {
 } // namespace
 
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);   // every line at once, also into a file: after a stop the lines show how far it came
     const std::string mode = argc > 1 ? argv[1] : "";
     policy = argc > 3 ? std::atoi(argv[3]) : 0;
     if (mode == "barrier" || mode == "pass") { std::printf("policy %s\n", POLICY_NAMES[policy]); }
