@@ -34,6 +34,15 @@ fklb_add_benchmark(e16_attention
     BACKENDS cu LIBS fkl
     SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/attention/e16_attention.cu")
 
+# SCRATCH TEST FP8KV-F16 (branch scratch-fp8kv-f16, not for main): cheaper conversions of the e4m3 K and V, next to the rows mma_raw and mma_fp8kv_fused of e16_attention (the operations
+# are in attention/fp8kv_operations.h), and the test of the conversions on all 256 codes. CUDA only.
+fklb_add_benchmark(e16_fp8kv
+    BACKENDS cu LIBS fkl
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/attention/e16_fp8kv.cu")
+fklb_add_benchmark(e16_fp8kv_stage_test
+    BACKENDS cu LIBS fkl
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/attention/e16_fp8kv_stage_test.cu")
+
 # E16 query-tile experiment (fused int8 attention against bf16 at several BLOCK_Q, plus a TIMING-ONLY no-dequantise variant). The patched copy of flash_attention_mma.h in attention/nodq comes FIRST in the
 # include path (the library header has an include guard, so the unpatched one is not read); the library is not changed. See the header comment of the program.
 fklb_add_benchmark(e16_query_tile
