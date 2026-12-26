@@ -16,9 +16,8 @@
 // fp16. The three rows call the same data parallel pattern (fk::FlashAttentionMmaDPP) with other operations.
 //   fkl_fp8    both matrix products on FP8 tensor cores (fk::MmaM16N8K32E4m3, mma.sync m16n8k32 f32.e4m3.e4m3.f32), softmax in fp32, bf16 output. Q, K and V are never converted. The
 //              probabilities are packed into e4m3 relative to the largest one of their row, times 2^8 (fk::ScaledShiftedRowMax with a shift of 8), as cuDNN's FP8 attention does.
-//              Only on compute capability 8.9 and 12.x, where these are FP8 instructions
-//   fkl_fp8in_fp16   the same call on a GPU of compute capability 9.0 to 11.x: no FP8 product exists there outside tensor memory (or wgmma), and the compiler replaces mma.sync with e4m3 by two
-//              half-precision products (see the comment of the operation). So the row must not be called FP8. It only runs when E16_VARIANTS has its complete name
+//              Only for compute capability 8.9 and 12.x, where these are FP8 instructions: from 9.0 to 11.x no FP8 product exists outside tensor memory, and the compiler replaces this one
+//              by two half-precision products (see the comment of the operation)
 //   fkl_bf16   the plain row of E16 (mma_raw: both products in bf16) on E16's bf16 inputs, measured next to it
 //   fkl_fp16   the same attention with both products in fp16 (fk::MmaM16N8K16F16, mma.sync m16n8k16 f32.f16.f16.f32), softmax in fp32, fp16 output, on E16's bf16 inputs rounded to fp16. Its
 //              error is against the fp32 attention of these fp16 values
@@ -35,16 +34,6 @@
 #include <tuple>
 
 namespace {
-
-// is mma.sync with e4m3 operands an FP8 instruction on the GPU that runs this program? The name of the row and its schedule follow the answer, whatever the program was compiled for
-bool fp8ProductInHardware() {
-    int device = 0, major = 0, minor = 0;
-    FKLB_CUDA_CHECK(cudaGetDevice(&device));
-    FKLB_CUDA_CHECK(cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, device));
-    FKLB_CUDA_CHECK(cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, device));
-    return (major == 8 && minor == 9) || major == 12;
-}
-const char* const FP16_ROW = "fkl_fp8in_fp16";
 
 // Q, K and V of the fp16 row: E16's bf16 values rounded to fp16 (nearest, ties to even), with the output buffer and the fp32 copies of the first and the last head for the error
 struct Fp16Inputs {
@@ -129,8 +118,7 @@ struct Runner {
         const auto add = [&](const std::string& name, const auto& prepare, const auto& launch, const float* qr, const float* kr, const float* vr, const std::string& schedule, const __half* o16 = nullptr) {
             variants.push_back({name, [=] { launch(prepare()); }, [=] { return timeCall(stream.getCUDAStream(), prepare, launch, warmup, iters, blockMs, warmupMs); }, qr, kr, vr, schedule, o16});
         };
-        const bool fp8Hardware = fp8ProductInHardware();
-        add(fp8Hardware ? "fkl_fp8" : FP16_ROW,
+        add("fkl_fp8",
             [&] { return std::make_tuple(fk::makeAttentionRead<__nv_fp8_e4m3>(q8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(k8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(v8, pt.bh, pt.seq, D),
                                          fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
                                          fk::make_tuple(fk::MmaM16N8K32E4m3::build(), fk::MmaM16N8K32E4m3::build()),
@@ -147,9 +135,7 @@ struct Runner {
                 fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
                     stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
             }, ref8.x[0], ref8.x[1], ref8.x[2],
-            fp8Hardware ? "both products in fp8 (e4m3 x e4m3 -> fp32; MmaM16N8K32E4m3); softmax in fp32; tiles: the library's choice"
-                        : "inputs in e4m3, both products computed in HALF PRECISION (fp16): this GPU has no FP8 product outside tensor memory, the compiler replaces MmaM16N8K32E4m3 by HMMA.16816.F32; "
-                          "softmax in fp32; tiles: the library's choice");
+            "both products in fp8 (e4m3 x e4m3 -> fp32; MmaM16N8K32E4m3); softmax in fp32; tiles: the library's choice");
         if (!peaked) {
             add("fkl_bf16",
                 [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
@@ -193,7 +179,6 @@ struct Runner {
         int position = 0;
         for (const V& variant : variants) {
             if (!variantWanted(variant.name)) { continue; }
-            if (variant.name == FP16_ROW && ("," + envString("E16_VARIANTS", "") + ",").find("," + variant.name + ",") == std::string::npos) { continue; }   // only by its complete name
             ++position;
             FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, n * sizeof(__nv_bfloat16), stream.getCUDAStream()));
             if (variant.o16 != nullptr) { FKLB_CUDA_CHECK(cudaMemsetAsync(in16.o, 0, n * sizeof(__half), stream.getCUDAStream())); }
