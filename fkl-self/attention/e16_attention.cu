@@ -26,10 +26,12 @@
 // kernel. Before, this program chose them, with the split of the KV range, which no recorded row used.
 // Variants (all with the library as it is: no tuning, the tile sizes are the ones the library picks):
 //   mma_raw                  FlashAttentionMmaDPP, Q, K, V as raw bf16 reads (the bf16 cp.async schedule)
-//   mma_int8kv_fused         K and V as int8 with one fp32 scale per token, dequantised inside the kernel: the library's quantised schedule copies the raw bytes with cp.async and dequantises shared memory to shared memory
-//   mma_int8kv_unfused       the same data: a separate kernel dequantises K and V to bf16 buffers, then mma_raw (the bf16 cp.async schedule). Fused against unfused therefore compares an in-kernel dequantisation pass
-//                            with a separate kernel, and the two attention kernels differ in schedule details and tile sizes (columns block_q, block_kv, num_warps); only the epilogue pair (same kernel) is a pure fusion effect
-//   mma_fp8kv_fused / _unfused   the same with e4m3 K and V (one fp32 scale per token)
+//   mma_int8kv_fused         K and V as int8 with one fp32 scale per token, dequantised inside the kernel: the library's quantised schedule copies the raw bytes and the scales with cp.async and dequantises shared memory to
+//                            shared memory
+//   mma_int8kv_separate      the same data and the same operation in a step of its own: fk::TransformDPP with fk::makeTokenBytesRead and the fk::TokenDequantStage of the fused row converts K, then V, to bf16 buffers (8 values per
+//                            thread), then mma_raw (the bf16 cp.async schedule). The two attention kernels differ in schedule and tile sizes (columns block_q, block_kv, num_warps); only the epilogue pair (same kernel) is a pure
+//                            fusion effect. Up to FKL 37a47fd4 the row was mma_int8kv_unfused, whose conversion was a kernel of this program with one value per thread; the records of that time have it
+//   mma_fp8kv_fused / _separate   the same with e4m3 K and V (one fp32 scale per token)
 //   mma_epilogue_fused       mma_raw with the epilogue o * a + b as an IOp chain (Mul then Add) in registers before the single write
 //   mma_epilogue_separate    mma_raw, then a separate kernel that reads the bf16 output, applies o * a + b and writes it back
 //   simt_raw                 FlashAttentionDPP (one warp per query row), the reference point; run up to E16_SIMT_MAX_SEQ only
@@ -193,26 +195,6 @@ std::string prepareInputFiles(const std::vector<int>& dims, const std::vector<in
         }
     }
     return notes;
-}
-
-// the unfused prologue: K and V (z = 0, 1) dequantised to bf16 buffers, one kernel
-template <int D, bool FP8>
-__global__ void dequantKV(const int8_t* kq, const float* ks, const int8_t* vq, const float* vs, __nv_bfloat16* ko, __nv_bfloat16* vo, const long tokens) {
-    const int8_t* q = blockIdx.z == 0 ? kq : vq;
-    const float* s = blockIdx.z == 0 ? ks : vs;
-    __nv_bfloat16* o = blockIdx.z == 0 ? ko : vo;
-    const long i = static_cast<long>(blockIdx.x) * blockDim.x + threadIdx.x;
-    if (i >= tokens * D) { return; }
-    const long t = i / D;
-    float v;
-    if constexpr (FP8) {
-        __nv_fp8_e4m3 f8;
-        f8.__x = static_cast<__nv_fp8_storage_t>(q[i]);
-        v = static_cast<float>(f8);
-    } else {
-        v = static_cast<float>(q[i]);
-    }
-    o[i] = __float2bfloat16(v * s[t]);
 }
 
 // the separate epilogue kernel: o = o * a + b, in place
@@ -548,7 +530,7 @@ struct Runner {
         const size_t n = static_cast<size_t>(pt.bh) * pt.seq * D;
         const long tokens = static_cast<long>(pt.bh) * pt.seq;
         const Inputs in = readInputs(D, pt.seq, pt.bh, inputDir() + "/" + inputName(D, pt.seq, pt.bh));
-        // the device copies of the inputs, the output and the bf16 K and V of the unfused prologues
+        // the device copies of the inputs, the output and the bf16 K and V of the separate conversions
         __nv_bfloat16 *q = nullptr, *k = nullptr, *v = nullptr, *o = nullptr, *kd = nullptr, *vd = nullptr;
         int8_t *k8 = nullptr, *v8 = nullptr, *kf8 = nullptr, *vf8 = nullptr;
         float *k8s = nullptr, *v8s = nullptr, *kf8s = nullptr, *vf8s = nullptr;
@@ -583,7 +565,7 @@ struct Runner {
         FKLB_CUDA_CHECK(cudaGetLastError());
         FKLB_CUDA_CHECK(cudaDeviceSynchronize());
 
-        const dim3 dqGrid((tokens * D + 255) / 256, 1, 2);
+        const uint kvWidth = static_cast<uint>(pt.seq) * D / 8;   // the separate conversions: a row is a head, a thread writes 8 values
 
         // The logit scale 1/sqrt(D), as the library computed it before its operations were IOps, and the scale of the IOps of the tensor-core softmax, which
         // work in base 2: the same float product the kernel computed (scale * log2(e))
@@ -641,7 +623,7 @@ struct Runner {
                 fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, fk::AttentionStaging::COPY_THEN_STAGE>>(
                     stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
             }, kRefI8, vRefI8, 1.f, 0.f, iters, 1);
-        add("mma_int8kv_unfused",
+        add("mma_int8kv_separate",
             [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(kd, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(vd, pt.bh, pt.seq, D),
                                          fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
                                          fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
@@ -651,10 +633,15 @@ struct Runner {
                                                         fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
                                                         fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
                                          fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
-                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))})),
+                                         fk::makeTokenBytesRead<D>(k8, pt.bh, pt.seq), fk::TokenDequantStage<int8_t>::build({k8s, pt.seq}), fk::PerThreadWrite<fk::ND::_2D, uint4>::build(fk::RawPtr<fk::ND::_2D, uint4>{
+                                             reinterpret_cast<uint4*>(kd), fk::PtrDims<fk::ND::_2D>(kvWidth, pt.bh, kvWidth * sizeof(uint4))}),
+                                         fk::makeTokenBytesRead<D>(v8, pt.bh, pt.seq), fk::TokenDequantStage<int8_t>::build({v8s, pt.seq}), fk::PerThreadWrite<fk::ND::_2D, uint4>::build(fk::RawPtr<fk::ND::_2D, uint4>{
+                                             reinterpret_cast<uint4*>(vd), fk::PtrDims<fk::ND::_2D>(kvWidth, pt.bh, kvWidth * sizeof(uint4))})); },
             [&](const auto& set) {
-                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
-                dequantKV<D, false><<<dqGrid, 256, 0, stream.getCUDAStream()>>>(k8, k8s, v8, v8s, kd, vd, tokens);
+                const auto& [qr, kr, vr, stages, products, softmax, output, kBytes, kDequant, kWrite, vBytes, vDequant, vWrite] = set;
+                fk::executeOperations<fk::TransformDPP<>>(stream, kBytes, kDequant, kWrite);
+                fk::executeOperations<fk::TransformDPP<>>(stream, vBytes, vDequant, vWrite);
                 // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
                 fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
                     stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
@@ -676,7 +663,7 @@ struct Runner {
                 fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, fk::AttentionStaging::COPY_THEN_STAGE>>(
                     stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
             }, kRefF8, vRefF8, 1.f, 0.f, iters, 2);
-        add("mma_fp8kv_unfused",
+        add("mma_fp8kv_separate",
             [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(kd, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(vd, pt.bh, pt.seq, D),
                                          fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
                                          fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
@@ -686,10 +673,15 @@ struct Runner {
                                                         fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
                                                         fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
                                          fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
-                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
+                                             reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))})),
+                                         fk::makeTokenBytesRead<D>(kf8, pt.bh, pt.seq), fk::TokenDequantStage<__nv_fp8_e4m3>::build({kf8s, pt.seq}), fk::PerThreadWrite<fk::ND::_2D, uint4>::build(fk::RawPtr<fk::ND::_2D, uint4>{
+                                             reinterpret_cast<uint4*>(kd), fk::PtrDims<fk::ND::_2D>(kvWidth, pt.bh, kvWidth * sizeof(uint4))}),
+                                         fk::makeTokenBytesRead<D>(vf8, pt.bh, pt.seq), fk::TokenDequantStage<__nv_fp8_e4m3>::build({vf8s, pt.seq}), fk::PerThreadWrite<fk::ND::_2D, uint4>::build(fk::RawPtr<fk::ND::_2D, uint4>{
+                                             reinterpret_cast<uint4*>(vd), fk::PtrDims<fk::ND::_2D>(kvWidth, pt.bh, kvWidth * sizeof(uint4))})); },
             [&](const auto& set) {
-                const auto& [qr, kr, vr, stages, products, softmax, output] = set;
-                dequantKV<D, true><<<dqGrid, 256, 0, stream.getCUDAStream()>>>(kf8, kf8s, vf8, vf8s, kd, vd, tokens);
+                const auto& [qr, kr, vr, stages, products, softmax, output, kBytes, kDequant, kWrite, vBytes, vDequant, vWrite] = set;
+                fk::executeOperations<fk::TransformDPP<>>(stream, kBytes, kDequant, kWrite);
+                fk::executeOperations<fk::TransformDPP<>>(stream, vBytes, vDequant, vWrite);
                 // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
                 fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
                     stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
@@ -758,7 +750,7 @@ struct Runner {
             for (const V* m : members) { ordered.push_back(*m); }
         }
         for (const V& v : variants) { if (v.group == 4) { ordered.push_back(v); } }
-        const bool profile = envString("E16_PROFILE", "0") == "1";   // one call per variant and no timing: for Nsight Compute (ncu --kernel-name regex:"FlashAttention|dequantKV")
+        const bool profile = envString("E16_PROFILE", "0") == "1";   // one call per variant and no timing: for Nsight Compute (ncu --kernel-name launchDPP_Kernel: the attention and the separate conversions; affineBf16: the separate epilogue)
         int position = 0;
         for (const V& variant : ordered) {
             if (!variantWanted(variant.name)) { continue; }
@@ -812,9 +804,9 @@ int launch() {
                         "prep_us_per_call = host time (steady_clock) of building that set and releasing the one it replaces, per call; position = place of the variant in the order of its configuration (ORDER: groups rotated by configuration + E16_ROTATE, pair members swapped on odd shifts, SIMT last); t_start_ms and t_end_ms = wall clock of the blocks, for the join with the SM clock sampler; single_ms_median = median of `blocks` single calls, each between two events and synchronised (launch latency included); "
                         "TFLOP/s = 4 BH S^2 D (halved for causal) / time_ms_median; error against an fp32 attention of the same (dequantised) inputs for the first and the last head; kernels and per-kernel facts from capturing one call "
                         "into a CUDA graph; the library chooses the tiles (no tuning: the short fk::FlashAttentionMmaDPP takes fk::flashAttentionMmaTiles' choice, no split of the KV range, and FlashAttentionDPP's default <32, 4>); mma_epilogue_*: o * " + envString("E16_EPI_A", "1.25") + " + " + envString("E16_EPI_B", "0.5") + "; SCHEDULES (columns schedule, block_q, block_kv, num_warps, split_kv: from the template arguments of the attention kernel; the LDGSTS count of every instantiation is in e16_sass_counts.csv): mma_raw, mma_epilogue_* and the bf16 buffers "
-                        "of the *_unfused variants run the library's bf16 cp.async schedule (16-byte cp.async copies of K and V tiles); the fused int8 and fp8 variants run the library's quantised schedule: the raw quantised bytes are copied with cp.async (8 bytes) into a "
-                        "staging area of shared memory and dequantised shared memory to shared memory inside the kernel, the per-token scales are read from global memory; each path has its own tile sizes (the library's choice). A fused-against-unfused prologue "
-                        "pair therefore compares an in-kernel shared-memory dequantisation pass (half the global bytes for K and V) with a separate dequantisation kernel that writes bf16 to global memory, and the two kernels differ in schedule details and tile "
+                        "of the *_separate variants run the library's bf16 cp.async schedule (16-byte cp.async copies of K and V tiles); the fused int8 and fp8 variants run the library's quantised schedule: the raw quantised bytes are copied with cp.async (8 bytes) into a "
+                        "staging area of shared memory and dequantised shared memory to shared memory inside the kernel, the per-token scales are copied into shared memory with them; each path has its own tile sizes (the library's choice). A fused-against-separate prologue "
+                        "pair therefore compares an in-kernel shared-memory dequantisation pass (half the global bytes for K and V) with the same operation in kernels of their own (fk::TransformDPP, one for K and one for V, 8 values per thread) that write bf16 to global memory, and the two attention kernels differ in schedule details and tile "
                         "sizes as well as in fusion: it is not a pure fusion effect. The epilogue pair runs the same kernel and schedule and differs only in the epilogue" + inputNotes);
     for (const int d : dims) {
         if (d == 64) { runDim<64>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }

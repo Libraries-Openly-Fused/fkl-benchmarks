@@ -26,7 +26,7 @@
 //   cudnn_epilogue     the SDPA graph into a bf16 buffer, then cuDNN's pointwise graph o * a + b (MUL then ADD, fp32 compute, bf16 out) into the output buffer
 //                      (two executes). FKL's row: mma_epilogue_fused (and mma_epilogue_separate, FKL's own separate form)
 //   cudnn_fp8dequant   cuDNN's pointwise graph e4m3 x fp32 per-token scale -> bf16 for K and V in ONE graph (one execute), then the SDPA graph on the bf16 K and V
-//                      (two executes). FKL's row: mma_fp8kv_fused (and mma_fp8kv_unfused)
+//                      (two executes). FKL's row: mma_fp8kv_fused (and mma_fp8kv_separate)
 // The pointwise graphs describe the (BH, S, D) memory as dims (BH S, D, 1, 1), strides (D, 1, 1, 1) and the scales as (BH S, 1, 1, 1). In the BHSD form
 // (BH, 1, S, D), cuDNN 9.29 refuses the dequantisation graph ("tensor_desc->getDimA()[1] == 1"; cuDNN 9.24 refuses both graphs) and builds the
 // affine graph; it builds both in this form. cuDNN 9.29 gives no working fused epilogue or fp8 prologue for its SDPA. With the frontend's default

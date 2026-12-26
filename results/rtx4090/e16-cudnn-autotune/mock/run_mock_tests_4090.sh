@@ -1,0 +1,83 @@
+#!/bin/bash
+# BW-1a: the mock tests of window-4090.sh. NO GPU: the binaries, the Python interpreter, nsys, ncu, nvidia-smi and ss are stubs, CUDA_VISIBLE_DEVICES is empty, the runs are on build
+# cores, and the window script runs as a copy (the window's own file refuses MOCK). Runs at nice 19. run_mock_tests.sh <round label>; nothing is overwritten.
+set -u
+[ "$(nice)" -ge 19 ] || exec nice -n 19 "$0" "$@"
+R=${1:?usage: run_mock_tests.sh <round label>}
+S=/home/oscar/tfkl-bench/scratch/blackwell/bw1a/official-b358fa0; M=$S/mock; LOCK=/home/oscar/tfkl-bench/scratch/gpu-window.lock
+UT=$M/out/$R-window-4090-under-test.sh; SUM=$M/out/$R-summary.txt
+[ -e $UT ] && { echo "$UT exists: choose another round label"; exit 1; }
+cp $S/window-4090.sh $UT
+export CUDA_VISIBLE_DEVICES=
+ok=0; bad=0
+res() { if [ "$1" = 1 ]; then ok=$((ok + 1)); echo "PASS $2" | tee -a $SUM; else bad=$((bad + 1)); echo "FAIL $2" | tee -a $SUM; fi; }
+# t <test> <expected exit> <expected console line (grep -E)> [flag | flag:value | ENV=value ...]: one test
+t() {
+  local name=$R-$1 want=$2 line=$3; shift 3
+  [ -e $M/out/$name ] && { res 0 "$name: its folder exists, not run"; return; }
+  mkdir -p $M/out/$name/flags $M/rec/$name
+  local envs=() f
+  for f in "$@"; do case $f in *=*) envs+=("$f");; *:*) echo "${f#*:}" > $M/out/$name/flags/${f%%:*};; *) : > $M/out/$name/flags/$f;; esac; done
+  cmp -s $S/window-4090.sh $UT || { res 0 "$name: window.sh changed since the copy, not run"; return; }
+  local ut=$UT
+  local fl=$M/out/$name/flags set man=$M/rec/$name/window-files.sha256
+  set=$(cat $fl/binset 2> /dev/null || echo ok)
+  sha256sum $M/bin/$set/e16_attention_cu $M/bin/$set/e16_cudnn_cu $M/bin/$set/e16_cutlass_cu $M/pytorch-attention/e16_baselines.py $M/triton_env.sh > $man
+  if [ -e $fl/manifest-line-wrong ]; then awk 'NR == 3 { c = substr($0, 1, 1); $0 = (c == "0" ? "1" : "0") substr($0, 2) } 1' $man > $man.new && mv $man.new $man; fi
+  [ -e $fl/manifest-4 ] && sed -i '$d' $man
+  sha256sum < $man | cut -c1-64 > $M/rec/$name/manifest-sha256.txt
+  [ -e $fl/manifest-sha-wrong ] && sha256sum < /dev/null | cut -c1-64 > $M/rec/$name/manifest-sha256.txt
+  [ -e $fl/out-exists ] && mkdir -p $M/out/$name/window
+  [ -e $fl/tmp-not-empty ] && mkdir -p $M/out/$name/scratch/window-4090-tmp/torchinductor_oscar
+  flock -w 60 $LOCK true || { res 0 "$name: the lock stays held for 60 s, not run"; return; }
+  # ptxas-other: a ptxas that is not the run's (started by this script, 5 s) while the slow run goes on; term: SIGTERM to the window script then
+  local helper=""
+  if [ -e $fl/ptxas-other ]; then ( for i in $(seq 3000); do [ -e $fl/running ] && exec $M/bin/ptxas 5; sleep 0.1; done ) & helper=$!; fi
+  local t0=$(date +%s) rc wpid
+  env TEST=$name MOCK=$M/official-4090.def "${envs[@]}" bash $ut > $M/out/$name/console.txt 2>&1 &
+  wpid=$!
+  if [ -e $fl/term ]; then for i in $(seq 3000); do [ -e $fl/running ] && break; sleep 0.1; done; kill -TERM $wpid; fi
+  wait $wpid; rc=$?
+  [ -n "$helper" ] && { kill $helper 2> /dev/null; wait $helper 2> /dev/null; }
+  local got=0; [ "$rc" = "$want" ] && grep -q -E "$line" $M/out/$name/console.txt && got=1
+  res $got "$name: exit $rc (expected $want), console line '$line'; $(( $(date +%s) - t0 )) s"
+}
+# k <label> <file> <expected line (grep -E)>: a line that a test's file must hold
+k() { local got=0; grep -q -E -e "$3" $2 2> /dev/null && got=1; res $got "$1: holds '$3'"; }
+# n <label> <file> <pattern (grep -E)> <count>: the number of lines of a test's file that match
+n() { local c; c=$(grep -c -E -e "$3" $2 2> /dev/null); [ "$c" = "$4" ] && res 1 "$1: $c lines match" || res 0 "$1: $c lines match, not $4"; }
+echo "# $(date -Iseconds) mock tests $R start (nice $(nice)); window-4090.sh sha256 $(sha256sum < $S/window-4090.sh | cut -c1-64)" | tee -a $SUM
+END="GPU window [a-z0-9-]+ ended \(GPU steps\)"; AFF="another job appeared during it"
+t guard 0 "^guard ok at " GUARD_ONLY=1
+t ok 0 "$END"
+t fail-fkl 1 "STOPPED after timed/e16-attention/run1 \(exit 1\)" fail-run-timed-e16-attention-run1
+t short 1 "STOPPED after timed/e16-cudnn/run2 \(exit 0\)" short-timed-e16-cudnn-run2
+t untimed 1 "STOPPED after timed/e16-cudnn/run3 \(exit 0\)" untimed-timed-e16-cudnn-run3
+t nan 1 "STOPPED after timed/e16-attention/run2 \(exit 0\)" nan-timed-e16-attention-run2
+t nsys-noreport 1 "STOPPED after nsys/e16-cudnn \(exit 0\)" nsys-noreport-nsys-e16-cudnn
+t agent-other 1 "STOPPED after nsys/e16-attention \($AFF" foreign-agent-nsys-e16-attention
+t dirty 1 "dirty/e16_cudnn_cu carries a -dirty or unknown commit: not starting" binset:dirty
+t manifest 1 "is not the prepared one: not starting" manifest-sha-wrong
+t filechanged 1 "a file differs from the manifest: not starting" manifest-line-wrong
+t tmpfull 1 "is not empty: not starting" tmp-not-empty
+t foreign 1 "a program uses a GPU: not starting" foreign-gpu
+t rdp-start 1 "a remote-desktop connection is open: not starting" rdp
+t exists 1 "window exists: not starting" out-exists
+t nameless-other 1 "STOPPED after timed/e16-attention/run1 \($AFF" nameless-other-timed-e16-attention-run1
+t ptxas-other 1 "STOPPED after timed/e16-cudnn/run1 \($AFF" ptxas-other slow-timed-e16-cudnn-run1
+t rdp-during 1 "STOPPED after timed/e16-cudnn/run1 \($AFF" rdp-during slow-timed-e16-cudnn-run1
+t term 1 "STOPPED \(interrupted\)" term slow-timed-e16-cudnn-run1
+mkdir -p $M/out/$R-realscript/flags
+env TEST=$R-realscript MOCK=$M/official-4090.def bash $S/window-4090.sh > $M/out/$R-realscript/console.txt 2>&1; rc=$?
+got=0; [ $rc = 1 ] && grep -q "MOCK is set, but this is the window's own script" $M/out/$R-realscript/console.txt && got=1
+res $got "$R-realscript: exit $rc (expected 1), refuses MOCK"
+O=$M/out/$R-ok/window; C=$O/window-console.txt
+python3 -I $M/verify_order_4090.py $C $M/bin/ok $M/bin/venv/python $M/pytorch-attention/e16_baselines.py $M/inputs $M/bin/nsys $M/bin/ncu $O > $M/out/$R-ok/order.txt 2>&1
+k "ok: the 8 runs in order" $M/out/$R-ok/order.txt "^order ok: 8 runs"
+CLEAN="INCOMPLETE in: 0; nan in: 0; stderr [0-9]+ B; monitor lines: 0; run processes: [1-9]"
+x() { n "ok: 3 clean timed runs of $1" $C "timed/$1/run[123] exit 0 after [0-9]+ s; $2 rows, timed: $3 $3; probes ok: 0; $CLEAN" 3; n "ok: clean nsys run of $1" $C "nsys/$1 exit 0 after [0-9]+ s; $2 rows, timed: $3 $3; probes ok: 0; $CLEAN" 1; }
+x e16-attention e16_attention.csv 152; x e16-cudnn e16_cudnn.csv 120
+n "no ncu and no check in it" $C "(ncu|check)/" 0
+n "no address in any output" <(grep -r -l "192.0.2" $M/out/$R-*/console.txt $M/out/$R-*/window 2> /dev/null) "." 0
+echo "# $(date -Iseconds) mock tests $R end: $ok passed, $bad failed" | tee -a $SUM
+[ $bad = 0 ]

@@ -24,7 +24,7 @@
 namespace {
 
 // The separate dequantisation, K and V (z = 0, 1) to bf16 buffers in one kernel: 16 e4m3 values of one token per thread (D is a multiple of 16), read with one 16-byte
-// load and written with two 16-byte stores. Per element the arithmetic of E16's dequantKV<D, true> (e16_attention.cu): the e4m3 value to float, times the fp32 scale
+// load and written with two 16-byte stores. Per element the arithmetic of fk::TokenDequantStage<__nv_fp8_e4m3> (mma_fp8kv_separate of e16_attention.cu): the e4m3 value to float, times the fp32 scale
 // of its token, rounded once to bf16
 template <int D>
 __global__ void dequantKVe4m3x16(const int8_t* kq, const float* ks, const int8_t* vq, const float* vs, __nv_bfloat16* ko, __nv_bfloat16* vo, const long tokens) {

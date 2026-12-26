@@ -1,0 +1,29 @@
+# 2026-12-26T00:58:41+01:00 mock tests p1 start (nice 19); window-4090.sh sha256 d482374306739372922a37ca9d871e3731c1ae48e44d05aaeedac78fe1af3008
+PASS p1-guard: exit 0 (expected 0), console line '^guard ok at '; 0 s
+PASS p1-ok: exit 0 (expected 0), console line 'GPU window [a-z0-9-]+ ended \(GPU steps\)'; 11 s
+PASS p1-fail-fkl: exit 1 (expected 1), console line 'STOPPED after timed/e16-attention/run1 \(exit 1\)'; 1 s
+PASS p1-short: exit 1 (expected 1), console line 'STOPPED after timed/e16-cudnn/run2 \(exit 0\)'; 2 s
+PASS p1-untimed: exit 1 (expected 1), console line 'STOPPED after timed/e16-cudnn/run3 \(exit 0\)'; 6 s
+PASS p1-nan: exit 1 (expected 1), console line 'STOPPED after timed/e16-attention/run2 \(exit 0\)'; 6 s
+PASS p1-nsys-noreport: exit 1 (expected 1), console line 'STOPPED after nsys/e16-cudnn \(exit 0\)'; 12 s
+PASS p1-agent-other: exit 1 (expected 1), console line 'STOPPED after nsys/e16-attention \(another job appeared during it'; 6 s
+PASS p1-dirty: exit 1 (expected 1), console line 'dirty/e16_cudnn_cu carries a -dirty or unknown commit: not starting'; 0 s
+PASS p1-manifest: exit 1 (expected 1), console line 'is not the prepared one: not starting'; 0 s
+PASS p1-filechanged: exit 1 (expected 1), console line 'a file differs from the manifest: not starting'; 0 s
+PASS p1-tmpfull: exit 1 (expected 1), console line 'is not empty: not starting'; 0 s
+PASS p1-foreign: exit 1 (expected 1), console line 'a program uses a GPU: not starting'; 1 s
+PASS p1-rdp-start: exit 1 (expected 1), console line 'a remote-desktop connection is open: not starting'; 0 s
+PASS p1-exists: exit 1 (expected 1), console line 'window exists: not starting'; 0 s
+PASS p1-nameless-other: exit 1 (expected 1), console line 'STOPPED after timed/e16-attention/run1 \(another job appeared during it'; 6 s
+PASS p1-ptxas-other: exit 1 (expected 1), console line 'STOPPED after timed/e16-cudnn/run1 \(another job appeared during it'; 12 s
+PASS p1-rdp-during: exit 1 (expected 1), console line 'STOPPED after timed/e16-cudnn/run1 \(another job appeared during it'; 11 s
+PASS p1-term: exit 1 (expected 1), console line 'STOPPED \(interrupted\)'; 11 s
+PASS p1-realscript: exit 1 (expected 1), refuses MOCK
+PASS ok: the 8 runs in order: holds '^order ok: 8 runs'
+PASS ok: 3 clean timed runs of e16-attention: 3 lines match
+PASS ok: clean nsys run of e16-attention: 1 lines match
+PASS ok: 3 clean timed runs of e16-cudnn: 3 lines match
+PASS ok: clean nsys run of e16-cudnn: 1 lines match
+PASS no ncu and no check in it: 0 lines match
+PASS no address in any output: 0 lines match
+# 2026-12-26T01:00:06+01:00 mock tests p1 end: 27 passed, 0 failed

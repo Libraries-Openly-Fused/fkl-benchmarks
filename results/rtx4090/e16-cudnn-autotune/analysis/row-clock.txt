@@ -1,0 +1,75 @@
+SM clock per timed row, window window (/home/oscar/tfkl-bench/scratch/blackwell/bw1a/official-b358fa0/window-4090/gpu_clocks.csv: 10344 readings)
+rows: 816 from 6 runs; median of all 2472 timed-span readings: 2655.0 MHz; flag line (5 % below): 2522.2 MHz
+span readings: min 2340, max 2685 MHz; rows whose span held no reading (nearest used): 6
+start readings: min 2340, max 2685 MHz
+flagged rows: 62
+
+e16-attention/run1: 152 rows; start 2385-2670 MHz; span min 2385 MHz; median of the span medians 2640 MHz; power median of the rows' medians 434.0 W, max 462.9 W; temperature max 74 C; flagged 19
+e16-attention/run2: 152 rows; start 2370-2670 MHz; span min 2370 MHz; median of the span medians 2625 MHz; power median of the rows' medians 440.4 W, max 463.4 W; temperature max 76 C; flagged 20
+e16-attention/run3: 152 rows; start 2340-2670 MHz; span min 2340 MHz; median of the span medians 2625 MHz; power median of the rows' medians 439.8 W, max 464.7 W; temperature max 76 C; flagged 23
+e16-cudnn/run1: 120 rows; start 2550-2685 MHz; span min 2550 MHz; median of the span medians 2655 MHz; power median of the rows' medians 407.3 W, max 451.0 W; temperature max 72 C; flagged 0
+e16-cudnn/run2: 120 rows; start 2550-2685 MHz; span min 2550 MHz; median of the span medians 2670 MHz; power median of the rows' medians 407.2 W, max 458.7 W; temperature max 72 C; flagged 0
+e16-cudnn/run3: 120 rows; start 2550-2685 MHz; span min 2550 MHz; median of the span medians 2655 MHz; power median of the rows' medians 408.2 W, max 451.5 W; temperature max 72 C; flagged 0
+
+FLAG e16-attention/run1 D=64 S=512 BH=512 causal mma_epilogue_fused: start 2565 MHz, span 2415/2565/2565 MHz (3 readings), 0.164178517 ms
+FLAG e16-attention/run1 D=64 S=512 BH=512 causal mma_raw: start 2415 MHz, span 2415/2430/2430 MHz (3 readings), 0.166302673 ms
+FLAG e16-attention/run1 D=64 S=1024 BH=256 causal mma_epilogue_fused: start 2430 MHz, span 2430/2430/2430 MHz (3 readings), 0.293695063 ms
+FLAG e16-attention/run1 D=64 S=1024 BH=256 causal mma_raw: start 2445 MHz, span 2445/2445/2445 MHz (3 readings), 0.284671998 ms
+FLAG e16-attention/run1 D=64 S=2048 BH=128 causal mma_epilogue_fused: start 2505 MHz, span 2475/2475/2505 MHz (3 readings), 0.521108226 ms
+FLAG e16-attention/run1 D=64 S=2048 BH=128 causal mma_raw: start 2475 MHz, span 2505/2505/2505 MHz (3 readings), 0.519194236 ms
+FLAG e16-attention/run1 D=128 S=512 BH=512 full mma_epilogue_fused: start 2550 MHz, span 2475/2475/2550 MHz (3 readings), 0.50427474 ms
+FLAG e16-attention/run1 D=128 S=512 BH=512 full mma_epilogue_separate: start 2475 MHz, span 2520/2520/2520 MHz (3 readings), 0.61386276 ms
+FLAG e16-attention/run1 D=128 S=512 BH=512 full mma_raw: start 2460 MHz, span 2460/2460/2460 MHz (3 readings), 0.50874238 ms
+FLAG e16-attention/run1 D=128 S=512 BH=512 causal mma_epilogue_fused: start 2505 MHz, span 2505/2505/2505 MHz (3 readings), 0.324329807 ms
+FLAG e16-attention/run1 D=128 S=512 BH=512 causal mma_raw: start 2385 MHz, span 2385/2385/2385 MHz (3 readings), 0.315750092 ms
+FLAG e16-attention/run1 D=128 S=512 BH=512 causal mma_int8kv_unfused: start 2460 MHz, span 2460/2460/2655 MHz (3 readings), 0.574436569 ms
+FLAG e16-attention/run1 D=128 S=512 BH=512 causal simt_raw: start 2505 MHz, span 2670/2670/2670 MHz (1 readings), 11.2865276 ms
+FLAG e16-attention/run1 D=128 S=1024 BH=256 full mma_epilogue_fused: start 2550 MHz, span 2520/2550/2550 MHz (3 readings), 0.93959713 ms
+FLAG e16-attention/run1 D=128 S=1024 BH=256 full mma_epilogue_separate: start 2520 MHz, span 2520/2565/2565 MHz (3 readings), 1.05083957 ms
+FLAG e16-attention/run1 D=128 S=1024 BH=256 causal mma_epilogue_fused: start 2475 MHz, span 2475/2475/2475 MHz (3 readings), 0.546096441 ms
+FLAG e16-attention/run1 D=128 S=1024 BH=256 causal mma_raw: start 2505 MHz, span 2505/2505/2505 MHz (3 readings), 0.546318654 ms
+FLAG e16-attention/run1 D=128 S=2048 BH=128 full mma_raw: start 2580 MHz, span 2520/2520/2520 MHz (3 readings), 1.81799559 ms
+FLAG e16-attention/run1 D=128 S=2048 BH=128 causal mma_raw: start 2505 MHz, span 2505/2550/2550 MHz (3 readings), 0.998707817 ms
+FLAG e16-attention/run2 D=64 S=512 BH=512 causal mma_epilogue_fused: start 2415 MHz, span 2415/2415/2415 MHz (3 readings), 0.166331625 ms
+FLAG e16-attention/run2 D=64 S=512 BH=512 causal mma_raw: start 2505 MHz, span 2370/2505/2505 MHz (3 readings), 0.166075738 ms
+FLAG e16-attention/run2 D=64 S=512 BH=512 causal mma_int8kv_fused: start 2370 MHz, span 2370/2670/2670 MHz (3 readings), 0.220666382 ms
+FLAG e16-attention/run2 D=64 S=1024 BH=256 causal mma_raw: start 2655 MHz, span 2520/2520/2520 MHz (3 readings), 0.283676846 ms
+FLAG e16-attention/run2 D=64 S=1024 BH=256 causal mma_epilogue_fused: start 2625 MHz, span 2430/2430/2430 MHz (3 readings), 0.290563252 ms
+FLAG e16-attention/run2 D=64 S=1024 BH=256 causal mma_epilogue_separate: start 2505 MHz, span 2505/2505/2505 MHz (2 readings), 0.33296755 ms
+FLAG e16-attention/run2 D=64 S=2048 BH=128 causal mma_epilogue_fused: start 2610 MHz, span 2460/2460/2610 MHz (3 readings), 0.520730972 ms
+FLAG e16-attention/run2 D=64 S=2048 BH=128 causal mma_raw: start 2490 MHz, span 2490/2490/2490 MHz (3 readings), 0.51289353 ms
+FLAG e16-attention/run2 D=128 S=512 BH=512 full mma_raw: start 2400 MHz, span 2400/2400/2490 MHz (3 readings), 0.495591047 ms
+FLAG e16-attention/run2 D=128 S=512 BH=512 full mma_int8kv_unfused: start 2490 MHz, span 2550/2550/2550 MHz (3 readings), 0.741906978 ms
+FLAG e16-attention/run2 D=128 S=512 BH=512 causal mma_raw: start 2655 MHz, span 2505/2505/2505 MHz (3 readings), 0.313771009 ms
+FLAG e16-attention/run2 D=128 S=512 BH=512 causal mma_fp8kv_fused: start 2670 MHz, span 2505/2670/2670 MHz (3 readings), 0.410288324 ms
+FLAG e16-attention/run2 D=128 S=512 BH=512 causal mma_fp8kv_unfused: start 2505 MHz, span 2505/2655/2655 MHz (3 readings), 0.57370333 ms
+FLAG e16-attention/run2 D=128 S=512 BH=512 causal mma_epilogue_fused: start 2490 MHz, span 2490/2490/2490 MHz (3 readings), 0.323163441 ms
+FLAG e16-attention/run2 D=128 S=1024 BH=256 full mma_epilogue_fused: start 2505 MHz, span 2505/2505/2505 MHz (3 readings), 0.939101132 ms
+FLAG e16-attention/run2 D=128 S=1024 BH=256 full mma_raw: start 2505 MHz, span 2490/2490/2505 MHz (3 readings), 0.942917824 ms
+FLAG e16-attention/run2 D=128 S=1024 BH=256 causal mma_epilogue_fused: start 2490 MHz, span 2490/2490/2490 MHz (3 readings), 0.54426982 ms
+FLAG e16-attention/run2 D=128 S=1024 BH=256 causal mma_epilogue_separate: start 2460 MHz, span 2460/2565/2565 MHz (3 readings), 0.658266867 ms
+FLAG e16-attention/run2 D=128 S=1024 BH=256 causal mma_raw: start 2565 MHz, span 2445/2445/2445 MHz (3 readings), 0.549859577 ms
+FLAG e16-attention/run2 D=128 S=2048 BH=128 full mma_epilogue_fused: start 2610 MHz, span 2505/2505/2610 MHz (3 readings), 1.83042613 ms
+FLAG e16-attention/run3 D=64 S=512 BH=512 causal mma_epilogue_fused: start 2460 MHz, span 2460/2460/2460 MHz (3 readings), 0.169243965 ms
+FLAG e16-attention/run3 D=64 S=512 BH=512 causal mma_raw: start 2340 MHz, span 2340/2340/2340 MHz (3 readings), 0.164473132 ms
+FLAG e16-attention/run3 D=64 S=512 BH=512 causal mma_int8kv_unfused: start 2385 MHz, span 2385/2385/2610 MHz (3 readings), 0.285037722 ms
+FLAG e16-attention/run3 D=64 S=1024 BH=256 causal mma_epilogue_fused: start 2400 MHz, span 2400/2400/2400 MHz (3 readings), 0.290529859 ms
+FLAG e16-attention/run3 D=64 S=1024 BH=256 causal mma_raw: start 2475 MHz, span 2430/2475/2475 MHz (3 readings), 0.292556072 ms
+FLAG e16-attention/run3 D=64 S=1024 BH=256 causal simt_raw: start 2430 MHz, span 2640/2640/2640 MHz (1 readings), 12.7211523 ms
+FLAG e16-attention/run3 D=64 S=2048 BH=128 causal mma_epilogue_fused: start 2565 MHz, span 2460/2460/2460 MHz (3 readings), 0.524457279 ms
+FLAG e16-attention/run3 D=64 S=2048 BH=128 causal mma_raw: start 2520 MHz, span 2520/2520/2520 MHz (3 readings), 0.515784788 ms
+FLAG e16-attention/run3 D=128 S=512 BH=512 full mma_raw: start 2670 MHz, span 2505/2670/2670 MHz (3 readings), 0.491994532 ms
+FLAG e16-attention/run3 D=128 S=512 BH=512 full mma_int8kv_fused: start 2505 MHz, span 2505/2565/2565 MHz (3 readings), 0.683861351 ms
+FLAG e16-attention/run3 D=128 S=512 BH=512 full mma_epilogue_fused: start 2565 MHz, span 2445/2445/2565 MHz (3 readings), 0.503759193 ms
+FLAG e16-attention/run3 D=128 S=512 BH=512 full mma_epilogue_separate: start 2520 MHz, span 2520/2520/2520 MHz (3 readings), 0.620233709 ms
+FLAG e16-attention/run3 D=128 S=512 BH=512 causal mma_epilogue_fused: start 2610 MHz, span 2400/2610/2610 MHz (3 readings), 0.323319743 ms
+FLAG e16-attention/run3 D=128 S=512 BH=512 causal mma_raw: start 2400 MHz, span 2400/2445/2445 MHz (3 readings), 0.321983993 ms
+FLAG e16-attention/run3 D=128 S=1024 BH=256 full mma_epilogue_fused: start 2535 MHz, span 2520/2520/2520 MHz (3 readings), 0.939088041 ms
+FLAG e16-attention/run3 D=128 S=1024 BH=256 full mma_epilogue_separate: start 2520 MHz, span 2520/2520/2520 MHz (3 readings), 1.05585179 ms
+FLAG e16-attention/run3 D=128 S=1024 BH=256 full mma_raw: start 2550 MHz, span 2475/2550/2550 MHz (3 readings), 0.950145461 ms
+FLAG e16-attention/run3 D=128 S=1024 BH=256 full mma_int8kv_fused: start 2475 MHz, span 2475/2625/2625 MHz (4 readings), 1.24403393 ms
+FLAG e16-attention/run3 D=128 S=1024 BH=256 causal mma_epilogue_fused: start 2610 MHz, span 2445/2610/2610 MHz (3 readings), 0.554154661 ms
+FLAG e16-attention/run3 D=128 S=1024 BH=256 causal mma_raw: start 2445 MHz, span 2445/2505/2505 MHz (3 readings), 0.54071577 ms
+FLAG e16-attention/run3 D=128 S=1024 BH=256 causal mma_int8kv_unfused: start 2505 MHz, span 2565/2565/2565 MHz (3 readings), 0.780834491 ms
+FLAG e16-attention/run3 D=128 S=2048 BH=128 full mma_epilogue_fused: start 2580 MHz, span 2520/2520/2580 MHz (3 readings), 1.81853867 ms
+FLAG e16-attention/run3 D=128 S=2048 BH=128 causal mma_raw: start 2520 MHz, span 2520/2520/2520 MHz (3 readings), 1.00240316 ms

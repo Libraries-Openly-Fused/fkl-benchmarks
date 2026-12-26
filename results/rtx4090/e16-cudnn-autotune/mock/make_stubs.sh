@@ -1,0 +1,67 @@
+#!/bin/bash
+# E16-COMPOSE official mock: the binary stubs bin/<set>/{e16_attention_cu,e16_cudnn_cu,e16_cutlass_cu}, each with the commits it carries
+# (strings finds them), and the tool stubs bin/venv/python, bin/nsys, bin/ncu.
+#   ok: all three carry d4e5f624 (and the submodules' commits), e16_attention_cu also FKL ad1dbbb
+#   dirty: as ok, e16_cudnn_cu also d4e5f624-dirty
+#   wrongmain: as ok, but e16_cutlass_cu carries fb7ed6a (the main before the merge) instead of d4e5f624
+#   nofkl: as ok, but e16_attention_cu carries FKL 94fd215 instead of ad1dbbb
+set -eu
+M=/home/oscar/tfkl-bench/scratch/blackwell/bw1a/official-b358fa0/mock
+MAIN=b358fa00635614f08ed8a83ca32a870b723c28a5; FKL=37a47fd4a22beef3ef4fff6b51a71ede05655c0e; OLDFKL=94fd215ea83d1c598b0b0a05d1c68db3f27aa55a
+OLDMAIN=57c6d2d122a5eda1431b215f0971092c1c577e9e; SUBS="6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d"
+stub() {   # stub <set> <program file> <program> <commit> ...
+  local set=$1 file=$2 prog=$3; shift 3; mkdir -p $M/bin/$set; local f=$M/bin/$set/$file
+  [ -e $f ] && { echo "$f exists"; exit 1; }
+  { echo '#!/usr/bin/env python3'; echo "# MOCK of $file ($set): NO GPU, NO CUDA (stub_common.py). The commits it carries:"; echo 'COMMITS = """'; printf '%s\n' "$@"; echo '"""'
+    echo 'import os, sys'; echo "sys.path.insert(0, \"$M\"); sys.dont_write_bytecode = True"; echo 'import stub_common'
+    echo "stub_common.go(\"$prog\", os.environ[\"E16_ROTATE\"], os.environ[\"E16_INPUT_DIR\"])"; } > $f
+  chmod +x $f
+}
+for set in ok dirty wrongmain nofkl; do
+  f=$FKL; [ $set = nofkl ] && f=$OLDFKL
+  c=$MAIN; [ $set = wrongmain ] && c=$OLDMAIN
+  stub $set e16_attention_cu fkl $MAIN $f $SUBS
+  if [ $set = dirty ]; then stub $set e16_cudnn_cu cudnn $MAIN $MAIN-dirty $FKL $SUBS; else stub $set e16_cudnn_cu cudnn $MAIN $FKL $SUBS; fi
+  stub $set e16_cutlass_cu cutlass $c $FKL $SUBS
+done
+cat > $M/bin/venv/python <<'EOF'
+#!/usr/bin/env python3
+# MOCK of venv-bw/bin/python running pytorch-attention/e16_baselines.py: NO GPU, no torch (stub_common.py). The window's invocations:
+# --out F --rotate r [--backends B] --input-dir I [--profile]
+import sys
+sys.path.insert(0, "/home/oscar/tfkl-bench/scratch/blackwell/bw1a/official-b358fa0/mock"); sys.dont_write_bytecode = True
+import stub_common
+a = sys.argv[1:]
+assert a[0] == stub_common.M + "/pytorch-attention/e16_baselines.py", a
+profile = a[-1] == "--profile"; a = a[:-1] if profile else a
+assert len(a) % 2 == 1 and a[1::2] in (["--out", "--rotate", "--max-math-gb", "--tokens", "--input-dir"], ["--out", "--rotate", "--backends", "--tokens", "--input-dir"],
+                                         ["--out", "--rotate", "--backends", "--plan-choices", "--tokens", "--input-dir"],
+                                         ["--out", "--rotate", "--backends", "--plans", "--iters", "--warmup-ms", "--tokens", "--input-dir"]), a
+o = dict(zip(a[1::2], a[2::2])); prog = {None: "py", "rows4": "rows4", "flash_attn4,cudnn_python": "check"}.get(o.get("--backends"), "compose")
+assert prog != "check" or (o["--plans"], o["--iters"], o["--warmup-ms"]) == ("all", "7", "100"), a
+assert (prog == "rows4") == ("--plan-choices" in o), a
+stub_common.go(prog, o["--rotate"], o["--input-dir"], out=o["--out"], backends=o.get("--backends"), profile=profile, tokens=o["--tokens"], choices=o.get("--plan-choices"))
+EOF
+cat > $M/bin/ncu <<'EOF'
+#!/usr/bin/env python3
+# MOCK of ncu: "<the window's options> --export <path> <command...>" runs the command as its child with MOCK_UNDER=ncu, prints ncu's lines, writes
+# <path>.ncu-repz (not with ncu-noreport-<run>); ncu-error-<run> adds an ==ERROR== line, ncu-nokernels-<run> the "No kernels were profiled" warning
+import os, subprocess, sys
+sys.path.insert(0, "/home/oscar/tfkl-bench/scratch/blackwell/bw1a/official-b358fa0/mock"); sys.dont_write_bytecode = True
+import stub_common
+a = sys.argv[1:]; test, rel, has, flags = stub_common.where(); base = rel.split("/")[1]
+common = ["--section", "LaunchStats", "--section", "Occupancy", "--metrics", "sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum", "--cache-control", "all",
+          "--clock-control", "base", "--target-processes", "all"]
+own = ["--nvtx", "--nvtx-include", "regex:E16.*/"] if "baselines" in base or base == "e16-cudnn" else ["--kernel-name-base", "demangled", "--kernel-name",
+      "regex:launchDPP_Kernel|dequantKV|affineBf16|attention_kernel_batched_impl"]
+want = common + own + ["--export", f"{os.getcwd()}/{base}"]
+assert a[:len(want)] == want, a
+print("==PROF== Connected to process 4242 (MOCK)", flush=True)
+rc = subprocess.call(a[len(want):], env=dict(os.environ, MOCK_UNDER="ncu"))
+if has("ncu-error"): print("==ERROR== MOCK error")
+if has("ncu-nokernels"): print("==WARNING== No kernels were profiled.")
+if not has("ncu-noreport"):
+    open(want[-1] + ".ncu-repz", "w").write("MOCK ncu report\n"); print(f"==PROF== Report: {want[-1]}.ncu-repz")
+sys.exit(rc)
+EOF
+chmod +x $M/bin/venv/python $M/bin/ncu

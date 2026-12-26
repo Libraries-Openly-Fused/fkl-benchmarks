@@ -1,7 +1,7 @@
 # Part E (the compile cost of the programs' FKL calls): ten translation units, each with ONE call of the programs E19 (e19_crop_sweep_cu), E20
 # (e20_reductions_cu) and E16 (e16_attention_cu), with the programs' code and flags (fklb_setup_cuda_target). The E19 and E20 units compile one
 # kernel each. The E16 units use the short fk::FlashAttentionMmaDPP, which chooses its tiles at run time, so each compiles the kernels of all the
-# tiles of its head size: mma_raw and mma_epilogue_fused 3 at D = 64 and 2 at D = 128, mma_fp8kv_fused 1. Each unit is an OBJECT library (no main,
+# tiles of its head size: mma_raw and mma_epilogue_fused 3 at D = 64 and 2 at D = 128, mma_fp8kv_fused 1 and 2. Each unit is an OBJECT library (no main,
 # nothing links or runs), kernel_tu_<file name>, outside `all`; the target kernel_tus builds the ten. Part E's record
 # (results/rtx4090/part-e-kernels/) times their compiles as E3 does, and checks that every kernel's SASS is the program's.
 set(FKLB_KERNEL_TUS
