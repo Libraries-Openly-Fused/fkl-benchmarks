@@ -5,6 +5,7 @@
 #   e19   e19_crop_sweep_cu, record e19-crop-sweep-retime-94fd215: a sweep is one process per N (1, 10, ..., 150); a warm-up sweep, then three sweeps
 #   e20   e20_reductions_cu, record e20-reductions: a complete unused run, then three runs, then one under Nsight Systems
 # Every process checks its outputs before it times them, and pipelines_check.py reads these checks: a program with a failed check is not timed any further, the others go on.
+# At the end pipelines_ratios.py writes ratios.csv, with every ratio computed as its printed figure or table does it.
 # Environment:
 #   PIPELINES="e19 e20"   only these programs (default: e4 npp e19 e20)
 #   HOSTCXX=g++-14        another C++ compiler, for both steps: pipelines runs the programs that pipebuild made with it
@@ -122,5 +123,5 @@ do_pipelines() {
     grep -q "^[0-9a-f]*  ${PROGRAM[$p]}\$" $PBLD/programs.sha256 || { say "  $p: NOT COMPLETE: pipebuild did not build it, or did not accept it"; bad=1; continue; }
     t=$(date +%s); if pipe_$p; then say "  $p complete, $(( ($(date +%s) - t + 30) / 60 )) min"; else say "  $p: NOT COMPLETE"; bad=1; fi
   done
-  kill $SAMPLER; flock -u 8; return $bad
+  kill $SAMPLER; flock -u 8; $PY -I -B $HERE/pipelines_ratios.py $OUT $PSRC/results/rtx4090 || bad=1; return $bad   # ratios.csv, by the rule of the printed figures
 }

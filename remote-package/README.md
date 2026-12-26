@@ -59,7 +59,12 @@ not beside `fetch.sh`. It waits up to 5 minutes for a load below 0.5: before eve
 machine that stays busier it says so and goes on. It does not start a run while another program uses the GPU, and a run does not count if
 another program on the GPU or a compiler shows up during it (looked at every 2 s, `monitor.txt`). After each run `pipelines_check.py` reads the program's own checks of its outputs. If one failed, or a
 time is missing, that program is not timed any further and the others go on.
-`python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines/results/rtx4090` tests that script with the printed records and six damaged copies of them.
+
+**Ratios.** At its end the step writes `ratios.csv`: the ratio of each run, their median, smallest and largest, and the printed one of the RTX 4090. `pipelines_ratios.py` computes each ratio as its printed
+figure or table does: inside each run, then the median of the three runs; for `npp` from the program's own column "Mean Speedup". The quotient of two medians or of two mean times gives other numbers (35.18
+and not the printed 36.16 for NPP with 10 crops). `python3 pipelines_ratios.py <record> [<printed records>]` makes the file again. A program without three complete runs gets no ratios.
+
+`python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines/results/rtx4090` tests both scripts with the printed records and damaged copies of them: all 331 printed ratios must come out again.
 
 **OpenCV** is built with the options of the printed records, except: only the eight modules that the programs need, no cuBLAS and cuFFT (only for `gemm` and `dft`), no image formats, and nothing that would be taken
 from the machine if it is there (zlib, LAPACK, Eigen, video).

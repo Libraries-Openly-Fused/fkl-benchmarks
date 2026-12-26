@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests pipelines_check.py: the printed RTX 4090 records must pass, and six damaged copies of them must fail, each for its own reason. No GPU, a few seconds.
+"""Tests pipelines_check.py: the printed RTX 4090 records must pass, and six damaged copies of them must fail, each for its own reason. Then pipelines_ratios.py: it must give all
+printed ratios, and must notice one changed time. No GPU, a few seconds.
 
   python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines/results/rtx4090"""
 import os
@@ -56,4 +57,15 @@ for kind, damage, expected in CASES:
     good = (r.returncode == 1 and expected in r.stdout) if damage else (r.returncode == 0 and not r.stdout)
     bad += not good
     print("ok  " if good else "BAD ", kind, "damaged:" if damage else "as printed", (r.stdout + r.stderr).strip().splitlines()[0][:150] if damage and r.stdout + r.stderr else "")
+with tempfile.TemporaryDirectory() as t:
+    for damage in (None, cell("e20_reductions.csv", "mean_ms", "1")):
+        if damage:   # the other records as links, a copy of this one
+            for x in ("e4-build-once", "cleanup-window-a", "e19-crop-sweep-retime-94fd215"):
+                os.symlink(os.path.abspath(os.path.join(RECORDS, x)), os.path.join(t, x))
+            shutil.copytree(os.path.join(RECORDS, "e20-reductions"), os.path.join(t, "e20-reductions"))
+            damage(os.path.join(t, "e20-reductions/window/quiet-run1"))
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "pipelines_ratios.py"), "--check", t if damage else RECORDS], capture_output=True, text=True)
+        good = (r.returncode == 1 and "differs: e20" in r.stdout) if damage else (r.returncode == 0 and "331 ratios computed, 331 printed, 0 differ" in r.stdout)
+        bad += not good
+        print("ok  " if good else "BAD ", "ratios", "damaged:" if damage else "as printed:", ((r.stdout + r.stderr).strip().splitlines() or [""])[-1][:150])
 sys.exit(1 if bad else 0)
