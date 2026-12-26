@@ -6,6 +6,7 @@ Everything runs in one work folder, without root, without a password and without
 2. **Downloads, first and in parallel:** `bash fetch.sh <work folder> [MB/s]` prints the size and the expected time of every item, then fetches all of them side by side. Every item has a fixed version, and
    every file a SHA-256. A file with a wrong hash is deleted and reported. Run it again after a failure: finished items are kept. About 25 GB of free disk are needed. The CUDA toolkit comes as
    NVIDIA's archives, which are only unpacked: no installer runs.
+   A toolkit that is already on the machine can be used with `CUDA_READY=<folder>`, at every start; it is only read. Both scripts stop at a link in the work folder and at a folder that they did not make, so nothing outside is ever changed (`test-links.sh` tests this).
 3. **The day:** `bash run.sh <work folder>` runs these steps in this order. Each one has its own folder with a log, the state of the GPU and checksums, so the day can be cut after any of them.
 
 | step | what it gives |

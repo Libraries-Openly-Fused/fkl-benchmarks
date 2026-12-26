@@ -32,6 +32,7 @@ ALL="machine build inputs smoke b4test check timed nsys ncu b4 pack"; STEPS=${*:
 REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PLAIN=${ARCH%a}; BLD=$W/build-$ARCH; BLDP=$W/build-$PLAIN; PY=$W/venv/bin/python; CMAKE=$W/venv/bin/cmake; I16=$W/inputs-$TOKENS; I8=$W/inputs-fp8-$TOKENS
 for s in $STEPS; do [[ " $ALL printed " == *" $s "* ]] || { echo "unknown step: $s (steps: $ALL, and printed)"; exit 1; }; done
 [ -x $CUDA/bin/nvcc ] || { echo "no toolkit in $CUDA: run fetch.sh first"; exit 1; }
+for p in $W/*; do [ ! -L "$p" ] || [ "$p" = $CUDA ] || { echo "STOP: $p is a link to $(readlink "$p"). The steps write into the work folder, and must not change files outside it"; exit 1; }; done
 mkdir -p $REC $W/tmp $I16 $I8; unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME; mkdir -p $W/home; export HOME=$W/home TMPDIR=$W/tmp CUOBJDUMP=$CUDA/bin/cuobjdump   # CUOBJDUMP: for cuda_code_record.py
 exec 9> $W/run.lock; flock -n 9 || { echo "run.sh already runs on $W"; exit 1; }
 SMI="nvidia-smi -i $GPU"; $SMI --query-gpu=name --format=csv,noheader > /dev/null 2>&1 || { echo "nvidia-smi finds no GPU $GPU"; exit 1; }
