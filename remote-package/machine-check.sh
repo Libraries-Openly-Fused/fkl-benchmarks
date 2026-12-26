@@ -1,5 +1,5 @@
 #!/bin/sh
-# Machine check, version 3. Run it in the folder where the work would be done, then copy the whole output:
+# Machine check, version 4. Run it in the folder where the work would be done, then copy the whole output:
 #   sh machine-check.sh
 # It only prints. It installs, changes and writes nothing, also no temporary file. It needs no root and no Python, asks for no password
 # and takes less than one minute, also without internet.
@@ -26,7 +26,7 @@ at_least() {                                                                   #
     for (i = 1; i <= n; i++) { if (x[i] + 0 > y[i] + 0) exit 0; if (x[i] + 0 < y[i] + 0) exit 1 } exit 0 }'
 }
 START=$(date +%s)
-echo "=== machine check, version 3, $(date -u +%Y-%m-%dT%H:%MZ)"
+echo "=== machine check, version 4, $(date -u +%Y-%m-%dT%H:%MZ)"
 
 part "Computer"
 ARCH=$(uname -m); say "CPU architecture" "$ARCH"
@@ -119,6 +119,10 @@ elif [ $SMI = answers ]; then
 else
   say "NVIDIA driver" "missing (no nvidia-smi)"; on_the_bus; missing "an NVIDIA GPU with a driver $DRIVER_WANTED or newer"
 fi
+# could we reset a GPU, or restart the machine, ourselves? Only what is known without trying: a reset needs an administrator, and no program on the GPU
+if [ "$(id -u)" = 0 ]; then RESET="as root"; [ "$INSIDE" = no ] || RESET="perhaps: root, but inside a container"
+elif have sudo && id -Gn | tr ' ' '\n' | grep -q -x -E 'sudo|wheel|admin'; then RESET="perhaps: with sudo (not tried)"; else RESET="no: no administrator rights"; fi
+say "GPU reset or restart by us" "$RESET; $(echo "$GPUS" | grep -c '^[0-9]') GPUs; MIG $(echo "$GPUS" | awk -F', *' 'NF > 7 { print $8 }' | sort -u | tr '\n' ' ')"
 if [ $SMI = answers ]; then      # a container can have nvidia-smi without the library that the programs need
   LIB=missing; ldconfig -p | grep -q 'libcuda\.so\.1 ' && LIB=present
   for f in /usr/lib/*/libcuda.so.1 /usr/lib64/libcuda.so.1 /usr/lib/libcuda.so.1 /usr/lib/wsl/lib/libcuda.so.1; do [ -e "$f" ] && LIB=present; done

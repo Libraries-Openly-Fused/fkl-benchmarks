@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""In which precision does a program compute its matrix products? The answer from its machine code (CPU only, nothing runs).
+
+  python3 precision.py <cuobjdump> <program> fp8=<instruction> bf16=<instruction> [fp16=<instruction>]
+
+Every attention kernel of the program is of the type of its operands (e4m3 or bf16, from the kernel's name). All its matrix instructions must be the given one, for example
+fp8=UTCQMMA bf16=UTCHMMA for tensor memory. fp16=HMMA.16816.F32 instead of fp8=... says that the kernels with e4m3 operands compute in half precision (their rows must say so).
+Exit 1 if a kernel has another matrix instruction or none, or if a type that was named has no kernel."""
+import collections
+import re
+import subprocess
+import sys
+
+tool, program, want = sys.argv[1], sys.argv[2], dict(x.split("=", 1) for x in sys.argv[3:])
+kernels, name = collections.OrderedDict(), None
+for line in subprocess.run([tool, "-sass", program], capture_output=True, text=True, check=True).stdout.splitlines():
+    if m := re.match(r"\s*Function : (\S+)", line):
+        name = m[1]
+        kernels.setdefault(name, collections.Counter())
+    elif name:
+        kernels[name].update(re.findall(r"\b((?:UTC|T|W)?[A-Z]MMA[A-Z0-9_.]*)", line))
+found, bad = collections.defaultdict(list), 0
+for name, ops in kernels.items():
+    if "FlashAttention" in name or "device_kernel" in name:
+        found["e4m3" if re.search(r"nv_fp8_e4m3|float_e4m3_t|float8|Fp8|E4m3", name) else "bf16"].append((name, ops))
+for label, op in want.items():
+    group = found.pop("bf16" if label == "bf16" else "e4m3", [])
+    others = sorted({o for _, ops in group for o in ops if not (o == op or o.startswith(op + ".") and not (op.endswith("F32") and "BF16" in o))} | ({"none"} if any(not ops for _, ops in group) else set()))
+    total = sum((ops for _, ops in group), collections.Counter())
+    ok = bool(group) and not others
+    bad += not ok
+    print(f"  {'ok   ' if ok else 'WRONG'} {label}: {len(group)} kernels, " + (", ".join(f"{n} {o}" for o, n in sorted(total.items())) or "no matrix instruction") + (f"; not {op}: {', '.join(others)}" if others else ""))
+for kind, group in found.items():
+    bad += 1
+    print(f"  WRONG {len(group)} kernels with {kind} operands, for which nothing was expected")
+sys.exit(1 if bad else 0)

@@ -1,0 +1,34 @@
+# One day on a rented GPU with tensor memory (B300, sm_103a)
+
+Everything runs in one work folder, without root, without a password and without a credential. All five repositories are public.
+
+1. **Machine:** `sh machine-check.sh` says whether the machine fits (GPU, driver, free disk, cores, other users of the GPU, whether we could reset a GPU ourselves). It changes nothing and tries nothing.
+2. **Downloads, first and in parallel:** `bash fetch.sh <work folder> [MB/s]` prints the size and the expected time of every item, then fetches all of them side by side. Every item has a fixed version, and
+   every file a SHA-256. A file with a wrong hash is deleted and reported. Run it again after a failure: finished items are kept. About 35 GB of free disk are needed.
+3. **The day:** `bash run.sh <work folder>` runs these steps in this order. Each one has its own folder with a log, the state of the GPU and checksums, so the day can be cut after any of them.
+
+| step | what it gives |
+|---|---|
+| machine | what the machine has, without host names, addresses or serial numbers |
+| build | the programs, with every log. `precision.py` proves from the machine code in which precision each FKL and CUTLASS row computes. If a kernel does not fit the name of its row, the script stops |
+| inputs | the input files; the bf16 ones must have the checksums of the RTX 4090 record |
+| smoke | one small case of every program, with a check of its output |
+| b4test | FKL's attention on tensor memory: the build must have the examined machine code, then its two tests, on another GPU than the measured one if there is one. **Send the output of both tests to AMD at once.** Then the smoke programs run again; if one fails, the script stops before any timed run |
+| check | is another plan of a library faster than its own choice? Three passes, no result by itself: its file of choices adds the rows `*_alt` to the later steps |
+| timed | three rounds of all rows |
+| nsys | kernel times |
+| ncu | registers, occupancy and instruction types of every row |
+| b4 | FKL's attention on tensor memory: the first complete run. `b4-day-tuning.md` says how to go on. After a failed test it waits for `B4_GO=1` |
+| pack | one archive of all records so far, with its checksum |
+
+`bash run.sh <work folder> check timed` runs only these two. A repeated step gets a new folder, nothing is overwritten. A failed step does not stop the others, except where the table says so, and a row that a
+library refuses says so in its CSV. `records/day.log` has every line of the day.
+
+**Rows of the libraries.** The library's own choice always keeps its row. cuDNN from C++ has a second row after cuDNN's own `autotune()` (`*_autotune`). cuDNN from Python and flash-attention 4 have one with the
+choice of the check (`*_alt`), where another plan was faster. CUTLASS's example 77 has a row for each of its two schedulers.
+
+**FKL's rows.** FP8 is `fkl_tmem_fp8` of the step b4. Without tensor memory these GPUs have no FP8 product: the compiler replaces it by two fp16 products. So `e16_fp8_cu` runs with its bf16 row only. As a reserve,
+`FKL_ROWS=fkl_fp8in_fp16,fkl_bf16` adds the row with FP8 inputs that computes in fp16, under that name.
+
+**Before anything is published:** the profiler reports hold the machine's name. The CSV files and the logs of `run.sh` do not, but they hold
+the path of the work folder. So give that folder a neutral path.
