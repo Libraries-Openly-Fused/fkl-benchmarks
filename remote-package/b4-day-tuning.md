@@ -30,7 +30,8 @@ If `e16_fp8_cu` or `e16_attention_cu` runs on the B300 too, build it for sm_103,
     cmake --preset rtx5050 -B build/b300-fp8 -DFKLB_CUDA_ARCH=103
     cmake --build build/b300-fp8 -j4 --target e16_fp8_cu
 
-Its FP8 row uses the packing of step 4 too. If the new packing wins, 4 of the 12 kernels of e16_fp8_cu change for sm_103a, and none for sm_103.
+Its FP8 row uses the packing of step 4 too. If the new packing wins, 4 of the 17 kernels of e16_fp8_cu change for sm_103a, and none for sm_103.
+The new packing must stay behind the condition FK_HAS_TCGEN05 (builds for one architecture or family, such as sm_103a or sm_103f, of 100, 103 or 110): without it the four kernels of sm_103 could change too.
 
 ## 1. On the B300, before any timing: the two tests
 
