@@ -10,7 +10,7 @@
 exec 2> /dev/null
 LC_ALL=C; PYTHONDONTWRITEBYTECODE=1; export LC_ALL PYTHONDONTWRITEBYTECODE; unset CDPATH
 PATH=$PATH:/usr/sbin:/sbin
-GPU_WANTED=10.3; DRIVER_WANTED=580; GLIBC_WANTED=2.28; DISK_WANTED=60; MEMORY_WANTED=32; DOWNLOAD_GB=9
+GPU_WANTED=10.3; DRIVER_WANTED=580; GLIBC_WANTED=2.28; DISK_WANTED=40; MEMORY_WANTED=32; DOWNLOAD_GB=7
 MISSING=""; WARN=""; NL='
 '
 say() { printf '%-27s %s\n' "$1:" "$2"; }
@@ -144,9 +144,13 @@ if have nvcc; then say "nvcc of this shell" "$(nvcc_version nvcc)"; else say "nv
 say "profilers of this shell" "$(found nsys ncu)"
 GOOD=no
 for c in g++ g++-11 g++-12 g++-13 g++-14 g++-15 g++-16; do
-  if have $c; then v=$($c -dumpfullversion -dumpversion | head -n 1); say "$c" "$v"; at_least "$v" 11 && ! at_least "$v" 16 && GOOD=yes; elif [ $c = g++ ]; then say g++ missing; fi
+  if have $c; then v=$($c -dumpfullversion -dumpversion | head -n 1); say "$c" "$v"; at_least "$v" 11 && ! at_least "$v" 17 && [ $GOOD = no ] && GOOD=$c; elif [ $c = g++ ]; then say g++ missing; fi
 done
-[ $GOOD = yes ] || missing "a g++ from 11 to 15"
+case $GOOD in
+  no) missing "a C++ compiler that nvcc 13.4 accepts: g++ 11 to 16. Without one nothing can be built; an administrator has to install it, for example the package g++-14";;
+  g++) say "compiler for nvcc" "g++";;
+  *) say "compiler for nvcc" "$GOOD, not the default g++"; warn "start run.sh with HOSTCXX=$GOOD: nvcc 13.4 does not accept the default g++";;
+esac
 for t in cmake ninja make git python3; do if have $t; then v=$($t --version < /dev/null | number); say $t "${v:-present}"; else say $t missing; fi; done
 if have python3 && PIP=$(cd / && limit 10 python3 -m pip --version | number) && [ -n "$PIP" ]; then say pip "$PIP"; elif have pip3; then say pip "$(limit 10 pip3 --version | number)"; else say pip missing; fi
 for t in make git tar gzip xz sha256sum awk sed; do have $t || missing "the command $t"; done
@@ -165,7 +169,7 @@ awk -v m="$MOUNT" '$2 == m && $4 ~ /(^|,)noexec(,|$)/ { b = 1 } END { exit !b }'
 
 part "Network"
 if [ -n "${https_proxy:-}${HTTPS_PROXY:-}${http_proxy:-}${HTTP_PROXY:-}${all_proxy:-}${ALL_PROXY:-}" ]; then say proxy set; else say proxy "not set"; fi
-BIG=https://developer.download.nvidia.com/compute/cuda/13.4.3/local_installers/cuda_13.4.3_linux.run
+BIG=https://developer.download.nvidia.com/compute/cuda/redist/nsight_systems/linux-x86_64/nsight_systems-linux-x86_64-2026.3.2.476-archive.tar.xz
 GNU=no; wget --help 2>&1 | grep -q -- --no-hsts && GNU=yes            # GNU wget: without --no-hsts it can write a file in the home folder
 ask() {   # ask <name> <address>: one line, the HTTP status or "no answer"
   if have curl; then s=$(curl -q -s -I -o /dev/null --max-time 8 -w '%{http_code}' "$2")
@@ -179,8 +183,8 @@ NET=$( { ask "example.com" https://example.com/ & ask "github.com" https://githu
   ask "NVIDIA download server" $BIG & wait; } | sort )
 echo "$NET"
 DEAD=$(echo "$NET" | sed -n 's/^\([^:]*\): *\(no answer\|refused\|not tested\).*/\1/p' | tr '\n' ',' | sed 's/,$//; s/,/, /g'); [ -n "$DEAD" ] && missing "an answer from: $DEAD"
-# 16 MB from another place of the 4.19 GB file in every run (chosen by the clock): the servers keep what was read before, and a second reading of the same place is faster
-RANGE=$(awk -v s="$START" 'BEGIN { o = s * 7919 % 4170 * 1000000; printf "%.0f-%.0f", o, o + 15999999 }')
+# 16 MB from another place of the 1.19 GB file in every run (chosen by the clock): the servers keep what was read before, and a second reading of the same place is faster
+RANGE=$(awk -v s="$START" 'BEGIN { o = s * 7919 % 1170 * 1000000; printf "%.0f-%.0f", o, o + 15999999 }')
 if have curl; then curl -q -s -r "$RANGE" -o /dev/null --max-time 8 -w '%{speed_download}' $BIG |
   awk -v g=$DOWNLOAD_GB '$1 > 0 { printf "%-27s %.1f MB/s in a short test; estimate for %d GB at this speed: %.0f minutes\n", "download speed:", $1 / 1e6, g, g * 1e9 / $1 / 60 }'; fi
 

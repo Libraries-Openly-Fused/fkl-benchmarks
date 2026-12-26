@@ -1,10 +1,11 @@
 # One day on a rented GPU with tensor memory (B300, sm_103a)
 
-Everything runs in one work folder, without root, without a password and without a credential. All five repositories are public.
+Everything runs in one work folder, without root, without a password and without a credential. The programs get a home folder of their own in it. All five repositories are public.
 
 1. **Machine:** `sh machine-check.sh` says whether the machine fits (GPU, driver, free disk, cores, other users of the GPU, whether we could reset a GPU ourselves). It changes nothing and tries nothing.
 2. **Downloads, first and in parallel:** `bash fetch.sh <work folder> [MB/s]` prints the size and the expected time of every item, then fetches all of them side by side. Every item has a fixed version, and
-   every file a SHA-256. A file with a wrong hash is deleted and reported. Run it again after a failure: finished items are kept. About 35 GB of free disk are needed.
+   every file a SHA-256. A file with a wrong hash is deleted and reported. Run it again after a failure: finished items are kept. About 25 GB of free disk are needed. The CUDA toolkit comes as
+   NVIDIA's archives, which are only unpacked: no installer runs.
 3. **The day:** `bash run.sh <work folder>` runs these steps in this order. Each one has its own folder with a log, the state of the GPU and checksums, so the day can be cut after any of them.
 
 | step | what it gives |
@@ -13,13 +14,16 @@ Everything runs in one work folder, without root, without a password and without
 | build | the programs, with every log. `precision.py` proves from the machine code in which precision each FKL and CUTLASS row computes. If a kernel does not fit the name of its row, the script stops |
 | inputs | the input files; the bf16 ones must have the checksums of the RTX 4090 record |
 | smoke | one small case of every program, with a check of its output |
-| b4test | FKL's attention on tensor memory: the build must have the examined machine code, then its two tests, on another GPU than the measured one if there is one. **Send the output of both tests to AMD at once.** Then the smoke programs run again; if one fails, the script stops before any timed run |
+| b4test | FKL's attention on tensor memory: the build must have the examined machine code, then its two tests, on the measured GPU or on the one that `B4_GPU` names (only a GPU that is ours). **Send the output of both tests to AMD at once.** Then the smoke programs run again; if one fails, the script stops before any timed run |
 | check | is another plan of a library faster than its own choice? Three passes, no result by itself: its file of choices adds the rows `*_alt` to the later steps |
 | timed | three rounds of all rows |
 | nsys | kernel times |
 | ncu | registers, occupancy and instruction types of every row |
-| b4 | FKL's attention on tensor memory: the first complete run. `b4-day-tuning.md` says how to go on. After a failed test it waits for `B4_GO=1` |
+| b4 | FKL's attention on tensor memory: the first complete run. `b4-day-tuning.md` says how to go on. After a failed test it waits for `B4_GO=1`. `B4_VERSION=fallback` runs `b4test` and `b4` with the fallback version; we choose that, never the script |
 | pack | one archive of all records so far, with its checksum |
+
+One more step only runs when it is named, `printed`: the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN and flash-attention 4, all products in bf16. It
+waits until the list of experiments is agreed.
 
 `bash run.sh <work folder> check timed` runs only these two. A repeated step gets a new folder, nothing is overwritten. A failed step does not stop the others, except where the table says so, and a row that a
 library refuses says so in its CSV. `records/day.log` has every line of the day.

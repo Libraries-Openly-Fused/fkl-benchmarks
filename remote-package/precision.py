@@ -4,7 +4,8 @@
   python3 precision.py <cuobjdump> <program> fp8=<instruction> bf16=<instruction> [fp16=<instruction>]
 
 Every attention kernel of the program is of the type of its operands (e4m3 or bf16, from the kernel's name). All its matrix instructions must be the given one, for example
-fp8=UTCQMMA bf16=UTCHMMA for tensor memory. fp16=HMMA.16816.F32 instead of fp8=... says that the kernels with e4m3 operands compute in half precision (their rows must say so).
+fp8=UTCQMMA bf16=UTCHMMA for tensor memory. Any other name than bf16 stands for the kernels with e4m3 operands: fp16=HMMA.16816.F32 says that they compute in half precision,
+dequantised=HMMA.16816.F32.BF16 that they convert them to bf16 first (the names of their rows must say so).
 Exit 1 if a kernel has another matrix instruction or none, or if a type that was named has no kernel."""
 import collections
 import re
@@ -21,7 +22,7 @@ for line in subprocess.run([tool, "-sass", program], capture_output=True, text=T
         kernels[name].update(re.findall(r"\b((?:UTC|T|W)?[A-Z]MMA[A-Z0-9_.]*)", line))
 found, bad = collections.defaultdict(list), 0
 for name, ops in kernels.items():
-    if "FlashAttention" in name or "device_kernel" in name:
+    if re.search(r"FlashAttention(Mma|Tmem)|device_kernel", name):   # the attention kernels that use the tensor cores
         found["e4m3" if re.search(r"nv_fp8_e4m3|float_e4m3_t|float8|Fp8|E4m3", name) else "bf16"].append((name, ops))
 for label, op in want.items():
     group = found.pop("bf16" if label == "bf16" else "e4m3", [])
