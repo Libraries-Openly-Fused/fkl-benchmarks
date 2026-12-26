@@ -17,8 +17,8 @@
 #        b4       FKL's attention on tensor memory: the first complete run, three rounds (b4-day-tuning.md says how to go on)
 #        pack     one archive of all records so far, with its checksum
 # One more step, which only runs when it is named (nobody starts it before the list of experiments is agreed):
-#        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu and rows4 of
-#                 e16_baselines.py. Its own check of the plans, three rounds, nsys and ncu, about an hour
+#        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu, example 77 of
+#                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. Its own check of the plans, three rounds, nsys and ncu, about an hour
 # records/day.log has every line of all steps. A step that fails does not stop the others; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=3
 #   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16)
@@ -191,23 +191,27 @@ do_b4() {   # b4-day-tuning.md, section 2: the first complete run; section 5: th
   say "  the run is complete. How to go on: b4-day-tuning.md (B4_ROWS=... bash run.sh $W b4 runs other rows)"; return $bad
 }
 do_printed() {   # the programs of E16's record, for sm_103: FKL's kernels do not use tensor memory
-  need $BLDP/bin/e16_attention_cu $PY $I16/e16_input_d64_s512_bh$(( TOKENS / 512 )).bin && compiler_ok || return 1; local bad=0 r p order prog c n m base
+  need $BLDP/bin/e16_attention_cu $PY $I16/e16_input_d64_s512_bh$(( TOKENS / 512 )).bin $I8/e16_fp8_d64_s512_bh$(( TOKENS / 512 )).bin && compiler_ok || return 1; local bad=0 r p order prog c n m base
   make -C $BLDP -j$JOBS e16_cudnn_cu VERBOSE=1 > $OUT/build-e16_cudnn_cu.log 2>&1 && say "  built e16_cudnn_cu, sha256 $(sha256sum < $BLDP/bin/e16_cudnn_cu | cut -c1-16)" || { say "  NOT BUILT: e16_cudnn_cu (build-e16_cudnn_cu.log)"; return 1; }
   # K and V stored in e4m3 are converted to bf16 in the kernel: every product of this program is in bf16
   precision $BLDP/bin/e16_attention_cu dequantised=HMMA.16816.F32.BF16 bf16=HMMA.16816.F32.BF16 || return 1
   base="$PY -B $SRC/pytorch-attention/e16_baselines.py --tokens $TOKENS --input-dir $I16"
-  for r in 0 1 2; do go $OUT/check-$r 5400 $base --out e16_check.csv --backends flash_attn4,cudnn_python --plans all --iters 7 --warmup-ms 100 --rotate $r || bad=1; done
+  for r in 0 1 2; do go $OUT/check-$r 5400 $base --out e16_check.csv --backends flash_attn4,cudnn_python,cudnn_fp8kv_python,cudnn_fp8kv_bi_python --plans all --iters 7 --warmup-ms 100 --rotate $r || bad=1; done
   $PY -I -B $SRC/scripts/e16_plan_choices.py -o $OUT/plan-choices.tsv $OUT/check-?/e16_check.csv > $OUT/plan-choices.txt 2>&1 || { say "  the check gave no choices (plan-choices.txt)"; return 1; }; tail -1 $OUT/plan-choices.txt
-  declare -A CMD=([fkl]="$BLDP/bin/e16_attention_cu" [cudnn]="$BLDP/bin/e16_cudnn_cu" [rows4]="$base --out e16_rows4.csv --backends rows4 --plan-choices $OUT/plan-choices.tsv")
+  declare -A CMD=([fkl]="$BLDP/bin/e16_attention_cu" [cudnn]="$BLDP/bin/e16_cudnn_cu" [cutlass77]="$BLD/bin/e16_cutlass77_cu"
+    [rows4]="$base --out e16_rows4.csv --backends flash_attn4,cudnn_python,epilogue_flashattn4,fp8dequant_flashattn4,fp8dequant_compiled_flashattn4,cudnn_fp8kv_python,cudnn_fp8kv_bi_python --plan-choices $OUT/plan-choices.tsv")
+  local all="fkl cudnn cutlass77 rows4" back="rows4 cutlass77 cudnn fkl" v77=cutlass77_bf16,cutlass77_bf16_persistent,cutlass77_epilogue,cutlass77_epilogue_persistent,cutlass77_fp8dequant,cutlass77_fp8dequant_persistent
+  [ -x $BLD/bin/e16_cutlass77_cu ] || { say "  no e16_cutlass77_cu for $ARCH"; all="fkl cudnn rows4"; back="rows4 cudnn fkl"; }
   sampler
   for r in $(seq 0 $(( ROUNDS - 1 ))); do
-    say "  round $r"; order="fkl cudnn rows4"; [ $(( r % 2 )) = 1 ] && order="rows4 cudnn fkl"
-    for p in $order; do go $OUT/round$r/$p 3600 env E16_ROTATE=$r ${CMD[$p]} $([ $p = rows4 ] && echo --rotate $r) || bad=1; done
+    say "  round $r"; order=$all; [ $(( r % 2 )) = 1 ] && order=$back
+    for p in $order; do go $OUT/round$r/$p 3600 env E16_ROTATE=$r $([ $p = cutlass77 ] && echo E16_VARIANTS=$v77) ${CMD[$p]} $([ $p = rows4 ] && echo --rotate $r) || bad=1; done
   done
-  for p in fkl cudnn rows4; do go $OUT/nsys/$p 3600 $CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o $OUT/nsys/$p/$p ${CMD[$p]} || bad=1; done
+  for p in $all; do go $OUT/nsys/$p 3600 $([ $p = cutlass77 ] && echo env E16_VARIANTS=$v77) $CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o $OUT/nsys/$p/$p ${CMD[$p]} || bad=1; done
   kill $SAMPLER; m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes all"; n="--nvtx --nvtx-include regex:E16.*/"
   go $OUT/ncu/fkl 3600 env E16_PROFILE=1 $m --export $OUT/ncu/fkl/fkl --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel|dequantKV|affineBf16" ${CMD[fkl]} || bad=1
   go $OUT/ncu/cudnn 3600 env E16_PROFILE=1 $m --export $OUT/ncu/cudnn/cudnn $n ${CMD[cudnn]} || bad=1
+  [ -x $BLD/bin/e16_cutlass77_cu ] && { go $OUT/ncu/cutlass77 3600 env E16_PROFILE=1 E16_VARIANTS=$v77 $m --export $OUT/ncu/cutlass77/cutlass77 --kernel-name-base demangled --kernel-name "regex:cutlass::device_kernel|affineBf16x8|dequantKVe4m3x16" ${CMD[cutlass77]} || bad=1; }
   go $OUT/ncu/rows4 3600 $m --export $OUT/ncu/rows4/rows4 $n ${CMD[rows4]} --profile || bad=1; return $bad
 }
 do_pack() {

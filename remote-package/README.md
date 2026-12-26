@@ -22,8 +22,9 @@ Everything runs in one work folder, without root, without a password and without
 | b4 | FKL's attention on tensor memory: the first complete run. `b4-day-tuning.md` says how to go on. After a failed test it waits for `B4_GO=1`. `B4_VERSION=fallback` runs `b4test` and `b4` with the fallback version; we choose that, never the script |
 | pack | one archive of all records so far, with its checksum |
 
-One more step only runs when it is named, `printed`: the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN and flash-attention 4, all products in bf16. It
-waits until the list of experiments is agreed.
+One more step only runs when it is named, `printed`: the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
+example 77 and flash-attention 4, all products in bf16. For K and V stored in FP8 it also has cuDNN's own kernels, which convert them inside: `cudnn_fp8kv_python` is what cuDNN chooses by itself (only D = 128),
+`cudnn_fp8kv_bi_python` its kernel for both D, which a graph has to ask for with the note BATCH_INVARIANT. The step waits until the list of experiments is agreed.
 
 `bash run.sh <work folder> check timed` runs only these two. A repeated step gets a new folder, nothing is overwritten. A failed step does not stop the others, except where the table says so, and a row that a
 library refuses says so in its CSV. `records/day.log` has every line of the day.

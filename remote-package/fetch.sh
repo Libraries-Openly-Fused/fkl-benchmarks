@@ -22,7 +22,7 @@ else
 fi
 UV_V=0.11.23; PY_V=3.12.13; TK_LIST=$HERE/cuda-13.4.3-$ARCH.txt; TK_MB=$(awk '!/^#/ { s += $3 } END { printf "%d", s / 1e6 }' "$TK_LIST")
 BENCH=https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git
-ROWS=41f556e362933f5daf64408caed8927e9067cc51   # the programs of the libraries and of FKL's FP8 attention
+ROWS=c95fe8f994adbc4eeeba4c26bc75ddaeb9469319   # the programs of the libraries and of FKL's FP8 attention
 B4=8eac05d2872d1d7179172f7e318fa7b8bc01d231   # FKL's attention on tensor memory (FKL 0e17c76), in a clone of its own
 B4_OLD=e12968a36dfa722d9ab9b4fef040cb9179a5486c   # its fallback (FKL d93064a), see b4-day-tuning.md
 CUTLASS=0383f97e16189dd5872503395e2f9be7dcf26c3f    # v4.9.0
