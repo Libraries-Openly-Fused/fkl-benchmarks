@@ -16,11 +16,12 @@
 #        ncu      once under Nsight Compute: registers, occupancy, instruction types
 #        b4       FKL's attention on tensor memory: the first complete run, three rounds (b4-day-tuning.md says how to go on)
 #        pack     all records so far in one archive, and the files above 100 MB in a second one, each with its checksum. The first one goes home first and names what is in the second
-# One more step, which only runs when it is named (nobody starts it before the list of experiments is agreed):
+# More steps, which only run when they are named (nobody starts them before the list of experiments is agreed):
 #        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu, example 77 of
 #                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. Its own check of the plans, three rounds, nsys and ncu, about an hour
 #        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
 #        pipelines  the runs of these programs, about 40 minutes. pipelines.sh has both steps and their options
+#        clusters   do thread block clusters make FKL's attention with K and V in FP8 faster on this GPU? Needs no other step. clusters.sh has its parts and options
 # records/day.log has every line of all steps. A step that fails does not stop the others, but the exit code is 1 then; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=3
 #   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16), at every start: each compiler has build folders of its own, and a step runs only the programs of the named one
@@ -36,7 +37,7 @@ REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PLAIN=${ARCH%a}; PY=
 # The C++ compiler and its version are in the names of the build folders: in the folder of another compiler CMake drops its options, and a second start gives a build of both compilers
 CXXP=$(command -v "${HOSTCXX:-g++}"); CXXV=$([ -n "$CXXP" ] && "$CXXP" -dumpfullversion 2> /dev/null); CXXID="$CXXP, $([ -n "$CXXP" ] && "$CXXP" --version 2> /dev/null | head -1)"; CXXTAG=$(basename "${CXXP:-none}" | tr + x)-$CXXV
 BLD=$W/build-$ARCH-$CXXTAG; BLDP=$W/build-$PLAIN-$CXXTAG
-for s in $STEPS; do [[ " $ALL printed pipebuild pipelines " == *" $s "* ]] || { echo "unknown step: $s (steps: $ALL, and printed, pipebuild, pipelines)"; exit 1; }; done
+for s in $STEPS; do [[ " $ALL printed pipebuild pipelines clusters " == *" $s "* ]] || { echo "unknown step: $s (steps: $ALL, and printed, pipebuild, pipelines, clusters)"; exit 1; }; done
 [ -x $CUDA/bin/nvcc ] || { echo "no toolkit in $CUDA: run fetch.sh first"; exit 1; }
 for p in $W/*; do [ ! -L "$p" ] || [ "$p" = $CUDA ] || { echo "STOP: $p is a link to $(readlink "$p"). The steps write into the work folder, and must not change files outside it"; exit 1; }; done
 mkdir -p $REC $W/tmp $I16 $I8; unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME; mkdir -p $W/home; export HOME=$W/home TMPDIR=$W/tmp CUOBJDUMP=$CUDA/bin/cuobjdump   # CUOBJDUMP: for cuda_code_record.py
@@ -256,6 +257,7 @@ archive() {   # archive <name> <file with the paths> <more for tar ...>
 }
 log() { say "$@" | tee -a $REC/day.log; }
 . $HERE/pipelines.sh   # the steps pipebuild and pipelines
+. $HERE/clusters.sh    # the step clusters
 main() {
 declare -A RESULT; local failed=0; trap 'kill ${CHILD:-} ${SAMPLER:-} 2> /dev/null; echo; log "stopped"; exit 1' INT TERM HUP
 for s in $STEPS; do

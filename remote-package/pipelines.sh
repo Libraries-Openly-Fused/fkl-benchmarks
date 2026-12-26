@@ -23,7 +23,7 @@ for p in $PIPELINES; do [[ " e4 npp e19 e20 " == *" $p "* ]] || { echo "PIPELINE
 
 # pipebuild may run in a second terminal while this machine does something that is not timed. It never runs at the same time as a timed step: the later one waits
 quiet() {
-  case $1 in check|timed|nsys|ncu|b4|printed|pipebuild|pipelines) ;; *) return;; esac
+  case $1 in check|timed|nsys|ncu|b4|printed|pipebuild|pipelines|clusters) ;; *) return;; esac
   exec 7> $W/quiet.lock; flock -n 7 && return
   log "== $1 waits until $([ $1 = pipebuild ] && echo 'the timed step has' || echo 'pipebuild, a build in another terminal, has') ended"; flock 7
 }

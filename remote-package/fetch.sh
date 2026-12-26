@@ -6,7 +6,7 @@
 # repository by its commit. The CUDA toolkit comes as NVIDIA's archives (cuda-13.4.3-<CPU>.txt), which are only unpacked: no installer runs.
 # As soon as an item is there it is installed, while the others still download. The last lines say what is ready. Options (environment):
 #   CUDA_READY=<folder>   use a CUDA 13.4 toolkit that is already on the machine: no download of it. It is only read, through a link. Give it again at every start in this work folder
-#   ONLY="uv env"         only these items (toolkit uv env cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines; the application pipelines need toolkit uv env npp opencv pipelines)
+#   ONLY="uv env"         only these items (toolkit uv env cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines clusters; the application pipelines need toolkit uv env npp opencv pipelines, the step clusters only toolkit uv clusters)
 # What was there before is never changed: the script stops at a link in the work folder, and at a folder that it did not make itself (its own ones have the file made-by-fetch.sh).
 set -u
 W=${1:?usage: bash fetch.sh <work folder> [MB/s]}; RATE=${2:-8}; HERE=$(cd "$(dirname "$0")" && pwd)
@@ -42,6 +42,7 @@ OPENCV=0654a42e19215ef25b1d367d822f3c630447e7c7     # 4.14.0
 CONTRIB=a8e9acd62cabd30419dba83007f2ac0d07de5e2c    # 4.14.0
 IPP=8338862a733cb3980d8b51d8e14917fe0e695f71/ippicv/ippicv_2026.0.0_lnx_intel64_20260630_general.tgz   # what OpenCV 4.14.0 downloads by itself on x86-64: here with a SHA-256
 PIPES=b358fa00635614f08ed8a83ca32a870b723c28a5   # the application pipelines (FKL 37a47fd)
+LIBRARY=https://github.com/Libraries-Openly-Fused/FusedKernelLibrary.git; . "$HERE/clusters-library.env"   # the step clusters: the library itself, at the two commits of that file
 # item | what | MB
 ITEMS="toolkit|CUDA toolkit 13.4.3 (NVIDIA's archives: compiler, runtime, profilers)|$TK_MB
 uv|uv $UV_V and Python $PY_V|55
@@ -54,7 +55,8 @@ cutlass|CUTLASS 4.9.0|48
 frontend|cudnn-frontend 1.35.1|47
 npp|NPP 13.2.0.58, NVIDIA's archive, into the toolkit|$NPP_MB
 opencv|OpenCV 4.14.0 and opencv_contrib, the sources|$OCV_MB
-pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|97"
+pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|97
+clusters|FKL at two commits, for the thread block clusters|5"
 want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 say() { echo "$(date +%H:%M:%S) $*"; }
 echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 30G are needed). Expected times at $RATE MB/s:"
@@ -155,6 +157,11 @@ do_opencv() {
   get https://raw.githubusercontent.com/opencv/opencv_3rdparty/$IPP "$W/downloads/opencv/ippicv/a77e60db544e07a126ae98f5ffe83be1-${IPP##*/}" f67d5705558cce690716ede0223346f8a45deccad7495117d71f5469126790fa
 }
 do_pipelines() { repo $BENCH $PIPES "$W/fkl-benchmarks-pipelines" external/fkl external/cvGPUSpeedup external/FastNPP; }
+do_clusters() {   # the version before is only read with git show: it needs no folder of its own
+  local d=$W/fkl-clusters; repo $LIBRARY $CLUSTERS_FKL "$d" || return 1
+  git -C "$d" cat-file -e $CLUSTERS_BEFORE^{commit} 2> /dev/null || git -C "$d" fetch -q --depth 1 origin $CLUSTERS_BEFORE || return 1
+  git -C "$d" rev-parse $CLUSTERS_BEFORE^{commit}
+}
 # ---- all items side by side
 T0=$(date +%s); NAMES=$(printf '%s\n' "$ITEMS" | cut -d'|' -f1); PIDS=()
 trap 'for p in "${PIDS[@]}"; do kill -TERM -- -$p; done 2> /dev/null; echo; say "stopped; start the script again to go on"; exit 1' INT TERM HUP
@@ -170,6 +177,6 @@ bad=0; for i in $NAMES; do want $i && [ ! -e "$W/state/$i.ok" ] && bad=$((bad + 
 { echo "fetched on $(date +%F) for $ARCH"; echo "toolkit $("$W/cuda-13.4.3/bin/nvcc" --version 2> /dev/null | grep -oE 'V[0-9.]+')"; echo "uv $UV_V, Python $PY_V"
   for d in fkl-benchmarks fkl-benchmarks/external/fkl fkl-benchmarks-b4 fkl-benchmarks-b4/external/fkl fkl-benchmarks-b4-fallback fkl-benchmarks-b4-fallback/external/fkl cutlass-v4.9.0 cudnn-frontend-v1.35.1; do echo "$d $(git -C "$W/$d" rev-parse HEAD 2> /dev/null)"; done
   sha256sum "$HERE"/*.lock "$TK_LIST" | sed "s#$HERE/##"; } > "$W/versions.txt"
-for d in opencv opencv_contrib fkl-benchmarks-pipelines fkl-benchmarks-pipelines/external/{fkl,cvGPUSpeedup,FastNPP}; do [ -e "$W/$d/.git" ] && echo "$d $(git -C "$W/$d" rev-parse HEAD)"; done >> "$W/versions.txt"
+for d in opencv opencv_contrib fkl-benchmarks-pipelines fkl-benchmarks-pipelines/external/{fkl,cvGPUSpeedup,FastNPP} fkl-clusters; do [ -e "$W/$d/.git" ] && echo "$d $(git -C "$W/$d" rev-parse HEAD)"; done >> "$W/versions.txt"
 [ -e "$W/cuda-13.4.3/npp-complete" ] && echo "NPP ${NPP##*/}" >> "$W/versions.txt"
 if [ $bad = 0 ]; then say "ALL READY after $(( ($(date +%s) - T0) / 60 )) min $(( ($(date +%s) - T0) % 60 )) s. Next: bash $HERE/run.sh $W"; else say "$bad item(s) not ready; start the script again to repeat only these"; exit 1; fi
