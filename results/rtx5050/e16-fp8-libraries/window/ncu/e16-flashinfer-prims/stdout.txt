@@ -1,0 +1,19 @@
+==PROF== Connected to process 2797096 (/home/oscar/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12)
+kernel D=64 causal=0 tile 128x128: loaded from the cache in 0.02 s; ragged_float8_e4m3fn_bfloat16_hq1_hkv1_d64_causal0_kt128_qt128_lse0_balanced0_skip0.o 84344 bytes sha256 410e179c71b8f25b8e2cb8f052ea0e9df61d0a2073fdb0adbfb8f60d184bc704
+kernel D=64 causal=0 tile 128x64: loaded from the cache in 0.00 s; ragged_float8_e4m3fn_bfloat16_hq1_hkv1_d64_causal0_kt64_qt128_lse0_balanced0_skip0.o 70056 bytes sha256 53b89de44afc09da0d3a8859cf3af50d4c2a91142d691290aae7b7b5eb831020
+kernel D=64 causal=0 tile 64x128: loaded from the cache in 0.00 s; ragged_float8_e4m3fn_bfloat16_hq1_hkv1_d64_causal0_kt128_qt64_lse0_balanced0_skip0.o 84296 bytes sha256 160dc6ad5e01abf699c2e6bcc095b80dbed5cc4b8cd7dcde27bb4dc11c108973
+kernel D=64 causal=0 tile 64x64: loaded from the cache in 0.00 s; ragged_float8_e4m3fn_bfloat16_hq1_hkv1_d64_causal0_kt64_qt64_lse0_balanced0_skip0.o 70040 bytes sha256 169c452c83b4b72d8e63fd1ecd367a6e4d5b164d3a184a4c23f8911d1a0a35e3
+NVIDIA GeForce RTX 5050 flashinfer_prims_fp8 64 4096 4 0 1 0         0.000591457 0.000591457  check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+NVIDIA GeForce RTX 5050 flashinfer_prims_fp8@q128kv64 64 4096 4 0 2 0         0.000591457 0.000591457  check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+NVIDIA GeForce RTX 5050 flashinfer_prims_fp8@q64kv128 64 4096 4 0 3 0         0.000591457 0.000591457  check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+NVIDIA GeForce RTX 5050 flashinfer_prims_fp8@q64kv64 64 4096 4 0 4 0         0.000591457 0.000591457  check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+==PROF== Profiling "kernel_cutlass_kernel_flashin..." - 0: 0%....50%....100% - 4 passes
+NVIDIA GeForce RTX 5050 flashinfer_prims_fp8 64 512 128 0 1 0         0.00856379 0.00138165  profile run: one call in an NVTX range, not timed
+==PROF== Profiling "kernel_cutlass_kernel_flashin..." - 1: 0%....50%....100% - 4 passes
+NVIDIA GeForce RTX 5050 flashinfer_prims_fp8@q128kv64 64 512 128 0 2 0         0.00831428 0.00136906  profile run: one call in an NVTX range, not timed
+==PROF== Profiling "kernel_cutlass_kernel_flashin..." - 2: 0%....50%....100% - 4 passes
+NVIDIA GeForce RTX 5050 flashinfer_prims_fp8@q64kv128 64 512 128 0 3 0         0.00856379 0.00138165  profile run: one call in an NVTX range, not timed
+==PROF== Profiling "kernel_cutlass_kernel_flashin..." - 3: 0%....50%....100% - 4 passes
+NVIDIA GeForce RTX 5050 flashinfer_prims_fp8@q64kv64 64 512 128 0 4 0         0.00831428 0.00136906  profile run: one call in an NVTX range, not timed
+==PROF== Disconnected from process 2797096
+==PROF== Report: /home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050fp8-d3eee6a9/window/ncu/e16-flashinfer-prims/e16-flashinfer-prims.ncu-repz

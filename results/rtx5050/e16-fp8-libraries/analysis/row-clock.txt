@@ -1,0 +1,32 @@
+SM clock per timed row, window window (/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050fp8-d3eee6a9/window/gpu_clocks.csv: 14016 readings)
+rows: 720 from 12 runs; median of all 2160 timed-span readings: 2865.0 MHz; flag line (5 % below): 2721.8 MHz
+span readings: min 2160, max 2895 MHz; rows whose span held no reading (nearest used): 0
+start readings: min 2160, max 2895 MHz
+flagged rows: 13
+
+e16-fp8/run1: 60 rows; start 2587-2895 MHz; span min 2587 MHz; median of the span medians 2865 MHz; power median of the rows' medians 110.3 W, max 132.2 W; temperature max 77 C; flagged 1
+e16-fp8/run2: 60 rows; start 2640-2895 MHz; span min 2640 MHz; median of the span medians 2865 MHz; power median of the rows' medians 110.6 W, max 130.4 W; temperature max 77 C; flagged 1
+e16-fp8/run3: 60 rows; start 2640-2887 MHz; span min 2640 MHz; median of the span medians 2865 MHz; power median of the rows' medians 112.2 W, max 131.7 W; temperature max 78 C; flagged 1
+e16-fp8-cutlass/run1: 20 rows; start 2617-2895 MHz; span min 2617 MHz; median of the span medians 2880 MHz; power median of the rows' medians 90.8 W, max 104.5 W; temperature max 70 C; flagged 1
+e16-fp8-cutlass/run2: 20 rows; start 2625-2895 MHz; span min 2625 MHz; median of the span medians 2880 MHz; power median of the rows' medians 90.9 W, max 105.1 W; temperature max 71 C; flagged 1
+e16-fp8-cutlass/run3: 20 rows; start 2565-2895 MHz; span min 2565 MHz; median of the span medians 2887 MHz; power median of the rows' medians 90.2 W, max 104.2 W; temperature max 71 C; flagged 1
+e16-fp8-baselines/run1: 80 rows; start 2572-2895 MHz; span min 2572 MHz; median of the span medians 2865 MHz; power median of the rows' medians 117.4 W, max 124.8 W; temperature max 77 C; flagged 2
+e16-fp8-baselines/run2: 80 rows; start 2662-2895 MHz; span min 2662 MHz; median of the span medians 2865 MHz; power median of the rows' medians 118.0 W, max 126.0 W; temperature max 78 C; flagged 1
+e16-fp8-baselines/run3: 80 rows; start 2565-2895 MHz; span min 2565 MHz; median of the span medians 2865 MHz; power median of the rows' medians 117.3 W, max 126.1 W; temperature max 77 C; flagged 1
+e16-flashinfer-prims/run1: 80 rows; start 2625-2895 MHz; span min 2625 MHz; median of the span medians 2865 MHz; power median of the rows' medians 117.8 W, max 125.7 W; temperature max 78 C; flagged 1
+e16-flashinfer-prims/run2: 80 rows; start 2160-2895 MHz; span min 2160 MHz; median of the span medians 2865 MHz; power median of the rows' medians 118.6 W, max 127.2 W; temperature max 78 C; flagged 1
+e16-flashinfer-prims/run3: 80 rows; start 2602-2880 MHz; span min 2602 MHz; median of the span medians 2865 MHz; power median of the rows' medians 118.3 W, max 127.4 W; temperature max 78 C; flagged 1
+
+FLAG e16-fp8/run1 D=64 S=512 BH=128 full fkl_fp8: start 2587 MHz, span 2587/2587/2587 MHz (3 readings), 0.17616983 ms
+FLAG e16-fp8/run2 D=64 S=512 BH=128 full fkl_bf16: start 2640 MHz, span 2640/2640/2880 MHz (3 readings), 0.328911203 ms
+FLAG e16-fp8/run3 D=64 S=512 BH=128 full fkl_fp16: start 2640 MHz, span 2640/2640/2880 MHz (3 readings), 0.328340468 ms
+FLAG e16-fp8-cutlass/run1 D=64 S=512 BH=128 full cutlass_fp8in: start 2617 MHz, span 2617/2872/2872 MHz (3 readings), 0.763243852 ms
+FLAG e16-fp8-cutlass/run2 D=64 S=512 BH=128 full cutlass_fp8in: start 2625 MHz, span 2625/2625/2880 MHz (4 readings), 0.763171585 ms
+FLAG e16-fp8-cutlass/run3 D=64 S=512 BH=128 full cutlass_fp8in: start 2565 MHz, span 2565/2880/2880 MHz (3 readings), 0.763096915 ms
+FLAG e16-fp8-baselines/run1 D=64 S=512 BH=128 full cudnn_fp8_python: start 2572 MHz, span 2572/2572/2572 MHz (2 readings), 0.20742 ms
+FLAG e16-fp8-baselines/run1 D=64 S=512 BH=128 causal flashattn4_fp8in_compiled_alt: start 2895 MHz, span 2715/2715/2715 MHz (3 readings), 0.28963 ms
+FLAG e16-fp8-baselines/run2 D=64 S=512 BH=128 full flashattn4_fp8in_compiled: start 2662 MHz, span 2662/2662/2662 MHz (2 readings), 0.41437 ms
+FLAG e16-fp8-baselines/run3 D=64 S=512 BH=128 full cudnn_fp8_python: start 2565 MHz, span 2565/2565/2565 MHz (2 readings), 0.20732 ms
+FLAG e16-flashinfer-prims/run1 D=64 S=512 BH=128 full flashinfer_prims_fp8: start 2625 MHz, span 2625/2625/2625 MHz (2 readings), 0.19748 ms
+FLAG e16-flashinfer-prims/run2 D=64 S=512 BH=128 full flashinfer_prims_fp8@q128kv64: start 2160 MHz, span 2160/2160/2160 MHz (2 readings), 0.20222 ms
+FLAG e16-flashinfer-prims/run3 D=64 S=512 BH=128 full flashinfer_prims_fp8@q64kv128: start 2602 MHz, span 2602/2602/2602 MHz (3 readings), 0.25486 ms

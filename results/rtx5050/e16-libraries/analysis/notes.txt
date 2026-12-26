@@ -1,0 +1,67 @@
+timed e16-attention/run1 read
+timed e16-attention/run2 read
+timed e16-attention/run3 read
+timed e16-cudnn/run1 read
+timed e16-cudnn/run2 read
+timed e16-cudnn/run3 read
+timed e16-cutlass/run1 read
+timed e16-cutlass/run2 read
+timed e16-cutlass/run3 read
+not timed: e16-fp8/run1 fkl_fp8 (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125
+timed e16-fp8/run1 read
+not timed: e16-fp8/run2 fkl_fp8 (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125
+timed e16-fp8/run2 read
+not timed: e16-fp8/run3 fkl_fp8 (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125
+timed e16-fp8/run3 read
+not timed: e16-fp8-cutlass/run1 cutlass_fp8in (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125
+timed e16-fp8-cutlass/run1 read
+not timed: e16-fp8-cutlass/run2 cutlass_fp8in (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125
+timed e16-fp8-cutlass/run2 read
+not timed: e16-fp8-cutlass/run3 cutlass_fp8in (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125
+timed e16-fp8-cutlass/run3 read
+not timed: e16-fp8-baselines/run1 cudnn_fp8_python (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+not timed: e16-fp8-baselines/run1 flashattn4_fp8in (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+not timed: e16-fp8-baselines/run1 flashattn4_fp8in_compiled (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+timed e16-fp8-baselines/run1 read
+not timed: e16-fp8-baselines/run2 cudnn_fp8_python (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+not timed: e16-fp8-baselines/run2 flashattn4_fp8in (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+not timed: e16-fp8-baselines/run2 flashattn4_fp8in_compiled (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+timed e16-fp8-baselines/run2 read
+not timed: e16-fp8-baselines/run3 cudnn_fp8_python (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+not timed: e16-fp8-baselines/run3 flashattn4_fp8in (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+not timed: e16-fp8-baselines/run3 flashattn4_fp8in_compiled (64, 4096, 4, 0): check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+timed e16-fp8-baselines/run3 read
+timed e16-flashinfer/run1 read
+timed e16-flashinfer/run2 read
+timed e16-flashinfer/run3 read
+timed e16-baselines/run1 read
+timed e16-baselines/run2 read
+timed e16-baselines/run3 read
+((64, 512, 128, 0), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=1 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=2 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=3 (14 in the list; workspace 0 B)']
+((64, 512, 128, 1), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=2 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=4 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=5 (14 in the list; workspace 0 B)']
+((64, 1024, 64, 0), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=2 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=3 (14 in the list; workspace 0 B)']
+((64, 1024, 64, 1), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=1 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=2 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=4 (14 in the list; workspace 0 B)']
+((64, 2048, 32, 0), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=1 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=2 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=4 (14 in the list; workspace 0 B)']
+((64, 2048, 32, 1), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=1 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=3 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=4 (14 in the list; workspace 0 B)']
+((64, 4096, 16, 0), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=1 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=4 (14 in the list; workspace 0 B)']
+((64, 4096, 16, 1), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=1 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=5 (14 in the list; workspace 0 B)']
+((64, 8192, 8, 0), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=2 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=4 (14 in the list; workspace 0 B)']
+((64, 8192, 8, 1), 'cudnn_epilogue_autotune'): the plan differs between the runs: ['cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=2 (14 in the list; workspace 0 B)', 'cuDNN 92900 plans (heuristics A; the plan that autotune() kept; graphs built): sdpa eng11_k24=1_k27=0_k38=0_k40=2_k41=1 (4 in the list; workspace 0 B); affine eng3_k2=4 (14 in the list; workspace 0 B)']
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-attention/e16-attention.sqlite: session start utcEpochNs 1798322243140947828 (2026-12-26T21:57:23 UTC); epoch ns = 1798322243140947828 + trace ns; trace ns = t_ms x 1e6 - 1798322243140947828
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-attention/e16-attention.sqlite: 163028 kernels, 32094 cudaEventRecord calls
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-cudnn/e16-cudnn.sqlite: session start utcEpochNs 1798322386333153206 (2026-12-26T21:59:46 UTC); epoch ns = 1798322386333153206 + trace ns; trace ns = t_ms x 1e6 - 1798322386333153206
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-cudnn/e16-cudnn.sqlite: 124010 kernels, 26913 cudaEventRecord calls
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-cutlass/e16-cutlass.sqlite: session start utcEpochNs 1798322529991508487 (2026-12-26T22:02:09 UTC); epoch ns = 1798322529991508487 + trace ns; trace ns = t_ms x 1e6 - 1798322529991508487
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-cutlass/e16-cutlass.sqlite: 38016 kernels, 9002 cudaEventRecord calls
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-fp8/e16-fp8.sqlite: session start utcEpochNs 1798322597432495323 (2026-12-26T22:03:17 UTC); epoch ns = 1798322597432495323 + trace ns; trace ns = t_ms x 1e6 - 1798322597432495323
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-fp8/e16-fp8.sqlite: 57877 kernels, 17830 cudaEventRecord calls
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-fp8-cutlass/e16-fp8-cutlass.sqlite: session start utcEpochNs 1798322666753519722 (2026-12-26T22:04:26 UTC); epoch ns = 1798322666753519722 + trace ns; trace ns = t_ms x 1e6 - 1798322666753519722
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-fp8-cutlass/e16-fp8-cutlass.sqlite: 13913 kernels, 2830 cudaEventRecord calls
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-fp8-baselines/e16-fp8-baselines.sqlite: session start utcEpochNs 1798322706685284738 (2026-12-26T22:05:06 UTC); epoch ns = 1798322706685284738 + trace ns; trace ns = t_ms x 1e6 - 1798322706685284738
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-fp8-baselines/e16-fp8-baselines.sqlite: 189614 kernels, 21236 cudaEventRecord calls
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-flashinfer/e16-flashinfer.sqlite: session start utcEpochNs 1798322847389559480 (2026-12-26T22:07:27 UTC); epoch ns = 1798322847389559480 + trace ns; trace ns = t_ms x 1e6 - 1798322847389559480
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-flashinfer/e16-flashinfer.sqlite: 41922 kernels, 13702 cudaEventRecord calls
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-baselines/e16-baselines.sqlite: session start utcEpochNs 1798322785925553773 (2026-12-26T22:06:25 UTC); epoch ns = 1798322785925553773 + trace ns; trace ns = t_ms x 1e6 - 1798322785925553773
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-baselines/e16-baselines.sqlite: 45711 kernels, 14790 cudaEventRecord calls
+plans.csv: 243 lines
+rows: 610 timed, 610 with a kernel-only time, 30 profiled; errors: 0

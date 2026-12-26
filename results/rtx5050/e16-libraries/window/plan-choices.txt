@@ -1,0 +1,41 @@
+cudnn_python D=64 S=512 causal=0: 8 plans, own choice 0.3558 ms, fastest eng11_k24=1_k27=0_k38=0_k40=2_k41=1 at 0.9904 of it (spread 0.6 %)
+cudnn_python D=64 S=512 causal=1: 10 plans, own choice 0.2512 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=1; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=128] at 0.9727 of it (spread 0.4 %)
+cudnn_python D=64 S=1024 causal=0: 8 plans, own choice 0.6588 ms, which is the fastest
+cudnn_python D=64 S=1024 causal=1: 10 plans, own choice 0.3997 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=1; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=128] at 0.9812 of it (spread 0.5 %)
+cudnn_python D=64 S=2048 causal=0: 8 plans, own choice 1.2690 ms, which is the fastest
+cudnn_python D=64 S=2048 causal=1: 10 plans, own choice 0.6992 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=1; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=128] at 0.9895 of it (spread 0.0 %)
+cudnn_python D=64 S=4096 causal=0: 8 plans, own choice 2.4907 ms, which is the fastest
+cudnn_python D=64 S=4096 causal=1: 10 plans, own choice 1.3016 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=1; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=128] at 0.9941 of it (spread 0.0 %)
+cudnn_python D=64 S=8192 causal=0: 8 plans, own choice 4.9317 ms, which is the fastest
+cudnn_python D=64 S=8192 causal=1: 10 plans, own choice 2.5194 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=1; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=128] at 0.9921 of it (spread 0.5 %)
+cudnn_python D=128 S=512 causal=0: 6 plans, own choice 0.6911 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=0; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=64] at 0.9856 of it (spread 0.0 %)
+cudnn_python D=128 S=512 causal=1: 8 plans, own choice 0.4878 ms, fastest eng11_k24=1_k27=0_k38=0_k40=2_k41=1 at 0.9661 of it (spread 0.1 %)
+cudnn_python D=128 S=1024 causal=0: 6 plans, own choice 1.2927 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=0; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=64] at 0.9958 of it (spread 0.0 %)
+cudnn_python D=128 S=1024 causal=1: 8 plans, own choice 0.7828 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=2; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=64] at 0.9822 of it (spread 0.1 %)
+cudnn_python D=128 S=2048 causal=0: 6 plans, own choice 2.4972 ms, which is the fastest
+cudnn_python D=128 S=2048 causal=1: 8 plans, own choice 1.3739 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=1; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=128] at 0.9925 of it (spread 0.0 %)
+cudnn_python D=128 S=4096 causal=0: 6 plans, own choice 4.9065 ms, which is the fastest
+cudnn_python D=128 S=4096 causal=1: 8 plans, own choice 2.5574 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=1; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=128] at 0.9944 of it (spread 0.0 %)
+cudnn_python D=128 S=8192 causal=0: 6 plans, own choice 9.7234 ms, which is the fastest
+cudnn_python D=128 S=8192 causal=1: 8 plans, own choice 4.9562 ms, fastest sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=1; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=128] at 0.9904 of it (spread 0.5 %)
+flash_attn4 D=64 S=512 causal=0: 6 plans, own choice 0.3177 ms, which is the fastest
+flash_attn4 D=64 S=512 causal=1: 6 plans, own choice 0.2146 ms, fastest tile_m=64 tile_n=64 use_2cta_instrs=False use_clc_scheduler=False is_static_persistent=False at 0.8920 of it (spread 0.5 %)
+flash_attn4 D=64 S=1024 causal=0: 6 plans, own choice 0.6297 ms, which is the fastest
+flash_attn4 D=64 S=1024 causal=1: 6 plans, own choice 0.3751 ms, fastest tile_m=64 tile_n=64 use_2cta_instrs=False use_clc_scheduler=False is_static_persistent=False at 0.9418 of it (spread 0.4 %)
+flash_attn4 D=64 S=2048 causal=0: 6 plans, own choice 1.2551 ms, which is the fastest
+flash_attn4 D=64 S=2048 causal=1: 6 plans, own choice 0.6994 ms, fastest tile_m=64 tile_n=64 use_2cta_instrs=False use_clc_scheduler=False is_static_persistent=False at 0.9708 of it (spread 0.1 %)
+flash_attn4 D=64 S=4096 causal=0: 6 plans, own choice 2.5067 ms, which is the fastest
+flash_attn4 D=64 S=4096 causal=1: 6 plans, own choice 1.3485 ms, fastest tile_m=64 tile_n=64 use_2cta_instrs=False use_clc_scheduler=False is_static_persistent=False at 0.9879 of it (spread 0.5 %)
+flash_attn4 D=64 S=8192 causal=0: 6 plans, own choice 5.0128 ms, which is the fastest
+flash_attn4 D=64 S=8192 causal=1: 6 plans, own choice 2.6365 ms, fastest tile_m=64 tile_n=64 use_2cta_instrs=False use_clc_scheduler=False is_static_persistent=False at 0.9934 of it (spread 0.4 %)
+flash_attn4 D=128 S=512 causal=0: 5 plans, own choice 0.6378 ms, which is the fastest
+flash_attn4 D=128 S=512 causal=1: 5 plans, own choice 0.3780 ms, which is the fastest
+flash_attn4 D=128 S=1024 causal=0: 5 plans, own choice 1.2664 ms, which is the fastest
+flash_attn4 D=128 S=1024 causal=1: 5 plans, own choice 0.6947 ms, which is the fastest
+flash_attn4 D=128 S=2048 causal=0: 5 plans, own choice 2.5228 ms, which is the fastest
+flash_attn4 D=128 S=2048 causal=1: 5 plans, own choice 1.3325 ms, which is the fastest
+flash_attn4 D=128 S=4096 causal=0: 5 plans, own choice 5.0356 ms, which is the fastest
+flash_attn4 D=128 S=4096 causal=1: 5 plans, own choice 2.6072 ms, which is the fastest
+flash_attn4 D=128 S=8192 causal=0: 5 plans, own choice 10.1140 ms, which is the fastest
+flash_attn4 D=128 S=8192 causal=1: 5 plans, own choice 5.1462 ms, which is the fastest
+18 of 40 rows and configurations have a faster plan than the library's own choice: /home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/plan-choices.tsv

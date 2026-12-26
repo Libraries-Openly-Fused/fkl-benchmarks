@@ -1,0 +1,15 @@
+==PROF== Connected to process 2495661 (/home/oscar/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12)
+probe flash: ok
+probe cudnn: ok
+probe flash_attn: ok
+probe triton: ok
+==PROF== Profiling "flash_fwd_kernel" - 0: 0%....50%....100% - 3 passes
+NVIDIA GeForce RTX 4090 flash 64 512 512 0 1 0            profile run: one call in an NVTX range, not timed
+==PROF== Profiling "cudnn_generated_fort_native_s..." - 1: 0%....50%....100% - 3 passes
+NVIDIA GeForce RTX 4090 cudnn 64 512 512 0 2 0            profile run: one call in an NVTX range, not timed
+==PROF== Profiling "flash_fwd_kernel" - 2: 0%....50%....100% - 3 passes
+NVIDIA GeForce RTX 4090 flash_attn 64 512 512 0 3 0            profile run: one call in an NVTX range, not timed
+==PROF== Profiling "_attn_fwd" - 3: 0%....50%....100% - 3 passes
+NVIDIA GeForce RTX 4090 triton 64 512 512 0 4 0            profile run: one call in an NVTX range, not timed
+==PROF== Disconnected from process 2495661
+==PROF== Report: /home/oscar/tfkl-bench/scratch/blackwell/official-4090/run-cd1780de/window/ncu/e16-baselines/e16-baselines.ncu-repz

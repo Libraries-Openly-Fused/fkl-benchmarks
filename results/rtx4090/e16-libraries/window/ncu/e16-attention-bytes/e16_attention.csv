@@ -1,0 +1,27 @@
+# experiment: E16 forward attention with FKL: the tensor-core DPP and the SIMT DPP against their unfused alternatives
+# notes: bf16 Q, K, V (BH, S, D) contiguous, normal(0, 1), fp32 accumulation, bf16 output; inputs: the file e16_input_d<D>_s<S>_bh<BH>.bin of E16_INPUT_DIR, generated on the host (written by whichever FKL program runs first, read by pytorch-attention/e16_baselines.py; the size and SHA-256 of every file are at the end of these notes); time_ms_* = per call, from `blocks` blocks of `calls_per_block` calls enqueued back to back between two CUDA events (the GPU time of the call, no host gap between calls; the block lasts about E16_BLOCK_MS), after a warm-up of at least E16_WARMUP_MS of GPU time; every call launches its own argument set (the operations of the call), rebuilt before the events; prep_us_per_call = host time (steady_clock) of building that set and releasing the one it replaces, per call; position = place of the variant in the order of its configuration (ORDER: groups rotated by configuration + E16_ROTATE, pair members swapped on odd shifts, SIMT last); t_start_ms and t_end_ms = wall clock of the blocks, for the join with the SM clock sampler; single_ms_median = median of `blocks` single calls, each between two events and synchronised (launch latency included); TFLOP/s = 4 BH S^2 D (halved for causal) / time_ms_median; error against an fp32 attention of the same (dequantised) inputs for the first and the last head; kernels and per-kernel facts from capturing one call into a CUDA graph; the library chooses the tiles (no tuning: the short fk::FlashAttentionMmaDPP takes fk::flashAttentionMmaTiles' choice, no split of the KV range, and FlashAttentionDPP's default <32, 4>); mma_epilogue_*: o * 1.25 + 0.5; SCHEDULES (columns schedule, block_q, block_kv, num_warps, split_kv: from the template arguments of the attention kernel; the LDGSTS count of every instantiation is in e16_sass_counts.csv): mma_raw, mma_epilogue_* and the bf16 buffers of the *_separate variants run the library's bf16 cp.async schedule (16-byte cp.async copies of K and V tiles); the fused int8 and fp8 variants run the library's quantised schedule: the raw quantised bytes are copied with cp.async (8 bytes) into a staging area of shared memory and dequantised shared memory to shared memory inside the kernel, the per-token scales are copied into shared memory with them; each path has its own tile sizes (the library's choice). A fused-against-separate prologue pair therefore compares an in-kernel shared-memory dequantisation pass (half the global bytes for K and V) with the same operation in kernels of their own (fk::TransformDPP, one for K and one for V, 8 values per thread) that write bf16 to global memory, and the two attention kernels differ in schedule details and tile sizes as well as in fusion: it is not a pure fusion effect. The epilogue pair runs the same kernel and schedule and differs only in the epilogue; input files in /home/oscar/tfkl-bench/e16-work/inputs: e16_input_d128_s2048_bh128.bin 339738624 bytes sha256 807248c516ab178acd9b794aab661dd3da5a37b7dd376f3c38d5ffba3cfd073e;
+# repo: fkl-benchmarks cd1780de4360459acd0ded354509f8f0dfeb6feb
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 210 MHz, 405 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 43
+gpu,variant,d,seq,bh,causal,position,blocks,calls_per_block,t_start_ms,t_end_ms,time_ms_median,time_ms_min,time_ms_max,single_ms_median,tflops_median,max_abs_err,mean_abs_err,kernels,schedule,block_q,block_kv,num_warps,split_kv,kernel_facts,note,prep_us_per_call
+NVIDIA GeForce RTX 4090,mma_raw,128,2048,128,0,1,0,0,0,0,0,0,0,0,0,0.00114032626,0.00011555133,-1,,0,0,0,,,profile run: one call; not timed,
+NVIDIA GeForce RTX 4090,mma_int8kv_fused,128,2048,128,0,2,0,0,0,0,0,0,0,0,0,0.00128269196,0.000137956199,-1,,0,0,0,,,profile run: one call; not timed,
+NVIDIA GeForce RTX 4090,mma_int8kv_separate,128,2048,128,0,3,0,0,0,0,0,0,0,0,0,0.00128269196,0.000137967618,-1,,0,0,0,,,profile run: one call; not timed,
+NVIDIA GeForce RTX 4090,mma_fp8kv_fused,128,2048,128,0,4,0,0,0,0,0,0,0,0,0,0.00143539906,0.000139154517,-1,,0,0,0,,,profile run: one call; not timed,
+NVIDIA GeForce RTX 4090,mma_fp8kv_separate,128,2048,128,0,5,0,0,0,0,0,0,0,0,0,0.00143539906,0.000139171059,-1,,0,0,0,,,profile run: one call; not timed,
+NVIDIA GeForce RTX 4090,mma_epilogue_fused,128,2048,128,0,6,0,0,0,0,0,0,0,0,0,0.00222101994,0.000734278193,-1,,0,0,0,,,profile run: one call; not timed,
+NVIDIA GeForce RTX 4090,mma_epilogue_separate,128,2048,128,0,7,0,0,0,0,0,0,0,0,0,0.00325198472,0.000749813811,-1,,0,0,0,,,profile run: one call; not timed,
+NVIDIA GeForce RTX 4090,simt_raw,128,2048,128,0,8,0,0,0,0,0,0,0,0,0,0.000976294279,0.000101894826,-1,,0,0,0,,,profile run: one call; not timed,
