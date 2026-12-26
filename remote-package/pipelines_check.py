@@ -61,14 +61,14 @@ if kind == "e4":
     if [(r["experiment"], r["batch"], r["version"]) for r in t] != [(r["experiment"], r["batch"], r["version"]) for r in c]:
         problems.append("the times and the checks are not of the same versions")
 elif kind == "npp":
-    test = "test_npp_batchresize_x_split3D_No_CPU_Overhead"
-    t, c = times(test + ".csv", ["NPP MeanTime", "NPP MinTime", "FK MeanTime", "FK MinTime"]), rows(test + "_agreement.csv")
-    for r in c:
-        if "none" in (r["FastNPP_follows"], r["NPP_follows"]):
-            problems.append(f"a check failed: batch {r['batch']}, FastNPP follows {r['FastNPP_follows']}, NPP follows {r['NPP_follows']}")
-    if [r["Batch size"] for r in t] * 2 != [r["batch"] for r in c]:   # the program's own warm-up sweep is checked too
-        problems.append("the times and the checks are not of the same batches")
-    says(test + " passed!!")
+    for test in ("test_npp_batchresize_x_split3D", "test_npp_batchresize_x_split3D_No_CPU_Overhead"):   # FastNPP's CPU part in every call, and once
+        t, c = times(test + ".csv", ["NPP MeanTime", "NPP MinTime", "FK MeanTime", "FK MinTime", "Mean Speedup"]), rows(test + "_agreement.csv")
+        for r in c:
+            if "none" in (r["FastNPP_follows"], r["NPP_follows"]):
+                problems.append(f"{test}: a check failed: batch {r['batch']}, FastNPP follows {r['FastNPP_follows']}, NPP follows {r['NPP_follows']}")
+        if [r["Batch size"] for r in t] * 2 != [r["batch"] for r in c]:   # the program's own warm-up sweep is checked too
+            problems.append(f"{test}: the times and the checks are not of the same batches")
+        says(test + " passed!!")
 elif kind == "e19":
     times("e19_batched_box.csv", ["mean_ms", "min_ms"])
     passed("e19_batched_box_checks.csv", "ok", "yes")

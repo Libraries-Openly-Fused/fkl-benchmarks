@@ -43,7 +43,7 @@ the protocol of its printed RTX 4090 record.
 | program | printed record | runs | what counts |
 |---|---|---|---|
 | `e4_preprocessing_cu` | `e4-build-once` | a warm-up (E4a, batch 300), then 3 | all of it |
-| `benchmark_npp_batchresize_x_split3D_cu` | `cleanup-window-a` | 3, not pinned to cores | only the variant `No_CPU_Overhead`. One process always runs both of its tests |
+| `benchmark_npp_batchresize_x_split3D_cu` | `cleanup-window-a` | 3, not pinned to cores | both of its tests, which one process runs: FastNPP computes its CPU part in every call, as NPP does (`cpu_part_every_call` in `ratios.csv`), or once before the calls (`No_CPU_Overhead`) |
 | `e19_crop_sweep_cu` | `e19-crop-sweep-retime-94fd215` | a warm-up sweep, then 3; one process for each of the 16 numbers of crops | all of it |
 | `e20_reductions_cu` | `e20-reductions` | one unused, then 3, then one under Nsight Systems | the 3; the last one shows what every call enqueues |
 
@@ -63,9 +63,9 @@ time is missing, that program is not timed any further and the others go on.
 **Ratios.** At its end the step writes `ratios.csv`: the ratio of each run, their median, smallest and largest, and the printed one of the RTX 4090. `pipelines_ratios.py` computes each ratio as its printed
 figure or table does: inside each run, then the median of the three runs; for `npp` from the program's own column "Mean Speedup", and
 for the hand-written version of `e4` against the mean of the two FKL versions that run before and after it. The quotient of two medians or of two mean times gives other numbers (35.18
-and not the printed 36.16 for NPP with 10 crops). `python3 pipelines_ratios.py <record> [<printed records>]` makes the file again. A program without three complete runs gets no ratios.
+and not the printed 36.16 for NPP with 10 crops, `No_CPU_Overhead`). `python3 pipelines_ratios.py <record> [<printed records>]` makes the file again. A program without three complete runs gets no ratios.
 
-`python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines/results/rtx4090` tests both scripts with the printed records and damaged copies of them: all 361 printed ratios must come out again.
+`python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines/results/rtx4090` tests both scripts with the printed records and damaged copies of them: all 376 printed ratios must come out again.
 
 **OpenCV** is built with the options of the printed records, except: only the eight modules that the programs need, no cuBLAS and cuFFT (only for `gemm` and `dft`), no image formats, and nothing that would be taken
 from the machine if it is there (zlib, LAPACK, Eigen, video).

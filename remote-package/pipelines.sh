@@ -1,7 +1,8 @@
 # The application pipelines of the paper: the steps pipebuild and pipelines of run.sh, which reads this file. They only run when they are named; README.md says what they give.
 # Four programs of fkl-benchmarks b358fa00 (FKL 37a47fd4), unchanged, each with the protocol of its printed RTX 4090 record (the window-script.sh in results/rtx4090/<record>):
 #   e4    e4_preprocessing_cu, record e4-build-once: a warm-up (E4a, batch 300), then three complete runs, on the GPU's cores
-#   npp   benchmark_npp_batchresize_x_split3D_cu, record cleanup-window-a: three runs, not pinned. One process always runs both of its tests; only ..._No_CPU_Overhead counts
+#   npp   benchmark_npp_batchresize_x_split3D_cu, record cleanup-window-a: three runs, not pinned. One process runs both of its tests, and both count:
+#         FastNPP's CPU part in every call, as NPP does it, and once before the calls (..._No_CPU_Overhead)
 #   e19   e19_crop_sweep_cu, record e19-crop-sweep-retime-94fd215: a sweep is one process per N (1, 10, ..., 150); a warm-up sweep, then three sweeps
 #   e20   e20_reductions_cu, record e20-reductions: a complete unused run, then three runs, then one under Nsight Systems
 # Every process checks its outputs before it times them, and pipelines_check.py reads these checks: a program with a failed check is not timed any further, the others go on.
