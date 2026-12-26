@@ -97,13 +97,14 @@ Counted by the rule of `results/rtx4090/part-e-kernels/code-counts/count_stateme
 
 | row | statements | physical lines | GPU code of the user | regions of `e16_flashinfer.py` |
 |---|--:|--:|---|---|
-| `flashinfer` | 3 | 3 | no | lines 310, 394, 397 |
-| `flashinfer_epilogue_fused` | 19 = 5 in Python + 14 in C++ | 24 = 6 + 18 | yes, the struct `AffineAttention` | lines 391, 316-317, 318, 400, 403; C++ 75-94 |
-| `flashinfer_fp8kv` | 3 | 3 | no | lines 311, 406, 409 |
+| `flashinfer` | 3 | 3 | no | lines 316, 405, 408 |
+| `flashinfer_epilogue_fused` | 19 = 5 in Python + 14 in C++ | 24 = 6 + 18 | yes, the struct `AffineAttention` | lines 402, 324-325, 326, 411, 414; C++ 78-97 |
+| `flashinfer_fp16` (development) | 3 | 3 | no | lines 320, 423, 426 |
+| `flashinfer_fp8kv` | 3 | 3 | no | lines 317, 417, 420 |
 
 - **11 or 14 for the struct.** The script alone gives 11, because the body of the hook is inside the parentheses of the macro `REGISTER_OUTPUT_TRANSFORM`. The table has 14: the hook counted as what it is, a
   function (1) with two statements (2). CUTLASS's GPU functions are counted in the same way. With 11 the row has 16 statements.
-- `sm_scale` counts, because the user must hand it to a variant; FKL's rows count their two lines of the scale too. The other two rows leave it to the library.
+- `sm_scale` counts, because the user must hand it to a variant; FKL's rows count their two lines of the scale too. The other rows leave it to the library.
 - Not counted, as for the other libraries: the workspace (a buffer) and the array of offsets. Each would add 1.
 - The Python lines are up to 200 characters long, so compare statements, not physical lines.
 
@@ -114,3 +115,28 @@ The scale of K then multiplies the fp32 **scores** of its column, after Q K^T, s
 multiplied with V in bf16, so there are two roundings where we have one. With E16's scales, 23.2 % of the products V x scale have other bits than ours (largest relative error 0.0059 against 0.0038;
 calculated on the CPU for this arithmetic, not with FlashInfer's kernel). Our reference is the fp32 attention of value times scale, so the error columns compare both fairly. K is more exact in FlashInfer, V
 less. At D = 128 it converts a whole tile inside the shared memory into a bf16 buffer; at D = 64 it converts every fragment after the load.
+
+## Development only: fp16
+
+`flashinfer_fp16` runs only if `--rows` names it, also for `--compile-only` (two more modules). Oscar's decision of 2026-12-26, relayed by the coordinator session: a first test, next to FKL's fp16 row.
+
+    python -W ignore pytorch-attention/e16_flashinfer.py --rows flashinfer,flashinfer_epilogue_fused,flashinfer_fp8kv,flashinfer_fp16 --compile-only
+
+- Inputs: the bf16 Q, K and V of the input file rounded to fp16, made once before the timing. The output is fp16. The error columns compare with the fp32 attention of these fp16 values.
+- The call differs from the bf16 one in one statement: `plan()` gets fp16 as the two types. They are its defaults, so a user can also leave them out.
+- `use_fp16_qk_reduction` stays at False, so Q K^T accumulates in fp32, as in our row. For an fp16 query this option does change the kernel.
+- Tile, shared memory, grid and number of kernels are those of the bf16 row. The products are `HMMA.16816.F32`, and the kernels do not spill.
+
+## No row with FP8 products
+
+FlashInfer 0.7.8 has no attention with both products on FP8 tensor cores for D = 64 or 128 on compute capability 8.9. A row for it was planned in the same test; the library refuses all 20 configurations.
+
+- The kernel with these products exists in `fa2` (`KernelTraits::USE_FP8_MMA` in `prefill.cuh`: e4m3 Q, K and V). Its conditions are one row of query warps, a tile of 64 keys, and output dimensions per warp in
+  multiples of 64. This layout has four key warps, so **D must be at least 256**. Up to D = 256 the library also takes this layout only for requests of up to 16 queries on average.
+- `BatchPrefillWithRaggedKVCacheWrapper` never launches it. With an e4m3 query, `run()` converts Q, K and V to fp16 and then stops: `Invalid configuration : NUM_MMA_Q=2 ... NUM_WARPS_Q=4 NUM_WARPS_KV=1`.
+- `BatchPrefillWithPagedKVCacheWrapper` accepts an e4m3 query in `fa2` only on compute capability 12.0 (an assertion in `prefill.py`), and there D = 64 and 128 stop with the same `Invalid configuration`.
+- Other backends: `fa3` is compiled only for sm_90a, `fmha_v2` only for major versions 9 and 12, and `cutlass` needs sm_100a or sm_110a. By the documentation `cute-dsl` is for SM100 or later, `cutile` for
+  Blackwell and `cute-dsl-prims` for SM120 only. `cudnn` would time cuDNN's kernel.
+
+The refusals of `fa2`, `fmha_v2` and `cutlass` come from the library's own host code, run with a stand-in for the CUDA runtime that answers as an RTX 4090 (for the paged wrapper also as compute capability 12.0).
+As a control, D = 256 with 8 queries per request does launch the FP8 kernel in the same test. `cute-dsl` and `cutile` could not be tried in this way: for them only the documentation says so.
