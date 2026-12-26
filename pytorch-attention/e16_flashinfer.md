@@ -1,6 +1,7 @@
 # E16: FlashInfer 0.7.8 on the RTX 4090 and the RTX 5050
 
 `e16_flashinfer.py` runs FlashInfer in the three cases of the attention section: plain bf16 attention, the affine step `o * a + b` on the output, and K and V in FP8.
+`e16_flashinfer_prims.py` runs it with Q, K and V in FP8, both products on FP8 tensor cores, on the RTX 5050 only: section "Both products in FP8".
 FlashInfer is the third library of the official attention measurement, after cuDNN and CUTLASS: Oscar's decisions of 2026-12-26 (his "yes" to the fkl-paper session's questions, for the RTX 4090 and then for
 the RTX 5050), relayed by the coordinator session. The official run on the RTX 4090 also names the row in fp16. This page has the facts about the library, the mapping, the options and the arithmetic.
 The numbers are in the records of the measurements under `results/`.
@@ -41,7 +42,7 @@ The same variables for all of them. The library starts `ninja` from `PATH`; the 
 
    `--target-processes application-only` is needed, although we use `all` for the other libraries: this program starts child processes (`ninja`, `cuobjdump`), and `ncu` hangs at random when it follows them.
    Measured with this program: 5 of 14 calls hung with `all`, 0 of 22 with `application-only`.
-4. **The probe of the FP8 products** (section "No row with FP8 products"): one line per try, no times, no input files.
+4. **The probe of the FP8 products** (section "Both products in FP8"): one line per try, no times, no input files.
 
        python -W ignore pytorch-attention/e16_flashinfer.py --probe-fp8 --compile-only
        python -W ignore pytorch-attention/e16_flashinfer.py --probe-fp8 --out e16_flashinfer_fp8_probe.csv
@@ -131,11 +132,15 @@ Counted by the rule of `results/rtx4090/part-e-kernels/code-counts/count_stateme
 | `flashinfer_fp8kv` | 3 | 3 | no | lines 428, 538, 541 |
 | `flashinfer_fmha_v2` | 3 | 3 | no | lines 433, 550, 553 |
 | `flashinfer_fmha_v2_direct` | 3 | 4 | no | lines 522, 556, 559-560 |
+| `flashinfer_prims_fp8` | 3 | 3 | no | `e16_flashinfer_prims.py`, lines 198, 199, 204 |
+| `flashinfer_prims_fp8@q<Q>kv<K>` | 1 | 1 | no | `e16_flashinfer_prims.py`, line 210 |
 
 - **11 or 14 for the struct.** The script alone gives 11, because the body of the hook is inside the parentheses of the macro `REGISTER_OUTPUT_TRANSFORM`. The table has 14: the hook counted as what it is, a
   function (1) with two statements (2). CUTLASS's GPU functions are counted in the same way. With 11 the row has 16 statements.
 - `sm_scale` counts where the user must hand it over, that is for a variant and for `trtllm_fmha_v2_prefill`; FKL's rows count their two lines of the scale too. The other rows leave it to the library.
 - `flashinfer_fmha_v2_direct` has no wrapper and no `plan()`: its three statements are the scale, the interleaving of K and V, and the call.
+- `flashinfer_prims_fp8`: the wrapper, which names the back-end, `plan()` with the types, and `run()` with the three scales. The rows with another tile are one call of the function `sm120_fmha_fp8_ragged_prefill`,
+  without a wrapper and a plan; it takes the product of the scales of Q and K inside `sm_scale`.
 - Not counted, as for the other libraries: the buffers (workspace, output, interleaved K and V) and the arrays of offsets and lengths. Each would add 1.
 - The Python lines are up to 200 characters long, so compare statements, not physical lines.
 
@@ -155,11 +160,54 @@ less. At D = 128 it converts a whole tile inside the shared memory into a bf16 b
 - The call differs from the bf16 one in one statement: `plan()` gets fp16 as the two types. They are its defaults, so a user can also leave them out.
 - `use_fp16_qk_reduction` stays at False, so Q K^T accumulates in fp32, as in our row. For an fp16 query this option does change the arithmetic.
 
-## No row with FP8 products
+## Both products in FP8
 
-FlashInfer 0.7.8 has no attention with both products on FP8 tensor cores for D = 64 or 128 on compute capability 8.9. `--probe-fp8` records that on the GPU itself: it asks both wrappers for it, with Q, K and V in
-e4m3, in all configurations, and writes the library's own message into the column `note` (`REFUSED: ...`). In a check with a stand-in for the CUDA runtime, 40 of 40 tries were refused, as an RTX 4090 and
-as an RTX 5050.
+On compute capability 12.0 FlashInfer has an attention with both products on FP8 tensor cores, in a back-end that the user must name. On 8.9 it has none for D = 64 and 128.
+
+### 12.0: the back-end `cute-dsl-prims`, `e16_flashinfer_prims.py`
+
+`backend="auto"` never takes it; the documentation calls it "an explicit SM120-only packed FP8 prefill backend". The program calls the same wrapper as the other rows, with the same views of our inputs (section
+"The mapping"). Its inputs, reference and check input are those of `e16_fp8_baselines.py`.
+
+- **Kernel.** One per call, written in the CuTe DSL and compiled by the package `nvidia-cutlass-dsl`, not by nvcc; all of it is in the 56 packages. Blocks of 12 warps: 8 compute, one
+  loads with the TMA unit, three are idle.
+- **Arithmetic.** The products are `QMMA.16832.F32.E4M3.E4M3` with fp32 accumulation. The probabilities are multiplied by 2^8 before they become e4m3, as in FKL and in cuDNN's engine. The scales of Q and K go
+  into the scale of the scores, the one of V multiplies the output, so no scaled value is rounded before a product. The output is bf16.
+- **Tiles.** The wrapper always takes 128 x 128. The library's function under it, `sm120_fmha_fp8_ragged_prefill`, also has 128 x 64, 64 x 128 and 64 x 64 (queries x keys). `--tiles all` runs them as rows
+  `flashinfer_prims_fp8@q<Q>kv<K>`, so every configuration has the library's own tile and its fastest one.
+- **What it refuses**, each with a message of its own; `--refusals` prints them: Q, K and V in any other type than e4m3, or Q in another type than K and V; an output in FP8; a scale that is a tensor, so also one
+  scale per token or head; `o_scale`; more arguments of `run()`, which a variant of the user needs, so **the affine step cannot be fused**; `kv_layout="HND"`; `use_fp16_qk_reduction=True`; sliding windows. In the
+  sources also custom masks, position encodings, a soft cap of the logits, and D other than 32, 64, 128 and 256. It accepts an fp16 output.
+
+Commands, with the variables of the section "Commands". The library finds the target `sm_120a` itself; `CUTE_DSL_ARCH=sm_120` does not work, because the kernel uses an instruction that needs `sm_120a`.
+
+1. **Compile, before the window**, with the same `--tiles`, `--dims` and `--causal` as the timed run: 16 kernels, 1 to 3 s each.
+
+       python -W ignore pytorch-attention/e16_flashinfer_prims.py --compile-only --tiles all
+
+2. **Time**, with `--rotate 0`, `1` and `2`. The input files are those of `e16_fp8_cu` (`E16_FP8_INPUT_DIR`) with the same number of tokens; 65,536 is the default here.
+
+       python -W ignore pytorch-attention/e16_flashinfer_prims.py --tiles all --out e16_flashinfer_prims.csv --input-dir <E16 FP8 input files> --rotate 0
+
+3. **Registers and achieved occupancy** (D = 64, dense, S = 512). `application-only` for the reason given above.
+
+       ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --cache-control all --clock-control base \
+           --target-processes application-only --nvtx --nvtx-include 'regex:E16.*/' --export e16_flashinfer_prims \
+           python -W ignore pytorch-attention/e16_flashinfer_prims.py --profile --tiles all --dims 64 --seqs 512 --causal 0 --out e16_flashinfer_prims_profile.csv --input-dir <E16 FP8 input files>
+
+**A timed or profiled run never compiles.** The program sets `FLASHINFER_DISABLE_JIT`, with which the library loads these kernels from its cache and refuses to compile. If one is missing, or if other versions of
+the packages made it, the program names it and stops before the CSV is opened. Should the library want yet another kernel during the run, it raises an error: the
+program stops, or the row says that it did not run.
+
+The header of the CSV has the facts of `e16_flashinfer.csv` (tag and commit of FlashInfer, the package versions and their check against the pinned list, the checksums of the input files), the commit of this
+repository, and one line per kernel with the checksum of its object file, which is the same after a new compilation. The column `schedule` has the tile and the time of the wrapper and `plan()`. The first
+configuration is the check input, not timed. If starting a call takes the CPU longer than 0.8 of the call's time, the column `note` says so.
+
+### 8.9: none, and the probe
+
+FlashInfer 0.7.8 has no attention with both products on FP8 tensor cores for D = 64 or 128 on compute capability 8.9. `--probe-fp8` of `e16_flashinfer.py` records that on the GPU itself: it asks both wrappers,
+with their default back-end, for it, with Q, K and V in e4m3, in all configurations, and writes the library's own message into the column `note` (`REFUSED: ...`). In a check with a stand-in for the CUDA runtime,
+40 of 40 tries were refused, as an RTX 4090 and as an RTX 5050 (there too, because the default back-end is not `cute-dsl-prims`).
 
 - The kernel with these products exists in `fa2` (`KernelTraits::USE_FP8_MMA` in `prefill.cuh`: e4m3 Q, K and V). Its conditions are one row of query warps, a tile of 64 keys, and output dimensions per warp in
   multiples of 64. This layout has four key warps, so **D must be at least 256**. Up to D = 256 the library also takes this layout only for requests of up to 16 queries on average.
@@ -169,4 +217,4 @@ as an RTX 5050.
 - Two controls show that the probe can see a kernel. `flashinfer_fp8q_control_d256_q8`: D = 256 with 8 queries per request, a shape for which the FP8 kernel exists. It runs on 12.0, but **on 8.9 the assertion
   refuses this one too**. `flashinfer_fp8q_control_bf16q`: the same paged call with a bf16 query, which runs on both.
 - Other backends, not tried by the probe: `fa3` is compiled only for sm_90a, `fmha_v2` only for major versions 9 and 12 (and refuses e4m3 on SM120), and `cutlass` needs sm_100a or sm_110a. By the documentation
-  `cute-dsl` is for SM100 or later, `cutile` for Blackwell and `cute-dsl-prims` for SM120 only. `cudnn` would time cuDNN's kernel.
+  `cute-dsl` is for SM100 or later, `cutile` for Blackwell and `cute-dsl-prims` for SM120 only (above). `cudnn` would time cuDNN's kernel.
