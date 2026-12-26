@@ -37,6 +37,7 @@
 // E16_WARMUP_MS, E16_ROTATE, E16_PROFILE, E16_EPI_A, E16_EPI_B), with the same defaults.
 #include <common/main.h>
 
+#include "e16_cutlass_steps.h"
 #include "e16_library_common.h"
 
 #include "kernel_forward.h"
@@ -45,44 +46,6 @@
 #include <type_traits>
 
 namespace {
-
-// The separate dequantisation, K and V (z = 0, 1) to bf16 buffers in one kernel: 16 e4m3 values of one token per thread (D is a multiple of 16), read with one 16-byte
-// load and written with two 16-byte stores. Per element the arithmetic of E16's dequantKV<D, true> (e16_attention.cu): the e4m3 value to float, times the fp32 scale
-// of its token, rounded once to bf16
-template <int D>
-__global__ void dequantKVe4m3x16(const int8_t* kq, const float* ks, const int8_t* vq, const float* vs, __nv_bfloat16* ko, __nv_bfloat16* vo, const long tokens) {
-    static_assert(D % 16 == 0, "16 values of one token per thread");
-    const int8_t* q = blockIdx.z == 0 ? kq : vq;
-    const float* s = blockIdx.z == 0 ? ks : vs;
-    __nv_bfloat16* o = blockIdx.z == 0 ? ko : vo;
-    const long i = static_cast<long>(blockIdx.x) * blockDim.x + threadIdx.x;   // the group of 16 values
-    if (i >= tokens * (D / 16)) { return; }
-    const float scale = s[i / (D / 16)];
-    const uint4 in = reinterpret_cast<const uint4*>(q)[i];
-    const unsigned char* bytes = reinterpret_cast<const unsigned char*>(&in);
-    uint4 out[2];
-    __nv_bfloat16* values = reinterpret_cast<__nv_bfloat16*>(out);
-#pragma unroll
-    for (int j = 0; j < 16; ++j) {
-        __nv_fp8_e4m3 f8;
-        f8.__x = static_cast<__nv_fp8_storage_t>(bytes[j]);
-        values[j] = __float2bfloat16(static_cast<float>(f8) * scale);
-    }
-    reinterpret_cast<uint4*>(o)[2 * i] = out[0];
-    reinterpret_cast<uint4*>(o)[2 * i + 1] = out[1];
-}
-
-// The separate epilogue, o = o * a + b in place: 8 bf16 per thread (n is a multiple of 8: n = BH x S x D), one 16-byte load and one 16-byte store. Per element the
-// arithmetic of E16's affineBf16 (e16_attention.cu)
-__global__ void affineBf16x8(__nv_bfloat16* o, const size_t n8, const float a, const float b) {
-    const size_t i = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
-    if (i >= n8) { return; }
-    uint4 u = reinterpret_cast<const uint4*>(o)[i];
-    __nv_bfloat16* values = reinterpret_cast<__nv_bfloat16*>(&u);
-#pragma unroll
-    for (int j = 0; j < 8; ++j) { values[j] = __float2bfloat16(__bfloat162float(values[j]) * a + b); }
-    reinterpret_cast<uint4*>(o)[i] = u;
-}
 
 template <int D>
 struct Runner {

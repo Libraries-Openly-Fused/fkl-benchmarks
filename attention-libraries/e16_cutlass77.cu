@@ -15,7 +15,9 @@
 // E16 with CUTLASS's attention for GPUs with tensor memory (sm_100, sm_103: B200, B300): example 77 (examples/77_blackwell_fmha), the fused multi-head attention forward kernel.
 //   cutlass77_fp8    both products in fp8 (tensor memory MMA on e4m3); the inputs, scales and the check input of e16_fp8_common.h; the three scales are arguments of the kernel
 //   cutlass77_bf16   both products in bf16, on E16's bf16 inputs
-//   cutlass77_fp8_persistent, cutlass77_bf16_persistent   the same with the example's other tile scheduler; only when E16_VARIANTS names them (the tile check)
+//   cutlass77_epilogue      cutlass77_bf16, then affineBf16x8 (o = o * a + b in place); cutlass77_fp8dequant   dequantKVe4m3x16 (K and V stored in e4m3 with one scale per token -> bf16),
+//                then cutlass77_bf16: the two compositions of e16_cutlass.cu, with the same separate kernels (e16_cutlass_steps.h). Only when E16_VARIANTS names them
+//   *_persistent   each of these four rows with the example's other tile scheduler; only when E16_VARIANTS names them
 // The kernel is used as the example's driver uses it (77_blackwell_fmha.cu): the same main loop, epilogue, kernel and device classes, its tiles (256 x 128) and its default scheduler (individual).
 // The types are template arguments that the driver sets: the input is e4m3 or bf16, and the output is bf16 as in every other row of E16 (the driver writes fp16). No line of the example changes.
 // The example's kernel does not write the log-sum-exp, so no buffer is passed for it. This file is compiled with the example's own flag --use_fast_math; the fp32 reference is in
@@ -35,11 +37,17 @@
 #include "kernel/fmha_tile_scheduler.hpp"
 #include "kernel/sm100_fmha_fwd_kernel_tma_warpspecialized.hpp"
 
+#include <algorithm>
+#include <functional>
 #include <type_traits>
+#include <vector>
 
 // e16_cutlass77_reference.cu
 void e16GatherHeads(const __nv_bfloat16* x, float* out, int d, int seq, int bh);
-void e16ErrorAgainst(const __nv_bfloat16* o, const float* const (&ref)[3], int d, int seq, int bh, bool causal, double& maxErr, double& meanErr);
+void e16GatherHeadsE4m3(const int8_t* x, const float* scales, float* out, int d, int seq, int bh);
+void e16ErrorAgainst(const __nv_bfloat16* o, const float* const (&ref)[3], int d, int seq, int bh, bool causal, double& maxErr, double& meanErr, float affA, float affB);
+void e16LaunchAffine(__nv_bfloat16* o, size_t n8, float a, float b, cudaStream_t stream);
+void e16LaunchDequant(int d, const int8_t* kq, const float* ks, const int8_t* vq, const float* vs, __nv_bfloat16* ko, __nv_bfloat16* vo, long tokens, cudaStream_t stream);
 
 namespace {
 
@@ -71,6 +79,13 @@ struct Buffers {
     float sq, sk, sv;
 };
 
+// the separate step of a composition: nothing, the affine step after the attention, or the dequantisation of K and V before it (into the buffers k and v of the row)
+enum class Step { NONE, EPILOGUE, FP8_DEQUANT };
+struct StepBuffers {
+    int8_t *kf8{nullptr}, *vf8{nullptr};
+    float *ks{nullptr}, *vs{nullptr};
+};
+
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
@@ -78,10 +93,11 @@ struct Runner {
     const int warmup, iters;
     const double blockMs, warmupMs;
     std::string gpu;
+    const float epiA = static_cast<float>(std::atof(envString("E16_EPI_A", "1.25").c_str())), epiB = static_cast<float>(std::atof(envString("E16_EPI_B", "0.5").c_str()));
 
     // one row: the example's kernel for these types, its arguments built for every call (prepare) and launched by the static run of its device class (launch)
     template <typename Element, class Mask, bool PERSISTENT>
-    void row(const std::string& name, const Point& pt, const Buffers& b, const float* const (&ref)[3], const int position, const bool peaked) {
+    void row(const std::string& name, const Point& pt, const Buffers& b, const float* const (&ref)[3], const int position, const bool peaked, const Step step = Step::NONE, const StepBuffers& steps = {}) {
         using F = Fmha<D, Element, Mask, PERSISTENT>;
         using Operation = typename F::Operation;
         const typename F::ProblemShape problem = cute::make_tuple(pt.seq, pt.seq, D, cute::make_tuple(cute::make_tuple(1, 1), pt.bh));
@@ -106,18 +122,24 @@ struct Runner {
         E16_CUTLASS_CHECK(name + ": can_implement", Operation::can_implement(first));
         E16_CUTLASS_CHECK(name + ": initialize", op.initialize(first, workspace, stream));
         const auto prepare = [&] { return F::Kernel::to_underlying_arguments(arguments(), workspace); };
-        const auto launch = [&](typename F::Kernel::Params p) { E16_CUTLASS_CHECK(name + ": run", Operation::run(p, stream)); };
-        std::ostringstream text;
-        text << (std::is_same_v<Element, cutlass::float_e4m3_t> ? "both products in fp8" : "both products in bf16") << "; CUTLASS " << CUTLASS_MAJOR << "." << CUTLASS_MINOR << "." << CUTLASS_PATCH
-             << " example 77; tiles 256 x 128; " << (PERSISTENT ? "persistent" : "individual") << " tile scheduler; output bf16; shared storage " << F::Kernel::SharedStorageSize << " B; workspace "
-             << workspaceBytes << " B";
         __nv_bfloat16* const o = reinterpret_cast<__nv_bfloat16*>(b.o);
+        const long tokens = static_cast<long>(pt.bh) * pt.seq;
+        const auto launch = [&](typename F::Kernel::Params p) {
+            if (step == Step::FP8_DEQUANT) { e16LaunchDequant(D, steps.kf8, steps.ks, steps.vf8, steps.vs, static_cast<__nv_bfloat16*>(b.k), static_cast<__nv_bfloat16*>(b.v), tokens, stream); }
+            E16_CUTLASS_CHECK(name + ": run", Operation::run(p, stream));
+            if (step == Step::EPILOGUE) { e16LaunchAffine(o, static_cast<size_t>(tokens) * D / 8, epiA, epiB, stream); }
+        };
+        std::ostringstream text;
+        text << (step == Step::FP8_DEQUANT ? "K and V from e4m3 to bf16 in a separate kernel (dequantKVe4m3x16); then " : "")
+             << (std::is_same_v<Element, cutlass::float_e4m3_t> ? "both products in fp8" : "both products in bf16") << "; CUTLASS " << CUTLASS_MAJOR << "." << CUTLASS_MINOR << "." << CUTLASS_PATCH
+             << " example 77; tiles 256 x 128; " << (PERSISTENT ? "persistent" : "individual") << " tile scheduler; output bf16; shared storage " << F::Kernel::SharedStorageSize << " B; workspace "
+             << workspaceBytes << " B" << (step == Step::EPILOGUE ? "; then a separate kernel for o * a + b (affineBf16x8)" : "");
         FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, static_cast<size_t>(pt.bh) * pt.seq * D * sizeof(__nv_bfloat16), stream));
         launch(prepare());
         FKLB_CUDA_CHECK(cudaGetLastError());
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
         double maxErr = 0.0, meanErr = 0.0;
-        e16ErrorAgainst(o, ref, D, pt.seq, pt.bh, pt.causal, maxErr, meanErr);
+        e16ErrorAgainst(o, ref, D, pt.seq, pt.bh, pt.causal, maxErr, meanErr, step == Step::EPILOGUE ? epiA : 1.f, step == Step::EPILOGUE ? epiB : 0.f);
         const bool profile = envString("E16_PROFILE", "0") == "1";   // one call per row and no timing: for Nsight Compute
         if (peaked || profile) {
             writeRow(csv, gpu, pt, name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, text.str(), 256, 128, 0, "false", peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
@@ -129,25 +151,42 @@ struct Runner {
         if (workspace) { FKLB_CUDA_CHECK(cudaFree(workspace)); }
     }
 
+    // is this row to run? The rows on request only by their complete name in E16_VARIANTS
+    static bool wanted(const std::string& name, const bool onRequest) {
+        return onRequest ? ("," + envString("E16_VARIANTS", "") + ",").find("," + name + ",") != std::string::npos : variantWanted(name);
+    }
+
     template <class Mask>
-    void rows(const Point& pt, const Buffers& b8, const Buffers& b16, const float* const (&ref8)[3], const float* const (&ref16)[3], const bool peaked) {
-        const auto wanted = [](const std::string& name, const bool onRequest) { return onRequest ? envString("E16_VARIANTS", "").find(name) != std::string::npos : variantWanted(name); };
+    void rows(const Point& pt, const Buffers& b8, const Buffers& b16, const Buffers& bDequant, const StepBuffers& steps, const float* const (&ref8)[3], const float* const (&ref16)[3],
+              const float* const (&refDequant)[3], const bool peaked) {
+        using E4m3 = cutlass::float_e4m3_t;
+        using Bf16 = cutlass::bfloat16_t;
         if (peaked) {
-            if (wanted("cutlass77_fp8", false)) { row<cutlass::float_e4m3_t, Mask, false>("cutlass77_fp8", pt, b8, ref8, 1, true); }
-            if (wanted("cutlass77_fp8_persistent", true)) { row<cutlass::float_e4m3_t, Mask, true>("cutlass77_fp8_persistent", pt, b8, ref8, 2, true); }
+            if (wanted("cutlass77_fp8", false)) { row<E4m3, Mask, false>("cutlass77_fp8", pt, b8, ref8, 1, true); }
+            if (wanted("cutlass77_fp8_persistent", true)) { row<E4m3, Mask, true>("cutlass77_fp8_persistent", pt, b8, ref8, 2, true); }
             return;
         }
-        // ORDER: the fp8 and the bf16 rows change places from one configuration to the next and with E16_ROTATE
-        const bool swap = (configIndex()++ + rotateOffset()) % 2 == 1;
+        // the groups that this run has: fp8, bf16 and the two compositions, each with the example's own scheduler and the other one
+        std::vector<std::vector<std::function<void(int)>>> groups(4);
+        if (wanted("cutlass77_fp8", false)) { groups[0].push_back([&](const int p) { row<E4m3, Mask, false>("cutlass77_fp8", pt, b8, ref8, p, false); }); }
+        if (wanted("cutlass77_fp8_persistent", true)) { groups[0].push_back([&](const int p) { row<E4m3, Mask, true>("cutlass77_fp8_persistent", pt, b8, ref8, p, false); }); }
+        if (wanted("cutlass77_bf16", false)) { groups[1].push_back([&](const int p) { row<Bf16, Mask, false>("cutlass77_bf16", pt, b16, ref16, p, false); }); }
+        if (wanted("cutlass77_bf16_persistent", true)) { groups[1].push_back([&](const int p) { row<Bf16, Mask, true>("cutlass77_bf16_persistent", pt, b16, ref16, p, false); }); }
+        if (wanted("cutlass77_epilogue", true)) { groups[2].push_back([&](const int p) { row<Bf16, Mask, false>("cutlass77_epilogue", pt, b16, ref16, p, false, Step::EPILOGUE); }); }
+        if (wanted("cutlass77_epilogue_persistent", true)) { groups[2].push_back([&](const int p) { row<Bf16, Mask, true>("cutlass77_epilogue_persistent", pt, b16, ref16, p, false, Step::EPILOGUE); }); }
+        if (wanted("cutlass77_fp8dequant", true)) { groups[3].push_back([&](const int p) { row<Bf16, Mask, false>("cutlass77_fp8dequant", pt, bDequant, refDequant, p, false, Step::FP8_DEQUANT, steps); }); }
+        if (wanted("cutlass77_fp8dequant_persistent", true)) {
+            groups[3].push_back([&](const int p) { row<Bf16, Mask, true>("cutlass77_fp8dequant_persistent", pt, bDequant, refDequant, p, false, Step::FP8_DEQUANT, steps); });
+        }
+        groups.erase(std::remove_if(groups.begin(), groups.end(), [](const auto& g) { return g.empty(); }), groups.end());
+        if (groups.empty()) { return; }
+        // ORDER: the groups are rotated by (configuration index + E16_ROTATE) mod (number of groups), and the two schedulers change places when that sum is odd
+        const int turn = configIndex()++ + rotateOffset();
         int position = 0;
-        for (const bool fp8 : {!swap, swap}) {
-            if (fp8) {
-                if (wanted("cutlass77_fp8", false)) { row<cutlass::float_e4m3_t, Mask, false>("cutlass77_fp8", pt, b8, ref8, ++position, false); }
-                if (wanted("cutlass77_fp8_persistent", true)) { row<cutlass::float_e4m3_t, Mask, true>("cutlass77_fp8_persistent", pt, b8, ref8, ++position, false); }
-            } else {
-                if (wanted("cutlass77_bf16", false)) { row<cutlass::bfloat16_t, Mask, false>("cutlass77_bf16", pt, b16, ref16, ++position, false); }
-                if (wanted("cutlass77_bf16_persistent", true)) { row<cutlass::bfloat16_t, Mask, true>("cutlass77_bf16_persistent", pt, b16, ref16, ++position, false); }
-            }
+        for (size_t g = 0; g < groups.size(); ++g) {
+            auto& group = groups[(g + turn) % groups.size()];
+            if (turn % 2 == 1) { std::reverse(group.begin(), group.end()); }
+            for (const auto& one : group) { one(++position); }
         }
     }
 
@@ -171,9 +210,26 @@ struct Runner {
             }
             b16.q = x[0]; b16.k = x[1]; b16.v = x[2];
         }
+        // for cutlass77_fp8dequant: K and V in e4m3 with their scales, the bf16 buffers that the separate kernel writes, and the fp32 reference of the dequantised K and V
+        Buffers bDequant{b16.q, nullptr, nullptr, o, 1.f, 1.f, 1.f};
+        StepBuffers steps;
+        float *refK{nullptr}, *refV{nullptr};
+        if (!peaked && (wanted("cutlass77_fp8dequant", true) || wanted("cutlass77_fp8dequant_persistent", true))) {
+            steps.kf8 = uploaded(in.kf8); steps.vf8 = uploaded(in.vf8); steps.ks = uploaded(in.kf8s); steps.vs = uploaded(in.vf8s);
+            for (void** p : {&bDequant.k, &bDequant.v}) { FKLB_CUDA_CHECK(cudaMalloc(p, n * sizeof(cutlass::bfloat16_t))); }
+            for (float** p : {&refK, &refV}) { FKLB_CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(p), 2 * perHead * sizeof(float))); }
+            e16GatherHeadsE4m3(steps.kf8, steps.ks, refK, D, pt.seq, pt.bh);
+            e16GatherHeadsE4m3(steps.vf8, steps.vs, refV, D, pt.seq, pt.bh);
+        }
         const float* const r8[3]{ref8.x[0], ref8.x[1], ref8.x[2]};
         const float* const r16[3]{ref16[0], ref16[1], ref16[2]};
-        if (pt.causal) { rows<cutlass::fmha::collective::CausalMask<true>>(pt, b8, b16, r8, r16, peaked); } else { rows<cutlass::fmha::collective::NoMask>(pt, b8, b16, r8, r16, peaked); }
+        const float* const rDequant[3]{ref16[0], refK, refV};
+        if (pt.causal) { rows<cutlass::fmha::collective::CausalMask<true>>(pt, b8, b16, bDequant, steps, r8, r16, rDequant, peaked); }
+        else { rows<cutlass::fmha::collective::NoMask>(pt, b8, b16, bDequant, steps, r8, r16, rDequant, peaked); }
+        for (void* p : {static_cast<void*>(steps.kf8), static_cast<void*>(steps.vf8), static_cast<void*>(steps.ks), static_cast<void*>(steps.vs), bDequant.k, bDequant.v, static_cast<void*>(refK),
+                        static_cast<void*>(refV)}) {
+            FKLB_CUDA_CHECK(cudaFree(p));
+        }
         for (void* p : {b8.q, b8.k, b8.v, b16.q, b16.k, b16.v, static_cast<void*>(o), static_cast<void*>(ref16[0]), static_cast<void*>(ref16[1]), static_cast<void*>(ref16[2])}) {
             FKLB_CUDA_CHECK(cudaFree(p));
         }
@@ -202,8 +258,10 @@ int launch() {
     {
         fklb::CsvWriter csv("e16_cutlass77.csv", "E16 with CUTLASS's example 77 (attention for GPUs with tensor memory), in fp8 and in bf16", E16_LIBRARY_COLUMNS,
                             std::string(E16_FP8_COMMON_NOTES) + "; cutlass77_fp8 = both products in fp8; cutlass77_bf16 = both products in bf16, on E16's bf16 inputs, its error against their fp32 attention; "
-                            "the kernel, tiles (256 x 128) and default scheduler of the example; output bf16; compiled with the example's --use_fast_math, the reference without it; rows *_persistent only on "
-                            "request; ORDER: the fp8 and the bf16 rows change places from one configuration to the next and with E16_ROTATE; columns block_q, block_kv = the tiles, num_warps not used (0)" + inputNotes);
+                            "the kernel, tiles (256 x 128) and default scheduler of the example; output bf16; compiled with the example's --use_fast_math, the reference and the separate kernels without it; "
+                            "cutlass77_epilogue = cutlass77_bf16, then o * a + b in a separate kernel; cutlass77_fp8dequant = K and V from e4m3 with one scale per token to bf16 in a separate kernel, then "
+                            "cutlass77_bf16, its error against the fp32 attention of the dequantised K and V; these two and all rows *_persistent (the example's other tile scheduler) only on request; ORDER: "
+                            "the groups fp8, bf16, epilogue, fp8dequant (those of the run) are rotated by (configuration index + E16_ROTATE), and the two schedulers change places when that sum is odd; columns block_q, block_kv = the tiles, num_warps not used (0)" + inputNotes);
         for (const int d : dims) {
             if (d == 64) { runDim<64>(csv, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
             else if (d == 128) { runDim<128>(csv, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }

@@ -53,6 +53,10 @@ math backend in fp32, for the first and the last head, the heads the FKL program
                            folder flash_attn/cute, so it lives in one environment with flash-attn 2
   cudnn_python             cuDNN's Python graph API, one scaled dot product attention node on bf16 Q, K, V, with the plan that cuDNN puts first: on compute capability 12.0 it is its own Python
                            engine, ahead of the engine built into the cuDNN library that the C++ program (attention-libraries/e16_cudnn.cu) uses. The column schedule has the plan that ran
+  cudnn_fp8kv_python, cudnn_fp8kv_bi_python   cuDNN's own kernels for K and V stored in e4m3 (with those rows named in --backends; only on compute capability 10.0 and 10.3): one attention node with
+                           bf16 Q and O, e4m3 K and V and one fp32 scale per token for each (descale_k, descale_v). The kernel converts K and V to bf16 itself and computes both products in bf16,
+                           as fp8dequant_* do with a separate step. cudnn_fp8kv_python is what cuDNN chooses for this graph by itself: an engine for D = 128 (20532), none for D = 64 (frontend 1.35.1).
+                           cudnn_fp8kv_bi_python asks for the numerical note BATCH_INVARIANT, which cuDNN only follows on request: its engine 20572 has both D, and its results do not depend on the batch
   *_alt                    the same row with another plan of the library than its own choice. Before the timed rounds, a check times the other choices (--plans all: rows <row>@<number>),
                            scripts/e16_plan_choices.py writes the fastest one of every configuration into a file, and the timed rounds read it (--plan-choices): the row is only there
                            where another plan was faster. cuDNN: the plans of its own list, which a user takes with select_plan(). flash-attention 4 has no list (its tuner,
@@ -93,6 +97,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "triton"))
 
 # the rows of flash-attention 4 and of cuDNN's Python engine: they run in their own invocation (--backends rows4 selects them all)
 ROWS4 = ["flash_attn4", "cudnn_python", "epilogue_flashattn4", "fp8dequant_flashattn4", "fp8dequant_compiled_flashattn4"]
+FP8KV = ["cudnn_fp8kv_python", "cudnn_fp8kv_bi_python"]   # on request, next to rows4: only GPUs with tensor memory have these kernels
 
 COLUMNS = ["gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max", "single_ms_median", "tflops_median",
            "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call"]
@@ -288,7 +293,7 @@ def header_lines(probes, unavailable, inputs, rows4, plan_choices_file):
         lines.append(f"# versions of the rows flash_attn4*, cudnn_python* and *_flashattn4: {'; '.join(versions)}")
         lines.append("# flash_attn4* and cudnn_python*: compiled at the first call and before the timed calls (CuTe DSL), one kernel per call; cudnn_python* writes into an output buffer allocated "
                      "before timing, as the C++ cuDNN program does; the plan is the first one of cuDNN's own order (heuristic mode A), see the column schedule; their ORDER: the groups "
-                     "{flash_attn4*}, {cudnn_python*}, {epilogue_flashattn4*}, {fp8dequant_flashattn4*, fp8dequant_compiled_flashattn4*}, rotated by (configuration index + --rotate) mod 4")
+                     "{flash_attn4*}, {cudnn_python*}, {epilogue_flashattn4*}, {fp8dequant_flashattn4*, fp8dequant_compiled_flashattn4*}, {cudnn_fp8kv_*} (those of the run), rotated by (configuration index + --rotate) mod their number")
         lines.append("# rows *_alt: the same calls with another plan than the library's own choice, where the check before the timed rounds found a faster one (see the docstring): "
                      + (f"{plan_choices_file} sha256 {file_sha256(plan_choices_file)}" if plan_choices_file else "--plan-choices not given: no such rows"))
         lines.append("# compute precision: both matrix products of every row in bf16, fp32 accumulation; the fp8dequant_* rows store K and V in e4m3 and convert them to bf16 first")
@@ -325,7 +330,7 @@ def main():
     compose = [name for name in backends if name in ("epilogue_flashattn", "fp8dequant_flash", "fp8dequant_compiled_flash", "fp8dequant_flashattn", "fp8dequant_compiled_flashattn")]
     if compose and len(compose) != len(backends):
         raise SystemExit(f"--backends mixes the E16-COMPOSE rows ({', '.join(compose)}) with other rows ({', '.join(n for n in backends if n not in compose)}): they run in their own invocation")
-    rows4 = [name for name in backends if name in ROWS4]
+    rows4 = [name for name in backends if name in ROWS4 + FP8KV]
     if rows4 and len(rows4) != len(backends):
         raise SystemExit(f"--backends mixes the flash-attention 4 and cuDNN Python rows ({', '.join(rows4)}) with other rows ({', '.join(n for n in backends if n not in rows4)}): "
                          "they run in their own invocation")
@@ -350,7 +355,7 @@ def main():
                 unavailable[name] = clean(f"import failed, {first_line(e)}")
             print(f"flash_attn unavailable ({', '.join(flashattn_rows)}): {clean(f'import failed, {first_line(e)}')}")
     flash_attn4_func = None
-    flashattn4_rows = [name for name in rows4 if not name.startswith("cudnn_python")]
+    flashattn4_rows = [name for name in rows4 if not name.startswith("cudnn_")]
     if flashattn4_rows:
         try:
             from flash_attn.cute import flash_attn_func as flash_attn4_func
@@ -360,7 +365,7 @@ def main():
                 unavailable[name] = clean(f"import failed, {first_line(e)}")
             print(f"flash-attention 4 unavailable ({', '.join(flashattn4_rows)}): {clean(f'import failed, {first_line(e)}')}")
     cudnn = None
-    cudnn_rows = [name for name in rows4 if name == "cudnn_python"]
+    cudnn_rows = [name for name in rows4 if name in ["cudnn_python", *FP8KV]]
     if cudnn_rows:
         try:
             import cudnn
@@ -445,7 +450,7 @@ def main():
                 v8 = part("v8").view(torch.int8).reshape(1, bh, seq, d).to(dev)
                 ks = part("ks").view(torch.float32).reshape(1, bh, seq).to(dev)
                 vs = part("vs").view(torch.float32).reshape(1, bh, seq).to(dev)
-                fp8_rows = any(name in backends for name in ("fp8dequant_flash", "fp8dequant_compiled_flash", "fp8dequant_flashattn", "fp8dequant_compiled_flashattn",
+                fp8_rows = any(name in backends for name in (*FP8KV, "fp8dequant_flash", "fp8dequant_compiled_flash", "fp8dequant_flashattn", "fp8dequant_compiled_flashattn",
                                                              "fp8dequant_flashattn4", "fp8dequant_compiled_flashattn4"))
                 kf8 = part("kf8").view(torch.float8_e4m3fn).reshape(1, bh, seq, d).to(dev) if fp8_rows else None    # the e4m3 K and V of the FKL program (e4m3fn: NVIDIA's E4M3)
                 vf8 = part("vf8").view(torch.float8_e4m3fn).reshape(1, bh, seq, d).to(dev) if fp8_rows else None
@@ -594,16 +599,24 @@ def main():
                     # cuDNN's Python graph of this configuration, its calls written out: bf16 Q, K, V of dimensions (BH, 1, S, D), contiguous, as in the C++ cuDNN program -> bf16 O.
                     # cudnn_python: the plans in cuDNN's own order (heuristic mode A), the first one that builds runs. Then another plan of that list, on a graph of its own: the one chosen for
                     # this configuration (cudnn_python_alt) or, in the check, every other one (cudnn_python@<place in the list>). A graph that cannot be built writes its message in the row
-                    cudnn_calls, cudnn_graphs = [], [("cudnn_python", None)] if cudnn is not None and "cudnn_python" in backends else []
+                    # K and V in e4m3 (cudnn_fp8kv_*): the same node, with their scales as two more tensors, and for cudnn_fp8kv_bi_python the note that asks for the batch-invariant class
+                    cudnn_calls, cudnn_fp8kv_calls, cudnn_graphs = [], [], [(name, None) for name in cudnn_rows] if cudnn is not None else []
                     for cudnn_row, place in cudnn_graphs:
+                        base = cudnn_row.partition("@")[0].removesuffix("_alt")
                         try:
                             dims, strides = [bh, 1, seq, d], [seq * d, seq * d, d, 1]
+                            kv_type = cudnn.data_type.FP8_E4M3 if base in FP8KV else cudnn.data_type.BFLOAT16
                             graph = cudnn.pygraph(io_data_type=cudnn.data_type.BFLOAT16, intermediate_data_type=cudnn.data_type.FLOAT, compute_data_type=cudnn.data_type.FLOAT)
                             qt = graph.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="Q")
-                            kt = graph.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="K")
-                            vt = graph.tensor(dim=dims, stride=strides, data_type=cudnn.data_type.BFLOAT16, name="V")
-                            ot, _ = graph.sdpa(qt, kt, vt, attn_scale=1.0 / math.sqrt(d), generate_stats=False, use_causal_mask=causal)
+                            kt = graph.tensor(dim=dims, stride=strides, data_type=kv_type, name="K")
+                            vt = graph.tensor(dim=dims, stride=strides, data_type=kv_type, name="V")
+                            scales = {}
+                            if base in FP8KV:
+                                scales = {name: graph.tensor(dim=[bh, 1, seq, 1], stride=[seq, seq, 1, 1], data_type=cudnn.data_type.FLOAT, name=name) for name in ("descale_k", "descale_v")}
+                            ot, _ = graph.sdpa(qt, kt, vt, attn_scale=1.0 / math.sqrt(d), generate_stats=False, use_causal_mask=causal, **scales)
                             ot.set_output(True).set_data_type(cudnn.data_type.BFLOAT16).set_dim(dims).set_stride(strides)
+                            if base == "cudnn_fp8kv_bi_python":
+                                graph.select_numeric_notes([cudnn.numerical_note.BATCH_INVARIANT])
                             graph.validate()
                             graph.build_operation_graph()
                             graph.create_execution_plans([cudnn.heur_mode.A])
@@ -613,23 +626,27 @@ def main():
                             graph.build_plans()
                             names = [clean(graph.get_plan_name_at_index(i)) for i in range(graph.get_execution_plan_count())]
                             if place is None:
-                                place, chosen = getattr(graph, "_plan_index", 0), plan_choices.get(("cudnn_python", d, seq, int(causal)))
+                                place, chosen = getattr(graph, "_plan_index", 0), plan_choices.get((cudnn_row, d, seq, int(causal)))
                                 if a.plans == "all":
-                                    cudnn_graphs += [(f"cudnn_python@{i}", i) for i in range(len(names)) if i != place]
+                                    cudnn_graphs += [(f"{cudnn_row}@{i}", i) for i in range(len(names)) if i != place]
                                 elif chosen:
                                     if chosen not in names or chosen == names[place]:
                                         raise SystemExit(f"{a.plan_choices}: cuDNN has no plan {chosen} next to its own choice, {names[place]}")
-                                    cudnn_graphs.append(("cudnn_python_alt", names.index(chosen)))
-                            schedules[cudnn_row] = (f"cuDNN {cudnn.backend_version()} frontend {cudnn.__version__}; engine id {graph.get_engine_and_knobs_at_index(place)[0]}; "
+                                    cudnn_graphs.append((cudnn_row + "_alt", names.index(chosen)))
+                            what = {"cudnn_python": "", "cudnn_fp8kv_python": "K and V from e4m3 to bf16 inside the kernel, both products in bf16; ",
+                                    "cudnn_fp8kv_bi_python": "K and V from e4m3 to bf16 inside the kernel, both products in bf16; asked for with the numerical note BATCH_INVARIANT; "}[base]
+                            schedules[cudnn_row] = (f"{what}cuDNN {cudnn.backend_version()} frontend {cudnn.__version__}; engine id {graph.get_engine_and_knobs_at_index(place)[0]}; "
                                                     f"{'a Python engine' if graph.selected_engine is not None else 'an engine of the cuDNN library'}; plan {place} of 0 to {len(names) - 1} | plan {names[place]}")
                             workspace = torch.empty(max(graph.get_workspace_size(), 1), device=dev, dtype=torch.uint8)
                             o_cudnn = torch.empty(dims, device=dev, dtype=torch.bfloat16)
-                            pack = {qt: q.view(dims), kt: k.view(dims), vt: v.view(dims), ot: o_cudnn}
+                            pack = {qt: q.view(dims), kt: (kf8 if base in FP8KV else k).view(dims), vt: (vf8 if base in FP8KV else v).view(dims), ot: o_cudnn}
+                            if base in FP8KV:
+                                pack.update({scales["descale_k"]: kf8s.view(bh, 1, seq, 1), scales["descale_v"]: vf8s.view(bh, 1, seq, 1)})
 
                             def fn_cudnn_python(graph=graph, pack=pack, workspace=workspace, o_cudnn=o_cudnn):
                                 graph.execute(pack, workspace)
                                 return o_cudnn
-                            cudnn_calls.append((cudnn_row, fn_cudnn_python, None))
+                            (cudnn_fp8kv_calls if base in FP8KV else cudnn_calls).append((cudnn_row, fn_cudnn_python, ref_deq8 if base in FP8KV else None))
                         except Exception as e:  # noqa: BLE001
                             emit(cudnn_row, 0, blocks=0, note=clean(first_line(e)))
 
@@ -676,7 +693,7 @@ def main():
                         groups.append(pair)
                     # flash-attention 4 and cuDNN's Python engine (their own invocation: these are the only groups then)
                     for group in ([x for x in fa4_plain if x[0].partition("@")[0].removesuffix("_alt") in backends], cudnn_calls, [(name, fn, ref_epi) for name, fn, _ in fa4_epilogue if name.removesuffix("_alt") in backends],
-                                  [(name, fn, ref_deq8) for name, fn, _ in fa4_fp8 if name.removesuffix("_alt") in backends]):
+                                  [(name, fn, ref_deq8) for name, fn, _ in fa4_fp8 if name.removesuffix("_alt") in backends], cudnn_fp8kv_calls):
                         if group:
                             groups.append(group)
                     if groups:
