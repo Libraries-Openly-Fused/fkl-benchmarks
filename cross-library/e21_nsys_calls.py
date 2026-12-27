@@ -33,7 +33,7 @@ Per call:
   api_module_loads the host API calls that load device code (cuModuleLoad*, cuLibraryLoad*, cudaLibraryLoad*): a compilation inside a
                    timed call loads its new code (Triton's and Halide's JIT load their kernels this way; E21-TRITON-HALIDE)
 Per row and N: the number of calls, the mean, minimum and maximum of kernel_only_us and span_us, and the minimum and maximum of every count.
-Exit 1 if --expect names a (row, N) whose ranges are not all in the trace (TIMED_CALLS, 100), if a call has no GPU operation, if a GPU
+Exit 1 if --expect names a (row, N) whose ranges are not all in the trace (TIMED_CALLS: --timed-calls), if a call has no GPU operation, if a GPU
 operation of a call starts before the call's range or ends after it, or if the export reports dropped records (DIAGNOSTIC_EVENT).
 """
 import argparse
@@ -50,8 +50,8 @@ ap.add_argument("db")
 ap.add_argument("--program", required=True)
 ap.add_argument("--calls-csv", required=True)
 ap.add_argument("--rows-csv", required=True)
-ap.add_argument("--expect", help="the process's timing CSV: every (row, N) of it must have its 100 calls in the trace")
-ap.add_argument("--timed-calls", type=int, default=100)
+ap.add_argument("--expect", help="the process's timing CSV: every (row, N) of it must have its timed calls in the trace")
+ap.add_argument("--timed-calls", type=int, default=20, help="the timed calls of a row in one process: 20 since 2026-12-27, 100 in the records before")
 a = ap.parse_args()
 c = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True).cursor()
 tables = {r[0] for r in c.execute("select name from sqlite_master where type = 'table'")}

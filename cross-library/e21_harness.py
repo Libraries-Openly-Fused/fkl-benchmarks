@@ -20,7 +20,7 @@ It holds what every Python program of E21 does the same way, and NO call of a li
     the first positions is then specialised on P2, whose guards fail for P0 and P1);
   - the host references in double (numpy): the half-pixel bilinear resize of every crop (fklb::resizeBilinear's HALF_PIXEL), then the chain;
     and the same with ASYMMETRIC sampling (fklb::resizeBilinear's ASYMMETRIC, FKL's default; the rows paired with fkl, e21_triton.py);
-  - the timing loop of rule 6: untimed calls of the row for at least 0.5 s, then 100 calls alternating P0 and P1 (P0 first), each the host
+  - the timing loop of rule 6: untimed calls of the row for at least 0.5 s, then 20 calls alternating P0 and P1 (P0 first), each the host
     steady clock (time.perf_counter_ns) around ONE call plus the row's full synchronisation; the NVTX range of the call is pushed BEFORE the
     clock starts and popped AFTER it stops;
   - NVTX: nvtxRangePushA and nvtxRangePop of libnvtx3interop.so.1 of the CUDA 13.4.3 toolkit, through ctypes (no package in any venv);
@@ -47,7 +47,7 @@ ALPHA = 0.3                          # E4's constants, as float32 values in ever
 SUBV = (1.0, 4.0, 3.2)
 DIVV = (3.2, 0.6, 11.8)
 CROP_COUNTS = (10, 150)
-TIMED_CALLS = 100
+TIMED_CALLS = 20                     # in one start of the program: 5 starts make the 100 repetitions of a row
 WARM_UP_S = 0.5
 FLAG = 1e-4                          # output units: a difference above it is flagged (E4's tolerance); a flag is not a verdict
 NVTX_LIB = "/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/targets/x86_64-linux/lib/libnvtx3interop.so.1"
@@ -123,6 +123,14 @@ def driver_cuda_version():
     return f"{v.value // 1000}.{v.value % 1000 // 10} ({v.value})"
 
 
+def gpu_name():
+    """The name of the first visible GPU (cuDeviceGetName of libcuda.so.1; cuInit makes no context)."""
+    cuda, device, name = ctypes.CDLL("libcuda.so.1"), ctypes.c_int(), ctypes.create_string_buffer(256)
+    if cuda.cuInit(0) or cuda.cuDeviceGet(ctypes.byref(device), 0) or cuda.cuDeviceGetName(name, len(name), device):
+        return "none"
+    return name.value.decode()
+
+
 def header_lines(experiment, notes, versions):
     """The '# key: value' lines of every CSV file of a Python program."""
     lines = [f"# experiment: {experiment}", f"# notes: {notes}"]
@@ -136,6 +144,7 @@ def header_lines(experiment, notes, versions):
     lines.append(f"# script: {script} sha256 {hashlib.sha256(open(script, 'rb').read()).hexdigest()}")
     lines.append(f"# harness: {os.path.abspath(__file__)} sha256 {hashlib.sha256(open(__file__, 'rb').read()).hexdigest()}")
     lines.append(f"# python: {platform.python_version()} ({sys.executable})")
+    lines.append(f"# gpu: {gpu_name()}")
     lines.append(f"# cuda driver api: {driver_cuda_version()}")
     cpu = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), platform.machine())
     lines.append(f"# cpu: {cpu}; os: {platform.platform()}")
@@ -187,6 +196,21 @@ class Csv:
             if not c.f.closed:
                 c.f.write(f"# INCOMPLETE: the program stopped with an error after {c.rows} rows; do not use this file\n")
                 c.f.close()
+
+
+class Repetitions:
+    """<program>_repetitions.csv: every timed call of the program's rows in the format of all the experiments (common/repetitions_csv.h). A row of
+    E21 is timed alone, so the column pair is empty, and an interval is one call. The file is made with the first values: a run that times nothing
+    leaves none."""
+
+    def __init__(self, path, header):
+        self.path, self.header, self.csv = path, header, None
+
+    def alone(self, point, version, times_ms):
+        if self.csv is None:
+            self.csv = Csv(self.path, self.header, ["experiment", "point", "pair", "version", "repetition", "time_ms", "calls"])
+        for i, ms in enumerate(times_ms):
+            self.csv.row("table3", point, "", version, i, float(ms), 1)
 
 
 def half_pixel_reference(frame, pos):
@@ -253,17 +277,18 @@ def dump_output(dump_dir, row, n, s, pair, out, dump_csv, sampling="HALF_PIXEL")
     dump_csv.row(n, s, row, sampling, pair, path, a.nbytes, hashlib.sha256(open(path, "rb").read()).hexdigest())
 
 
-def time_row(name, n, call, sync, positions, nvtx, calls_csv):
+def time_row(name, n, call, sync, positions, nvtx, calls_csv, repetitions):
     """Rule 6: untimed calls of the row for at least WARM_UP_S, then TIMED_CALLS calls alternating P0 and P1 (P0 first), each timed with
     the host steady clock around ONE call plus the row's full synchronisation, inside an NVTX range pushed before the clock and popped after.
-    call(pos) returns the output; sync(output) waits for it. Returns (mean_us, min_us, max_us, warmup_calls, warmup_ms)."""
+    call(pos) returns the output; sync(output) waits for it. After the last call, repetitions (a Repetitions) gets every time.
+    Returns (mean_us, min_us, max_us, warmup_calls, warmup_ms)."""
     warm = 0
     w0 = time.perf_counter_ns()
     while time.perf_counter_ns() - w0 < WARM_UP_S * 1e9:
         sync(call(positions[warm % 2]))
         warm += 1
     warm_ms = (time.perf_counter_ns() - w0) / 1e6
-    times = []
+    times, times_ms = [], []
     for c in range(TIMED_CALLS):
         s = c % 2
         p = positions[s]
@@ -276,5 +301,7 @@ def time_row(name, n, call, sync, positions, nvtx, calls_csv):
         del out
         us = (t1 - t0) / 1e3
         times.append(us)
+        times_ms.append((t1 - t0) / 1e6)
         calls_csv.row(n, name, c, s, us)
+    repetitions.alone(n, name, times_ms)
     return sum(times) / len(times), min(times), max(times), warm, warm_ms
