@@ -113,6 +113,7 @@ class Repetitions:
             self.f.write("# experiment: attention: every single repetition\n"
                          "# notes: a repetition = one block of `calls` calls enqueued back to back between two CUDA events, in the order of measurement, after the warm-up of its row; the rows and the facts about "
                          f"the machine are in {os.path.basename(self.out)}\n"
+                         f"# gpu: {torch.cuda.get_device_name(0)}\n"
                          "experiment,point,pair,version,repetition,time_ms,calls\n")
         for i, ms in enumerate(per_call):
             self.f.write(f"attention,d{d}_c{int(causal)}_s{seq},,{variant},{i},{ms!r},{calls}\n")
