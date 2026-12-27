@@ -1,0 +1,99 @@
+# experiment: stencil: every single repetition
+# notes: E19 crop sweep, whole_call: the two rows of a pair timed in turn, one call each per repetition, CUDA events around one call of the whole frame, after at least 500 ms of the same calls; point = crops
+# repo: fkl-benchmarks c1c90b9e56a0cd3d9724e46111a80782e3db0e6a
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2685 MHz, 10251 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 45
+experiment,point,pair,version,repetition,time_ms,calls
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,0,0.9318400025367737,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,0,0.07161600142717361,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,1,0.9286080002784729,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,1,0.07065600156784058,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,2,0.9296960234642029,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,2,0.07065600156784058,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,3,0.9297919869422913,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,3,0.07168000191450119,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,4,0.932096004486084,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,4,0.07168000191450119,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,5,0.9308159947395325,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,5,0.07168000191450119,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,6,0.9287359714508057,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,6,0.07145600020885468,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,7,0.9255679845809937,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,7,0.07132799923419952,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,8,0.9309120178222656,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,8,0.07132799923419952,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,9,0.928704023361206,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,9,0.07065600156784058,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,10,0.9319999814033508,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,10,0.07065600156784058,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,11,0.9277439713478088,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,11,0.07142399996519089,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,12,0.9326080083847046,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,12,0.0716480016708374,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,13,0.928384006023407,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,13,0.07132799923419952,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,14,0.9308159947395325,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,14,0.07168000191450119,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,15,0.9267200231552124,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,15,0.07135999947786331,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,16,0.9311680197715759,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,16,0.07097599655389786,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,17,0.9267200231552124,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,17,0.07148800045251846,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,18,0.9298239946365356,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,18,0.07168000191450119,1
+stencil,110,opencv_cuda|fkl_batch,opencv_cuda,19,0.9267200231552124,1
+stencil,110,opencv_cuda|fkl_batch,fkl_batch,19,0.07142399996519089,1
+stencil,110,npp|fkl_batch,npp,0,0.821120023727417,1
+stencil,110,npp|fkl_batch,fkl_batch,0,0.07049600034952164,1
+stencil,110,npp|fkl_batch,npp,1,0.822272002696991,1
+stencil,110,npp|fkl_batch,fkl_batch,1,0.0703359991312027,1
+stencil,110,npp|fkl_batch,npp,2,0.8202239871025085,1
+stencil,110,npp|fkl_batch,fkl_batch,2,0.07036799937486649,1
+stencil,110,npp|fkl_batch,npp,3,0.8202239871025085,1
+stencil,110,npp|fkl_batch,fkl_batch,3,0.07030399888753891,1
+stencil,110,npp|fkl_batch,npp,4,0.8191999793052673,1
+stencil,110,npp|fkl_batch,fkl_batch,4,0.0703359991312027,1
+stencil,110,npp|fkl_batch,npp,5,0.8212479948997498,1
+stencil,110,npp|fkl_batch,fkl_batch,5,0.07030399888753891,1
+stencil,110,npp|fkl_batch,npp,6,0.8199999928474426,1
+stencil,110,npp|fkl_batch,fkl_batch,6,0.07043199986219406,1
+stencil,110,npp|fkl_batch,npp,7,0.8212479948997498,1
+stencil,110,npp|fkl_batch,fkl_batch,7,0.07065600156784058,1
+stencil,110,npp|fkl_batch,npp,8,0.8202239871025085,1
+stencil,110,npp|fkl_batch,fkl_batch,8,0.06963200122117996,1
+stencil,110,npp|fkl_batch,npp,9,0.8198720216751099,1
+stencil,110,npp|fkl_batch,fkl_batch,9,0.07065600156784058,1
+stencil,110,npp|fkl_batch,npp,10,0.8221439719200134,1
+stencil,110,npp|fkl_batch,fkl_batch,10,0.07065600156784058,1
+stencil,110,npp|fkl_batch,npp,11,0.8194239735603333,1
+stencil,110,npp|fkl_batch,fkl_batch,11,0.06963200122117996,1
+stencil,110,npp|fkl_batch,npp,12,0.820032000541687,1
+stencil,110,npp|fkl_batch,fkl_batch,12,0.0703359991312027,1
+stencil,110,npp|fkl_batch,npp,13,0.8202239871025085,1
+stencil,110,npp|fkl_batch,fkl_batch,13,0.06963200122117996,1
+stencil,110,npp|fkl_batch,npp,14,0.8212479948997498,1
+stencil,110,npp|fkl_batch,fkl_batch,14,0.07052800059318542,1
+stencil,110,npp|fkl_batch,npp,15,0.8209279775619507,1
+stencil,110,npp|fkl_batch,fkl_batch,15,0.070592001080513,1
+stencil,110,npp|fkl_batch,npp,16,0.8208960294723511,1
+stencil,110,npp|fkl_batch,fkl_batch,16,0.07030399888753891,1
+stencil,110,npp|fkl_batch,npp,17,0.8204159736633301,1
+stencil,110,npp|fkl_batch,fkl_batch,17,0.07065600156784058,1
+stencil,110,npp|fkl_batch,npp,18,0.8214399814605713,1
+stencil,110,npp|fkl_batch,fkl_batch,18,0.06963200122117996,1
+stencil,110,npp|fkl_batch,npp,19,0.8202239871025085,1
+stencil,110,npp|fkl_batch,fkl_batch,19,0.07065600156784058,1

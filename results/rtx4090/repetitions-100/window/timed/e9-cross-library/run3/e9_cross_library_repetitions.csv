@@ -1,0 +1,59 @@
+# experiment: crosslib: every single repetition
+# notes: R1 (cvGPUSpeedup's operations only) and M1 (operations of cvGPUSpeedup, FastNPP and the user in one kernel) timed in turn, one block each per repetition: replays of a CUDA graph of 100 calls between two CUDA events (graph_ms of e9_timing.csv), after at least 500 ms of the same blocks; point = crops
+# repo: fkl-benchmarks c1c90b9e56a0cd3d9724e46111a80782e3db0e6a
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2580 MHz, 10251 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 64
+experiment,point,pair,version,repetition,time_ms,calls
+crosslib,50,R1|M1,R1,0,0.005658916473388672,3500
+crosslib,50,R1|M1,M1,0,0.005808188494514016,3400
+crosslib,50,R1|M1,R1,1,0.005656868525913784,3500
+crosslib,50,R1|M1,M1,1,0.0058434256385354435,3400
+crosslib,50,R1|M1,R1,2,0.005658331189836775,3500
+crosslib,50,R1|M1,M1,2,0.005843726887422449,3400
+crosslib,50,R1|M1,R1,3,0.005657453809465681,3500
+crosslib,50,R1|M1,M1,3,0.00588950605953441,3400
+crosslib,50,R1|M1,R1,4,0.0057054356166294645,3500
+crosslib,50,R1|M1,M1,4,0.005891595167272231,3400
+crosslib,50,R1|M1,R1,5,0.005705362047467913,3500
+crosslib,50,R1|M1,M1,5,0.005891858830171473,3400
+crosslib,50,R1|M1,R1,6,0.0057054356166294645,3500
+crosslib,50,R1|M1,M1,6,0.005891915489645566,3400
+crosslib,50,R1|M1,R1,7,0.005704850333077567,3500
+crosslib,50,R1|M1,M1,7,0.005892517426434685,3400
+crosslib,50,R1|M1,R1,8,0.005705728258405413,3500
+crosslib,50,R1|M1,M1,8,0.0058922167385325715,3400
+crosslib,50,R1|M1,R1,9,0.0057051429748535155,3500
+crosslib,50,R1|M1,M1,9,0.005891915489645566,3400
+crosslib,50,R1|M1,R1,10,0.0057051429748535155,3500
+crosslib,50,R1|M1,M1,10,0.005892517426434685,3400
+crosslib,50,R1|M1,R1,11,0.0057054356166294645,3500
+crosslib,50,R1|M1,M1,11,0.005892508450676413,3400
+crosslib,50,R1|M1,R1,12,0.0057054356166294645,3500
+crosslib,50,R1|M1,M1,12,0.00589161424075856,3400
+crosslib,50,R1|M1,R1,13,0.005705728258405413,3500
+crosslib,50,R1|M1,M1,13,0.0058922167385325715,3400
+crosslib,50,R1|M1,R1,14,0.005706020355224609,3500
+crosslib,50,R1|M1,M1,14,0.00589161424075856,3400
+crosslib,50,R1|M1,R1,15,0.0057054356166294645,3500
+crosslib,50,R1|M1,M1,15,0.005847040064194623,3400
+crosslib,50,R1|M1,R1,16,0.005658294677734375,3500
+crosslib,50,R1|M1,M1,16,0.005842823701746324,3400
+crosslib,50,R1|M1,R1,17,0.005657161167689732,3500
+crosslib,50,R1|M1,M1,17,0.005888903561760398,3400
+crosslib,50,R1|M1,R1,18,0.0057054356166294645,3500
+crosslib,50,R1|M1,M1,18,0.005891915489645566,3400
+crosslib,50,R1|M1,R1,19,0.005706002371651786,3500
+crosslib,50,R1|M1,M1,19,0.005873844483319451,3400
