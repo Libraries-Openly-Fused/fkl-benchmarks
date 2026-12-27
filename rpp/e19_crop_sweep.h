@@ -77,14 +77,18 @@
 // fma(0.114f, B, .); and the exact weighted sum.
 // E19_DUMP=<folder>: the checks also write rpp's grey, box and tensor and the FKL rows' tensors there as raw bytes (crop by crop, row by row).
 //
-// The timing (e19_batched_box_GPU_AMD.csv), two intervals per row, in the order fkl_loop, fkl_batch, rpp, the same in every run, with the E18 RX
-// 9060 protocol (rpp/e18_box.h): the timing file is opened first, then one gpuSpin of E19_CLOCK_WARMUP_MS (default 2000), and sclk is read
+// The timing: the pair rpp|fkl_batch, whole_call, 20 repetitions in one start of the program (fklb::timePair of common/hip_timing.h: one call of rpp,
+// then one call of fkl_batch, each on its own stream, after a warm-up of the same calls of at least 2 s that ends when their time is steady). Every
+// value is in e19_crop_sweep_repetitions.csv, and e19_batched_box_GPU_AMD.csv has their mean and minimum. sclk is read before the warm-up and after
+// the last repetition, not between them. The paper's results are the mean of 100 repetitions: five starts.
+// With E19_ALONE=1, the timing of the records before that rule, every row alone (e19_batched_box_GPU_AMD.csv), two intervals per row, in the order
+// fkl_loop, fkl_batch, rpp, the same in every run, with the E18 RX 9060 protocol (rpp/e18_box.h): the timing file is opened first, then one gpuSpin of E19_CLOCK_WARMUP_MS (default 2000), and sclk is read
 // before and after every interval, outside the timed calls:
 //   whole_call   fklb::timeIt (common/hip_timing.h): events around one call (the whole frame), 100 calls after one warm-up call
 //   kernel_only  fklb::timePreparedLaunch with gpuSpin (E19_SPIN_US, default 5000) as beforeLaunch and nothing to prepare: the whole call
 //                behind one spin
 //   Each interval of each row is in a ROCTx range ("whole_call:<row>", "kernel_only:<row>").
-// E19_ONLY=a,b: only these rows. E19_NO_TIMING=1: the checks only. E19_PROFILE=1: for rocprofv3, no checks and no timing: one warm-up call
+// E19_ONLY=a,b: only these rows (timed only with E19_ALONE=1 when one of the pair is missing). E19_NO_TIMING=1: the checks only. E19_PROFILE=1: for rocprofv3, no checks and no timing: one warm-up call
 // of every selected row, then three calls of each, every call in a ROCTx range named after the row and followed by a synchronisation.
 #include <common/csv_writer.h>
 #include <common/hip_timing.h>
@@ -385,10 +389,15 @@ int runCrops() {
     constexpr size_t VALUES = PLANE * CROPS;
     const bool profile = envIs1("E19_PROFILE");
     const bool timing = !profile && !envIs1("E19_NO_TIMING");
+    const bool alone = envIs1("E19_ALONE");
+    if (timing && !alone && !(selected("rpp") && selected("fkl_batch"))) {
+        throw std::runtime_error("E19_ONLY leaves out a row of the pair rpp|fkl_batch: that needs E19_ALONE=1");
+    }
     const char* dumpDir = std::getenv("E19_DUMP");
     std::cout << "E19 batched box (AMD), N = " << CROPS << " crops: "
               << (profile ? "the profile mode (E19_PROFILE=1): calls in ROCTx ranges, no checks, no timing"
-                          : (timing ? "the checks, then the timing" : "the checks only (E19_NO_TIMING=1)"))
+                          : (!timing ? "the checks only (E19_NO_TIMING=1)" : (alone ? "the checks, then the timing of every row alone (E19_ALONE=1)"
+                                                                                  : "the checks, then the timing of the pair rpp|fkl_batch")))
               << std::endl;
     const std::vector<unsigned char> frame = seededNoise(SRC_W, SRC_H);
     const size_t hostRow = static_cast<size_t>(SRC_W) * 3;
@@ -658,8 +667,43 @@ int runCrops() {
     }
     checking = false;
 
-    // ---- The timing, with the E18 RX 9060 protocol: the file first, then the clock warm-up, then the rows in order
-    if (timing && allOk) {
+    // ---- The timing of the pair
+    if (timing && allOk && !alone) {
+        fklb::RepetitionsCsv repetitions("e19_crop_sweep_repetitions.csv", "stencil",
+                                         "a repetition = whole_call (HIP events around one call, the whole frame) of rpp, then of fkl_batch, each on its own stream, after a "
+                                         "warm-up of the same calls (fklb::timePair of common/hip_timing.h)");
+        fklb::CsvWriter t("e19_batched_box_GPU_AMD.csv", "E19 batched box (AMD): whole-call times of the pair rpp|fkl_batch, timed in turn",
+                          {"crops", "version", "interval", "mean_ms", "min_ms", "host_prepare_mean_ms", "host_prepare_min_ms", "iterations", "spin_us",
+                           "sclk_before_mhz", "sclk_after_mhz"},
+                          "mean and minimum of the repetitions in e19_crop_sweep_repetitions.csv; sclk_before_mhz: before the warm-up of the pair (nothing is "
+                          "read between the warm-up and the first repetition); sclk_after_mhz: after the last repetition");
+        const auto rowOf = [&](const std::string& version) -> const Row& {
+            return *std::find_if(rows.begin(), rows.end(), [&](const Row& row) { return row.version == version; });
+        };
+        const Row &rpp = rowOf("rpp"), &batch = rowOf("fkl_batch");
+        std::vector<double> msRpp, msBatch;
+        FKLB_HIP_CHECK(hipDeviceSynchronize());
+        const double s0 = fklb::amdGpuClockMHz();
+        const long long timingStartNs = realtimeNs();
+        roctxRangePushA("whole_call:rpp|fkl_batch");
+        const fklb::PairWarmUp warmUp = fklb::timePair(rpp.stream, batch.stream, rpp.call, batch.call, msRpp, msBatch);
+        const double s1 = fklb::amdGpuClockMHz();
+        roctxRangePop();
+        const long long timingEndNs = realtimeNs();
+        repetitions.pair(std::to_string(CROPS), rpp.version, batch.version, msRpp, msBatch);
+        const auto report = [&](const Row& row, const std::vector<double>& ms) {
+            const fklb::Timing whole = fklb::timingOf(ms);
+            t.row(CROPS, row.version, "whole_call", whole.mean, whole.min, "", "", fklb::REPETITIONS, "", s0, s1);
+            std::cout << row.version << ": whole call mean " << whole.mean << " ms (min " << whole.min << ") over " << fklb::REPETITIONS << " repetitions" << std::endl;
+        };
+        report(rpp, msRpp);
+        report(batch, msBatch);
+        std::cout << "warm-up of the pair: " << warmUp.seconds << " s, " << warmUp.calls << " calls of each, " << (warmUp.steady ? "steady" : "NOT STEADY") << "; sclk "
+                  << s0 << " MHz before it, " << s1 << " MHz after the last repetition" << std::endl;
+        std::cout << "E19 timing (realtime ns): timing start " << timingStartNs << ", timing end " << timingEndNs << std::endl;
+    }
+    // ---- Every row alone (E19_ALONE=1), with the E18 RX 9060 protocol: the file first, then the clock warm-up, then the rows in order
+    if (timing && allOk && alone) {
         fklb::CsvWriter t("e19_batched_box_GPU_AMD.csv", "E19 batched box (AMD): whole-call and kernel-only times",
                           {"crops", "version", "interval", "mean_ms", "min_ms", "host_prepare_mean_ms", "host_prepare_min_ms", "iterations", "spin_us",
                            "sclk_before_mhz", "sclk_after_mhz"},
@@ -699,7 +743,8 @@ int runCrops() {
                   << " MHz after it" << std::endl;
         std::cout << "E19 timing (realtime ns): warm-up start " << warmupStartNs << ", timing start " << timingStartNs << ", timing end " << timingEndNs
                   << std::endl;
-    } else if (timing) {
+    }
+    if (timing && !allOk) {
         std::cout << "not timed: a check failed" << std::endl;
     }
     FKLB_HIP_CHECK(hipDeviceSynchronize());

@@ -66,11 +66,13 @@
 // the last column and the last row of every plane, whether the two are bitwise equal, and the number of elements above 1e-4 (informational).
 // The check pass (E21_DUMP_DIR=<folder>): the checks, then every row's output for N, P0 and P1 written to <folder>/<row>_N<N>_P<p>.f32
 // (float32, little endian, N x 3 x 224 x 224) with its sha256 in e21_rpp_dump.csv; nothing is timed.
-// The timing (e21_rpp_timing.csv, every call in e21_rpp_calls.csv), for every N after its checks, the rows in the order fkl,
-// fkl_half_pixel, rpp:
-//   warm-up      untimed calls of the row itself, alternating P0 and P1, each followed by hipDeviceSynchronize, for at least WARM_UP_MS
-//                (500 ms)
-//   whole_call   TIMED_CALLS (100) calls alternating P0 and P1 (P0 first): the host steady clock around ONE call plus hipDeviceSynchronize;
+// The timing (e21_rpp_timing.csv, every call in e21_rpp_calls.csv and, as the repetitions of the paper's results, in e21_rpp_repetitions.csv), for
+// every N after its checks, the rows in the order fkl, fkl_half_pixel, rpp:
+//   warm-up      untimed calls of the row itself, alternating P0 and P1, each followed by hipDeviceSynchronize, for at least 2 s and until
+//                their time is steady (fklb::warmUpPair of common/hip_timing.h); the last one is on P1, and the first timed call follows it
+//                directly
+//   whole_call   TIMED_CALLS (20, fklb::REPETITIONS: the paper's results are the mean of 100, five starts of the program) calls alternating P0
+//                and P1 (P0 first): the host steady clock around ONE call plus hipDeviceSynchronize;
 //                the mean, the minimum and the maximum. Every timed call is inside a ROCTx range "call:<row>:<N>:P<p>" that is pushed
 //                BEFORE the clock starts and popped AFTER it stops (for the rocprofv3 runs: scripts/e21_rocprof_calls.py). The graphics
 //                and memory clocks are read before the warm-up and after the timed calls, outside every timed interval
@@ -81,6 +83,7 @@
 //   E21_DUMP_DIR=<folder>      the check pass (above); E21_NO_TIMING=1: the checks only
 #include <common/main.h>
 #include <common/csv_writer.h>
+#include <common/hip_timing.h>
 #include <common/hip_wallclock.h>
 #include <common/nan_safe.h>
 #include <common/resize_reference.h>
@@ -132,8 +135,8 @@ constexpr float ALPHA = 0.3f;
 constexpr float SUBV[3] = {1.f, 4.f, 3.2f};
 constexpr float DIVV[3] = {3.2f, 0.6f, 11.8f};
 constexpr double TOLERANCE = 1e-4;
-constexpr int TIMED_CALLS = 100;
-constexpr double WARM_UP_MS = 500;
+constexpr int TIMED_CALLS = fklb::REPETITIONS;
+static_assert(TIMED_CALLS % 2 == 0, "as many calls on P0 as on P1");
 const std::vector<int> CROP_COUNTS = {10, 150};
 const std::vector<std::string> ROWS = {"fkl", "fkl_half_pixel", "rpp"};
 static_assert(OUT % 8 == 0, "RPP's resize and permute write 8 pixels per thread and check only the first against the width");
@@ -315,6 +318,7 @@ struct Writers {
     fklb::CsvWriter& pairs;
     fklb::CsvWriter& timing;
     fklb::CsvWriter& calls;
+    fklb::RepetitionsCsv& repetitions;
     fklb::CsvWriter* dump;
 };
 
@@ -525,16 +529,17 @@ bool runN(const std::vector<unsigned char>& frame, const std::array<std::vector<
         for (const Row& r : rows) {
             if (!listed("E21_ONLY", r.name)) continue;
             const double sclkBefore = fklb::amdGpuClockMHz(), mclkBefore = fklb::amdGpuMemClockMHz();
-            int warmCalls = 0;
-            const auto w0 = Clock::now();
-            while (microseconds(w0, Clock::now()) < WARM_UP_MS * 1000.0) {
-                r.call(pos[warmCalls % 2]);
+            const auto warmCall = [&](const int s) {
+                const auto t0 = Clock::now();
+                r.call(pos[s]);
                 FKLB_HIP_CHECK(hipDeviceSynchronize());
-                ++warmCalls;
-            }
-            const double warmMs = microseconds(w0, Clock::now()) / 1000.0;
-            const double sclkTimed = fklb::amdGpuClockMHz();
-            double sum = 0, mn = 1e300, mx = 0;
+                return microseconds(t0, Clock::now());
+            };
+            std::vector<double> ms(TIMED_CALLS);
+            roctxRangePushA("warm-up");   // the first ROCTx call of a process takes a while: here, and not between the warm-up and the first timed call
+            roctxRangePop();
+            const fklb::PairWarmUp warmUp = fklb::warmUpPair([&] { return warmCall(0); }, [&] { return warmCall(1); });
+            // nothing between the last warm-up call and the first timed call
             for (int c = 0; c < TIMED_CALLS; ++c) {
                 const int s = c % 2;
                 const std::string range = "call:" + r.name + ":" + std::to_string(N) + ":P" + std::to_string(s);
@@ -545,19 +550,25 @@ bool runN(const std::vector<unsigned char>& frame, const std::array<std::vector<
                 const auto t1 = Clock::now();
                 roctxRangePop();                  // after the clock stops
                 FKLB_HIP_CHECK(st);
-                const double us = microseconds(t0, t1);
+                ms[c] = microseconds(t0, t1) / 1000.0;
+            }
+            const double sclkAfter = fklb::amdGpuClockMHz(), mclkAfter = fklb::amdGpuMemClockMHz();
+            double sum = 0, mn = 1e300, mx = 0;
+            for (int c = 0; c < TIMED_CALLS; ++c) {
+                const double us = ms[c] * 1000.0;
                 sum += us;
                 mn = std::min(mn, us);
                 mx = std::max(mx, us);
-                w.calls.row(N, r.name, c, s, us);
+                w.calls.row(N, r.name, c, c % 2, us);
             }
-            const double sclkAfter = fklb::amdGpuClockMHz(), mclkAfter = fklb::amdGpuMemClockMHz();
             w.calls.flush();
-            w.timing.row(N, r.name, r.pair.empty() ? "-" : r.pair, samplingName(r.sampling), TIMED_CALLS, sum / TIMED_CALLS, mn, mx, warmCalls, warmMs,
-                         r.intermediateBytes, sclkBefore, sclkTimed, sclkAfter, mclkBefore, mclkAfter);
+            w.repetitions.alone(std::to_string(N), r.name, ms);
+            w.timing.row(N, r.name, r.pair.empty() ? "-" : r.pair, samplingName(r.sampling), TIMED_CALLS, sum / TIMED_CALLS, mn, mx, 2 * warmUp.calls,
+                         warmUp.seconds * 1000.0, r.intermediateBytes, sclkBefore, "", sclkAfter, mclkBefore, mclkAfter);
             w.timing.flush();
-            std::cout << "N " << N << "  " << r.name << ": whole_call mean " << sum / TIMED_CALLS << " us (min " << mn << ", max " << mx << "), after " << warmCalls
-                      << " warm-up calls in " << warmMs << " ms; sclk " << sclkTimed << " MHz at the timed start" << std::endl;
+            std::cout << "N " << N << "  " << r.name << ": whole_call mean " << sum / TIMED_CALLS << " us (min " << mn << ", max " << mx << "), after " << 2 * warmUp.calls
+                      << " warm-up calls in " << warmUp.seconds << " s, " << (warmUp.steady ? "steady" : "NOT STEADY") << "; sclk " << sclkBefore << " MHz before the warm-up, "
+                      << sclkAfter << " MHz after the timed calls" << std::endl;
         }
         if (listed("E21_ONLY", "rpp")) checkRppArrays("during the timing");
     }
@@ -609,7 +620,8 @@ int launch() {
                               ") (not checked, not timed); FKL thread fusion: TF::DISABLED (TransformDPP's default); rpp: E4's batched form (N hipMemcpy2DAsync "
                               "into a dense U8 NHWC batch, rppt_resize_mirror_normalize BILINEAR to F32 NCHW, rppt_channel_permute), sampling HALF_PIXEL_RPP_EDGE; "
                               "whole_call: host steady clock around one call plus hipDeviceSynchronize, " + std::to_string(TIMED_CALLS) +
-                              " calls alternating P0 and P1 after at least " + std::to_string(static_cast<int>(WARM_UP_MS)) + " ms of untimed calls of the row; ROCTx range "
+                              " calls alternating P0 and P1 after untimed calls of the row for at least 2 s and until their time is steady; sclk_mhz_timed_start is empty, because "
+                              "nothing is read between the warm-up and the first timed call; ROCTx range "
                               "per timed call pushed before the clock and popped after it" + (timing ? "" : "; NOT TIMED (check pass or checks only)");
     fklb::CsvWriter checks("e21_rpp_checks.csv", "E21 cross-library pre-processing (AMD): the checks of the rows",
                            {"n", "positions", "row", "sampling", "max_abs_diff_own_reference", "tolerance", "ok", "other_sampling", "max_abs_diff_other_sampling"}, notes);
@@ -620,12 +632,15 @@ int launch() {
                               {"n", "row", "pair", "sampling", "timed_calls", "mean_us", "min_us", "max_us", "warmup_calls", "warmup_ms", "intermediate_bytes",
                                "sclk_mhz_before_warmup", "sclk_mhz_timed_start", "sclk_mhz_after", "mclk_mhz_before_warmup", "mclk_mhz_after"}, notes);
     fklb::CsvWriter calls("e21_rpp_calls.csv", "E21 cross-library pre-processing (AMD): every timed call of the rows", {"n", "row", "call", "positions", "whole_call_us"}, notes);
+    fklb::RepetitionsCsv repetitions("e21_rpp_repetitions.csv", "table3",
+                                     "a repetition = whole_call (host steady clock around one call and hipDeviceSynchronize) of one row, alternating the positions P0 and P1 "
+                                     "(even and odd repetitions), after a warm-up of the same calls (fklb::warmUpPair of common/hip_timing.h)");
     std::unique_ptr<fklb::CsvWriter> dump;
     if (dumpDir != nullptr) {
         dump = std::make_unique<fklb::CsvWriter>("e21_rpp_dump.csv", "E21 cross-library pre-processing (AMD): the check pass's outputs of the rows",
                                                  std::initializer_list<const char*>{"n", "positions", "row", "sampling", "pair", "file", "bytes", "sha256"}, notes);
     }
-    Writers w{checks, pairs, timingCsv, calls, dump.get()};
+    Writers w{checks, pairs, timingCsv, calls, repetitions, dump.get()};
     bool ok = true;
     for (const int n : CROP_COUNTS) {
         if (!listed("E21_CROPS", std::to_string(n))) continue;
