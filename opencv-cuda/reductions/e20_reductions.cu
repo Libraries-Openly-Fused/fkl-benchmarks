@@ -171,6 +171,11 @@
 //                behind a spin of 200 ms, with CUDA 13.4.3 and the driver 610.43.02, opencv_cuda waits from N = 50 and npp from
 //                N = 100, and fkl at no N.
 //   Each interval of each row is inside an NVTX range ("whole_call:<row>:<N>", "kernel_only:<row>:<N>").
+// The printed pairs (e20_reductions_repetitions.csv), after the rows of every N: opencv_cuda and fkl timed in turn, then npp and
+// fkl_half_pixel, then thrust and fkl (not printed), by fklb::timePair: 20 repetitions of one call of the first row and then one call of
+// the second, each in the whole_call interval, after at least 500 ms of the same calls. Every value is in the file
+// (common/repetitions_csv.h). A call finds the caches as the other row left them.
+// E20_PAIRS_ONLY=1: the checks and the pairs; the rows are not timed alone, and e20_reductions.csv is not written.
 // E20_CROPS=a,b: only these N, each one of 1, 10, 20, ..., 150, run as they are listed (default: the 16 of them, in that order; FKL's
 // batched read takes N at compile time, so the 16 values are compiled in). E20_ONLY=a,b: only these rows. A value of E20_CROPS that is
 // no N of the sweep, or a name in E20_ONLY that is no row, stops the program with the exit status 2. E20_NO_TIMING=1: the checks only.
@@ -181,6 +186,7 @@
 #include <common/csv_writer.h>
 #include <common/cuda_timing.h>
 #include <common/env_args.h>
+#include <common/repetitions_csv.h>
 #include <common/resize_reference.h>
 #include <common/status_check.h>
 
@@ -222,6 +228,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -692,13 +699,15 @@ size_t addFklRows(Fkl& fkl, const std::vector<Detection>& detections, const std:
 int launch() {
     const bool profile = envIs1("E20_PROFILE");
     const bool timing = !profile && !envIs1("E20_NO_TIMING");
+    const bool pairsOnly = envIs1("E20_PAIRS_ONLY");
     const int profileCalls = fklb::envInt("E20_PROFILE_CALLS", 10, 1, 1000000);
     refuseUnknownRows();
     const std::vector<int> batches = batchesOfTheRun();
     std::cout << "E20 reductions: "
               << (profile ? "profile mode (a warm-up call, then E20_PROFILE_CALLS calls per row, each in its NVTX range; nothing compared, "
                             "nothing timed)"
-                          : (timing ? "for every N, the checks and then the timing" : "checks only (E20_NO_TIMING=1)"))
+                          : (!timing ? "checks only (E20_NO_TIMING=1)"
+                                   : (pairsOnly ? "for every N, the checks and then the timing of the pairs (E20_PAIRS_ONLY=1)" : "for every N, the checks and then the timing")))
               << std::endl;
     if (!positionsAreExact(CROP_W, OUT_W) || !positionsAreExact(CROP_H, OUT_H)) {
         throw std::runtime_error("the source positions of the resized pixels are not exact in float");
@@ -778,6 +787,9 @@ int launch() {
     }
     // The timing table is opened when the first N is timed: a run of checks only, or one in which no N passes its checks, writes none
     std::unique_ptr<fklb::CsvWriter> times;
+    fklb::RepetitionsCsv repetitions("e20_reductions_repetitions.csv", "reduction",
+                                     "E20 reductions, whole_call: the two rows of a pair timed in turn, one call each per repetition, CUDA events around one call of the "
+                                     "whole frame, after at least 500 ms of the same calls; point = crops");
     bool allOk = true;
 
     for (const int N : batches) {
@@ -1135,37 +1147,54 @@ int launch() {
 
         // ---- The timing of N, after its checks, in the order of the rows: two intervals over the whole frame (the N crops)
         if (timing && batchOk) {
-            if (!times) {
-                times = std::make_unique<fklb::CsvWriter>(
-                    "e20_reductions.csv",
-                    "E20 reductions: whole-call and kernel-only times of one frame (the five statistics of N crops, each resized to 224 x 224)",
-                    std::initializer_list<const char*>{"crops", "version", "sampling", "library_calls", "intermediate_image_bytes", "interval",
-                                                       "mean_ms", "min_ms", "iterations", "spin_us"});
+            if (!pairsOnly) {
+                if (!times) {
+                    times = std::make_unique<fklb::CsvWriter>(
+                        "e20_reductions.csv",
+                        "E20 reductions: whole-call and kernel-only times of one frame (the five statistics of N crops, each resized to 224 x 224)",
+                        std::initializer_list<const char*>{"crops", "version", "sampling", "library_calls", "intermediate_image_bytes", "interval",
+                                                           "mean_ms", "min_ms", "iterations", "spin_us"});
+                }
+                // The warm-up of N, after its checks and before its first timed interval
+                FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
+                gpuSpin<<<1, 1, 0, cs>>>(WARM_UP_MS * 1000ull * 1000ull);
+                FKLB_CUDA_CHECK(cudaGetLastError());
+                FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
+                const auto nothingToPrepare = [] { return 0; };
+                for (const Row& row : rows) {
+                    if (!selected(row.version)) continue;
+                    const char* sampling = row.sampling == fklb::ResizeSampling::ASYMMETRIC ? "ASYMMETRIC" : "HALF_PIXEL";
+                    fklb::Timing whole, gpu, host;
+                    FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
+                    nvtxRangePushA(("whole_call:" + row.version + ":" + std::to_string(N)).c_str());
+                    fklb::timeIt(cs, row.call, whole);
+                    nvtxRangePop();
+                    FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
+                    nvtxRangePushA(("kernel_only:" + row.version + ":" + std::to_string(N)).c_str());
+                    fklb::timePreparedLaunch(cs, nothingToPrepare, spin, [&](int) { row.call(); }, gpu, host);
+                    nvtxRangePop();
+                    times->row(N, row.version, sampling, row.calls, row.intermediateBytes, "whole_call", whole.mean, whole.min, fklb::ITERATIONS, "");
+                    times->row(N, row.version, sampling, row.calls, row.intermediateBytes, "kernel_only", gpu.mean, gpu.min, fklb::ITERATIONS,
+                               spinUs());
+                    times->flush();
+                    std::cout << "N " << N << " " << row.version << ": whole call mean " << whole.mean << " ms (min " << whole.min
+                              << "); kernel only mean " << gpu.mean << " ms (min " << gpu.min << ")" << std::endl;
+                }
             }
-            // The warm-up of N, after its checks and before its first timed interval
-            FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
-            gpuSpin<<<1, 1, 0, cs>>>(WARM_UP_MS * 1000ull * 1000ull);
-            FKLB_CUDA_CHECK(cudaGetLastError());
-            FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
-            const auto nothingToPrepare = [] { return 0; };
-            for (const Row& row : rows) {
-                if (!selected(row.version)) continue;
-                const char* sampling = row.sampling == fklb::ResizeSampling::ASYMMETRIC ? "ASYMMETRIC" : "HALF_PIXEL";
-                fklb::Timing whole, gpu, host;
-                FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
-                nvtxRangePushA(("whole_call:" + row.version + ":" + std::to_string(N)).c_str());
-                fklb::timeIt(cs, row.call, whole);
+            // ---- The printed pairs of N, timed in turn (fklb::timePair) in the whole_call interval, every repetition written to the CSV. Each pair is
+            // inside an NVTX range ("pair:<A>|<B>:<N>")
+            const auto rowOf = [&](const std::string& version) -> const Row& {
+                return *std::find_if(rows.begin(), rows.end(), [&](const Row& row) { return row.version == version; });
+            };
+            const std::vector<std::pair<std::string, std::string>> pairs = {{"opencv_cuda", "fkl"}, {"npp", "fkl_half_pixel"}, {"thrust", "fkl"}};
+            for (const auto& [versionA, versionB] : pairs) {
+                if (!selected(versionA) || !selected(versionB)) continue;
+                std::vector<double> msA, msB;
+                nvtxRangePushA(("pair:" + versionA + "|" + versionB + ":" + std::to_string(N)).c_str());
+                fklb::timePair(cs, rowOf(versionA).call, rowOf(versionB).call, msA, msB);
                 nvtxRangePop();
-                FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
-                nvtxRangePushA(("kernel_only:" + row.version + ":" + std::to_string(N)).c_str());
-                fklb::timePreparedLaunch(cs, nothingToPrepare, spin, [&](int) { row.call(); }, gpu, host);
-                nvtxRangePop();
-                times->row(N, row.version, sampling, row.calls, row.intermediateBytes, "whole_call", whole.mean, whole.min, fklb::ITERATIONS, "");
-                times->row(N, row.version, sampling, row.calls, row.intermediateBytes, "kernel_only", gpu.mean, gpu.min, fklb::ITERATIONS,
-                           spinUs());
-                times->flush();
-                std::cout << "N " << N << " " << row.version << ": whole call mean " << whole.mean << " ms (min " << whole.min
-                          << "); kernel only mean " << gpu.mean << " ms (min " << gpu.min << ")" << std::endl;
+                repetitions.pair(std::to_string(N), versionA, versionB, msA, msB);
+                std::cout << "N " << N << " " << versionA << " and " << versionB << " in turn: " << msA.size() << " repetitions" << std::endl;
             }
         } else if (timing) {
             std::cout << "N " << N << ": not timed: a check failed" << std::endl;
