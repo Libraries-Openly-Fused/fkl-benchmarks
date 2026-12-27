@@ -15,22 +15,25 @@
 
 // NPP against FastNPP on the GPU. BATCH crops of 60 x 120 pixels (8 bit, 3 channels), crop i at (i, i) of a 3840 x 2160 frame, are each
 // converted to float, resized to 64 x 128 (bilinear), their channels swapped (RGB -> BGR), multiplied, subtracted and divided by constants,
-// and written as the three planes of a float tensor. CUDA events time each side, 100 iterations per batch size after a warm-up sweep
-// (npp/nppbenchmark.h).
+// and written as the three planes of a float tensor. CUDA events time each side. In both variants the two sides are timed
+// in turn: fklb::timePair (common/cuda_timing.h) makes 20 repetitions per batch size after at least 500 ms of the same calls, and
+// benchmark_npp_batchresize_x_split3D_repetitions.csv has every one of them (common/repetitions_csv.h).
 //   test_npp_batchresize_x_split3D                  everything a side does for a frame is timed, building its batch included: the crop
 //                                                   locations may change on every image, so NPP computes the source pointer of every crop
 //                                                   in the call, and FastNPP fills its descriptor and ROI arrays and builds its operations
-//                                                   in the call.
-//   test_npp_batchresize_x_split3D_No_CPU_Overhead  FastNPP's descriptor and ROI arrays and its operations are built once, before the timed
-//                                                   loop, so this variant is valid only when the crops do not move. The one-time construction
+//                                                   in the call. Its FastNPP side is fastnpp_every_call in the repetitions CSV.
+//   test_npp_batchresize_x_split3D_No_CPU_Overhead  FastNPP's descriptor and ROI arrays and its operations are built once, before the
+//                                                   timing, so this variant is valid only when the crops do not move. The one-time construction
 //                                                   cost is measured with a host timer and written next to the times (column "FastNPP
-//                                                   construction ms (once on host)").
+//                                                   construction ms (once on host)"). Its FastNPP side is fastnpp in the
+//                                                   repetitions CSV.
 // Each side owns its buffers: its own copy of the frame (cudaMallocPitch, uploaded from the same host bytes) and its own output. NPP's
 // intermediate images are cudaMallocPitch images, one per crop; FastNPP writes one dense tensor (cudaMalloc). The NPP stream context is filled
 // field by field, as NPP documents it, and FastNPP takes the same context.
 
 #include <common/main.h>
-#include <common/cuda_timing.h>   // fklb::preparedBarrier, for the one-time construction timer
+#include <common/cuda_timing.h>   // fklb::timePair, and fklb::preparedBarrier for the one-time construction timer
+#include <common/repetitions_csv.h>
 #include <common/sequence.h>
 #include <common/status_check.h>
 
@@ -40,11 +43,13 @@
 #include <npp/resize_agreement.h>
 #include <include/fast_npp.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <iostream>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -62,6 +67,28 @@ constexpr int UP_W = 64;
 constexpr int UP_H = 128;
 constexpr size_t PLANE = static_cast<size_t>(UP_W) * UP_H;   // floats per plane of the output
 constexpr float ALPHA = 0.3f;
+
+// Every repetition of both variants goes to this file, which launch() owns
+fklb::RepetitionsCsv* repetitionsFile = nullptr;
+
+// The times of one batch size of one variant: every repetition to the repetitions CSV (fastVersion: the name of FastNPP's side there), and the statistics of
+// the same repetitions to the variant's own CSV
+template <int BATCH>
+void writeTimes(const std::string& functionName, const std::string& fastVersion, const std::vector<double>& nppMs, const std::vector<double>& fastMs,
+                const float constructionMs = -1.f) {
+    repetitionsFile->pair(std::to_string(BATCH), "npp", fastVersion, nppMs, fastMs);
+    std::array<float, fklb::REPETITIONS> nppElapsed, fastElapsed;
+    std::copy(nppMs.begin(), nppMs.end(), nppElapsed.begin());
+    std::copy(fastMs.begin(), fastMs.end(), fastElapsed.begin());
+    BenchmarkResultsNumbers resF;
+    resF.NPPelapsedTimeMax = *std::max_element(nppElapsed.begin(), nppElapsed.end());
+    resF.NPPelapsedTimeMin = *std::min_element(nppElapsed.begin(), nppElapsed.end());
+    resF.NPPelapsedTimeAcum = std::accumulate(nppElapsed.begin(), nppElapsed.end(), 0.f);
+    resF.FKelapsedTimeMax = *std::max_element(fastElapsed.begin(), fastElapsed.end());
+    resF.FKelapsedTimeMin = *std::min_element(fastElapsed.begin(), fastElapsed.end());
+    resF.FKelapsedTimeAcum = std::accumulate(fastElapsed.begin(), fastElapsed.end(), 0.f);
+    processExecution<BATCH, fklb::REPETITIONS, batchValues.size(), batchValues>(resF, functionName, nppElapsed, fastElapsed, VARIABLE_DIMENSION, constructionMs);
+}
 
 template <int BATCH>
 bool test_npp_batchresize_x_split3D(const size_t NUM_ELEMS_X, const size_t NUM_ELEMS_Y, cudaStream_t compute_stream) {
@@ -176,33 +203,32 @@ bool test_npp_batchresize_x_split3D(const size_t NUM_ELEMS_X, const size_t NUM_E
 
     FKLB_CUDA_CHECK(cudaStreamSynchronize(compute_stream));   // the uploads of the setup are done before the first timed interval of either side
 
-    START_NPP_BENCHMARK
-
+    std::cout << "Executing " << __func__ << " fusing " << BATCH << " operations. " << (BATCH - FIRST_VALUE) / INCREMENT << "/" << NUM_EXPERIMENTS
+              << std::endl;
     // NPP, timed. The crop locations may change on every image, so everything derived from them, the source pointer of each crop, is
     // computed here, in the call.
-    for (int i = 0; i < BATCH; ++i) {
-        FKLB_NPP_CHECK(nppiConvert_8u32f_C3R_Ctx(nppSrc + i * nppSrcStep + i * 3, static_cast<int>(nppSrcStep), nppCrop[i],
-                                                 static_cast<int>(cropStep), crop_size, nppContext));
-    }
-    FKLB_NPP_CHECK(nppiResizeBatch_32f_C3R_Advanced_Ctx(UP_W, UP_H, dResizeSrc, dResizeDst, dResizeROI, BATCH, NPPI_INTER_LINEAR, nppContext));
-    for (int i = 0; i < BATCH; ++i) {
-        FKLB_NPP_CHECK(nppiSwapChannels_32f_C3R_Ctx(nppResized[i], static_cast<int>(upStep), nppSwap[i], static_cast<int>(upStep), up_size,
-                                                    aDstOrder, nppContext));
-        FKLB_NPP_CHECK(nppiMulC_32f_C3R_Ctx(nppSwap[i], static_cast<int>(upStep), mulValue, nppMul[i], static_cast<int>(upStep), up_size,
-                                            nppContext));
-        FKLB_NPP_CHECK(nppiSubC_32f_C3R_Ctx(nppMul[i], static_cast<int>(upStep), subValue, nppSub[i], static_cast<int>(upStep), up_size,
-                                            nppContext));
-        FKLB_NPP_CHECK(nppiDivC_32f_C3R_Ctx(nppSub[i], static_cast<int>(upStep), divValue, nppDiv[i], static_cast<int>(upStep), up_size,
-                                            nppContext));
-        Npp32f* const planes[3] = {nppPlane[0][i], nppPlane[1][i], nppPlane[2][i]};
-        FKLB_NPP_CHECK(nppiCopy_32f_C3P3R_Ctx(nppDiv[i], static_cast<int>(upStep), planes, static_cast<int>(planeStep), up_size, nppContext));
-    }
-
-    STOP_NPP_START_FK_BENCHMARK
-
+    const auto launchNpp = [&] {
+        for (int i = 0; i < BATCH; ++i) {
+            FKLB_NPP_CHECK(nppiConvert_8u32f_C3R_Ctx(nppSrc + i * nppSrcStep + i * 3, static_cast<int>(nppSrcStep), nppCrop[i],
+                                                     static_cast<int>(cropStep), crop_size, nppContext));
+        }
+        FKLB_NPP_CHECK(nppiResizeBatch_32f_C3R_Advanced_Ctx(UP_W, UP_H, dResizeSrc, dResizeDst, dResizeROI, BATCH, NPPI_INTER_LINEAR, nppContext));
+        for (int i = 0; i < BATCH; ++i) {
+            FKLB_NPP_CHECK(nppiSwapChannels_32f_C3R_Ctx(nppResized[i], static_cast<int>(upStep), nppSwap[i], static_cast<int>(upStep), up_size,
+                                                        aDstOrder, nppContext));
+            FKLB_NPP_CHECK(nppiMulC_32f_C3R_Ctx(nppSwap[i], static_cast<int>(upStep), mulValue, nppMul[i], static_cast<int>(upStep), up_size,
+                                                nppContext));
+            FKLB_NPP_CHECK(nppiSubC_32f_C3R_Ctx(nppMul[i], static_cast<int>(upStep), subValue, nppSub[i], static_cast<int>(upStep), up_size,
+                                                nppContext));
+            FKLB_NPP_CHECK(nppiDivC_32f_C3R_Ctx(nppSub[i], static_cast<int>(upStep), divValue, nppDiv[i], static_cast<int>(upStep), up_size,
+                                                nppContext));
+            Npp32f* const planes[3] = {nppPlane[0][i], nppPlane[1][i], nppPlane[2][i]};
+            FKLB_NPP_CHECK(nppiCopy_32f_C3P3R_Ctx(nppDiv[i], static_cast<int>(upStep), planes, static_cast<int>(planeStep), up_size, nppContext));
+        }
+    };
     // FastNPP, timed. The crop locations may change on every image, so its descriptor and ROI arrays are filled here, in the call, and its
     // operations are built on them; they are released before the interval ends.
-    {
+    const auto launchFastNpp = [&] {
         for (int i = 0; i < BATCH; ++i) {
             fastSrcDesc[i].pData = fastSrc + i * fastSrcStep + i * 3;
             fastSrcDesc[i].nStep = static_cast<int>(fastSrcStep);
@@ -215,9 +241,15 @@ bool test_npp_batchresize_x_split3D(const size_t NUM_ELEMS_X, const size_t NUM_E
         fastNPP::executeOperations(nppContext, resizeIOp, fastNPP::SwapChannels_32f_C3R_Ctx(aDstOrder), fastNPP::MulC_32f_C3R_Ctx(mulValue),
                                    fastNPP::SubC_32f_C3R_Ctx(subValue), fastNPP::DivC_32f_C3R_Ctx(divValue),
                                    fastNPP::CopyBatch_32f_C3P3R_Ctx(fastPlanes, static_cast<int>(UP_W * sizeof(Npp32f)), up_size));
+    };
+    if (warmup) {
+        launchNpp();
+        launchFastNpp();
+    } else {
+        std::vector<double> nppMs, fastMs;
+        fklb::timePair(compute_stream, launchNpp, launchFastNpp, nppMs, fastMs);
+        writeTimes<BATCH>(__func__, "fastnpp_every_call", nppMs, fastMs);
     }
-
-    STOP_FK_BENCHMARK
 
     // results to the host (pinned memory), then the agreement check: each implementation must match ONE of the two sampling conventions
     // (npp/resize_agreement.h); the difference between FastNPP and NPP is recorded, not required to be small
@@ -424,34 +456,39 @@ bool test_npp_batchresize_x_split3D_No_CPU_Overhead(const size_t NUM_ELEMS_X, co
 
     FKLB_CUDA_CHECK(cudaStreamSynchronize(compute_stream));   // the uploads of the setup are done before the first timed interval of either side
 
-    START_NPP_BENCHMARK
-
+    std::cout << "Executing " << __func__ << " fusing " << BATCH << " operations. " << (BATCH - FIRST_VALUE) / INCREMENT << "/" << NUM_EXPERIMENTS
+              << std::endl;
     // NPP, timed. The crop locations may change on every image, so everything derived from them, the source pointer of each crop, is
     // computed here, in the call.
-    for (int i = 0; i < BATCH; ++i) {
-        FKLB_NPP_CHECK(nppiConvert_8u32f_C3R_Ctx(nppSrc + i * nppSrcStep + i * 3, static_cast<int>(nppSrcStep), nppCrop[i],
-                                                 static_cast<int>(cropStep), crop_size, nppContext));
-    }
-    FKLB_NPP_CHECK(nppiResizeBatch_32f_C3R_Advanced_Ctx(UP_W, UP_H, dResizeSrc, dResizeDst, dResizeROI, BATCH, NPPI_INTER_LINEAR, nppContext));
-    for (int i = 0; i < BATCH; ++i) {
-        FKLB_NPP_CHECK(nppiSwapChannels_32f_C3R_Ctx(nppResized[i], static_cast<int>(upStep), nppSwap[i], static_cast<int>(upStep), up_size,
-                                                    aDstOrder, nppContext));
-        FKLB_NPP_CHECK(nppiMulC_32f_C3R_Ctx(nppSwap[i], static_cast<int>(upStep), mulValue, nppMul[i], static_cast<int>(upStep), up_size,
-                                            nppContext));
-        FKLB_NPP_CHECK(nppiSubC_32f_C3R_Ctx(nppMul[i], static_cast<int>(upStep), subValue, nppSub[i], static_cast<int>(upStep), up_size,
-                                            nppContext));
-        FKLB_NPP_CHECK(nppiDivC_32f_C3R_Ctx(nppSub[i], static_cast<int>(upStep), divValue, nppDiv[i], static_cast<int>(upStep), up_size,
-                                            nppContext));
-        Npp32f* const planes[3] = {nppPlane[0][i], nppPlane[1][i], nppPlane[2][i]};
-        FKLB_NPP_CHECK(nppiCopy_32f_C3P3R_Ctx(nppDiv[i], static_cast<int>(upStep), planes, static_cast<int>(planeStep), up_size, nppContext));
-    }
-
-    STOP_NPP_START_FK_BENCHMARK
-
+    const auto launchNpp = [&] {
+        for (int i = 0; i < BATCH; ++i) {
+            FKLB_NPP_CHECK(nppiConvert_8u32f_C3R_Ctx(nppSrc + i * nppSrcStep + i * 3, static_cast<int>(nppSrcStep), nppCrop[i],
+                                                     static_cast<int>(cropStep), crop_size, nppContext));
+        }
+        FKLB_NPP_CHECK(nppiResizeBatch_32f_C3R_Advanced_Ctx(UP_W, UP_H, dResizeSrc, dResizeDst, dResizeROI, BATCH, NPPI_INTER_LINEAR, nppContext));
+        for (int i = 0; i < BATCH; ++i) {
+            FKLB_NPP_CHECK(nppiSwapChannels_32f_C3R_Ctx(nppResized[i], static_cast<int>(upStep), nppSwap[i], static_cast<int>(upStep), up_size,
+                                                        aDstOrder, nppContext));
+            FKLB_NPP_CHECK(nppiMulC_32f_C3R_Ctx(nppSwap[i], static_cast<int>(upStep), mulValue, nppMul[i], static_cast<int>(upStep), up_size,
+                                                nppContext));
+            FKLB_NPP_CHECK(nppiSubC_32f_C3R_Ctx(nppMul[i], static_cast<int>(upStep), subValue, nppSub[i], static_cast<int>(upStep), up_size,
+                                                nppContext));
+            FKLB_NPP_CHECK(nppiDivC_32f_C3R_Ctx(nppSub[i], static_cast<int>(upStep), divValue, nppDiv[i], static_cast<int>(upStep), up_size,
+                                                nppContext));
+            Npp32f* const planes[3] = {nppPlane[0][i], nppPlane[1][i], nppPlane[2][i]};
+            FKLB_NPP_CHECK(nppiCopy_32f_C3P3R_Ctx(nppDiv[i], static_cast<int>(upStep), planes, static_cast<int>(planeStep), up_size, nppContext));
+        }
+    };
     // FastNPP, timed: only the execution of the operations built once above (valid only when the crops do not move)
-    fastNPP::executeOperations(nppContext, resizeIOp, swap, mul, sub, div, copy_batch);
-
-    STOP_FK_BENCHMARK_AND_REPORT(constructionMs)
+    const auto launchFastNpp = [&] { fastNPP::executeOperations(nppContext, resizeIOp, swap, mul, sub, div, copy_batch); };
+    if (warmup) {
+        launchNpp();
+        launchFastNpp();
+    } else {
+        std::vector<double> nppMs, fastMs;
+        fklb::timePair(compute_stream, launchNpp, launchFastNpp, nppMs, fastMs);
+        writeTimes<BATCH>(__func__, "fastnpp", nppMs, fastMs, constructionMs);
+    }
 
     // results to the host (pinned memory), then the agreement check: each implementation must match ONE of the two sampling conventions
     // (npp/resize_agreement.h); the difference between FastNPP and NPP is recorded, not required to be small
@@ -535,6 +572,13 @@ int launch() {
     std::unordered_map<std::string, bool> results;
     const auto iSeq = std::make_index_sequence<batchValues.size()>{};
     try {
+        fklb::RepetitionsCsv repetitions("benchmark_npp_batchresize_x_split3D_repetitions.csv", "npp",
+                                         "NPP and FastNPP timed in turn, one call each per repetition, CUDA events around one call, after at least 500 ms of the "
+                                         "same calls; npp|fastnpp_every_call: test_npp_batchresize_x_split3D, FastNPP builds its operations in every call; "
+                                         "npp|fastnpp: test_npp_batchresize_x_split3D_No_CPU_Overhead, FastNPP's operations are built once, before the timing, "
+                                         "which is valid only when the crops do not move; point = crops");
+        repetitionsFile = &repetitions;
+
         // warm-up sweep: one iteration per point, nothing written to the timing CSVs
         warmup = true;
         launch_test_npp_batchresize_x_split3D(NUM_ELEMS_X, NUM_ELEMS_Y, iSeq, stream);
@@ -544,11 +588,15 @@ int launch() {
         benchmarkNotes = "Each side owns its frame copy and its output. Everything a side does for a frame is timed with CUDA events, building "
                          "its batch included, because the crop locations may change on every image: NPP computes the source pointer of every "
                          "crop in the call; FastNPP fills its descriptor and ROI arrays and builds its operations in the call. NPP's "
-                         "batched-resize descriptors point at NPP's own images with full-image ROIs and are set up once.";
+                         "batched-resize descriptors point at NPP's own images with full-image ROIs and are set up once. The two sides are timed in turn: " +
+                         std::to_string(fklb::REPETITIONS) + " repetitions after at least 500 ms of the same calls, every one of them in "
+                         "benchmark_npp_batchresize_x_split3D_repetitions.csv.";
         results["test_npp_batchresize_x_split3D"] = launch_test_npp_batchresize_x_split3D(NUM_ELEMS_X, NUM_ELEMS_Y, iSeq, stream);
         benchmarkNotes = "VALID ONLY WHEN THE CROPS DO NOT MOVE: FastNPP's descriptor and ROI arrays and its operations are built once, before "
-                         "the timed loop; their one-time construction cost (host timer) is the column 'FastNPP construction ms (once on host)'. "
-                         "NPP computes the source pointer of every crop in the call, as in test_npp_batchresize_x_split3D.";
+                         "the timing; their one-time construction cost (host timer) is the column 'FastNPP construction ms (once on host)'. "
+                         "NPP computes the source pointer of every crop in the call, as in test_npp_batchresize_x_split3D. The two sides are timed in "
+                         "turn: " + std::to_string(fklb::REPETITIONS) + " repetitions after at least 500 ms of the same calls, every one of them in "
+                         "benchmark_npp_batchresize_x_split3D_repetitions.csv.";
         results["test_npp_batchresize_x_split3D_No_CPU_Overhead"] =
             launch_test_npp_batchresize_x_split3D_No_CPU_Overhead(NUM_ELEMS_X, NUM_ELEMS_Y, iSeq, stream);
     } catch (...) {
