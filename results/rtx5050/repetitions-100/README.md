@@ -32,6 +32,8 @@ FKL is the fastest at 14 of the 20 points, the same 14 as before and the same 14
 
 ## What to know about the values
 
+**The kernels.** All 23 kernels of the two CUDA programs are the ones of `../e16-fp8-libraries`: machine code, registers and memory (`../../rtx4090/repetitions-100/analysis/window-builds.txt`).
+
 **Between the starts.** Largest over smallest of the five means of a series, minus 1: median 0.05 %, largest 1.19 %. No value is above 1.25 times the median of its series.
 
 **The heat-up.** `window/heat-up/` is one run of `e16_flashinfer_prims.py` before start 1. **Its values are not used.** The reason is the rehearsal, one start on a cold card

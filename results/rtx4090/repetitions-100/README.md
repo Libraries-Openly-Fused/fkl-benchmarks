@@ -43,6 +43,12 @@ The cross-library table and the other attention rows are in `old-and-new.csv`: t
 
 ## What to know about the values
 
+**The kernels are those of the printed registers.** The paper's times now come from this record, its registers, occupancy and kernels per call from others: `../part-e-kernels` for the
+stencil and the reduction, `../e21-cross-library-ncu` for the cross-library table, `../e16-libraries` for attention. The timed kernels are the same: all 328 kernels of the ten CUDA programs
+of this window have the machine code, registers and memory of the builds behind those records and, for the pipeline and the mixed kernel, behind the earlier times (`analysis/window-builds.txt`,
+made by `analysis/kernels.py`). For the FP8 cache, `mma_fp8kv_fused` at D 64, S 512, no mask, this is the kernel of `../e16-libraries` with 168 registers and an achieved occupancy of 23.8 %, not
+the older one of `../part-e-kernels` with 195 registers and 16.5 %. Kernels that the Python libraries, Triton and Halide compile at run time are not in this comparison.
+
 **Between the starts.** Largest over smallest of the five means of a series, minus 1, median of the series: attention 0.57 %, stencil 0.47, reduction 0.75,
 cross-library table 0.70, mixed kernel 0.65, FastNPP 2.50, pipeline 2.93. The largest is 12.9 % (FastNPP with its CPU part in every call, 10 crops).
 55 of the 83,800 values are more than 1.25 times the median of their series; they are in the means.
@@ -77,7 +83,7 @@ rehearsal, not printed). Inferred, not tested: the calls of the other library pu
 | | |
 |---|---|
 | `window/` | the window as it ran: `timed/<program>/run1` to `run5`, console, script, clock samples. The lists of running processes are taken out, see `left-out.txt` |
-| `analysis/` | the tables, the checks, the rehearsal's comparison in turn against alone |
+| `analysis/` | the tables, the checks, the comparison of the kernels, the rehearsal's comparison in turn against alone |
 | `left-out.txt` | what is not in this record and where it is kept |
 | `inputs-*.txt`, `flashinfer-modules.sha256` | checksums of the inputs and of FlashInfer's compiled modules, checked before the first run |
 | `scripts-used/window.in.sh` | the window script of both cards, with `@NAMES@` for what differs |
