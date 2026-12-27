@@ -1,0 +1,78 @@
+# experiment: table3: every single repetition
+# notes: a repetition = whole_call (host steady clock around one call and hipDeviceSynchronize) of one row, alternating the positions P0 and P1 (even and odd repetitions), after a warm-up of the same calls (fklb::warmUpPair of common/hip_timing.h)
+# repo: fkl-benchmarks 7939258e3c52fa2dd2d0628f55dfd075e9471cda
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 53, 1124, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.2.3.31700000 | ionic version: N/A
+experiment,point,pair,version,repetition,time_ms,calls
+table3,150,,fkl,0,0.46877300000000005,1
+table3,150,,fkl,1,0.48054199999999997,1
+table3,150,,fkl,2,0.468703,1
+table3,150,,fkl,3,0.480582,1
+table3,150,,fkl,4,0.46703300000000003,1
+table3,150,,fkl,5,0.478562,1
+table3,150,,fkl,6,0.468623,1
+table3,150,,fkl,7,0.479692,1
+table3,150,,fkl,8,0.469933,1
+table3,150,,fkl,9,0.47771199999999997,1
+table3,150,,fkl,10,0.468543,1
+table3,150,,fkl,11,0.478392,1
+table3,150,,fkl,12,0.468563,1
+table3,150,,fkl,13,0.47894200000000003,1
+table3,150,,fkl,14,0.468853,1
+table3,150,,fkl,15,0.478892,1
+table3,150,,fkl,16,0.469743,1
+table3,150,,fkl,17,0.479072,1
+table3,150,,fkl,18,0.467813,1
+table3,150,,fkl,19,0.480303,1
+table3,150,,fkl_half_pixel,0,0.470472,1
+table3,150,,fkl_half_pixel,1,0.479543,1
+table3,150,,fkl_half_pixel,2,0.46911200000000003,1
+table3,150,,fkl_half_pixel,3,0.478643,1
+table3,150,,fkl_half_pixel,4,0.470482,1
+table3,150,,fkl_half_pixel,5,0.480143,1
+table3,150,,fkl_half_pixel,6,0.46959300000000004,1
+table3,150,,fkl_half_pixel,7,0.48088200000000003,1
+table3,150,,fkl_half_pixel,8,0.469482,1
+table3,150,,fkl_half_pixel,9,0.478773,1
+table3,150,,fkl_half_pixel,10,0.47067200000000003,1
+table3,150,,fkl_half_pixel,11,0.480943,1
+table3,150,,fkl_half_pixel,12,0.46947300000000003,1
+table3,150,,fkl_half_pixel,13,0.479512,1
+table3,150,,fkl_half_pixel,14,0.471003,1
+table3,150,,fkl_half_pixel,15,0.47947199999999995,1
+table3,150,,fkl_half_pixel,16,0.476293,1
+table3,150,,fkl_half_pixel,17,0.479452,1
+table3,150,,fkl_half_pixel,18,0.471063,1
+table3,150,,fkl_half_pixel,19,0.479862,1
+table3,150,,rpp,0,2.588144,1
+table3,150,,rpp,1,2.931166,1
+table3,150,,rpp,2,2.567354,1
+table3,150,,rpp,3,2.956885,1
+table3,150,,rpp,4,2.584934,1
+table3,150,,rpp,5,2.946606,1
+table3,150,,rpp,6,2.584513,1
+table3,150,,rpp,7,2.962666,1
+table3,150,,rpp,8,2.590924,1
+table3,150,,rpp,9,2.919946,1
+table3,150,,rpp,10,2.566603,1
+table3,150,,rpp,11,2.957916,1
+table3,150,,rpp,12,2.572574,1
+table3,150,,rpp,13,2.9543150000000002,1
+table3,150,,rpp,14,2.579134,1
+table3,150,,rpp,15,2.9543760000000003,1
+table3,150,,rpp,16,2.584794,1
+table3,150,,rpp,17,2.932715,1
+table3,150,,rpp,18,2.571284,1
+table3,150,,rpp,19,2.932786,1

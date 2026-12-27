@@ -1,0 +1,58 @@
+# experiment: stencil: every single repetition
+# notes: a repetition = whole_call (HIP events around one call, the whole frame) of rpp, then of fkl_batch, each on its own stream, after a warm-up of the same calls (fklb::timePair of common/hip_timing.h)
+# repo: fkl-benchmarks 7939258e3c52fa2dd2d0628f55dfd075e9471cda
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 65, 1124, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.2.3.31700000 | ionic version: N/A
+experiment,point,pair,version,repetition,time_ms,calls
+stencil,120,rpp|fkl_batch,rpp,0,0.8942520022392273,1
+stencil,120,rpp|fkl_batch,fkl_batch,0,0.41720500588417053,1
+stencil,120,rpp|fkl_batch,rpp,1,0.9034919738769531,1
+stencil,120,rpp|fkl_batch,fkl_batch,1,0.41800498962402344,1
+stencil,120,rpp|fkl_batch,rpp,2,0.9011719822883606,1
+stencil,120,rpp|fkl_batch,fkl_batch,2,0.41976499557495117,1
+stencil,120,rpp|fkl_batch,rpp,3,0.8931319713592529,1
+stencil,120,rpp|fkl_batch,fkl_batch,3,0.4167250096797943,1
+stencil,120,rpp|fkl_batch,rpp,4,0.8907719850540161,1
+stencil,120,rpp|fkl_batch,fkl_batch,4,0.41472598910331726,1
+stencil,120,rpp|fkl_batch,rpp,5,0.8974930047988892,1
+stencil,120,rpp|fkl_batch,fkl_batch,5,0.4193260073661804,1
+stencil,120,rpp|fkl_batch,rpp,6,0.8932129740715027,1
+stencil,120,rpp|fkl_batch,fkl_batch,6,0.4164460003376007,1
+stencil,120,rpp|fkl_batch,rpp,7,0.8886929750442505,1
+stencil,120,rpp|fkl_batch,fkl_batch,7,0.4161660075187683,1
+stencil,120,rpp|fkl_batch,rpp,8,0.8917319774627686,1
+stencil,120,rpp|fkl_batch,fkl_batch,8,0.41712498664855957,1
+stencil,120,rpp|fkl_batch,rpp,9,0.8993319869041443,1
+stencil,120,rpp|fkl_batch,fkl_batch,9,0.4162450134754181,1
+stencil,120,rpp|fkl_batch,rpp,10,0.8921319842338562,1
+stencil,120,rpp|fkl_batch,fkl_batch,10,0.42120498418807983,1
+stencil,120,rpp|fkl_batch,rpp,11,0.890932023525238,1
+stencil,120,rpp|fkl_batch,fkl_batch,11,0.4159649908542633,1
+stencil,120,rpp|fkl_batch,rpp,12,0.8944519758224487,1
+stencil,120,rpp|fkl_batch,fkl_batch,12,0.41692599654197693,1
+stencil,120,rpp|fkl_batch,rpp,13,0.8937730193138123,1
+stencil,120,rpp|fkl_batch,fkl_batch,13,0.4217259883880615,1
+stencil,120,rpp|fkl_batch,rpp,14,0.8998129963874817,1
+stencil,120,rpp|fkl_batch,fkl_batch,14,0.415365993976593,1
+stencil,120,rpp|fkl_batch,rpp,15,0.8920130133628845,1
+stencil,120,rpp|fkl_batch,fkl_batch,15,0.415446013212204,1
+stencil,120,rpp|fkl_batch,rpp,16,0.8938120007514954,1
+stencil,120,rpp|fkl_batch,fkl_batch,16,0.4180459976196289,1
+stencil,120,rpp|fkl_batch,rpp,17,0.8953319787979126,1
+stencil,120,rpp|fkl_batch,fkl_batch,17,0.41480499505996704,1
+stencil,120,rpp|fkl_batch,rpp,18,0.8958519697189331,1
+stencil,120,rpp|fkl_batch,fkl_batch,18,0.41608500480651855,1
+stencil,120,rpp|fkl_batch,rpp,19,0.8928120136260986,1
+stencil,120,rpp|fkl_batch,fkl_batch,19,0.4161660075187683,1
