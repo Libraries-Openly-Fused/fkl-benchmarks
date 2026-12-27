@@ -26,11 +26,17 @@ D
   if [ $r = $want ] && echo "$last" | grep -q -E -e "$re"; then ok=$(( ok + 1 )); echo "ok   $name (exit $r)"; else bad=$(( bad + 1 )); echo "BAD  $name: exit $r, wanted $want and '$re': $last" | cut -c1-400; fi
   [ -z "$(pgrep -f "$M/nvidia-smi")" ] || { echo "BAD  $name: a helper still runs"; bad=$(( bad + 1 )); }
 }
-NRUN=$(( $CARD == 4090 ? 17 : 4 )); F1=e16_fp8_cu
+NRUN=$(( $CARD == 4090 ? 17 : 4 )); F1=e16_fp8_cu; HEAT=0; [ $CARD-$KIND = 5050-official ] && HEAT=1   # the heat-up run
 if [ $KIND = official ]; then
   t all 0 'ended \(GPU steps\)' ''; n=$(find $M/out-all/timed -mindepth 2 -maxdepth 2 -name 'run[1-5]' | wc -l); [ $n = $(( NRUN * 5 )) ] && ok=$(( ok + 1 )) && echo "ok   $n run folders" || { bad=$(( bad + 1 )); echo "BAD  $n run folders"; }
-  [ "$(grep -c ' complete: ' $M/out-all/window-console.txt)" = $(( NRUN * 5 )) ] && ok=$(( ok + 1 )) || { bad=$(( bad + 1 )); echo "BAD  complete lines $(grep -c ' complete: ' $M/out-all/window-console.txt)"; }
+  [ "$(grep -c ' complete: ' $M/out-all/window-console.txt)" = $(( NRUN * 5 + HEAT )) ] && ok=$(( ok + 1 )) || { bad=$(( bad + 1 )); echo "BAD  complete lines $(grep -c ' complete: ' $M/out-all/window-console.txt)"; }
   t failstart3 1 'STOPPED after timed/e16-fp8/run3 \(exit 1' "fail=$F1:run3"
+  h=$(ls -d $M/out-all/heat-up/*/ 2>/dev/null | wc -l); o=$(grep -n -E '^# \S+ (heat-up/\S+ exit 0 .*complete: |start 1:)' $M/out-all/window-console.txt | cut -d' ' -f3 | cut -d/ -f1 | tr '\n' ' ')
+  [ $h = $HEAT ] && [ "$o" = "$([ $HEAT = 1 ] && echo 'heat-up ')start " ] && ok=$(( ok + 1 )) && echo "ok   $h heat-up runs, order: $o" || { bad=$(( bad + 1 )); echo "BAD  $h heat-up runs, order: $o"; }
+  if [ $HEAT = 1 ]; then
+    t heat-fails 1 'STOPPED after heat-up/e16-flashinfer-prims \(exit 1' 'fail=e16_flashinfer_prims:e16-flashinfer-prims'; [ ! -e $M/out-heat-fails/timed ] && ok=$(( ok + 1 )) && echo "ok   no start after a failed heat-up" || { bad=$(( bad + 1 )); echo "BAD  a start after a failed heat-up"; }
+    t heat-foreign 1 'STOPPED after heat-up/e16-flashinfer-prims \(another job' 'foreign=e16_flashinfer_prims:e16-flashinfer-prims'
+  fi
 else
   t all 0 'ended \(GPU steps\)' ''; n=$(find $M/out-all/timed -mindepth 2 -maxdepth 2 -name run1 | wc -l); b=$(ls -d $M/out-all/both/*/both 2>/dev/null | wc -l); [ $n = $NRUN ] && [ $b = $(( $CARD == 4090 ? 3 : 0 )) ] && ok=$(( ok + 1 )) && echo "ok   $n and $b folders" || { bad=$(( bad + 1 )); echo "BAD  $n and $b folders"; }
   [ -z "$(find $M/out-all/both -name 'run[0-9]*' 2>/dev/null)" ] && ok=$(( ok + 1 )) || { bad=$(( bad + 1 )); echo "BAD  run folder in both"; }

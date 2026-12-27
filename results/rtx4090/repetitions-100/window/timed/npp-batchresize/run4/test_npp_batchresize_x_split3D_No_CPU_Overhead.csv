@@ -1,0 +1,34 @@
+# experiment: test_npp_batchresize_x_split3D_No_CPU_Overhead
+# notes: VALID ONLY WHEN THE CROPS DO NOT MOVE: FastNPP's descriptor and ROI arrays and its operations are built once, before the timing; their one-time construction cost (host timer) is the column 'FastNPP construction ms (once on host)'. NPP computes the source pointer of every crop in the call, as in test_npp_batchresize_x_split3D. The two sides are timed in turn: 20 repetitions after at least 500 ms of the same calls, every one of them in benchmark_npp_batchresize_x_split3D_repetitions.csv.
+# repo: fkl-benchmarks c1c90b9e56a0cd3d9724e46111a80782e3db0e6a
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 2685 MHz, 10251 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 47
+Batch size, NPP MeanTime, NPP TimeVariance, NPP MaxTime, NPP MinTime, FK MeanTime, FK TimeVariance, FK MaxTime, FK MinTime, Mean Speedup, FastNPP construction ms (once on host)
+10, 0.132142, 1.91967e-06, 0.135968, 0.130816, 0.003744, 1.90787e-07, 0.004096, 0.003072, 35.7932, 0.00142
+20, 0.261442, 7.3877e-06, 0.267328, 0.257024, 0.0044096, 1.52048e-07, 0.005088, 0.004032, 59.7101, 0.00263
+30, 0.391378, 2.50248e-05, 0.4096, 0.387072, 0.005064, 8.64337e-08, 0.00576, 0.004096, 77.5635, 0.00195
+40, 0.529034, 1.15887e-05, 0.535264, 0.524192, 0.0056592, 1.91356e-07, 0.006144, 0.00512, 94.0278, 0.00201
+50, 0.658661, 9.477e-06, 0.6656, 0.652352, 0.0062336, 2.92756e-08, 0.006816, 0.006144, 105.734, 0.00233
+60, 0.77579, 6.10593e-06, 0.780928, 0.771424, 0.0070688, 2.63642e-07, 0.008032, 0.006144, 110.303, 0.00232
+70, 0.920752, 1.55014e-05, 0.934656, 0.914336, 0.0080256, 1.14645e-07, 0.008288, 0.007168, 114.941, 0.00286
+80, 1.09349, 4.94711e-05, 1.10656, 1.08214, 0.0088368, 2.79743e-07, 0.009952, 0.008192, 124.165, 0.00384
+90, 1.18751, 1.35346e-05, 1.19501, 1.18285, 0.009152, 1.22449e-07, 0.010016, 0.008192, 129.942, 0.00415
+100, 1.30292, 2.11802e-05, 1.31379, 1.29536, 0.0099312, 1.30886e-07, 0.01024, 0.009216, 131.369, 0.00479
+110, 1.42711, 0.000137749, 1.46755, 1.416, 0.0106496, 1.41351e-06, 0.01536, 0.009216, 135.204, 0.0054
+120, 1.5518, 5.94433e-05, 1.57094, 1.54112, 0.01116, 2.76466e-07, 0.012192, 0.01024, 139.345, 0.00501
+130, 1.70682, 2.6351e-05, 1.72032, 1.69795, 0.0117952, 2.2985e-07, 0.012288, 0.01104, 144.934, 0.00537
+140, 1.83752, 3.80066e-05, 1.85344, 1.82886, 0.0128512, 2.64235e-07, 0.013952, 0.01216, 143.207, 0.00602
+150, 1.99717, 0.00101387, 2.05107, 1.96096, 0.0134848, 3.18992e-07, 0.014336, 0.012288, 148.319, 0.00683

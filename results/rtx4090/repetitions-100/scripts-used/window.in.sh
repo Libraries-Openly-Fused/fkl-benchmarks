@@ -5,7 +5,7 @@
 # timed alone too, all points).
 readonly T=/home/oscar/tfkl-bench S=@S@ MROOT=@S@/mock
 NAME=@NAME@; GPU=@GPU@; CARD=@CARD@; STARTS="@STARTS@"; BOTH="@BOTH@"; SELF=@SELF@
-MAIN=@MAIN@; FKL=@FKL@; W=$S/main
+@HEATLINE@MAIN=@MAIN@; FKL=@FKL@; W=$S/main
 A=$S/build-att/bin; C=$S/build-cv/bin   # the attention programs; the programs with OpenCV, NPP and Halide (RTX 4090 only)
 CUDALIB=$T/toolchains/cuda-13.4.3/lib64; TK=$T/toolchains/cuda-13.4.3
 O=$T/scratch/blackwell/official-4090; PY=$T/scratch/blackwell/venv-bw/bin/python; PYFI=$O/venv-flashinfer/bin/python; FITOOLS=$O/tools; FIWORK=$O/fi/@FIWORK@; FIMODULES=$S/flashinfer-modules.sha256; FILIST=$O/fi/installed.txt
@@ -169,7 +169,7 @@ order() {
     p=""; for (( i = 0; i < n; i++ )); do if [ $(( r % 2 )) = 0 ]; then p+=" ${l[$(( (i + s) % n ))]}"; else p+=" ${l[$(( (2 * n - 1 - i - s) % n ))]}"; fi; done; out+="$p"; done
   echo $out
 }
-for r in $STARTS; do
+@HEATLOOP@for r in $STARTS; do
   echo "# $(date -Iseconds) start $(( r + 1 )): $(order $r)"
   for p in $(order $r); do one_run timed/${DIRN[$p]}/run$(( r + 1 )) $p $r pairs; done
 done

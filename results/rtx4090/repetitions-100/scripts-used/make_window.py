@@ -23,6 +23,10 @@ off = a.kind == 'official'; name = f'rep100-rtx{a.card}' + ('' if off else '-reh
 v = {'NAME': name, 'GPUNAME': f'RTX {a.card}', 'GPU': '1' if big else '0', 'CARD': a.card, 'S': S, 'MAIN': a.main, 'FKL': a.fkl, 'STARTS': '0 1 2 3 4' if off else '0', 'BOTH': '' if off or not big else 'e4 e19 e20', 'SELF': self,
      'FIWORK': 'workspace' if big else 'workspace-prims-official', 'TOKENS': '262144' if big else '65536', 'INPUTS': 'inputs' if big else 'inputs-t65536', 'INPUTS8': 'inputs-fp8-t262144' if big else 'inputs-fp8-t65536',
      'OUT': 'window' if off else 'window-rehearsal', 'MANIFEST_SHA256': sha(m), 'MANIFEST_LINES': str(len(files)), 'WARMUP_MS': a.warmup_ms, 'GROUPS': groups}
+# the heat-up, only in the official script of the RTX 5050 (this card is cold when its window starts): one run whose values are not used
+heat = off and not big
+v['HEATLINE'] = 'HEAT="prims"   # heat-up/<program>: one run before start 1, so that start 1 does not begin on a cold card; its values are not used\n' if heat else ''
+v['HEATLOOP'] = 'for p in $HEAT; do echo "# $(date -Iseconds) heat-up, its values are not used: $p"; one_run heat-up/${DIRN[$p]} $p 0 pairs; done\n' if heat else ''
 t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'window.in.sh')).read()
 for k, x in v.items(): t = t.replace(f'@{k}@', x)
 import re

@@ -1,0 +1,179 @@
+# experiment: E21 cross-library pre-processing: every timed call of the C++ rows
+# notes: E21 cross-library pre-processing, the C++ rows (cross-library/e21_cross_library.cu); frame /home/oscar/tfkl-bench/scratch/rep100/run4090-c1c90b9e/frame/frame.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82 (E4's seeded noise, LCG seed 12345, verified byte for byte); positions P0 = E20's table, P1 = P0 + (-7, -5), the first call of every row at every N on P2 = P0 + (-3, -2) (not checked, not timed); Thrust 3.4.3 (CCCL of the toolkit), policy thrust::cuda::par.on(stream); FKL thread fusion: TF::DISABLED (TransformDPP's default); OpenCV 4.14.0, Version control: 4.14.0, NVIDIA CUDA: YES (ver 13.4, CUFFT CUBLAS), NVIDIA GPU arch: 89, NVIDIA PTX archs: (empty) (cv::getBuildInformation); NPP headers 13.2.0.58, NPP library loaded 13.2.0 (nppGetLibVersion); whole_call: host steady clock around one call plus cudaDeviceSynchronize, 20 calls alternating P0 and P1 after at least 500 ms of untimed calls of the row; NVTX range per timed call pushed before the clock and popped after it
+# repo: fkl-benchmarks c1c90b9e56a0cd3d9724e46111a80782e3db0e6a
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 210 MHz, 405 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 40
+n,row,call,positions,whole_call_us
+150,fkl,0,0,130.988
+150,fkl,1,1,132.459
+150,fkl,2,0,130.738
+150,fkl,3,1,132.479
+150,fkl,4,0,130.858
+150,fkl,5,1,130.288
+150,fkl,6,0,132.049
+150,fkl,7,1,131.098
+150,fkl,8,0,131.369
+150,fkl,9,1,132.278
+150,fkl,10,0,130.199
+150,fkl,11,1,132.808
+150,fkl,12,0,130.179
+150,fkl,13,1,132.438
+150,fkl,14,0,132.098
+150,fkl,15,1,130.559
+150,fkl,16,0,132.908
+150,fkl,17,1,131.229
+150,fkl,18,0,129.298
+150,fkl,19,1,131.929
+150,fkl_half_pixel,0,0,130.949
+150,fkl_half_pixel,1,1,130.499
+150,fkl_half_pixel,2,0,132.488
+150,fkl_half_pixel,3,1,130.319
+150,fkl_half_pixel,4,0,131.868
+150,fkl_half_pixel,5,1,130.759
+150,fkl_half_pixel,6,0,132.408
+150,fkl_half_pixel,7,1,130.719
+150,fkl_half_pixel,8,0,129.828
+150,fkl_half_pixel,9,1,133.999
+150,fkl_half_pixel,10,0,129.898
+150,fkl_half_pixel,11,1,131.189
+150,fkl_half_pixel,12,0,132.658
+150,fkl_half_pixel,13,1,130.348
+150,fkl_half_pixel,14,0,130.679
+150,fkl_half_pixel,15,1,130.218
+150,fkl_half_pixel,16,0,132.519
+150,fkl_half_pixel,17,1,130.248
+150,fkl_half_pixel,18,0,130.809
+150,fkl_half_pixel,19,1,132.768
+150,hand_cuda,0,0,129.318
+150,hand_cuda,1,1,129.479
+150,hand_cuda,2,0,128.298
+150,hand_cuda,3,1,130.939
+150,hand_cuda,4,0,128.208
+150,hand_cuda,5,1,129.369
+150,hand_cuda,6,0,129.128
+150,hand_cuda,7,1,129.919
+150,hand_cuda,8,0,128.698
+150,hand_cuda,9,1,130.569
+150,hand_cuda,10,0,127.788
+150,hand_cuda,11,1,131.429
+150,hand_cuda,12,0,127.908
+150,hand_cuda,13,1,130.069
+150,hand_cuda,14,0,129.938
+150,hand_cuda,15,1,128.258
+150,hand_cuda,16,0,129.019
+150,hand_cuda,17,1,129.118
+150,hand_cuda,18,0,128.299
+150,hand_cuda,19,1,129.468
+150,thrust_per_crop,0,0,902
+150,thrust_per_crop,1,1,910.399
+150,thrust_per_crop,2,0,909.04
+150,thrust_per_crop,3,1,913.059
+150,thrust_per_crop,4,0,911.509
+150,thrust_per_crop,5,1,912.639
+150,thrust_per_crop,6,0,913.01
+150,thrust_per_crop,7,1,913.919
+150,thrust_per_crop,8,0,909.269
+150,thrust_per_crop,9,1,908.98
+150,thrust_per_crop,10,0,914.499
+150,thrust_per_crop,11,1,911.299
+150,thrust_per_crop,12,0,914.979
+150,thrust_per_crop,13,1,911.96
+150,thrust_per_crop,14,0,914.519
+150,thrust_per_crop,15,1,917.189
+150,thrust_per_crop,16,0,907.929
+150,thrust_per_crop,17,1,912.43
+150,thrust_per_crop,18,0,909.849
+150,thrust_per_crop,19,1,907.609
+150,thrust_batch,0,0,6184.948
+150,thrust_batch,1,1,6196.717
+150,thrust_batch,2,0,6259.166
+150,thrust_batch,3,1,6176.748
+150,thrust_batch,4,0,6242.736
+150,thrust_batch,5,1,6198.038
+150,thrust_batch,6,0,6195.597
+150,thrust_batch,7,1,6284.166
+150,thrust_batch,8,0,6204.087
+150,thrust_batch,9,1,6178.538
+150,thrust_batch,10,0,6268.706
+150,thrust_batch,11,1,6249.727
+150,thrust_batch,12,0,6274.416
+150,thrust_batch,13,1,6223.917
+150,thrust_batch,14,0,6192.907
+150,thrust_batch,15,1,6270.696
+150,thrust_batch,16,0,6196.868
+150,thrust_batch,17,1,6186.347
+150,thrust_batch,18,0,6269.216
+150,thrust_batch,19,1,6223.448
+150,thrust_batch_table,0,0,134.549
+150,thrust_batch_table,1,1,133.878
+150,thrust_batch_table,2,0,129.729
+150,thrust_batch_table,3,1,134.498
+150,thrust_batch_table,4,0,132.139
+150,thrust_batch_table,5,1,134.658
+150,thrust_batch_table,6,0,133.248
+150,thrust_batch_table,7,1,133.069
+150,thrust_batch_table,8,0,130.948
+150,thrust_batch_table,9,1,137.829
+150,thrust_batch_table,10,0,129.958
+150,thrust_batch_table,11,1,133.479
+150,thrust_batch_table,12,0,131.328
+150,thrust_batch_table,13,1,135.138
+150,thrust_batch_table,14,0,131.809
+150,thrust_batch_table,15,1,134.108
+150,thrust_batch_table,16,0,131.689
+150,thrust_batch_table,17,1,134.308
+150,thrust_batch_table,18,0,131.479
+150,thrust_batch_table,19,1,135.878
+150,opencv_percrop,0,0,1947.448
+150,opencv_percrop,1,1,1959.107
+150,opencv_percrop,2,0,1945.277
+150,opencv_percrop,3,1,1961.007
+150,opencv_percrop,4,0,1941.477
+150,opencv_percrop,5,1,1955.947
+150,opencv_percrop,6,0,1940.977
+150,opencv_percrop,7,1,1955.707
+150,opencv_percrop,8,0,1941.637
+150,opencv_percrop,9,1,1963.527
+150,opencv_percrop,10,0,1946.827
+150,opencv_percrop,11,1,1957.797
+150,opencv_percrop,12,0,1940.848
+150,opencv_percrop,13,1,1960.677
+150,opencv_percrop,14,0,1945.547
+150,opencv_percrop,15,1,1958.827
+150,opencv_percrop,16,0,1942.947
+150,opencv_percrop,17,1,2014.016
+150,opencv_percrop,18,0,1941.957
+150,opencv_percrop,19,1,1955.187
+150,npp,0,0,2591.37
+150,npp,1,1,2587.49
+150,npp,2,0,2590.399
+150,npp,3,1,2591.32
+150,npp,4,0,2586.969
+150,npp,5,1,2588.34
+150,npp,6,0,2597.959
+150,npp,7,1,2591.61
+150,npp,8,0,2588.86
+150,npp,9,1,2589.179
+150,npp,10,0,2592.55
+150,npp,11,1,2614.029
+150,npp,12,0,2590.309
+150,npp,13,1,2588.73
+150,npp,14,0,2589.11
+150,npp,15,1,2590.609
+150,npp,16,0,2595.14
+150,npp,17,1,2586.42
+150,npp,18,0,2592.319
+150,npp,19,1,2592.97
