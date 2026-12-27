@@ -117,6 +117,7 @@ std::string loadedLibraries() {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
+    fklb::RepetitionsCsv& repetitions;
     cudaStream_t stream;
     cudnnHandle_t handle;
     const int warmup, iters;
@@ -124,8 +125,8 @@ struct Runner {
     const float epiA, epiB;
     std::string gpu;
 
-    Runner(fklb::CsvWriter& c, cudaStream_t s, cudnnHandle_t h, const int w, const int i, const double block, const double warmMs, const float a, const float b, std::string g)
-        : csv(c), stream(s), handle(h), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), epiA(a), epiB(b), gpu(std::move(g)) {}
+    Runner(fklb::CsvWriter& c, fklb::RepetitionsCsv& r, cudaStream_t s, cudnnHandle_t h, const int w, const int i, const double block, const double warmMs, const float a, const float b, std::string g)
+        : csv(c), repetitions(r), stream(s), handle(h), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), epiA(a), epiB(b), gpu(std::move(g)) {}
 
     void run(const Point& pt) {
         const size_t n = static_cast<size_t>(pt.bh) * pt.seq * D;
@@ -313,12 +314,12 @@ struct Runner {
             double maxErr = 0.0, meanErr = 0.0;
             errorAgainst(pt, o, ref.q, variant->kRefP, variant->vRefP, maxErr, meanErr, variant->a, variant->b);
             if (profile) {
-                writeRow(csv, gpu, pt, variant->name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, variant->schedule, 0, 0, 0, "", "profile run: one call, not timed");
+                writeRow(csv, repetitions, gpu, pt, variant->name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, variant->schedule, 0, 0, 0, "", "profile run: one call, not timed");
                 continue;
             }
             const KernelFacts facts = captureFacts(stream, variant->once);
             const Timing t = variant->timed();
-            writeRow(csv, gpu, pt, variant->name, position, iters, t, maxErr, meanErr, facts, variant->schedule, 0, 0, 0, "", "");
+            writeRow(csv, repetitions, gpu, pt, variant->name, position, iters, t, maxErr, meanErr, facts, variant->schedule, 0, 0, 0, "", "");
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
         for (void* p : {static_cast<void*>(q), static_cast<void*>(k), static_cast<void*>(v), static_cast<void*>(o), static_cast<void*>(ot), static_cast<void*>(kd), static_cast<void*>(vd),
@@ -329,9 +330,9 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, cudaStream_t stream, cudnnHandle_t handle, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh,
+void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, cudaStream_t stream, cudnnHandle_t handle, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh,
             const int fixedBh, const std::string& gpu) {
-    Runner<D> runner(csv, stream, handle, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
+    Runner<D> runner(csv, repetitions, stream, handle, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), static_cast<float>(std::atof(envString("E16_EPI_A", "1.25").c_str())),
                      static_cast<float>(std::atof(envString("E16_EPI_B", "0.5").c_str())), gpu);
     for (const int seq : seqs) {
@@ -377,6 +378,7 @@ int launch() {
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkInputFiles(dims, seqs, tokens, minBh, fixedBh);
     {
+        fklb::RepetitionsCsv repetitions("e16_cudnn_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
         fklb::CsvWriter csv("e16_cudnn.csv", "E16 with cuDNN: the work of E16's plain, epilogue and fp8 rows composed from cuDNN graphs (cudnn-frontend)", E16_LIBRARY_COLUMNS,
                             std::string(E16_LIBRARY_COMMON_NOTES) + "; " + versions.str() +
                                 "; cudnn_sdpa = the SDPA graph (bf16, BHSD dims (BH, 1, S, D), scale 1/sqrt(D), causal = top-left diagonal, no statistics); cudnn_epilogue = the SDPA graph into a "
@@ -398,8 +400,8 @@ int launch() {
                                 "building and autotuning not timed; the columns block_q, block_kv, num_warps and split_kv are not used "
                                 "(0, empty)" + inputNotes);
         for (const int d : dims) {
-            if (d == 64) { runDim<64>(csv, stream, handle, seqs, causals, tokens, minBh, fixedBh, prop.name); }
-            else if (d == 128) { runDim<128>(csv, stream, handle, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+            if (d == 64) { runDim<64>(csv, repetitions, stream, handle, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+            else if (d == 128) { runDim<128>(csv, repetitions, stream, handle, seqs, causals, tokens, minBh, fixedBh, prop.name); }
             else { throw std::runtime_error("head dimension " + std::to_string(d) + " is not compiled"); }
         }
     }

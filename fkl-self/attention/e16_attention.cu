@@ -38,7 +38,8 @@
 // Per variant and configuration: the time per call (E16_ITERS blocks of back-to-back calls between two CUDA events, each block about E16_BLOCK_MS long, after the warm-up: median, smallest, largest) and the time of a single synchronised call,
 // every call launching its own argument set, built before the events (see timeCall; its host time is prep_us_per_call), TFLOP/s = 4 BH S^2 D (halved for causal) / time, the
 // largest and mean absolute error of the output against an fp32 attention of the same (dequantised) inputs for two heads (the first and the last), the kernels of one call and, for each,
-// registers, local memory per thread, static and dynamic shared memory and the blocks per SM, from capturing the call into a CUDA graph and reading its kernel nodes.
+// registers, local memory per thread, static and dynamic shared memory and the blocks per SM, from capturing the call into a CUDA graph and reading its kernel nodes. Every block is
+// also written on its own, to e16_attention_repetitions.csv (common/repetitions_csv.h).
 // Environment: E16_INPUT_DIR (the folder of the input files, default the working directory), E16_DIMS (64,128), E16_SEQS (512,1024,2048,4096,8192), E16_TOKENS (262144; BH = max(E16_MIN_BH, tokens / S)), E16_BH (fixed BH for every S, default 0 = off), E16_MIN_BH (4), E16_CAUSAL (0,1),
 // E16_VARIANTS (prefixes, default all), E16_ITERS (15 blocks), E16_BLOCK_MS (20), E16_WARMUP (10 calls) and E16_WARMUP_MS (300: and at least this much GPU time, so that the clock is back at its boost), E16_SIMT_MAX_SEQ (2048),
 // E16_ROTATE (0: the offset of the order of the variants, see ORDER in Runner::run; the long runs use 0, 1, 2), E16_PROFILE (1: one call per variant, no timing, for Nsight Compute), E16_EPI_A (1.25), E16_EPI_B (0.5).
@@ -46,6 +47,7 @@
 #include <common/csv_writer.h>
 #include <common/cuda_timing.h>
 #include <common/nan_safe.h>
+#include <common/repetitions_csv.h>
 #include <common/sha256.h>
 #include <common/status_check.h>
 
@@ -410,6 +412,7 @@ struct Timing {
     int reps{0};                         // calls per block
     long long tStartMs{0}, tEndMs{0};    // wall clock (ms since the epoch) at the start of the first block and at the end of the last block: joined with the SM clock sampler by scripts/e16_join_clock.py
     double prepUs{0};                    // host time of building the argument set of one call (and releasing the one it replaces), mean over the calls of the blocks and of the single calls
+    std::vector<double> intervals;       // ms of every block (all its calls), in the order of measurement: the repetitions of <program>_repetitions.csv
 };
 int& configIndex() { static int index = 0; return index; }
 int rotateOffset() { static const int offset = std::atoi(std::getenv("E16_ROTATE") ? std::getenv("E16_ROTATE") : "0"); return offset; }
@@ -452,17 +455,18 @@ Timing timeCall(fk::Stream& stream, const Prepare& prepare, const Launch& launch
     const int reps = std::max(1, std::min(MAX_REPS, static_cast<int>(std::ceil(blockMs / first))));
     prepNs = 0.0;   // the preparation is reported for the measured blocks and single calls
     prepCalls = 0;
-    std::vector<double> blocks, singles;
+    std::vector<double> intervals, blocks, singles;
     const long long tStart = nowMs();
-    for (int i = 0; i < iters; ++i) { blocks.push_back(elapsed(reps) / reps); }
+    for (int i = 0; i < iters; ++i) { intervals.push_back(elapsed(reps)); }
     const long long tEnd = nowMs();
     for (int i = 0; i < iters; ++i) { singles.push_back(elapsed(1)); }
     FKLB_CUDA_CHECK(cudaGetLastError());
     FKLB_CUDA_CHECK(cudaEventDestroy(a));
     FKLB_CUDA_CHECK(cudaEventDestroy(b));
+    for (const double interval : intervals) { blocks.push_back(interval / reps); }
     std::sort(blocks.begin(), blocks.end());
     std::sort(singles.begin(), singles.end());
-    return {blocks[blocks.size() / 2], blocks.front(), blocks.back(), singles[singles.size() / 2], reps, tStart, tEnd, prepNs / static_cast<double>(prepCalls) / 1000.0};
+    return {blocks[blocks.size() / 2], blocks.front(), blocks.back(), singles[singles.size() / 2], reps, tStart, tEnd, prepNs / static_cast<double>(prepCalls) / 1000.0, intervals};
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------------ one (D, S) point
@@ -474,14 +478,15 @@ struct Point {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
+    fklb::RepetitionsCsv& repetitions;
     fk::Stream stream;
     const int warmup, iters, simtMaxSeq;
     const double blockMs, warmupMs;
     const float epiA, epiB;
     std::string gpu;
 
-    Runner(fklb::CsvWriter& c, const int w, const int i, const int simt, const double block, const double warmMs, const float a, const float b, std::string g)
-        : csv(c), warmup(w), iters(i), simtMaxSeq(simt), blockMs(block), warmupMs(warmMs), epiA(a), epiB(b), gpu(std::move(g)) {}
+    Runner(fklb::CsvWriter& c, fklb::RepetitionsCsv& r, const int w, const int i, const int simt, const double block, const double warmMs, const float a, const float b, std::string g)
+        : csv(c), repetitions(r), warmup(w), iters(i), simtMaxSeq(simt), blockMs(block), warmupMs(warmMs), epiA(a), epiB(b), gpu(std::move(g)) {}
 
     // error of the output o (bf16, BH x S x D) against the reference of two heads
     void errorAgainst(const Point& pt, const __nv_bfloat16* o, const float* qRef, const float* kRef, const float* vRef, double& maxErr, double& meanErr, const float affA, const float affB) {
@@ -522,6 +527,7 @@ struct Runner {
         if (t.reps > 0) prep << std::setprecision(9) << t.prepUs;
         csv.row(gpu, variant, pt.d, pt.seq, pt.bh, pt.causal ? 1 : 0, position, iters_, t.reps, t.tStartMs, t.tEndMs, t.median, t.min, t.max, t.single, tflops, maxErr, meanErr, kf.kernels, kf.schedule, kf.blockQ, kf.blockKV, kf.numWarps, kf.splitKV, clean(kf.text), clean(note), prep.str());
         csv.flush();
+        if (t.reps > 0) { repetitions.alone("d" + std::to_string(pt.d) + "_c" + (pt.causal ? "1" : "0") + "_s" + std::to_string(pt.seq), variant, t.intervals, t.reps); }
         std::cout << variant << " D=" << pt.d << " S=" << pt.seq << " BH=" << pt.bh << " causal=" << pt.causal << ": " << t.median << " ms (" << t.reps << " calls per block), single " << t.single << " ms, " << tflops
                   << " TFLOP/s, preparation " << t.prepUs << " us per call, max err " << maxErr << ", kernels " << kf.kernels << (note.empty() ? "" : " | " + note) << std::endl;
     }
@@ -779,8 +785,8 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
-    Runner<D> runner(csv, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atoi(envString("E16_SIMT_MAX_SEQ", "2048").c_str()),
+void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
+    Runner<D> runner(csv, repetitions, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atoi(envString("E16_SIMT_MAX_SEQ", "2048").c_str()),
                      std::atof(envString("E16_BLOCK_MS", "20").c_str()), std::atof(envString("E16_WARMUP_MS", "300").c_str()), static_cast<float>(std::atof(envString("E16_EPI_A", "1.25").c_str())), static_cast<float>(std::atof(envString("E16_EPI_B", "0.5").c_str())), gpu);
     for (const int seq : seqs) {
         for (const int causal : causals) {
@@ -796,6 +802,8 @@ int launch() {
     const std::vector<int> dims = envList("E16_DIMS", "64,128"), seqs = envList("E16_SEQS", "512,1024,2048,4096,8192"), causals = envList("E16_CAUSAL", "0,1");
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = prepareInputFiles(dims, seqs, tokens, minBh, fixedBh);
+    fklb::RepetitionsCsv repetitions("e16_attention_repetitions.csv", "attention",
+                                     "a repetition = one block of `calls` calls enqueued back to back between two CUDA events, in the order of measurement, after the warm-up of its row; the rows are in e16_attention.csv");
     fklb::CsvWriter csv("e16_attention.csv", "E16 forward attention with FKL: the tensor-core DPP and the SIMT DPP against their unfused alternatives",
                         {"gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max", "single_ms_median", "tflops_median", "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call"},
                         "bf16 Q, K, V (BH, S, D) contiguous, normal(0, 1), fp32 accumulation, bf16 output; inputs: the file e16_input_d<D>_s<S>_bh<BH>.bin of E16_INPUT_DIR, generated on the host (written by whichever FKL program runs first, read by pytorch-attention/e16_baselines.py; the size and SHA-256 of every file are at the end of these notes); "
@@ -809,8 +817,8 @@ int launch() {
                         "pair therefore compares an in-kernel shared-memory dequantisation pass (half the global bytes for K and V) with the same operation in kernels of their own (fk::TransformDPP, one for K and one for V, 8 values per thread) that write bf16 to global memory, and the two attention kernels differ in schedule details and tile "
                         "sizes as well as in fusion: it is not a pure fusion effect. The epilogue pair runs the same kernel and schedule and differs only in the epilogue" + inputNotes);
     for (const int d : dims) {
-        if (d == 64) { runDim<64>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }
-        else if (d == 128) { runDim<128>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+        if (d == 64) { runDim<64>(csv, repetitions, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+        else if (d == 128) { runDim<128>(csv, repetitions, seqs, causals, tokens, minBh, fixedBh, prop.name); }
         else { throw std::runtime_error("head dimension " + std::to_string(d) + " is not compiled"); }
     }
     return 0;

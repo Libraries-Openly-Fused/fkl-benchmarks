@@ -40,7 +40,7 @@ import torch
 import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
-from e16_baselines import COLUMNS, clean, errors, file_sha256, flops, measure
+from e16_baselines import COLUMNS, Repetitions, clean, errors, file_sha256, flops, measure
 from e16_flashinfer import header_lines, kernels_of, message_of
 from e16_fp8_baselines import PEAKED, PEAKED_OUTPUT, name_of
 
@@ -176,7 +176,7 @@ def main():
               "# ORDER: the rows are rotated by (configuration index + --rotate) mod the number of rows; the check input comes first and is not timed",
               *(f"# input file: {p} {os.path.getsize(p)} bytes sha256 {h}" for p, h in files)]
 
-    with open(a.out, "w", newline="") as f:
+    with open(a.out, "w", newline="") as f, Repetitions(a.out) as repetitions:
         for line in header:
             f.write(line + "\n")
         w = csv.writer(f)
@@ -229,7 +229,7 @@ def main():
                             torch.cuda.synchronize()
                         row["note"] = "profile run: one call in an NVTX range, not timed"
                     else:
-                        ms, lo, hi, single, reps, start, end = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                        ms, lo, hi, single, reps, start, end, per_call = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
                         torch.cuda.synchronize()
                         t0 = time.perf_counter()
                         for _ in range(20):
@@ -248,6 +248,8 @@ def main():
                 row["schedule"] = clean(text)
                 w.writerow([row.get(c, "") for c in COLUMNS])
                 f.flush()
+                if row["blocks"]:
+                    repetitions.write(name, d, seq, causal, per_call, reps)
                 print(" ".join(str(row.get(c, "")) for c in COLUMNS[:19] + ["note"]), flush=True)
             del q, k, v, o, ref, raw, wrapper, rows
             torch.cuda.empty_cache()
