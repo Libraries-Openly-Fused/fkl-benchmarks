@@ -87,14 +87,21 @@
 // (cudaMemGetInfo). Host time of one call: host_enqueue_us (the call returns, stream idle before each of 100 calls) and host_launch_us (100 calls back to back without
 // synchronisation, wall time per call: when the GPU is slower than the host this is the GPU's pace, because the launch queue fills up).
 //
+// The printed pairs (E4a), timed in turn: opencv_percrop with cvgs_fused_once, and hand_roi_once with fkl_fused_once. After the versions' own timing,
+// fklb::timePair makes 20 repetitions of each pair, one call of the first version and then one call of the second, in the same interval as above, after
+// at least 500 ms of the same calls. Every value goes to e4_preprocessing_repetitions.csv (common/repetitions_csv.h). A call finds the caches as the
+// other version left them.
+//   E4_PAIRS_ONLY=1: every version is launched once and checked, and only the pairs are timed; e4_preprocessing.csv then has no rows.
+//
 //   E4_BATCHES_ONLY=100,300 / E4_FRAMES_ONLY=3840 (frame widths): only these points of the sweeps (for the profiler)
 //   E4_ONLY=a,b   run only these implementations (default all); E4_PROFILE=1: every implementation launches once and nothing is timed (for ncu, one
 //   implementation per run with E4_ONLY, to count its kernels and its DRAM bytes). E4_EXPERIMENTS=E4a,E4c (default both).
-//   Writes e4_preprocessing.csv, e4_preprocessing_agreement.csv and e4_preprocessing_pairs.csv.
+//   Writes e4_preprocessing.csv, e4_preprocessing_agreement.csv, e4_preprocessing_pairs.csv and e4_preprocessing_repetitions.csv.
 #include <common/main.h>
 #include <common/csv_writer.h>
 #include <common/cuda_timing.h>
 #include <common/nan_safe.h>
+#include <common/repetitions_csv.h>
 #include <common/resize_reference.h>
 #include <common/status_check.h>
 
@@ -264,6 +271,9 @@ __global__ void handPreprocRoi(const __grid_constant__ CropRois<BATCH> rois, flo
 
 bool profileMode() { return std::getenv("E4_PROFILE") != nullptr && std::getenv("E4_PROFILE")[0] == '1'; }
 
+// E4_PAIRS_ONLY=1: the versions are checked, but only the pairs are timed
+bool pairsOnly() { return std::getenv("E4_PAIRS_ONLY") != nullptr && std::getenv("E4_PAIRS_ONLY")[0] == '1'; }
+
 bool selected(const std::string& name) {
     const char* only = std::getenv("E4_ONLY");
     if (only == nullptr) return true;
@@ -342,6 +352,7 @@ struct Writers {
     fklb::CsvWriter& timing;
     fklb::CsvWriter& agreement;
     fklb::CsvWriter& pairs;
+    fklb::RepetitionsCsv& repetitions;
 };
 
 // Runs one implementation: clears its output, launches it once and checks it, then times it. A failed call throws (common/status_check.h).
@@ -362,15 +373,16 @@ std::vector<float> measure(const Geometry& g, const char* version, const char* c
     const double eOwn = own ? eAsym : eHalf;
     const bool ok = eOwn <= TOLERANCE;
     allOk = allOk && ok;
+    const bool timed = !profileMode() && !pairsOnly();
     fklb::Timing t;
-    if (!profileMode()) fklb::timeIt(cs, launch, t);
+    if (timed) fklb::timeIt(cs, launch, t);
     // Host time of one call, in two ways (microseconds):
     //   host_enqueue_us  the time the call takes to return, with the stream idle before each call (mean of 100 calls, synchronised between them): what it costs the host to build and enqueue the call (the
     //                    build-once variants build nothing in the call: for them it is the launch path alone)
     //   host_launch_us   100 calls back to back with no synchronisation between them, the wall time per call (as the host_launch_us of the E2 script): when the GPU is slower than the host, the
     //                    launch queue fills up and this is the time the GPU needs, not what the host spends
     double hostEnqueueUs = 0, hostLaunchUs = 0;
-    if (!profileMode()) {
+    if (timed) {
         using Clock = std::chrono::steady_clock;
         const auto us = [](const Clock::time_point a, const Clock::time_point b) { return std::chrono::duration<double, std::micro>(b - a).count(); };
         for (int i = 0; i < fklb::ITERATIONS; ++i) {
@@ -385,15 +397,30 @@ std::vector<float> measure(const Geometry& g, const char* version, const char* c
         hostLaunchUs = us(t0, Clock::now()) / fklb::ITERATIONS;
         FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
     }
-    w.timing.row(g.experiment, g.batch, g.srcW, g.srcH, g.cropW, g.cropH, g.outW, g.outH, version, convention, t.mean, t.min, intermediateBytes, meminfoDelta, outBytes, hostEnqueueUs, hostLaunchUs);
+    if (!pairsOnly()) w.timing.row(g.experiment, g.batch, g.srcW, g.srcH, g.cropW, g.cropH, g.outW, g.outH, version, convention, t.mean, t.min, intermediateBytes, meminfoDelta, outBytes, hostEnqueueUs, hostLaunchUs);
     w.timing.flush();
     w.agreement.row(g.experiment, g.batch, version, convention, eOwn, int(ok), eAsym, eHalf);
     w.agreement.flush();
-    std::cout << g.experiment << " batch " << g.batch << " " << g.srcW << "x" << g.srcH << " -> " << g.outW << "x" << g.outH << "  " << version << " (" << convention << "): "
-              << t.mean << " ms (min " << t.min << "), host enqueue " << hostEnqueueUs << " us, back to back " << hostLaunchUs << " us, intermediates " << intermediateBytes << " B, max |err| vs own reference " << eOwn << (ok ? "" : "  EXCEEDS " + std::to_string(TOLERANCE))
+    std::cout << g.experiment << " batch " << g.batch << " " << g.srcW << "x" << g.srcH << " -> " << g.outW << "x" << g.outH << "  " << version << " (" << convention << "): ";
+    if (pairsOnly()) {
+        std::cout << "not timed alone (E4_PAIRS_ONLY)";
+    } else {
+        std::cout << t.mean << " ms (min " << t.min << "), host enqueue " << hostEnqueueUs << " us, back to back " << hostLaunchUs << " us";
+    }
+    std::cout << ", intermediates " << intermediateBytes << " B, max |err| vs own reference " << eOwn << (ok ? "" : "  EXCEEDS " + std::to_string(TOLERANCE))
               << ", vs ASYMMETRIC " << eAsym << ", vs HALF_PIXEL " << eHalf << std::endl;
     if (!g.diagonal) return {};   // a whole frame (E4c) is not compared in pairs: its output is not kept
     return host;
+}
+
+// Times two versions in turn (fklb::timePair), every repetition written to the repetitions CSV. Both were launched and checked by measure() before.
+template <typename LaunchA, typename LaunchB>
+void measurePair(const Geometry& g, const char* versionA, const LaunchA& launchA, const char* versionB, const LaunchB& launchB, cudaStream_t cs, Writers& w) {
+    if (profileMode() || !selected(versionA) || !selected(versionB)) return;
+    std::vector<double> msA, msB;
+    fklb::timePair(cs, launchA, launchB, msA, msB);
+    w.repetitions.pair(std::to_string(g.batch), versionA, versionB, msA, msB);
+    std::cout << g.experiment << " batch " << g.batch << "  " << versionA << " and " << versionB << " in turn: " << msA.size() << " repetitions" << std::endl;
 }
 
 // One row of the pairs CSV: two outputs of the same chain, element by element (skipped when either version did not run)
@@ -465,45 +492,43 @@ void runCase(const Geometry& g, const std::vector<unsigned char>& noise, cudaStr
     const std::vector<float> outFklHalf = measure(g, "fkl_fused_half_pixel", "HALF_PIXEL", cs, dTensor.ptr().data, launchFklHalf, 0, 0, refAsym, refHalf, w, allOk);
 
     // ---- OpenCV-CUDA: its own copy of the frame (GpuMat::upload) and its own output (one continuous GpuMat, BATCH x 3 planes of outH rows)
-    std::vector<float> outOpenCV;
-    {
-        cv::cuda::Stream cvs = cv::cuda::StreamAccessor::wrapStream(cs);
-        cv::cuda::GpuMat src;
-        src.upload(cv::Mat(g.srcH, g.srcW, CV_8UC3, const_cast<unsigned char*>(noise.data())));
-        cv::cuda::GpuMat out;
-        cv::cuda::createContinuous(BATCH * 3 * g.outH, g.outW, CV_32F, out);
-        // the plane views of the output are set up once: they depend only on the layout of the output, not on the crops
-        std::vector<std::array<cv::cuda::GpuMat, 3>> planes(BATCH);
-        for (int i = 0; i < BATCH; ++i) {
-            for (int c = 0; c < 3; ++c) planes[i][c] = out.rowRange((i * 3 + c) * g.outH, (i * 3 + c + 1) * g.outH);
-        }
-        const cv::Scalar alphaS(ALPHA, ALPHA, ALPHA), subS(SUBV[0], SUBV[1], SUBV[2]), divS(DIVV[0], DIVV[1], DIVV[2]);
-        const cv::Size outSize(g.outW, g.outH);
-        FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
-        const size_t before = freeBytes();
-        cv::cuda::GpuMat f32(g.cropH, g.cropW, CV_32FC3), rs(outSize, CV_32FC3), a(outSize, CV_32FC3), b(outSize, CV_32FC3);
-        FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
-        const size_t delta = before - std::min(before, freeBytes());
-        const size_t tally = f32.step * f32.rows + (rs.step * rs.rows) * 3;
-        // Every call makes the ROI of every crop: the crop locations may change on every image. A frame is not a batch: its GpuMat is used as it is.
-        auto launch = [&] {
-            for (int i = 0; i < BATCH; ++i) {
-                const cv::cuda::GpuMat roi = frame ? src : src(cv::Rect(g.x0(i), g.y0(i), g.cropW, g.cropH));
-                roi.convertTo(f32, CV_32FC3, 1.0, cvs);
-                cv::cuda::resize(f32, rs, outSize, 0., 0., cv::INTER_LINEAR, cvs);
-                cv::cuda::multiply(rs, alphaS, a, 1.0, -1, cvs);
-                cv::cuda::cvtColor(a, b, cv::COLOR_RGB2BGR, 0, cvs);
-                cv::cuda::subtract(b, subS, a, cv::noArray(), -1, cvs);
-                cv::cuda::divide(a, divS, b, 1.0, -1, cvs);
-                cv::cuda::split(b, planes[i].data(), cvs);
-            }
-        };
-        if (g.batch == BATCHES[0] || frame) {
-            std::cout << g.experiment << " batch " << g.batch << " " << g.srcW << "x" << g.srcH << ": frame steps (bytes) FKL " << dInput.ptr().dims.pitch << ", OpenCV " << src.step
-                      << "; OpenCV output continuous " << out.isContinuous() << std::endl;
-        }
-        outOpenCV = measure(g, "opencv_percrop", "ASYMMETRIC", cs, reinterpret_cast<float*>(out.data), launch, tally, delta, refAsym, refHalf, w, allOk);
+    // They live until the end of this function, because opencv_percrop is timed in turn with cvgs_fused_once, below.
+    cv::cuda::Stream ocvStream = cv::cuda::StreamAccessor::wrapStream(cs);
+    cv::cuda::GpuMat ocvSrc;
+    ocvSrc.upload(cv::Mat(g.srcH, g.srcW, CV_8UC3, const_cast<unsigned char*>(noise.data())));
+    cv::cuda::GpuMat ocvOut;
+    cv::cuda::createContinuous(BATCH * 3 * g.outH, g.outW, CV_32F, ocvOut);
+    // the plane views of the output are set up once: they depend only on the layout of the output, not on the crops
+    std::vector<std::array<cv::cuda::GpuMat, 3>> ocvPlanes(BATCH);
+    for (int i = 0; i < BATCH; ++i) {
+        for (int c = 0; c < 3; ++c) ocvPlanes[i][c] = ocvOut.rowRange((i * 3 + c) * g.outH, (i * 3 + c + 1) * g.outH);
     }
+    const cv::Scalar ocvAlpha(ALPHA, ALPHA, ALPHA), ocvSub(SUBV[0], SUBV[1], SUBV[2]), ocvDiv(DIVV[0], DIVV[1], DIVV[2]);
+    const cv::Size ocvSize(g.outW, g.outH);
+    FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
+    const size_t ocvBefore = freeBytes();
+    cv::cuda::GpuMat ocvFloat(g.cropH, g.cropW, CV_32FC3), ocvResized(ocvSize, CV_32FC3), ocvA(ocvSize, CV_32FC3), ocvB(ocvSize, CV_32FC3);
+    FKLB_CUDA_CHECK(cudaStreamSynchronize(cs));
+    const size_t ocvDelta = ocvBefore - std::min(ocvBefore, freeBytes());
+    const size_t ocvTally = ocvFloat.step * ocvFloat.rows + (ocvResized.step * ocvResized.rows) * 3;
+    // Every call makes the ROI of every crop: the crop locations may change on every image. A frame is not a batch: its GpuMat is used as it is.
+    auto launchOpenCV = [&] {
+        for (int i = 0; i < BATCH; ++i) {
+            const cv::cuda::GpuMat roi = frame ? ocvSrc : ocvSrc(cv::Rect(g.x0(i), g.y0(i), g.cropW, g.cropH));
+            roi.convertTo(ocvFloat, CV_32FC3, 1.0, ocvStream);
+            cv::cuda::resize(ocvFloat, ocvResized, ocvSize, 0., 0., cv::INTER_LINEAR, ocvStream);
+            cv::cuda::multiply(ocvResized, ocvAlpha, ocvA, 1.0, -1, ocvStream);
+            cv::cuda::cvtColor(ocvA, ocvB, cv::COLOR_RGB2BGR, 0, ocvStream);
+            cv::cuda::subtract(ocvB, ocvSub, ocvA, cv::noArray(), -1, ocvStream);
+            cv::cuda::divide(ocvA, ocvDiv, ocvB, 1.0, -1, ocvStream);
+            cv::cuda::split(ocvB, ocvPlanes[i].data(), ocvStream);
+        }
+    };
+    if (g.batch == BATCHES[0] || frame) {
+        std::cout << g.experiment << " batch " << g.batch << " " << g.srcW << "x" << g.srcH << ": frame steps (bytes) FKL " << dInput.ptr().dims.pitch << ", OpenCV " << ocvSrc.step
+                  << "; OpenCV output continuous " << ocvOut.isContinuous() << std::endl;
+    }
+    const std::vector<float> outOpenCV = measure(g, "opencv_percrop", "ASYMMETRIC", cs, reinterpret_cast<float*>(ocvOut.data), launchOpenCV, ocvTally, ocvDelta, refAsym, refHalf, w, allOk);
 
     // ---- NPP: its own copy of the frame (cudaMallocPitch) and its own output (cudaMalloc); per-crop conversion, one batched resize, per-crop arithmetic and
     // split, the intermediates ping-ponging between two stacks
@@ -714,6 +739,7 @@ void runCase(const Geometry& g, const std::vector<unsigned char>& noise, cudaStr
             const auto splitOnce = cvGS::split<CV_32FC3>(out, outSize);
             auto launchOnce = [&] { cvGS::executeOperations(cvs, resizeOnce, cvtColorOnce, multiplyOnce, subtractOnce, divideOnce, splitOnce); };
             outCvgsOnce = measure(g, "cvgs_fused_once", "ASYMMETRIC", cs, reinterpret_cast<float*>(out.data), launchOnce, 0, 0, refAsym, refHalf, w, allOk);
+            measurePair(g, "opencv_percrop", launchOpenCV, "cvgs_fused_once", launchOnce, cs, w);
         }
 
         // ---- The build-once variants of FKL and of hand_roi, valid only while the crops (their positions and sizes) do not change: the crop views, every
@@ -759,6 +785,7 @@ void runCase(const Geometry& g, const std::vector<unsigned char>& noise, cudaStr
             outFklOnce = measure(g, "fkl_fused_once", "ASYMMETRIC", cs, dTensor.ptr().data, launchFklOnce, 0, 0, refAsym, refHalf, w, allOk);
             outHandRoiOnce = measure(g, "hand_roi_once", "ASYMMETRIC", cs, hOutOnce, launchHandRoiOnce, 0, 0, refAsym, refHalf, w, allOk);
             outFklOnceAfter = measure(g, "fkl_fused_once_after", "ASYMMETRIC", cs, dTensor.ptr().data, launchFklOnce, 0, 0, refAsym, refHalf, w, allOk);
+            measurePair(g, "hand_roi_once", launchHandRoiOnce, "fkl_fused_once", launchFklOnce, cs, w);
             FKLB_CUDA_CHECK(cudaFree(hSrcOnce));
             FKLB_CUDA_CHECK(cudaFree(hOutOnce));
         }
@@ -812,7 +839,8 @@ int launch() {
                               "ASYMMETRIC = FKL default, cv::cuda::resize, the hand-written kernels and cvGPUSpeedup, HALF_PIXEL = NPP, fkl_fused_half_pixel and "
                               "fkl_fused_half_pixel_once; ok_own = max |output - "
                               "scalar double reference of the version's own convention| <= 1e-4" +
-                              (profileMode() ? "; PROFILE MODE: nothing was timed, the times are zero" : "");
+                              (profileMode() ? "; PROFILE MODE: nothing was timed, the times are zero" : "") +
+                              (pairsOnly() ? "; E4_PAIRS_ONLY: no version was timed alone, this file has no rows" : "");
     fklb::CsvWriter timing("e4_preprocessing.csv", "E4a/E4c pre-processing: FKL against OpenCV-CUDA and NPP; E4a also against the hand-written kernels of E1c, and cvGPUSpeedup",
                            {"experiment", "batch", "src_w", "src_h", "crop_w", "crop_h", "out_w", "out_h", "version", "convention", "gpu_mean_ms", "gpu_min_ms", "intermediate_bytes", "meminfo_delta_bytes", "output_bytes", "host_enqueue_us", "host_launch_us"}, notes);
     fklb::CsvWriter agreement("e4_preprocessing_agreement.csv", "E4a/E4c pre-processing: agreement with the scalar references",
@@ -822,7 +850,11 @@ int launch() {
                           {"experiment", "batch", "version_a", "version_b", "bitwise_equal", "max_abs_diff", "within_tolerance"},
                           "the outputs of the checked call of each version (before its timing); bitwise_equal = 1 when the two outputs have the same bytes; "
                           "within_tolerance = 1 when max_abs_diff <= 1e-4 (informational: each version's strict check is ok_own of the agreement CSV)");
-    Writers w{timing, agreement, pairs};
+    fklb::RepetitionsCsv repetitions("e4_preprocessing_repetitions.csv", "pipeline",
+                                     "E4a: the two versions of a pair timed in turn, one call each per repetition, CUDA events around one call (the interval of "
+                                     "e4_preprocessing.csv), after at least 500 ms of the same calls; the build-once variants are valid only while the crops (their "
+                                     "positions and sizes) do not change; point = crops");
+    Writers w{timing, agreement, pairs, repetitions};
     bool allOk = true;
     if (experimentSelected("E4a")) {
         const std::vector<unsigned char> noise = seededNoise(SRC_W, SRC_H);

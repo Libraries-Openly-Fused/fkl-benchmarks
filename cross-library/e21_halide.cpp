@@ -39,8 +39,9 @@
 // largest difference from the half-pixel reference is written too (informational).
 // The check pass (E21_DUMP_DIR=<folder>): the checks, then the outputs for N, P0 and P1 written to <folder>/halide_N<N>_P<p>.f32 with their
 // sha256 in e21_halide_dump.csv; nothing is timed. The pair comparison is e21_compare_outputs.py.
-// The timing (e21_halide_timing.csv, every call in e21_halide_calls.csv), for every N after its checks: untimed calls alternating P0 and P1,
-// each followed by device_sync, for at least WARM_UP_MS (500 ms); then TIMED_CALLS (100) calls alternating P0 and P1 (P0 first), the host
+// The timing (e21_halide_timing.csv, every call in e21_halide_calls.csv and, in the format of common/repetitions_csv.h, in
+// e21_halide_repetitions.csv), for every N after its checks: untimed calls alternating P0 and P1,
+// each followed by device_sync, for at least WARM_UP_MS (500 ms); then TIMED_CALLS (20) calls alternating P0 and P1 (P0 first), the host
 // steady clock around ONE call plus the output's device_sync; NVTX range "call:halide:<N>:P<p>" pushed before the clock and popped after it.
 // Compilation: compile_jit runs once, before the first call (its time in e21_halide_compiles.csv); realize gets the same target in every
 // call, for which Halide reuses the compiled module. After every N's timing, compile_jit is called once more with the same target and its time
@@ -55,6 +56,7 @@
 //                    (<prefix>.s), written for the record
 #include <common/main.h>
 #include <common/csv_writer.h>
+#include <common/repetitions_csv.h>
 #include <common/nan_safe.h>
 #include <common/resize_reference.h>
 #include <common/sha256.h>
@@ -95,7 +97,7 @@ constexpr float ALPHA = 0.3f;
 constexpr float SUBV[3] = {1.f, 4.f, 3.2f};
 constexpr float DIVV[3] = {3.2f, 0.6f, 11.8f};
 constexpr double TOLERANCE = 1e-4;
-constexpr int TIMED_CALLS = 100;
+constexpr int TIMED_CALLS = fklb::REPETITIONS;   // in one start of the program
 constexpr double WARM_UP_MS = 500;
 const std::vector<int> CROP_COUNTS = {10, 150};
 const char* const TARGET = "host-cuda-cuda_capability_89";
@@ -296,6 +298,7 @@ int launch() {
                                    "compile_jit_again_ms_after_timing", "recompiled_during_timing", "intermediate_bytes"},
                                   notes);
         fklb::CsvWriter calls("e21_halide_calls.csv", "E21 cross-library pre-processing: every timed call of the Halide row", {"n", "row", "call", "positions", "whole_call_us"}, notes);
+        fklb::RepetitionsCsv repetitions("e21_halide_repetitions.csv", "table3", "the timed calls of e21_halide_calls.csv; " + notes);
         std::unique_ptr<fklb::CsvWriter> dump;
         if (dumpDir != nullptr) {
             dump = std::make_unique<fklb::CsvWriter>("e21_halide_dump.csv", "E21 cross-library pre-processing: the check pass's outputs of the Halide row",
@@ -371,6 +374,7 @@ int launch() {
             }
             const double warmMs = microseconds(w0, Clock::now()) / 1000.0;
             double sum = 0, mn = 1e300, mx = 0;
+            std::vector<double> repetitionMs;
             for (int k = 0; k < TIMED_CALLS; ++k) {
                 const int s = k % 2;
                 const std::string range = "call:halide:" + std::to_string(N) + ":P" + std::to_string(s);
@@ -386,8 +390,10 @@ int launch() {
                 mn = std::min(mn, us);
                 mx = std::max(mx, us);
                 calls.row(N, "halide", k, s, us);
+                repetitionMs.push_back(std::chrono::duration<double, std::milli>(t1 - t0).count());
             }
             calls.flush();
+            repetitions.alone(std::to_string(N), "halide", repetitionMs);
             const auto a0 = Clock::now();
             row.out.compile_jit(target);   // the same target: Halide reuses the compiled module
             const double againMs = microseconds(a0, Clock::now()) / 1000.0;

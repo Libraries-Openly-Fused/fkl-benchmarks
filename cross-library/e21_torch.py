@@ -34,7 +34,7 @@ Every on-disk cache is a new empty folder given by the window: TORCHINDUCTOR_CAC
   E21_CROPS=10,150, E21_ONLY=a,b, E21_DUMP_DIR=<folder> (the check pass: the checks, the outputs, no timing), E21_NO_TIMING=1.
   E21_TEST_CPU=1: a test of the program on the CPU (CUDA_VISIBLE_DEVICES empty; the same functions on CPU tensors, inductor's CPU back-end;
   no memory measurement); its files say so and are no result.
-  Writes e21_torch_checks.csv, e21_torch_timing.csv, e21_torch_calls.csv, e21_torch_compiles.csv (and e21_torch_dump.csv).
+  Writes e21_torch_checks.csv, e21_torch_timing.csv, e21_torch_calls.csv, e21_torch_repetitions.csv, e21_torch_compiles.csv (and e21_torch_dump.csv).
 """
 import os
 import sys
@@ -132,6 +132,7 @@ def main():
                                                      "warmup_ms", "graphs_before_timing", "graphs_after_timing", "cache_entries_before_timing",
                                                      "cache_entries_after_timing", "recompiled_during_timing", "intermediate_bytes", "intermediate_note"])
     calls_csv = H.Csv("e21_torch_calls.csv", hdr, ["n", "row", "call", "positions", "whole_call_us"])
+    repetitions = H.Repetitions("e21_torch_repetitions.csv", hdr)
     dump_csv = H.Csv("e21_torch_dump.csv", hdr, ["n", "positions", "row", "sampling", "pair", "file", "bytes", "sha256"]) if dump_dir else None
 
     for n in H.CROP_COUNTS:
@@ -178,7 +179,7 @@ def main():
             g0, e0 = counters["stats"]["unique_graphs"], entries(name) if name.startswith("compile_") else "-"
 
             mean, mn, mx, warm, warm_ms = H.time_row(name, n, lambda p, fn=fn: fn(frame, p, sub, div), lambda o: sync(), pos,
-                                                     nvtx, calls_csv)
+                                                     nvtx, calls_csv, repetitions)
             g1, e1 = counters["stats"]["unique_graphs"], entries(name) if name.startswith("compile_") else "-"
             compiled = name.startswith("compile_")
             # the intermediate memory: one extra untimed call

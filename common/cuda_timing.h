@@ -38,8 +38,16 @@
 // fklb::timePreparedLaunch(stream, prepare, beforeLaunch, launch, gpu, host): the same, and in every timed iteration beforeLaunch() is called
 //   after the preparation and before the start event, in none of the intervals: for example a kernel that flushes the L2 cache, enqueued on
 //   `stream` so that the GPU interval starts when it has finished. It is not called before the warm-up launch.
+//
+// fklb::timePair(stream, launchA, launchB, msA, msB): two versions timed in turn, for the repetitions of the paper's results
+//   (common/repetitions_csv.h). First calls of A and B in turn whose times are not looked at, for at least PAIR_WARM_UP_MS; then REPETITIONS
+//   repetitions: one launch of A, then one launch of B. Every launch, of the warm-up too, is in timeIt's interval (two CUDA events, synchronised).
+//   The clock that ends the warm-up is read before its last A and B, so nothing stands between them and repetition 0, which finds what every
+//   other repetition finds. msA and msB get one value per repetition, the time of the interval in ms; no value is removed. A launch may make a
+//   block of calls: the caller then divides by their number.
 #pragma once
 
+#include <common/repetitions_csv.h>
 #include <common/status_check.h>
 
 #include <cuda_runtime.h>
@@ -47,10 +55,12 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <vector>
 
 namespace fklb {
 
 constexpr int ITERATIONS = 100;
+constexpr double PAIR_WARM_UP_MS = 500;
 
 struct Timing {
     double mean = 0, min = 1e30;   // ms
@@ -75,6 +85,40 @@ void timeIt(cudaStream_t stream, const Launch& launch, Timing& t) {
         t.min = std::min<double>(t.min, ms);
     }
     t.mean = sum / ITERATIONS;
+    FKLB_CUDA_CHECK(cudaGetLastError());
+    FKLB_CUDA_CHECK(cudaEventDestroy(start));
+    FKLB_CUDA_CHECK(cudaEventDestroy(stop));
+}
+
+template <typename LaunchA, typename LaunchB>
+void timePair(cudaStream_t stream, const LaunchA& launchA, const LaunchB& launchB, std::vector<double>& msA, std::vector<double>& msB) {
+    using Clock = std::chrono::steady_clock;
+    cudaEvent_t start, stop;
+    FKLB_CUDA_CHECK(cudaEventCreate(&start));
+    FKLB_CUDA_CHECK(cudaEventCreate(&stop));
+    const auto interval = [&](const auto& launch) {
+        FKLB_CUDA_CHECK(cudaEventRecord(start, stream));
+        launch();
+        FKLB_CUDA_CHECK(cudaEventRecord(stop, stream));
+        FKLB_CUDA_CHECK(cudaEventSynchronize(stop));
+        float ms = 0;
+        FKLB_CUDA_CHECK(cudaEventElapsedTime(&ms, start, stop));
+        return ms;
+    };
+    msA.assign(REPETITIONS, 0);
+    msB.assign(REPETITIONS, 0);
+    FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
+    const auto warmUpStart = Clock::now();
+    do {
+        interval(launchA);
+        interval(launchB);
+    } while (std::chrono::duration<double, std::milli>(Clock::now() - warmUpStart).count() < PAIR_WARM_UP_MS);
+    interval(launchA);
+    interval(launchB);
+    for (int i = 0; i < REPETITIONS; ++i) {
+        msA[i] = interval(launchA);
+        msB[i] = interval(launchB);
+    }
     FKLB_CUDA_CHECK(cudaGetLastError());
     FKLB_CUDA_CHECK(cudaEventDestroy(start));
     FKLB_CUDA_CHECK(cudaEventDestroy(stop));
