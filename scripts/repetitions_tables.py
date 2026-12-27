@@ -30,7 +30,7 @@ THE LIST of what the paper prints (--list, scripts/repetitions_printed.csv if it
   label        free text: the figure, the table or the sentence
   what         time (mean of the 100 times of a) or ratio (mean of the 100 values time of a / time of b)
   gpu, experiment
-  points       names with blanks between them, or * for all points of the experiment in the input
+  points       names with blanks between them, or * for all points of the experiment in the input. The output says which points of the old record are not in the input.
   a, b         rows. Several names with blanks between them: at every point the one with the smallest mean of its 100 times ("the best of").
                With what = time, b is empty, or the other row of the pair if a is in more than one pair.
                name? may be absent at a point, if another row on its side has no mark (cuDNN's faster plan exists only at some points). The output says where it was
@@ -50,7 +50,7 @@ OUTPUT in DIR, with all digits, times in ms:
 Standard deviations are those of a sample (n - 1).
 
 THE SCRIPT WRITES NOTHING AND ENDS WITH 1 if a series does not have exactly 5 starts with 20 repetitions, if a value is there twice, if a or b is missing, if a time is
-not a positive number, or if a file or the list breaks the format. It prints every problem that it finds. No value is ever left out.
+not a positive number, if a program marked its file INCOMPLETE, or if a file or the list breaks the format. It prints every problem that it finds. No value is ever left out.
 """
 import argparse
 import csv
@@ -135,12 +135,15 @@ def read_file(path, gpu, start, series, problems, notes):
     if text and not text.endswith("\n"):
         problems.append(f"{path}: the last line has no end, the file is not complete")
     lines = [(n, line) for n, line in enumerate(text.splitlines(), 1) if line.strip()]
+    for n, line in lines:
+        if line.startswith("# INCOMPLETE"):
+            problems.append(f"{path}:{n}: {line.lstrip('# ')}")
     device = [line for _, line in lines if re.match(r"#\s*(gpu|device):", line)]
     if not any(gpu.lower() in re.sub(r"[^a-z0-9]", "", d.lower()) for d in device):
         if any(re.search(r"\d{4}", d) and "none" not in d.lower() for d in device):
             problems.append(f"{path}: is in the folder of {gpu}, but its header says '{device[0].lstrip('# ')}'")
         else:
-            notes.append(f"{path}: its header does not name the GPU ({device[0].lstrip('# ') if device else 'no line gpu:'}); the folder says {gpu}")
+            notes.append(f"the header of {path.name} does not name the GPU ({device[0].lstrip('# ') if device else 'no line gpu:'}), the folder says {gpu}")
     rows = [(n, next(csv.reader([line]))) for n, line in lines if not line.startswith("#")]
     if not rows or rows[0][1] != COLUMNS:
         problems.append(f"{path}: the columns must be {','.join(COLUMNS)}")
@@ -382,7 +385,7 @@ def times_table(data, starts, repetitions):
 
 def printed_tables(data, lines, results, problems, notes):
     """speedups: every pair of the files and every ratio of the list. old_new: every line of the list."""
-    speedups, old_new, used, absent_at = {}, [], set(), defaultdict(set)
+    speedups, old_new, used, absent_at, gaps = {}, [], set(), defaultdict(set), defaultdict(set)
 
     def comparison(gpu, experiment, point, a, b):
         """The entry of these two sides, in the direction that came first, and whether that is a/b."""
@@ -399,9 +402,13 @@ def printed_tables(data, lines, results, problems, notes):
         gpu, experiment = line["gpu"], line["experiment"]
         have = data.points.get((gpu, experiment))
         if not have:
-            notes.append(f"NOT IN THE INPUT: {gpu}, {experiment} ({line['where']}, {line['label']})")
+            gaps[gpu, experiment].add(line["where"])
             continue
         points = sorted(have, key=natural) if line["points"] == "*" else line["points"].split()
+        if line["points"] == "*" and line["old_record"] and OLD_RECORDS[line["old_record"]]["point"]:
+            missing = {p for p, _ in old_times(results, line["old_record"])[0]} - have
+            if missing:
+                gaps[gpu, experiment, " ".join(sorted(missing, key=natural))].add(line["where"])
         rows = []
         for point in points:
             try:
@@ -437,6 +444,8 @@ def printed_tables(data, lines, results, problems, notes):
             r["difference_pct"] = 100.0 * (r["new"] / r["old"] - 1.0) if r["old"] != "" else ""
         old_new += rows
 
+    for (gpu, experiment, *points), where in gaps.items():
+        notes.append(f"NOT IN THE INPUT: {gpu}, {experiment}" + (f", points that today's record has: {points[0]}" if points else "") + f" ({len(where)} line(s) of the list)")
     for (gpu, experiment, v), points in absent_at.items():
         notes.append(f"absent, as the list allows: {gpu}, {experiment}, {v} at {len(points)} of {len(data.points[gpu, experiment])} points: {' '.join(sorted(points, key=natural))}")
     unused, groups = defaultdict(set), defaultdict(list)
@@ -447,7 +456,7 @@ def printed_tables(data, lines, results, problems, notes):
         groups[gpu, experiment, tuple(sorted(points, key=natural))].append(version)
     for (gpu, experiment, points), versions in groups.items():
         notes.append(f"measured, but not in the list: {gpu}, {experiment}, {short(versions)} at {' '.join(points)}")
-    return sorted(speedups.values(), key=lambda r: (r["gpu"], r["experiment"], natural(r["point"]), r["a"], r["b"])), old_new
+    return sorted(speedups.values(), key=lambda r: (r["gpu"], r["experiment"], natural(r["point"]), r["a"], r["b"])), old_new, len(set().union(*gaps.values()))
 
 
 OLD_NEW_COLUMNS = ["label", "what", "gpu", "experiment", "point", "a_row", "b_row", "old", "new", "difference_pct", "old_a_row", "old_b_row", "old_record", "note"]
@@ -501,7 +510,7 @@ def main():
 
     if not problems:
         data = Repetitions(series)
-        speedups, old_new = printed_tables(data, lines, args.records, problems, notes)
+        speedups, old_new, missing = printed_tables(data, lines, args.records, problems, notes)
     if problems:
         print(f"STOPPED, nothing is written. {len(problems)} problem(s):", file=sys.stderr)
         print(*(f"  {problem}" for problem in problems), sep="\n", file=sys.stderr)
@@ -517,9 +526,9 @@ def main():
     write(args.out / "old-and-new.csv", OLD_NEW_COLUMNS, old_new, header)
     print(*header, sep="\n")
     print(f"{args.out}: times.csv {len(times)} rows, speedups.csv {len(speedups)} rows, old-and-new.csv {len(old_new)} rows")
-    print(*(f"  {note}" for note in notes), sep="\n")
-    missing = sum(note.startswith("NOT IN THE INPUT") for note in notes)
-    print(f"NOT COMPLETE: {missing} of {len(lines)} lines of the list have no data in the input" if missing else f"complete: all {len(lines)} lines of the list have their value")
+    for note, count in Counter(notes).items():
+        print(f"  {note}" + (f" ({count} files)" if count > 1 else ""))
+    print(f"NOT COMPLETE: {missing} of {len(lines)} lines of the list lack data in the input" if missing else f"complete: all {len(lines)} lines of the list have their values")
     return 0
 
 

@@ -165,7 +165,7 @@ class TestNumbers(unittest.TestCase):
         self.assertEqual(len(printed), 1)
         self.near(printed[0]["new"], exact_mean(self.made.values["pipeline", "10", "other|fast", "fast"]))
         self.assertIn("NOT COMPLETE: 1 of 2 lines", self.stdout)
-        self.assertIn("NOT IN THE INPUT: rx9060, pipeline", self.stdout)
+        self.assertIn("NOT IN THE INPUT: rx9060, pipeline (1 line(s) of the list)\n", self.stdout)
         self.assertIn("measured, but not in the list: rtx4090, attention, fkl, lib1, lib2 at d64_c0_s512 d64_c0_s4096", self.stdout)
 
     def test_a_row_that_may_be_absent(self):
@@ -196,6 +196,8 @@ class TestNumbers(unittest.TestCase):
         for r in printed[:2]:
             self.near(r["old"], old[r["point"]])
             self.assertEqual((r["old_a_row"], r["old_b_row"]), ("opencv_cuda", "fkl"))
+        self.assertIn(f"NOT IN THE INPUT: rtx4090, pipeline, points that today's record has: 1 {' '.join(str(n) for n in range(30, 151, 10))} (1 line(s) of the list)\n", self.stdout)
+        self.assertIn("NOT COMPLETE: 1 of 2 lines", self.stdout)
         self.assertEqual([(r["point"], r["old"]) for r in printed[2:4]], [("smallest", str(min(old["10"], old["20"]))), ("largest", str(max(old["10"], old["20"])))])
         self.assertRegex(printed[2]["note"], r"^old at point [12]0, new at point [12]0$")
         runs = [{r["version"]: float(r["mean_ms"]) for r in rows_of(RESULTS / f"rtx4090/e20-reductions/window/quiet-run{i}/e20_reductions.csv")
@@ -221,7 +223,7 @@ class TestNumbers(unittest.TestCase):
         for lines in self.made.files.values():
             lines[0] = "# gpu: none (CPU back-end)"
         self.run_good()
-        self.assertEqual(self.stdout.count("its header does not name the GPU"), 5)
+        self.assertIn("the header of prog_repetitions.csv does not name the GPU (gpu: none (CPU back-end)), the folder says rtx4090 (5 files)\n", self.stdout)
 
 
 class TestStops(unittest.TestCase):
@@ -347,6 +349,10 @@ class TestStops(unittest.TestCase):
         done = run(self.made.out, self.made.list, self.made.window)
         self.assertEqual(done.returncode, 1)
         self.assertIn("the last line has no end", done.stderr)
+
+    def test_a_file_of_a_program_that_stopped_with_an_error(self):
+        self.made.files[2].append("# INCOMPLETE: the program stopped with an error after 220 rows; do not use this file")
+        self.stops("run2/prog_repetitions.csv:303: INCOMPLETE: the program stopped with an error after 220 rows", count=1)
 
     def test_places(self):
         folder = Path(self.folder.name)
