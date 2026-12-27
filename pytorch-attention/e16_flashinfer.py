@@ -77,7 +77,7 @@ import torch
 import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
-from e16_baselines import COLUMNS, clean, errors, file_sha256, first_line, flops, measure, os_kernel_lines, reference
+from e16_baselines import COLUMNS, Repetitions, clean, errors, file_sha256, first_line, flops, measure, os_kernel_lines, reference
 
 ROWS = ["flashinfer", "flashinfer_epilogue_fused", "flashinfer_fp8kv"]   # the official rows: the default of --rows
 MORE_ROWS = ["flashinfer_fp16", "flashinfer_fmha_v2", "flashinfer_fmha_v2_direct"]   # only if --rows names them
@@ -414,7 +414,7 @@ def main():
                 raise SystemExit(f"{path}: missing or not {size} bytes (run an FKL E16 program with E16_INPUT_DIR={a.input_dir} first)")
             inputs.append((path, size, file_sha256(path)))
 
-    with open(a.out, "w", newline="") as f:
+    with open(a.out, "w", newline="") as f, Repetitions(a.out) as repetitions:
         for line in header_lines(inputs, options, facts, False):
             f.write(line + "\n")
         w = csv.writer(f)
@@ -502,7 +502,7 @@ def main():
                                     torch.cuda.synchronize()
                                 emit(name, position, blocks=0, schedule=clean(schedule), split_kv=split, note="profile run: one call in an NVTX range, not timed")
                                 return
-                            ms, lo, hi, single, reps, t0, t1 = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                            ms, lo, hi, single, reps, t0, t1, per_call = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
                             mx, mean = errors(out.reshape(1, bh, seq, d), ref_for, heads)
                             try:
                                 names = kernels_of(fn)
@@ -513,6 +513,7 @@ def main():
                             emit(name, position, blocks=a.iters, calls_per_block=reps, t_start_ms=t0, t_end_ms=t1, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}",
                                  single_ms_median=f"{single:.5f}", tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", kernels=kernels,
                                  kernel_facts=clean(facts), schedule=clean(schedule), block_q=block_q, block_kv=block_kv, num_warps=warps, split_kv=split, prep_us_per_call="none")
+                            repetitions.write(name, d, seq, causal, per_call, reps)
                         except Exception as e:  # noqa: BLE001
                             emit(name, position, blocks=0, note=clean(first_line(e)))
                             torch.cuda.empty_cache()
