@@ -12,6 +12,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+#
+# This is the script of the record results/rx9060/e21-cross-library-rpp (100 timed calls in every process). The program now makes 20 repetitions in a
+# start and does not read the clock at the timed start; its runs: results/rx9060/repetitions-100/window.sh.
 """E21 on the AMD GPU: the summary of one window of cross-library/e21_rpp_window.sh (CPU only).
 
   e21_rpp_summary.py <out dir>

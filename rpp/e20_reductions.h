@@ -111,8 +111,12 @@
 // fkl, and for rpp HALF_PIXEL, the fkl row's, so that line counts where rpp computes another result than fkl. In the check run
 // every RPP call and the copies are followed by hipGetLastError and hipStreamSynchronize (RPP returns RPP_SUCCESS when a launch fails).
 //
-// The timing (e20_reductions_GPU_AMD.csv), for every N after its checks: two intervals per row, in the order fkl, rpp, the same in every run,
-// with the E18 / E19 RX 9060 protocol: the timing file is opened at the first N that is timed; at every N, after its checks and right before
+// The timing, for every N after its checks: the pair rpp|fkl, whole_call, 20 repetitions in one start of the program (fklb::timePair of
+// common/hip_timing.h: one call of rpp, then one call of fkl, each on its own stream, after a warm-up of the same calls of at least 2 s that ends
+// when their time is steady). Every value is in e20_reductions_repetitions.csv, and e20_reductions_GPU_AMD.csv has their mean and minimum. sclk is
+// read before the warm-up and after the last repetition, not between them. The paper's results are the mean of 100 repetitions: five starts.
+// With E20_ALONE=1, the timing of the records before that rule, every row alone (e20_reductions_GPU_AMD.csv): two intervals per row, in the order
+// fkl, rpp, the same in every run, with the E18 / E19 RX 9060 protocol: the timing file is opened at the first N that is timed; at every N, after its checks and right before
 // its first interval, one untimed gpuSpin of E20_CLOCK_WARMUP_MS (default 500, the CUDA program's length) raises the clock again (the host
 // work of the checks lets it fall); and sclk is read before and after every interval, outside the timed calls. Both intervals hold the whole
 // frame (the N crops). An N whose check fails is not timed.
@@ -125,7 +129,7 @@
 //                holds that host work too
 //   Each interval of each row is in a ROCTx range ("whole_call:<row>:<N>", "kernel_only:<row>:<N>").
 // E20_CROPS=a,b: only these N, each one of 1, 10, 20, ..., 150, run as they are listed (default: the 16 of them, in that order). E20_ONLY=a,b:
-// only these rows. A value that is no N of the sweep or no row stops the program with the exit status 2. E20_NO_TIMING=1: the checks only.
+// only these rows (E20_ALONE=1 or no timing). A value that is no N of the sweep or no row stops the program with the exit status 2. E20_NO_TIMING=1: the checks only.
 // E20_PROFILE=1: for rocprofv3, no checks and no timing: every selected row is called once (a warm-up), then E20_PROFILE_CALLS times
 // (default 10), each call in a ROCTx range "<row>:call" inside the range "<row>:<N>" and followed by a synchronisation.
 #include <common/csv_writer.h>
@@ -573,12 +577,15 @@ int launch() {
     const bool profile = envIs1("E20_PROFILE");
     const bool timing = !profile && !envIs1("E20_NO_TIMING");
     const int profileCalls = fklb::envInt("E20_PROFILE_CALLS", 10, 1, 1000000);
+    const bool alone = envIs1("E20_ALONE");
     refuseUnknownRows();
+    if (timing && !alone && !(selected("rpp") && selected("fkl"))) refuse("E20_ONLY leaves out a row of the pair rpp|fkl: that needs E20_ALONE=1");
     const std::vector<int> batches = batchesOfTheRun();
     std::cout << "E20 reductions (AMD): "
               << (profile ? "profile mode (a warm-up call, then E20_PROFILE_CALLS calls per row, each in its ROCTx range; nothing compared, "
                             "nothing timed)"
-                          : (timing ? "for every N, the checks and then the timing" : "checks only (E20_NO_TIMING=1)"))
+                          : (!timing ? "checks only (E20_NO_TIMING=1)" : (alone ? "for every N, the checks and then the timing of every row alone (E20_ALONE=1)"
+                                                                               : "for every N, the checks and then the timing of the pair rpp|fkl")))
               << std::endl;
     if (!positionsAreExact(CROP_W, OUT_W) || !positionsAreExact(CROP_H, OUT_H)) {
         throw std::runtime_error("the source positions of the resized pixels are not exact in float");
@@ -627,6 +634,9 @@ int launch() {
                                                "differing_from_the_other_sampling"});
     }
     std::unique_ptr<fklb::CsvWriter> times;
+    fklb::RepetitionsCsv repetitions("e20_reductions_repetitions.csv", "reduction",
+                                     "a repetition = whole_call (HIP events around one call, the whole frame) of rpp, then of fkl, each on its own stream, after a "
+                                     "warm-up of the same calls (fklb::timePair of common/hip_timing.h)");
     bool allOk = true;
 
     for (const int N : batches) {
@@ -947,8 +957,44 @@ int launch() {
             allOk = allOk && batchOk;
         }
 
-        // ---- The timing of N, after its checks, in the order of the rows: two intervals over the whole frame (the N crops)
-        if (timing && batchOk) {
+        // ---- The timing of the pair at N, after its checks
+        if (timing && batchOk && !alone) {
+            if (!times) {
+                times = std::make_unique<fklb::CsvWriter>(
+                    "e20_reductions_GPU_AMD.csv",
+                    "E20 reductions (AMD): whole-call times of the pair rpp|fkl, timed in turn (one frame: the statistics of N crops, each resized to 224 x 224)",
+                    std::initializer_list<const char*>{"crops", "version", "sampling", "library_calls", "gpu_operations", "intermediate_image_bytes",
+                                                       "interval", "mean_ms", "min_ms", "iterations", "spin_us", "sclk_before_mhz", "sclk_after_mhz"},
+                    "mean and minimum of the repetitions in e20_reductions_repetitions.csv; sclk_before_mhz: before the warm-up of the pair at every N "
+                    "(nothing is read between the warm-up and the first repetition); sclk_after_mhz: after the last repetition");
+            }
+            const auto rowOf = [&](const std::string& version) -> const Row& {
+                return *std::find_if(rows.begin(), rows.end(), [&](const Row& row) { return row.version == version; });
+            };
+            const Row &rppRow = rowOf("rpp"), &fklRow = rowOf("fkl");
+            std::vector<double> msRpp, msFkl;
+            FKLB_HIP_CHECK(hipDeviceSynchronize());
+            const double s0 = fklb::amdGpuClockMHz();
+            roctxRangePushA(("whole_call:rpp|fkl:" + std::to_string(N)).c_str());
+            const fklb::PairWarmUp warmUp = fklb::timePair(rppRow.stream, fklRow.stream, rppRow.call, fklRow.call, msRpp, msFkl);
+            const double s1 = fklb::amdGpuClockMHz();
+            roctxRangePop();
+            repetitions.pair(std::to_string(N), rppRow.version, fklRow.version, msRpp, msFkl);
+            std::cout << "N " << N << ": warm-up of the pair " << warmUp.seconds << " s, " << warmUp.calls << " calls of each, " << (warmUp.steady ? "steady" : "NOT STEADY")
+                      << "; sclk " << s0 << " MHz before it, " << s1 << " MHz after the last repetition" << std::endl;
+            const auto report = [&](const Row& row, const std::vector<double>& ms) {
+                const fklb::Timing whole = fklb::timingOf(ms);
+                times->row(N, row.version, samplingName(row.sampling), row.calls, row.gpuOperations, row.intermediateBytes, "whole_call", whole.mean, whole.min,
+                           fklb::REPETITIONS, "", s0, s1);
+                std::cout << "N " << N << " " << row.version << ": whole call mean " << whole.mean << " ms (min " << whole.min << ") over " << fklb::REPETITIONS
+                          << " repetitions" << std::endl;
+            };
+            report(rppRow, msRpp);
+            report(fklRow, msFkl);
+            times->flush();
+        }
+        // ---- The timing of N with E20_ALONE=1, after its checks, in the order of the rows: two intervals over the whole frame (the N crops)
+        if (timing && batchOk && alone) {
             if (!times) {
                 times = std::make_unique<fklb::CsvWriter>(
                     "e20_reductions_GPU_AMD.csv",
@@ -990,7 +1036,8 @@ int launch() {
                 std::cout << "N " << N << " " << row.version << ": whole call mean " << whole.mean << " ms (min " << whole.min << "); kernel only mean "
                           << gpu.mean << " ms (min " << gpu.min << "); sclk " << s0 << " / " << s1 << " / " << s2 << " / " << s3 << " MHz" << std::endl;
             }
-        } else if (timing) {
+        }
+        if (timing && !batchOk) {
             std::cout << "N " << N << ": not timed: a check failed" << std::endl;
         }
 
