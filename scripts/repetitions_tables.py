@@ -33,8 +33,10 @@ THE LIST of what the paper prints (--list, scripts/repetitions_printed.csv if it
   points       names with blanks between them, or * for all points of the experiment in the input
   a, b         rows. Several names with blanks between them: at every point the one with the smallest mean of its 100 times ("the best of").
                With what = time, b is empty, or the other row of the pair if a is in more than one pair.
+               name? may be absent at a point, if another row on its side has no mark (cuDNN's faster plan exists only at some points). The output says where it was
+               absent. Where it is there, it must be complete like every row.
   old_record   the record that the paper prints today, one of OLD_RECORDS below; empty if there is none
-  old_a, old_b the rows in that record if they are not a and b. x+y is the mean of two rows.
+  old_a, old_b the rows in that record if they are not a and b, also with the mark ?. x+y is the mean of two rows.
 
 OUTPUT in DIR, with all digits, times in ms:
   times.csv        per row and point: mean, standard deviation, smallest, largest, and the mean of each start.
@@ -43,7 +45,8 @@ OUTPUT in DIR, with all digits, times in ms:
   speedups.csv     per comparison and point: the mean and the standard deviation of the values a/b and of the values b/a, and as a control the ratios of the two means.
                    A value a/b is made of the same start and the same repetition. "printed" says which direction the list has.
   old-and-new.csv  per line of the list and point: the old value, the new one and the difference in %; with more than one point also the smallest and the largest.
-                   Old value = the median of the three runs of the record; for a ratio it is formed inside each run, as the paper does today.
+                   Old value = what the paper prints today: the median of the three runs of the record. A ratio is formed inside each run, and then the median is taken;
+                   only the two attention records of 2026-12-27 are printed as the ratio of the two medians (OLD_RECORDS, ratio_of_medians).
 Standard deviations are those of a sample (n - 1).
 
 THE SCRIPT WRITES NOTHING AND ENDS WITH 1 if a series does not have exactly 5 starts with 20 repetitions, if a value is there twice, if a or b is missing, if a time is
@@ -63,7 +66,7 @@ LIST_COLUMNS = ["label", "what", "gpu", "experiment", "points", "a", "b", "old_r
 STARTS, REPETITIONS = 5, 20
 
 # Today's records (results/paper-facing-provenance.md). files: below results/<record>, {run} is the run; point, version: columns; time: the column with the time and its
-# factor to ms; where: the rows that count. wide: a file with a column per version instead of a row; ratios: its column with the speedup, which is what the paper prints.
+# factor to ms; where: the rows that count. wide: for each file a column per version instead of a row, and "a/b": its column with the speedup, which is what the paper prints.
 _ATTENTION = {"runs": (1, 2, 3), "point": "d{d}_c{causal}_s{seq}", "version": "variant", "time": ("time_ms_median", 1.0)}
 _CROPS = {"runs": (1, 2, 3), "point": "{crops}", "version": "version", "time": ("mean_ms", 1.0), "where": {"interval": "whole_call"}}
 _TABLE3 = {"files": "window/quiet-run{run}/*/*_timing.csv", "runs": (1, 2, 3), "point": "{n}", "version": "row", "time": ("mean_us", 0.001)}
@@ -71,8 +74,10 @@ _RPP = {"files": "noise/run{run}/benchmark_rpp_preprocessing_a_GPU_AMD.csv", "ru
 OLD_RECORDS = {
     "rtx4090/e4-build-once": {"files": "quiet-run{run}/e4_preprocessing.csv", "runs": (1, 2, 3), "point": "{batch}", "version": "version", "time": ("gpu_mean_ms", 1.0),
                               "where": {"experiment": "E4a"}},
-    "rtx4090/cleanup-window-a": {"files": "cleaned/e0-npp/run{run}/test_npp_batchresize_x_split3D_No_CPU_Overhead.csv", "runs": (1, 2, 3), "point": "{Batch size}",
-                                 "wide": {"npp": "NPP MeanTime", "fastnpp": "FK MeanTime"}, "ratios": {"npp/fastnpp": "Mean Speedup"}},
+    # FastNPP computes its CPU part once before the timing (fastnpp) or on every call (fastnpp_every_call). NPP was timed again in the second program.
+    "rtx4090/cleanup-window-a": {"files": "cleaned/e0-npp/run{run}/test_npp_batchresize_x_split3D*.csv", "runs": (1, 2, 3), "point": "{Batch size}", "wide": {
+        "test_npp_batchresize_x_split3D_No_CPU_Overhead.csv": {"npp": "NPP MeanTime", "fastnpp": "FK MeanTime", "npp/fastnpp": "Mean Speedup"},
+        "test_npp_batchresize_x_split3D.csv": {"npp_of_every_call": "NPP MeanTime", "fastnpp_every_call": "FK MeanTime", "npp/fastnpp_every_call": "Mean Speedup"}}},
     "rtx4090/e19-crop-sweep-retime-94fd215": {"files": "window/quiet-run{run}/N*/e19_batched_box.csv", **_CROPS},
     "rtx4090/e20-reductions": {"files": "window/quiet-run{run}/e20_reductions.csv", **_CROPS},
     "rtx4090/e9-cross-library": {"files": "run{run}/e9_timing.csv", "runs": (0, 1, 2), "point": "", "version": "variant", "time": ("graph_ms_median", 1.0)},
@@ -81,7 +86,8 @@ OLD_RECORDS = {
     "rtx4090/e21-cross-library-ocv-npp": _TABLE3,
     "rtx4090/e16-retime-ad1dbbb": {"files": "window/B/*/run{run}/e16_*.csv", **_ATTENTION},
     "rtx4090/e16-compose": {"files": "window/timed/*/run{run}/e16_*.csv", **_ATTENTION},
-    "rtx4090/e16-libraries": {"files": "window/timed/*/run{run}/e16_*.csv", **_ATTENTION},
+    "rtx4090/e16-libraries": {"files": "window/timed/*/run{run}/e16_*.csv", **_ATTENTION, "ratio_of_medians": True},
+    "rtx5050/e16-fp8-libraries": {"files": "window/timed/*/run{run}/e16_*.csv", **_ATTENTION, "ratio_of_medians": True},
     "rx9060/rpp-preprocessing-fastrpp": _RPP,
     "rx9060/rpp-preprocessing-built-once": _RPP,
     "rx9060/e19-crop-sweep-retime-94fd215": {"files": "window/quiet-run{run}/n*/e19_batched_box_GPU_AMD.csv", **_CROPS},
@@ -209,7 +215,11 @@ def read_list(path):
             raise Stop(f"{where}: has {len(cells)} fields, must have {len(LIST_COLUMNS)}")
         line = {**dict(zip(LIST_COLUMNS, (c.strip() for c in cells))), "where": where}
         for column in ("a", "b", "old_a", "old_b"):
-            line[column] = line[column].split()
+            names = line[column].split()
+            line[column] = [v.removesuffix("?") for v in names]
+            line[f"{column}_maybe"] = {v.removesuffix("?") for v in names if v.endswith("?")}
+            if names and all(v.endswith("?") for v in names):
+                raise Stop(f"{where}: {column} needs a row without the mark ?")
         a, b = line["a"], line["b"]
         if line["what"] not in ("time", "ratio") or not (line["label"] and line["gpu"] and line["experiment"] and line["points"]):
             raise Stop(f"{where}: label, gpu, experiment and points must not be empty, and what is time or ratio")
@@ -235,6 +245,13 @@ class Repetitions:
         for gpu, experiment, point, pair, version in self.values:
             self.pairs[gpu, experiment, point, version].add(pair)
             self.points[gpu, experiment].add(point)
+
+    def there(self, gpu, experiment, point, names, maybe):
+        """The names without the ones that may be absent and are absent at this point."""
+        for v in maybe:
+            if not any((gpu, experiment, p, v) in self.pairs for p in self.points[gpu, experiment]):
+                raise Stop(f"{gpu}, {experiment}: the row {v}? is at no point. Correct its name, or take it out of the list")
+        return [v for v in names if v not in maybe or (gpu, experiment, point, v) in self.pairs]
 
     def row(self, gpu, experiment, point, version, other=None):
         """The times of a row: from its pair with the other row if they are timed in turn, else from its series without a pair."""
@@ -276,8 +293,10 @@ def old_times(results, record, cache={}):
     how, runs = OLD_RECORDS[record], []
     for run in how["runs"]:
         files, times = sorted((results / record).glob(how["files"].format(run=run))), {}
-        if not files:
-            raise Stop(f"{results / record}: has no file {how['files'].format(run=run)}")
+        if "wide" in how:
+            files = [f for f in files if f.name in how["wide"]]
+        if len(files) < len(how.get("wide", [1])):
+            raise Stop(f"{results / record}: has no file {how['files'].format(run=run)}, or not all")
         for path in files:
             with open(path, encoding="utf-8") as f:
                 for r in csv.DictReader((line for line in f if not line.startswith("#")), skipinitialspace=True):
@@ -285,7 +304,7 @@ def old_times(results, record, cache={}):
                         continue
                     point = how["point"].format(**r)
                     if "wide" in how:
-                        found = {version: r[column] for version, column in {**how["wide"], **how["ratios"]}.items()}
+                        found = {version: r[column] for version, column in how["wide"][path.name].items()}
                     else:
                         found = {r[how["version"]]: r[how["time"][0]]}
                     for version, value in found.items():
@@ -300,7 +319,7 @@ def old_times(results, record, cache={}):
 
 
 def old_value(results, line, point):
-    """The median of the runs, and for "the best of" the row that was the best one in most runs."""
+    """The median of the runs, the rows (for "the best of" the one that was the best in most runs), and the rows with the mark ? that the record does not have here."""
     record = line["old_record"]
     runs = old_times(results, record)
     key = "" if OLD_RECORDS[record]["point"] == "" else point
@@ -312,15 +331,35 @@ def old_value(results, line, point):
                 raise Stop(f"{line['where']}: the record {record} has no row {p} at point {point}")
         return mean([run[key, p] for p in parts])
 
-    a, b = line["old_a"] or line["a"], line["old_b"] or line["b"]
+    absent = []
+
+    def side(column):
+        column = f"old_{column}" if line[f"old_{column}"] else column
+        for v in line[f"{column}_maybe"]:
+            times = sum((key, v) in run for run in runs)
+            if not any(v == version for run in runs for _, version in run):
+                raise Stop(f"{line['where']}: the record {record} has the row {v}? at no point")
+            if 0 < times < len(runs):
+                raise Stop(f"{line['where']}: the record {record} has the row {v}? at point {point} in only {times} of {len(runs)} runs")
+            if not times:
+                absent.append(v)
+        return [v for v in line[column] if v not in absent]
+
+    a, b = side("a"), side("b")
     if line["what"] == "time":
-        return statistics.median(time(run, a[0]) for run in runs), a[0], ""
+        return statistics.median(time(run, a[0]) for run in runs), a[0], "", absent
+    if OLD_RECORDS[record].get("ratio_of_medians"):
+        medians = {v: statistics.median(time(run, v) for run in runs) for v in (*a, *b)}
+        va, vb = min(a, key=medians.get), min(b, key=medians.get)
+        return medians[va] / medians[vb], va, vb, absent
     values, rows = [], []
     for run in runs:
         va, vb = min(a, key=lambda v: time(run, v)), min(b, key=lambda v: time(run, v))
+        if (key, f"{vb}/{va}") in run:
+            raise Stop(f"{line['where']}: the record {record} has the speedup {vb}/{va}, and not {va}/{vb}")
         values.append(run.get((key, f"{va}/{vb}")) or time(run, va) / time(run, vb))
         rows.append((va, vb))
-    return (statistics.median(values), *Counter(rows).most_common(1)[0][0])
+    return (statistics.median(values), *Counter(rows).most_common(1)[0][0], absent)
 
 
 # ---- The three tables
@@ -343,7 +382,7 @@ def times_table(data, starts, repetitions):
 
 def printed_tables(data, lines, results, problems, notes):
     """speedups: every pair of the files and every ratio of the list. old_new: every line of the list."""
-    speedups, old_new, used = {}, [], set()
+    speedups, old_new, used, absent_at = {}, [], set(), defaultdict(set)
 
     def comparison(gpu, experiment, point, a, b):
         """The entry of these two sides, in the direction that came first, and whether that is a/b."""
@@ -366,22 +405,27 @@ def printed_tables(data, lines, results, problems, notes):
         rows = []
         for point in points:
             try:
+                a, b = (data.there(gpu, experiment, point, line[side], line[f"{side}_maybe"]) for side in ("a", "b"))
                 if line["what"] == "time":
                     new, a_row, b_row = mean(data.row(gpu, experiment, point, line["a"][0], *line["b"])[0]), line["a"][0], ""
                 else:
-                    entry, same = comparison(gpu, experiment, point, line["a"], line["b"])
+                    entry, same = comparison(gpu, experiment, point, a, b)
                     direction = "a/b" if same else "b/a"
                     new = entry["mean_of_a_over_b" if same else "mean_of_b_over_a"]
                     a_row, b_row = (entry["a_row"], entry["b_row"]) if same else (entry["b_row"], entry["a_row"])
                     if direction not in entry["printed"].split():
                         entry["printed"] = " ".join(sorted([*entry["printed"].split(), direction]))
-                old, old_a_row, old_b_row = old_value(results, line, point) if line["old_record"] else ("", "", "")
+                old, old_a_row, old_b_row, old_absent = old_value(results, line, point) if line["old_record"] else ("", "", "", [])
             except Stop as problem:
                 problems.append(f"{problem} (asked for by {line['where']})" if line["where"] not in str(problem) else str(problem))
                 continue
-            used |= {(gpu, experiment, point, v) for v in (a_row, b_row, *line["a"], *line["b"]) if v}
+            used |= {(gpu, experiment, point, v) for v in (*a, *b)}
+            absent = [v for v in (*line["a"], *line["b"]) if v not in (*a, *b)]
+            for v in absent:
+                absent_at[gpu, experiment, v].add(point)
+            note = [f"{word}: {short(names)}" for word, names in (("absent", absent), ("absent in the old record", old_absent)) if names]
             rows.append({**{c: line[c] for c in ("label", "what", "gpu", "experiment")}, "point": point, "a_row": a_row, "b_row": b_row, "old": old, "new": new,
-                         "old_a_row": old_a_row, "old_b_row": old_b_row, "old_record": line["old_record"], "note": ""})
+                         "old_a_row": old_a_row, "old_b_row": old_b_row, "old_record": line["old_record"], "note": "; ".join(note)})
         if len(rows) > 1:
             extremes = []
             for word, pick in (("smallest", min), ("largest", max)):
@@ -393,6 +437,8 @@ def printed_tables(data, lines, results, problems, notes):
             r["difference_pct"] = 100.0 * (r["new"] / r["old"] - 1.0) if r["old"] != "" else ""
         old_new += rows
 
+    for (gpu, experiment, v), points in absent_at.items():
+        notes.append(f"absent, as the list allows: {gpu}, {experiment}, {v} at {len(points)} of {len(data.points[gpu, experiment])} points: {' '.join(sorted(points, key=natural))}")
     unused, groups = defaultdict(set), defaultdict(list)
     for gpu, experiment, point, _, version in data.values:
         if (gpu, experiment, point, version) not in used:
