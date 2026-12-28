@@ -23,7 +23,7 @@ of its own, and a step runs only the programs of the named one and says so in it
 | b4test | FKL's attention on tensor memory: the build must have the examined machine code, then its two tests, on the measured GPU or on the one that `B4_GPU` names (only a GPU that is ours). **Send the output of both tests to AMD at once.** Then the smoke programs run again; if one fails, the script stops before any timed run |
 | b4 | FKL's attention on tensor memory: which of its rows are right? The four main rows in three rounds, then each variant alone, so that a bad row takes only itself away. None of its times is printed. `b4-day-tuning.md` has the rules. `B4_ROWS='row,row\|row,row'` names other rows (main rows, then the others; in the shell without the backslash). After a failed test the step waits for `B4_GO=1`. `B4_VERSION=fallback` runs `b4test`, `b4`, `timed`, `nsys` and `ncu` with the fallback version; we choose that, never the script. Then the smoke programs run again |
 | check | is another plan of a library faster than its own choice? Three passes, no result by itself: its file of choices adds the rows `*_alt` to the later steps |
-| timed | the comparison, about MINUTES_TIMED minutes: the rows of FKL that passed `b4` and all rows of the libraries, in turn, five starts of every program, each one checked for wrong outputs. A missing row of FKL is named, and the step ends NOT COMPLETE. If FP8 or bf16 has no row, `timed`, `nsys` and `ncu` do not start; `B4_ROWS=none` runs the libraries alone. FKL's program has a time limit of about four times what it needs, and does not start again after it |
+| timed | the comparison, about an hour (calculated): the rows of FKL that passed `b4` and all rows of the libraries, in turn, five starts of every program, each one checked for wrong outputs. A missing row of FKL is named, and the step ends NOT COMPLETE. If FP8 or bf16 has no row, `timed`, `nsys` and `ncu` do not start; `B4_ROWS=none` runs the libraries alone. FKL's program has a time limit of about four times what it needs, and does not start again after it |
 | nsys | the same programs once: kernel times |
 | ncu | registers, occupancy and instruction types of every row, FKL's on tensor memory too |
 | pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder |
@@ -62,7 +62,7 @@ the GPU's part of a call from the CPU's, if a number is a surprise.
 2. **Build, early:** `bash run.sh <work folder> pipebuild` compiles OpenCV 4.14.0 and then the four programs for the compute capability of the measured GPU. It uses no GPU and times nothing, so it may run in a
    second terminal while people read or test. It never runs beside a timed step: the later one waits. `CAP=10.3` names the compute capability on a machine without a GPU.
    It took 8 minutes with 8 jobs here, and 7.5 minutes and 6.4 GB of memory with 16 jobs on another machine.
-3. **Runs:** `bash run.sh <work folder> pipelines`, with the same `HOSTCXX` as `pipebuild`; the log names the build that runs. It took MINUTES_PIPELINES5050 minutes on an RTX 5050. `PIPELINES="e19 e20"` runs only these (`e4 npp e19 e20`).
+3. **Runs:** `bash run.sh <work folder> pipelines`, with the same `HOSTCXX` as `pipebuild`; the log names the build that runs. It took 21 minutes on an RTX 5050, of which 5 were the wait for a quiet machine. `PIPELINES="e19 e20"` runs only these (`e4 npp e19 e20`).
 
 **When it stops.** `pipebuild` accepts a program only if it carries the two commits without local changes and loads CUDA, NPP and OpenCV from the work folder. `pipelines` starts only with exactly these files, and
 not beside `fetch.sh`. Before every run it waits until less than half a core of the machine is at work during 3 s, as the official run did, but not longer than 5 minutes. On a
@@ -103,13 +103,13 @@ clusters" and at its column "blocks at a time": a GPU can run fewer blocks at a 
 takes 1.05 to 1.28 times as long. The last line of the step says
 COMPLETE or NOT COMPLETE, and the lines before it why.
 
-**A run that does not end.** The kernels wait for each other, so a fault can make one wait for ever. A probe is stopped after 120 s and a compare run after 300 s, and after a stopped run the same program does not
+**A run that does not end.** The kernels wait for each other, so a fault can make one wait for ever. A probe is stopped after 120 s and a compare run after 600 s, and after a stopped run the same program does not
 start again. The step goes on with the other programs, ends NOT COMPLETE and names the run.
 Slow or hanging? `stdout.txt` gets a line for every finished measurement: if the last one came shortly before the stop (compare the times of `stdout.txt` and `stopped.txt`), the run was only slow.
 Then start the step again with more time, in seconds: `PROBE_LIMIT=600 COMPARE_LIMIT=1500 bash run.sh <work folder> clusters`.
 This was only tested with programs that sleep. If the driver does not free the GPU from a kernel that never ends, the stopped program stays there: then somebody must look (`nvidia-smi`).
 
-**What was tested.** The whole step ran on an RTX 5050 with `TOKENS=65536 ARCH=120` and ended COMPLETE in 12 minutes, still with blocks of 10 ms in `compare`; today's 20 ms make it about MINUTES_CLUSTERS5050 minutes. Every byte of the multicast arrived there too,
+**What was tested.** The whole step ran on an RTX 5050 with `TOKENS=65536 ARCH=120` and ended COMPLETE in 12 minutes, still with blocks of 10 ms in `compare`; today's 20 ms make it about 18 minutes (94 s and 101 s for one compare run). Every byte of the multicast arrived there too,
 but at 1/320 to 1/1250 of the rate of the best load by every block alone: that GPU has no such instruction and the compiler calls a routine of the driver. So these rates say nothing about a data-center GPU.
 An older version ran there one more time with the full 262,144 tokens, in a work folder without input files. The files that the step wrote have the checksums of the RTX 4090 record, all outputs were right, and the two compare runs
 took 53 s (D 64) and 87 s (D 128), with a quarter of today's timed calls. That run ended NOT COMPLETE, because a compiler from other work ran beside both compare runs, so its times do not count. For sm_103 the programs are only compiled.

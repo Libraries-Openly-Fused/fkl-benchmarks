@@ -20,9 +20,9 @@
 #        pack     all records so far in one archive, and the files above 100 MB in a second one, each with its checksum. The first one goes home first and names what is in the second
 # More steps, which only run when they are named (nobody starts them before the list of experiments is agreed):
 #        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu, example 77 of
-#                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. Its own check of the plans, five starts, nsys and ncu, about MINUTES_PRINTED minutes
+#                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. Its own check of the plans, five starts, nsys and ncu, about 75 minutes
 #        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
-#        pipelines  the runs of these programs, about MINUTES_PIPELINES minutes. pipelines.sh has both steps and their options
+#        pipelines  the runs of these programs, about 17 minutes. pipelines.sh has both steps and their options
 #        clusters   do thread block clusters make FKL's attention with K and V in FP8 faster on this GPU? Needs no other step. clusters.sh has its parts and options
 # records/day.log has every line of all steps. A step that fails does not stop the others, but the exit code is 1 then; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=5 (the starts of every program in timed, printed, pipelines and clusters: the paper's numbers need 5)
@@ -275,10 +275,11 @@ do_printed() {   # the programs of E16's record, for sm_103: FKL's kernels do no
     [rows4]="$base --out e16_rows4.csv --backends flash_attn4,cudnn_python,epilogue_flashattn4,fp8dequant_flashattn4,fp8dequant_compiled_flashattn4,cudnn_fp8kv_python,cudnn_fp8kv_bi_python --plan-choices $OUT/plan-choices.tsv")
   local all="fkl cudnn cutlass77 rows4" back="rows4 cutlass77 cudnn fkl" v77=cutlass77_bf16,cutlass77_bf16_persistent,cutlass77_epilogue,cutlass77_epilogue_persistent,cutlass77_fp8dequant,cutlass77_fp8dequant_persistent
   [ -x $BLD/bin/e16_cutlass77_cu ] || { say "  no e16_cutlass77_cu for $ARCH"; all="fkl cudnn rows4"; back="rows4 cudnn fkl"; }
-  sampler; go $OUT/heat-up 3600 env E16_ROTATE=0 $E100 ${CMD[fkl]} || bad=1
+  local -A ONLY=([fkl]=E16_VARIANTS=mma_raw,mma_int8kv,mma_fp8kv,mma_epilogue [cutlass77]=E16_VARIANTS=$v77)   # fkl: the rows of the official run. The program also has simt_raw, with 3 repetitions
+  sampler; go $OUT/heat-up 3600 env E16_ROTATE=0 $E100 ${ONLY[fkl]} ${CMD[fkl]} || bad=1
   for r in $(seq 0 $(( ROUNDS - 1 ))); do
     say "  start $(( r + 1 ))"; order=$all; [ $(( r % 2 )) = 1 ] && order=$back
-    for p in $order; do go $OUT/run$(( r + 1 ))/$p 3600 env E16_ROTATE=$r $E100 $([ $p = cutlass77 ] && echo E16_VARIANTS=$v77) ${CMD[$p]} $([ $p = rows4 ] && echo --rotate $r $P100) || bad=1; done; start_right $OUT/run$(( r + 1 )) || bad=1
+    for p in $order; do go $OUT/run$(( r + 1 ))/$p 3600 env E16_ROTATE=$r $E100 ${ONLY[$p]:-} ${CMD[$p]} $([ $p = rows4 ] && echo --rotate $r $P100) || bad=1; done; start_right $OUT/run$(( r + 1 )) || bad=1
   done
   tables $OUT $SRC || bad=1
   for p in $all; do go $OUT/nsys/$p 3600 $([ $p = cutlass77 ] && echo env E16_VARIANTS=$v77) $CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o $OUT/nsys/$p/$p ${CMD[$p]} || bad=1; done
