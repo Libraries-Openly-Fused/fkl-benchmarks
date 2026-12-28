@@ -25,12 +25,14 @@
 //     x x y x z (E16 prints the thread count); and no blocks_per_SM or occupancy for a node whose block is 1 x 1 x 1 (cuDNN 9.29's TensorIR pointwise kernel:
 //     its captured node says 1 x 1 x 1, while CUPTI records its launches with 128 threads, so an occupancy computed from the node would be wrong; its launch comes
 //     from the record's nsys and ncu);
+//   - every block of timeCall on its own, in <program>_repetitions.csv (common/repetitions_csv.h), as E16 writes it;
 //   - E16's CSV columns. Library facts go in the column schedule (E16: the attention kernel's schedule).
 #pragma once
 
 #include <common/csv_writer.h>
 #include <common/cuda_timing.h>
 #include <common/nan_safe.h>
+#include <common/repetitions_csv.h>
 #include <common/sha256.h>
 #include <common/status_check.h>
 
@@ -360,6 +362,7 @@ struct Timing {
     int reps{0};                         // calls per block
     long long tStartMs{0}, tEndMs{0};    // wall clock (ms since the epoch) at the start of the first block and at the end of the last block: joined with the SM clock sampler by scripts/e16_join_clock.py
     double prepUs{0};                    // host time of building the argument set of one call (and releasing the one it replaces), mean over the calls of the blocks and of the single calls
+    std::vector<double> intervals;       // ms of every block (all its calls), in the order of measurement: the repetitions of <program>_repetitions.csv
 };
 int& configIndex() { static int index = 0; return index; }
 int rotateOffset() { static const int offset = std::atoi(std::getenv("E16_ROTATE") ? std::getenv("E16_ROTATE") : "0"); return offset; }
@@ -400,17 +403,18 @@ Timing timeCall(cudaStream_t stream, const Prepare& prepare, const Launch& launc
     const int reps = std::max(1, std::min(MAX_REPS, static_cast<int>(std::ceil(blockMs / first))));
     prepNs = 0.0;   // the preparation is reported for the measured blocks and single calls
     prepCalls = 0;
-    std::vector<double> blocks, singles;
+    std::vector<double> intervals, blocks, singles;
     const long long tStart = nowMs();
-    for (int i = 0; i < iters; ++i) { blocks.push_back(elapsed(reps) / reps); }
+    for (int i = 0; i < iters; ++i) { intervals.push_back(elapsed(reps)); }
     const long long tEnd = nowMs();
     for (int i = 0; i < iters; ++i) { singles.push_back(elapsed(1)); }
     FKLB_CUDA_CHECK(cudaGetLastError());
     FKLB_CUDA_CHECK(cudaEventDestroy(a));
     FKLB_CUDA_CHECK(cudaEventDestroy(b));
+    for (const double interval : intervals) { blocks.push_back(interval / reps); }
     std::sort(blocks.begin(), blocks.end());
     std::sort(singles.begin(), singles.end());
-    return {blocks[blocks.size() / 2], blocks.front(), blocks.back(), singles[singles.size() / 2], reps, tStart, tEnd, prepNs / static_cast<double>(prepCalls) / 1000.0};
+    return {blocks[blocks.size() / 2], blocks.front(), blocks.back(), singles[singles.size() / 2], reps, tStart, tEnd, prepNs / static_cast<double>(prepCalls) / 1000.0, intervals};
 }
 
 std::string clean(std::string text) {   // commas and line breaks become ';', so that the text stays one field for readers that split lines on commas
@@ -424,8 +428,11 @@ std::string clean(std::string text) {   // commas and line breaks become ';', so
      "single_ms_median", "tflops_median", "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note",       \
      "prep_us_per_call"}
 
-// one row of E16's CSV (E16's Runner::row; schedule, blockQ, blockKV, numWarps and splitKV are given by the program)
-void writeRow(fklb::CsvWriter& csv, const std::string& gpu, const Point& pt, const std::string& variant, const int position, const int iters, const Timing& t, const double maxErr,
+// the notes of <program>_repetitions.csv
+const char* const E16_REPETITIONS_NOTES = "a repetition = one block of `calls` calls enqueued back to back between two CUDA events, in the order of measurement, after the warm-up of its row; the rows are in <program>.csv";
+
+// one row of E16's CSV (E16's Runner::row; schedule, blockQ, blockKV, numWarps and splitKV are given by the program), and every block of it as a repetition
+void writeRow(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, const std::string& gpu, const Point& pt, const std::string& variant, const int position, const int iters, const Timing& t, const double maxErr,
               const double meanErr, const KernelFacts& kf, const std::string& schedule, const int blockQ, const int blockKV, const int numWarps, const std::string& splitKV,
               const std::string& note) {
     const double flops = 4.0 * pt.bh * static_cast<double>(pt.seq) * pt.seq * pt.d * (pt.causal ? 0.5 : 1.0);
@@ -435,6 +442,7 @@ void writeRow(fklb::CsvWriter& csv, const std::string& gpu, const Point& pt, con
     csv.row(gpu, variant, pt.d, pt.seq, pt.bh, pt.causal ? 1 : 0, position, iters, t.reps, t.tStartMs, t.tEndMs, t.median, t.min, t.max, t.single, tflops, maxErr, meanErr, kf.kernels,
             clean(schedule), blockQ, blockKV, numWarps, splitKV, clean(kf.text), clean(note), prep.str());
     csv.flush();
+    if (t.reps > 0) { repetitions.alone("d" + std::to_string(pt.d) + "_c" + (pt.causal ? "1" : "0") + "_s" + std::to_string(pt.seq), variant, t.intervals, t.reps); }
     std::cout << variant << " D=" << pt.d << " S=" << pt.seq << " BH=" << pt.bh << " causal=" << pt.causal << ": " << t.median << " ms (" << t.reps << " calls per block), single " << t.single
               << " ms, " << tflops << " TFLOP/s, preparation " << t.prepUs << " us per call, max err " << maxErr << ", mean err " << meanErr << ", kernels " << kf.kernels
               << (note.empty() ? "" : " | " + note) << std::endl;

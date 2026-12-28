@@ -62,12 +62,13 @@ std::vector<std::string> wantedRows() {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
+    fklb::RepetitionsCsv& repetitions;
     fk::Stream stream;
     const int warmup, iters;
     const double blockMs, warmupMs;
     std::string gpu;
 
-    Runner(fklb::CsvWriter& c, const int w, const int i, const double block, const double warmMs, std::string g) : csv(c), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), gpu(std::move(g)) {}
+    Runner(fklb::CsvWriter& c, fklb::RepetitionsCsv& r, const int w, const int i, const double block, const double warmMs, std::string g) : csv(c), repetitions(r), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), gpu(std::move(g)) {}
 
     // one configuration; peaked: the check input, FP8 rows only and not timed
     void run(const Point& pt, const bool peaked = false) {
@@ -195,13 +196,13 @@ struct Runner {
             double maxErr = 0.0, meanErr = 0.0;
             errorAgainst(pt, o, variant.qRefP, variant.kRefP, variant.vRefP, maxErr, meanErr, 1.f, 0.f);
             if (peaked || profile) {
-                writeRow(csv, gpu, pt, variant.name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, variant.schedule, 0, 0, 0, "",
+                writeRow(csv, repetitions, gpu, pt, variant.name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, variant.schedule, 0, 0, 0, "",
                          peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
                 continue;
             }
             const KernelFacts facts = captureFacts(stream.getCUDAStream(), variant.once);
             const Timing t = variant.timed();
-            writeRow(csv, gpu, pt, variant.name, position, iters, t, maxErr, meanErr, facts, variant.schedule, 0, 0, 0, "", "");
+            writeRow(csv, repetitions, gpu, pt, variant.name, position, iters, t, maxErr, meanErr, facts, variant.schedule, 0, 0, 0, "", "");
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));
         for (void* p : {static_cast<void*>(q8), static_cast<void*>(k8), static_cast<void*>(v8), static_cast<void*>(q), static_cast<void*>(k), static_cast<void*>(v), static_cast<void*>(o),
@@ -212,8 +213,8 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
-    Runner<D> runner(csv, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
+void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
+    Runner<D> runner(csv, repetitions, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), gpu);
     if (D == PEAKED_D) { runner.run(Point{PEAKED_D, PEAKED_SEQ, PEAKED_BH, false}, true); }
     for (const int seq : seqs) {
@@ -228,6 +229,7 @@ int launch() {
     const std::vector<int> dims = envList("E16_DIMS", "64,128"), seqs = envList("E16_SEQS", "512,1024,2048,4096,8192"), causals = envList("E16_CAUSAL", "0,1");
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkFp8InputFiles(dims, seqs, tokens, minBh, fixedBh);
+    fklb::RepetitionsCsv repetitions(E16_TMEM_NAME "_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
     fklb::CsvWriter csv(E16_TMEM_NAME ".csv", E16_TMEM_WARNING "E16 on tensor memory, FKL: fk::FlashAttentionTmemDPP with both products in FP8 (fkl_tmem_fp8) and in bf16 (fkl_tmem_bf16)",
                         E16_LIBRARY_COLUMNS,
                         std::string(E16_TMEM_WARNING) + E16_FP8_COMMON_NOTES + "; fkl_tmem_bf16 = the same DPP with bf16 products on E16's bf16 inputs, its error against their fp32 attention; rows with "
@@ -235,8 +237,8 @@ int launch() {
                         "in the other rows in one part; rows with _kv64: tiles of 64 keys, in the other rows of 128; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; the columns block_q, "
                         "block_kv, num_warps and split_kv are not used (0, empty): the tiles are in the grid and the kernel name" + inputNotes);
     for (const int d : dims) {
-        if (d == 64) { runDim<64>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }
-        else if (d == 128) { runDim<128>(csv, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+        if (d == 64) { runDim<64>(csv, repetitions, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+        else if (d == 128) { runDim<128>(csv, repetitions, seqs, causals, tokens, minBh, fixedBh, prop.name); }
         else { throw std::runtime_error("head dimension " + std::to_string(d) + " is not compiled"); }
     }
     return 0;
