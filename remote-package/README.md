@@ -54,34 +54,34 @@ library refuses says so in its CSV. `records/day.log` has every line of the day.
 What each step gives, how long it takes, and what is lost without it. The minutes are for the B300 and **calculated**: nothing has run there yet. They come from the official runs on the RTX 4090, from tests
 on an RTX 5050, and for `check` from kernels that were compiled for the B300 without having one. A step that fails can cost more.
 
-| step | minutes | what it gives | what it needs before it | what is lost without it |
-|---|---|---|---|---|
-| `fetch.sh` | 15 at 8 MB/s | all programs and libraries, 7 GB of downloads. No GPU needed | nothing | everything |
-| `machine` | 1 | which GPU, driver and CPU it was | nothing | the description of the machine in the paper |
-| `build` | 3 | the programs of the attention comparison | `fetch.sh` | all attention steps |
-| `inputs` | 1 | the input data, the same as on the RTX 4090 | `build` | all attention steps |
-| `smoke` | 1 | one small case of every program: does everything run and compute right? | `inputs` | no result, but an error then shows up an hour later |
-| `b4test` | 5 | the tests of FKL's new attention for this GPU. AMD reads the output at once | `build` | FKL's rows in the comparison: `b4` and `timed` do not start without them |
-| `b4` | 11 (16 if FKL needs its second variants) | which rows of FKL are right. No time of it is printed | `b4test`, `inputs` | the same: FKL's rows |
-| `check` | 9 | the fastest setting of each library | `inputs` | the libraries run only with their own choice, so we could not say that we compared with their best |
-| **`timed`** | **56** | **the comparison of the day: FKL against cuDNN, CUTLASS and flash-attention 4, with FP8 and with bf16** | `b4`, and `check` for the fastest settings | **the reason for the day** |
-| `nsys` | 9 | the time of each kernel on the GPU alone | `b4` | the explanation, if a time is a surprise |
-| `ncu` | 6 | registers, occupancy and instructions of each kernel | `b4` | the same, and the proof of the precision while it runs |
-| `pack` | 1 | everything so far in an archive that goes home | any step | nothing is lost, but the files have to be collected by hand |
-| **the normal day** | **103** | | | |
-| `pipebuild` | 8 | the programs of the application pipelines. No GPU needed: it can run beside the steps from `machine` to `b4test` | `fetch.sh` | `pipelines` |
-| `pipelines` | 17 | the paper's preprocessing and reduction programs on this GPU: FKL against OpenCV, NPP and Thrust | `pipebuild` | the B300 in that section of the paper |
-| `printed` | 90 (110 if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8 | `build`, `inputs`, and `b4` for FKL's rows on tensor memory | the B300 in that section of the paper |
-| `clusters` | 24 | do thread block clusters make FKL's attention faster on this GPU? | `fetch.sh` | the answer to this question. No other step needs it |
-| **the named steps** | **139** | | | |
-| **all of it** | **242, and 15 for the downloads** | | | |
+| step | minutes | what it gives | what it needs before it | what is lost without it | left out if time gets short |
+|---|---|---|---|---|---|
+| `fetch.sh` | 15 at 8 MB/s | all programs and libraries, 7 GB of downloads. No GPU needed | nothing | everything | never |
+| `machine` | 1 | which GPU, driver and CPU it was | nothing | the description of the machine in the paper | never |
+| `build` | 3 | the programs of the attention comparison | `fetch.sh` | all attention steps | never |
+| `inputs` | 1 | the input data, the same as on the RTX 4090 | `build` | all attention steps | never |
+| `smoke` | 1 | one small case of every program: does everything run and compute right? | `inputs` | no result, but an error then shows up an hour later | never |
+| `b4test` | 5 | the tests of FKL's new attention for this GPU. AMD reads the output at once | `build` | FKL's rows in the comparison: `b4` and `timed` do not start without them | never |
+| `b4` | 11 (16 if FKL needs its second variants) | which rows of FKL are right. No time of it is printed | `b4test`, `inputs` | the same: FKL's rows | never |
+| `check` | 9 | the fastest setting of each library | `inputs` | the libraries run only with their own choice, so we could not say that we compared with their best | never |
+| **`timed`** | **56** | **the comparison of the day: FKL against cuDNN, CUTLASS and flash-attention 4, with FP8 and with bf16** | `b4`, and `check` for the fastest settings | **the reason for the day** | never |
+| `nsys` | 9 | the time of each kernel on the GPU alone | `b4` | the explanation, if a time is a surprise | 4th |
+| `ncu` | 6 | registers, occupancy and instructions of each kernel | `b4` | the same, and the proof of the precision while it runs | 4th |
+| `pack` | 1 | everything so far in an archive that goes home | any step | nothing is lost, but the files have to be collected by hand | never |
+| **the normal day** | **103** | | | | |
+| `pipebuild` | 8 | the programs of the application pipelines. No GPU needed: it can run beside the steps from `machine` to `b4test` | `fetch.sh` | `pipelines` | 3rd, with `pipelines` |
+| `pipelines` | 17 | the paper's preprocessing and reduction programs on this GPU: FKL against OpenCV, NPP and Thrust | `pipebuild` | the B300 in that section of the paper | 3rd |
+| `printed` | 90 (110 if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8 | `build`, `inputs`, and `b4` for FKL's rows on tensor memory | the B300 in that section of the paper | 2nd |
+| `clusters` | 24 | do thread block clusters make FKL's attention faster on this GPU? | `fetch.sh` | the answer to this question. No other step needs it | **1st** |
+| **the named steps** | **139** | | | | |
+| **all of it** | **242, and 15 for the downloads** | | | | |
 
 **How many hours we need.** The complete list is 4 hours and 20 minutes of work of the machine. With the reserve (85 minutes) and an hour for the people who read and decide, that is **7 hours**. The shortest useful day
 ends after `timed` and `pack`: 1 hour and 45 minutes of the machine, so **2 and a half hours** with the time for the people.
 
 **The reserve.** If other rows of FKL have to count (`b4-day-tuning.md`, section 5), `b4`, `timed`, `nsys` and `ncu` run a second time: about 85 minutes.
 
-**If the day is cut short: the proposed order**
+**If the day is cut short: the order.** What stands last goes out first, as in the last column of the table: `clusters`, then `printed`, then `pipelines`, then `nsys` and `ncu`.
 
 1. `machine build inputs smoke b4test b4 check timed`, 87 minutes, with `pipebuild` beside the first steps. Then `pack`, and the archive goes home at once.
 2. `nsys ncu`, 15 minutes. They are cheap, and nobody can repeat them later without the machine.
