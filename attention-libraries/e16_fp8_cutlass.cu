@@ -132,7 +132,7 @@ struct Runner {
                      peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
         } else {
             const KernelFacts facts = captureFacts(stream, [&] { launch(prepare()); });
-            const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs);
+            const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs, true);
             writeRow(csv, repetitions, gpu, pt, "cutlass_fp8in", 1, iters, t, maxErr, meanErr, facts, text.str(), AK::kQueriesPerBlock, AK::kKeysPerBlock, AK::kNumWarpsPerBlock, "false", "");
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));

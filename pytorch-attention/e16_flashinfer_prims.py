@@ -40,7 +40,7 @@ import torch
 import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
-from e16_baselines import COLUMNS, Repetitions, clean, errors, file_sha256, flops, measure
+from e16_baselines import COLUMNS, GATE_LINE, Repetitions, clean, errors, file_sha256, flops, measure
 from e16_flashinfer import header_lines, kernels_of, message_of
 from e16_fp8_baselines import PEAKED, PEAKED_OUTPUT, name_of
 
@@ -172,6 +172,7 @@ def main():
               "# kernels: compiled before this run (--compile-only); FLASHINFER_DISABLE_JIT, set by this program, forbids the library to compile during it", *(f"# {line}" for line in kernels),
               "# input: the files e16_fp8_*.bin of e16_fp8_cu (e4m3 Q, K, V and one fp32 scale for each); every row reads views of (BH, S, D) contiguous tensors, no copy; time = per call from blocks of "
               "back-to-back calls between two CUDA events, single = one synchronised call; warm-up before",
+              GATE_LINE,
               "# preparation: outside the timed call and not in prep_us_per_call: workspace, wrapper and plan() (together in the column schedule) and the compilation; the output buffer exists before timing",
               "# ORDER: the rows are rotated by (configuration index + --rotate) mod the number of rows; the check input comes first and is not timed",
               *(f"# input file: {p} {os.path.getsize(p)} bytes sha256 {h}" for p, h in files)]
@@ -229,19 +230,13 @@ def main():
                             torch.cuda.synchronize()
                         row["note"] = "profile run: one call in an NVTX range, not timed"
                     else:
-                        ms, lo, hi, single, reps, start, end, per_call = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
-                        torch.cuda.synchronize()
-                        t0 = time.perf_counter()
-                        for _ in range(20):
-                            fn()
-                        host_us = (time.perf_counter() - t0) / 20 * 1e6   # the time of the CPU to start one call; the block time is a GPU time only while this is below it
-                        torch.cuda.synchronize()
+                        ms, lo, hi, single, reps, start, end, per_call, gate = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
                         names = kernels_of(fn)
                         row.update(blocks=a.iters, calls_per_block=reps, t_start_ms=start, t_end_ms=end, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}",
                                    single_ms_median=f"{single:.5f}", tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", kernels=len(names), kernel_facts=clean(" ; ".join(names)),
-                                   prep_us_per_call="none")
-                        text += f"; CPU time to start a call {host_us:.0f} us"
-                        row["note"] = "THE CPU IS THE LIMIT: starting a call takes longer than 0.8 of its time" if host_us > 800 * ms else ""
+                                   prep_us_per_call="none", **gate)
+                        limit = "THE CPU IS THE LIMIT: starting a call takes longer than 0.8 of its time" if gate["gate_ms"] == "0" and float(gate["start_us_per_call"]) > 800 * ms else ""   # only without a gate: behind one the block has the time of the GPU
+                        row["note"] = clean("; ".join(x for x in (gate["note"], limit) if x))
                 except Exception as e:  # noqa: BLE001
                     row["note"] = clean("not run: " + message_of(e))
                     torch.cuda.empty_cache()

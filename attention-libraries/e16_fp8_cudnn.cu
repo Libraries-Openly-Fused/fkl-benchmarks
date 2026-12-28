@@ -189,7 +189,7 @@ struct Runner {
             writeRow(csv, repetitions, gpu, pt, name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, schedule, 0, 0, 0, "", peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
         } else {
             const KernelFacts facts = captureFacts(stream, [&] { launch(prepare()); });
-            const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs);
+            const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs, true);
             writeRow(csv, repetitions, gpu, pt, name, position, iters, t, maxErr, meanErr, facts, schedule, 0, 0, 0, "", "");
         }
         FKLB_CUDA_CHECK(cudaFree(workspace));

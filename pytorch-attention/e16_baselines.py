@@ -76,6 +76,7 @@ Preparation: none (column prep_us_per_call = "none"). The tensors exist before t
 import argparse
 import contextlib
 import csv
+import ctypes
 import dataclasses
 import datetime
 import hashlib
@@ -101,7 +102,7 @@ ROWS4 = ["flash_attn4", "cudnn_python", "epilogue_flashattn4", "fp8dequant_flash
 FP8KV = ["cudnn_fp8kv_python", "cudnn_fp8kv_bi_python"]   # on request, next to rows4: only GPUs with tensor memory have these kernels
 
 COLUMNS = ["gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max", "single_ms_median", "tflops_median",
-           "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call"]
+           "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call", "start_us_per_call", "gate_ms", "blocks_repeated"]
 
 
 class Repetitions:
@@ -138,16 +139,46 @@ def flops(bh, seq, d, causal):
     return 4.0 * bh * seq * seq * d * (0.5 if causal else 1.0)
 
 
+_libcuda = ctypes.CDLL("libcuda.so.1")
+_libcuda.cuLaunchHostFunc.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+_usleep = ctypes.cast(ctypes.CDLL(None).usleep, ctypes.c_void_p)   # the function of the C library itself: it needs no Python while it sleeps
+
+# THE GATE, the same as in timeCall of the C++ programs (attention-libraries/e16_library_common.h has the reasons and the numbers). A row whose calls are about as short as the time of the CPU to start one gets
+# a gate in front of every block: a host function in the stream that sleeps, GATE_RUN_UP calls that are not timed, the first event, GATE_CALLS calls, the second event. The environment variable E16_GATE:
+# 0 or not set: no row; auto: a row whose call needs more than half of its time on the CPU; all: every row, only to see what a pause does to a GPU.
+GATE_US, GATE_MAX_US, GATE_RUN_UP, GATE_CALLS, GATE_TRIES = 30_000, 480_000, 20, 100, 4
+GATE = os.environ.get("E16_GATE", "0")
+if GATE not in ("0", "auto", "all"):
+    raise SystemExit(f"E16_GATE is {GATE}, not 0, auto or all")
+GATE_LINE = (f"# gate: E16_GATE={GATE}. 0: no row has a gate; auto: a row has one if the CPU needs more than half of the time of a call to start it, and its note begins with GATE OF ITS OWN; all: every row. A block "
+             f"behind the gate waits for {GATE_US // 1000} ms (cuLaunchHostFunc with usleep) and for {GATE_RUN_UP} calls that are not timed, until all its {GATE_CALLS} calls are in the queue: so it has the time of "
+             "the GPU and not of the CPU. It counts only if its first event was still waiting when its last call had been started; otherwise it is repeated with a gate twice as long. The pause can make a call "
+             "faster (up to 6 % on an RTX 4090 at its power limit). start_us_per_call = CPU time to start one call, gate_ms = length of the gate (0: none), blocks_repeated = blocks that did not count")
+
+
 def measure(fn, warmup, blocks, block_ms, warmup_ms=300.0):
     """(median, smallest, largest per call over the blocks, median of the single calls, calls per block, wall clock of the first block start and of the last block end in ms since the epoch, the time per
-    call of every block in the order of measurement), times in ms. The warm-up lasts at least `warmup` calls and at least warmup_ms of GPU time (the clock of the GPU must be
-    back at its boost before the first block)."""
-    def elapsed(calls):
+    call of every block in the order of measurement, the columns of the gate and the note as a dictionary for the row), times in ms. The warm-up lasts at least `warmup` calls and at least warmup_ms of GPU
+    time (the clock of the GPU must be back at its boost before the first block); it has no gate, because the first launch of a new kernel can wait for the GPU."""
+    start_us, waiting = 0.0, False   # of the last block: CPU time to start one of its calls; with a gate: was its first event still waiting when its last call had been started?
+
+    def elapsed(calls, gate_us=0):
+        nonlocal start_us, waiting
         s, e = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+        if gate_us:
+            error = _libcuda.cuLaunchHostFunc(torch.cuda.current_stream().cuda_stream, _usleep, gate_us)
+            if error:
+                raise RuntimeError(f"cuLaunchHostFunc returned {error}")
+            for _ in range(GATE_RUN_UP):
+                fn()
         s.record()
+        t = time.perf_counter()
         for _ in range(calls):
             fn()
+        start_us = (time.perf_counter() - t) / calls * 1e6
         e.record()
+        if gate_us:
+            waiting = not s.query()
         e.synchronize()
         return s.elapsed_time(e)
 
@@ -158,12 +189,39 @@ def measure(fn, warmup, blocks, block_ms, warmup_ms=300.0):
     while spent < warmup_ms:
         spent += elapsed(4)
     first = max(elapsed(1), 1e-3)
-    reps = max(1, min(200, math.ceil(block_ms / first)))
+    plain_reps = reps = max(1, min(200, math.ceil(block_ms / first)))
+    gate_us, repeated, failed, note = 0, 0, 0, ""
+    if GATE != "0":
+        start, call = [], []   # us
+        for _ in range(5):
+            block = 1000 * elapsed(4)
+            start.append(start_us)
+            call.append((block - start_us) / 4)   # the GPU waits for the first call of the block; then, if the calls are long enough, it has the next one in the queue
+        if GATE == "all" or statistics.median(start) > 0.5 * statistics.median(call):
+            gate_us = GATE_US
+            gpu = max(250 * elapsed(4, gate_us), 1e-3)
+            reps = max(1, min(GATE_CALLS, math.ceil(1000 * block_ms / gpu)))
+            if GATE == "auto":
+                note = f"GATE OF ITS OWN: the CPU needs {statistics.median(start):.1f} us to start a call of {gpu:.1f} us"
     t_start = int(time.time() * 1000)
-    per_call = [elapsed(reps) / reps for _ in range(blocks)]
+    per_call, starts = [], []
+    while len(per_call) < blocks:
+        ms = elapsed(reps, gate_us)
+        if not gate_us or waiting:
+            per_call.append(ms / reps)
+            starts.append(start_us)
+            failed = 0
+            continue
+        repeated, failed = repeated + 1, failed + 1
+        if failed < GATE_TRIES:
+            gate_us = min(2 * gate_us, GATE_MAX_US)
+            continue
+        note = f"NO GATE: the first event did not wait in {repeated} blocks; the time can be the one of the CPU"
+        gate_us, reps, per_call, starts, t_start = 0, plain_reps, [], [], int(time.time() * 1000)
     t_end = int(time.time() * 1000)
     singles = [elapsed(1) for _ in range(blocks)]
-    return statistics.median(per_call), min(per_call), max(per_call), statistics.median(singles), reps, t_start, t_end, per_call
+    gate = {"start_us_per_call": f"{statistics.median(starts):.1f}", "gate_ms": f"{gate_us / 1000:g}", "blocks_repeated": repeated, "note": note}
+    return statistics.median(per_call), min(per_call), max(per_call), statistics.median(singles), reps, t_start, t_end, per_call, gate
 
 
 def kernels_of(fn):
@@ -311,6 +369,7 @@ def header_lines(probes, unavailable, inputs, rows4, plan_choices_file):
                  "quantised-cache attention kernel such as the ones in serving systems, and not the best that could be written for these two cases")
     lines.append("# input: the files e16_input_d<D>_s<S>_bh<BH>.bin written by whichever FKL program runs first (the bytes of the FKL program: bf16 Q, K, V, int8 and e4m3 K and V with fp32 per-token scales); "
                  "layout (BH, S, D) contiguous; time = per call from blocks of back-to-back calls between two CUDA events, single = one synchronised call; warm-up before; fp32 accumulation inside the kernels")
+    lines.append(GATE_LINE)
     lines.append("# preparation: none (prep_us_per_call = none): the tensors exist before timing, and torch.compile and Triton's autotuner run once before timing")
     lines.append("# fp8dequant_* (eager): .to(bfloat16), exact for e4m3, then torch.mul by the fp32 scales into bf16: two elementwise kernels per tensor (PyTorch refuses fp8 x fp32); the result is "
                  "bf16(float(e4m3) * scale), the arithmetic of the FKL program; the E16-COMPOSE rows run in their own invocation, never with the other rows; their ORDER: the groups {epilogue_flashattn}, "
@@ -527,12 +586,13 @@ def main():
                                     torch.cuda.synchronize()
                                 emit(name, position, blocks=0, schedule=clean(schedule), note="profile run: one call in an NVTX range, not timed")
                                 return
-                            ms, lo, hi, single, reps, t0, t1, per_call = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                            ms, lo, hi, single, reps, t0, t1, per_call, gate = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                            gate["note"] = clean(gate["note"])
                             nk, names = kernels_of(fn)
                             mx, mean = errors(out.reshape(1, bh, seq, d), ref if ref_for is None else ref_for, heads)
                             emit(name, position, blocks=a.iters, calls_per_block=reps, t_start_ms=t0, t_end_ms=t1, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}", single_ms_median=f"{single:.5f}",
                                  tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", kernels=nk, kernel_facts=clean(names),
-                                 schedule=clean(schedule), prep_us_per_call="none")
+                                 schedule=clean(schedule), prep_us_per_call="none", **gate)
                             repetitions.write(name, d, seq, causal, per_call, reps)
                         except Exception as e:  # noqa: BLE001
                             emit(name, position, blocks=0, note=clean(first_line(e)))

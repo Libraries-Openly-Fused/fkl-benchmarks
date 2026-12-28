@@ -60,6 +60,8 @@
 #include <utility>
 #include <vector>
 
+#include <unistd.h>
+
 namespace {
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------------ inputs (E16's files)
@@ -368,15 +370,33 @@ struct Timing {
     long long tStartMs{0}, tEndMs{0};    // wall clock (ms since the epoch) at the start of the first block and at the end of the last block: joined with the SM clock sampler by scripts/e16_join_clock.py
     double prepUs{0};                    // host time of building the argument set of one call (and releasing the one it replaces), mean over the calls of the blocks and of the single calls
     std::vector<double> intervals;       // ms of every block (all its calls), in the order of measurement: the repetitions of <program>_repetitions.csv
+    double startUs{0};                   // CPU time to start one call, median over the blocks
+    double gateMs{0};                    // length of the gate in front of every block, 0: none (E16_GATE)
+    int repeated{0};                     // blocks that did not count, because the gate had opened before their last call was started
+    std::string mark;                    // for the column note: a row that is not measured as the others of its point
 };
 int& configIndex() { static int index = 0; return index; }
 int rotateOffset() { static const int offset = std::atoi(std::getenv("E16_ROTATE") ? std::getenv("E16_ROTATE") : "0"); return offset; }
 long long nowMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); }
+// THE GATE. A block of calls that are about as short as the time of the CPU to start one has the time of the CPU: the GPU waits between them. A row with such calls gets a gate: in front of every block a
+// host function in the stream that sleeps for GATE_US, then GATE_RUN_UP calls that are not timed, then the first event, the block of GATE_CALLS calls, the second event. When the gate opens, all of them
+// are in the queue, and the GPU has no gap. A block counts only if its first event was still waiting when its last call had been started; otherwise it is repeated with a gate twice as long, and after
+// GATE_TRIES of them in a row the row is measured without the gate and says so in its note. The environment variable E16_GATE, the same for C++ and Python:
+//   0, or not set   no row has a gate
+//   auto            a row has the gate if the CPU needs more than half of the time of a call to start it (medians of five blocks of 4 calls); its note then begins with GATE OF ITS OWN
+//   all             every row has it: only to see what a pause does to a GPU
+// Only a program that asks for it in its code can have it (gateAllowed): those of the other libraries do, FKL's (e16_fp8.cu) does not, whatever E16_GATE is. WHY NOT EVERY ROW: a pause changes the
+// state of the GPU. RTX 4090, 30 ms against no gate, calls that are right both ways: kernels that run at the power limit are faster after a pause (65,536 tokens: FKL's fp8 row up to 6.3 %, CUTLASS up
+// to 6.1 %), the others are not (cuDNN 0.9 % at most), and none was slower by more than 0.5 %; after a pause of 300 ms the clock was 5 % lower. So the rows that need no gate are measured under load.
+// The queue held 1,020 commands behind a closed gate on that GPU, kernels and copies. Warm-up and single calls: no gate.
+constexpr long GATE_US = 30000, GATE_MAX_US = 480000;
+constexpr int GATE_RUN_UP = 20, GATE_CALLS = 100, GATE_TRIES = 4;
+
 // E16's timeCall (e16_attention.cu), with a cudaStream_t: iters blocks of `reps` calls enqueued back to back between two events (reps chosen from a first call so that a
 // block lasts about blockMs), then iters single calls, each between two events and synchronised. Every call launches its own argument set (prepare()), built before the
 // events; prepUs is the host time of that. The warm-up lasts at least `warmup` calls and at least warmupMs of GPU time.
 template <typename Prepare, typename Launch>
-Timing timeCall(cudaStream_t stream, const Prepare& prepare, const Launch& launch, const int warmup, const int iters, const double blockMs, const double warmupMs) {
+Timing timeCall(cudaStream_t stream, const Prepare& prepare, const Launch& launch, const int warmup, const int iters, const double blockMs, const double warmupMs, const bool gateAllowed = false) {
     using Clock = std::chrono::steady_clock;
     constexpr int MAX_REPS = 200;
     cudaEvent_t a, b;
@@ -385,7 +405,9 @@ Timing timeCall(cudaStream_t stream, const Prepare& prepare, const Launch& launc
     std::vector<decltype(prepare())> sets(MAX_REPS, prepare());
     double prepNs = 0.0;
     long prepCalls = 0;
-    const auto elapsed = [&](const int calls) {
+    double startUs = 0.0;   // of the last block: CPU time to start one of its calls
+    bool waiting = false;   // of the last block with a gate: was its first event still waiting when its last call had been started?
+    const auto elapsed = [&](const int calls, const long gateUs = 0) {
         const auto h0 = Clock::now();
         std::atomic_signal_fence(std::memory_order_seq_cst);
         for (int i = 0; i < calls; ++i) { sets[i] = prepare(); }
@@ -393,9 +415,20 @@ Timing timeCall(cudaStream_t stream, const Prepare& prepare, const Launch& launc
         std::atomic_signal_fence(std::memory_order_seq_cst);
         prepNs += std::chrono::duration<double, std::nano>(Clock::now() - h0).count();
         prepCalls += calls;
+        if (gateUs > 0) {
+            FKLB_CUDA_CHECK(cudaLaunchHostFunc(stream, [](void* us) { usleep(static_cast<useconds_t>(reinterpret_cast<std::uintptr_t>(us))); }, reinterpret_cast<void*>(gateUs)));
+            for (int i = 0; i < GATE_RUN_UP; ++i) { launch(sets[i % calls]); }
+        }
         FKLB_CUDA_CHECK(cudaEventRecord(a, stream));
+        const auto c0 = Clock::now();
         for (int i = 0; i < calls; ++i) { launch(sets[i]); }
+        startUs = std::chrono::duration<double, std::micro>(Clock::now() - c0).count() / calls;
         FKLB_CUDA_CHECK(cudaEventRecord(b, stream));
+        if (gateUs > 0) {
+            FKLB_CUDA_CHECK(cudaGetLastError());   // of the launches
+            waiting = cudaEventQuery(a) == cudaErrorNotReady;
+            cudaGetLastError();                    // "not ready" stays as the last error, and the next launch would take it for its own
+        }
         FKLB_CUDA_CHECK(cudaEventSynchronize(b));
         float f = 0.f;
         FKLB_CUDA_CHECK(cudaEventElapsedTime(&f, a, b));
@@ -405,12 +438,54 @@ Timing timeCall(cudaStream_t stream, const Prepare& prepare, const Launch& launc
     FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
     for (double spent = 0.0; spent < warmupMs;) { spent += elapsed(4); }
     const double first = std::max(elapsed(1), 1e-3);
-    const int reps = std::max(1, std::min(MAX_REPS, static_cast<int>(std::ceil(blockMs / first))));
+    const int plainReps = std::max(1, std::min(MAX_REPS, static_cast<int>(std::ceil(blockMs / first))));
+    int reps = plainReps, repeated = 0;
+    long gateUs = 0;
+    std::string mark;
+    const std::string gate = envString("E16_GATE", "0");
+    if (gate != "0" && gate != "auto" && gate != "all") { throw std::runtime_error("E16_GATE is " + gate + ", not 0, auto or all"); }
+    if (gateAllowed && gate != "0") {
+        std::vector<double> start, call;   // us
+        for (int i = 0; i < 5; ++i) {
+            const double block = 1000.0 * elapsed(4);
+            start.push_back(startUs);
+            call.push_back((block - startUs) / 4);   // the GPU waits for the first call of the block; then, if the calls are long enough, it has the next one in the queue
+        }
+        std::sort(start.begin(), start.end());
+        std::sort(call.begin(), call.end());
+        if (gate == "all" || start[2] > 0.5 * call[2]) {
+            gateUs = GATE_US;
+            const double gpu = std::max(250.0 * elapsed(4, gateUs), 1e-3);
+            reps = std::max(1, std::min(GATE_CALLS, static_cast<int>(std::ceil(1000.0 * blockMs / gpu))));
+            std::ostringstream text;
+            text << std::fixed << std::setprecision(1) << "GATE OF ITS OWN: the CPU needs " << start[2] << " us to start a call of " << gpu << " us";
+            if (gate == "auto") { mark = text.str(); }
+        }
+    }
     prepNs = 0.0;   // the preparation is reported for the measured blocks and single calls
     prepCalls = 0;
-    std::vector<double> intervals, blocks, singles;
-    const long long tStart = nowMs();
-    for (int i = 0; i < iters; ++i) { intervals.push_back(elapsed(reps)); }
+    std::vector<double> intervals, blocks, singles, starts;
+    long long tStart = nowMs();
+    for (int failed = 0; static_cast<int>(intervals.size()) < iters;) {
+        const double ms = elapsed(reps, gateUs);
+        if (gateUs == 0 || waiting) {
+            intervals.push_back(ms);
+            starts.push_back(startUs);
+            failed = 0;
+            continue;
+        }
+        ++repeated;
+        if (++failed < GATE_TRIES) {
+            gateUs = std::min(2 * gateUs, GATE_MAX_US);
+            continue;
+        }
+        mark = "NO GATE: the first event did not wait in " + std::to_string(repeated) + " blocks; the time can be the one of the CPU";
+        gateUs = 0;
+        reps = plainReps;
+        intervals.clear();
+        starts.clear();
+        tStart = nowMs();
+    }
     const long long tEnd = nowMs();
     for (int i = 0; i < iters; ++i) { singles.push_back(elapsed(1)); }
     FKLB_CUDA_CHECK(cudaGetLastError());
@@ -418,8 +493,10 @@ Timing timeCall(cudaStream_t stream, const Prepare& prepare, const Launch& launc
     FKLB_CUDA_CHECK(cudaEventDestroy(b));
     for (const double interval : intervals) { blocks.push_back(interval / reps); }
     std::sort(blocks.begin(), blocks.end());
+    std::sort(starts.begin(), starts.end());
     std::sort(singles.begin(), singles.end());
-    return {blocks[blocks.size() / 2], blocks.front(), blocks.back(), singles[singles.size() / 2], reps, tStart, tEnd, prepNs / static_cast<double>(prepCalls) / 1000.0, intervals};
+    return {blocks[blocks.size() / 2], blocks.front(), blocks.back(), singles[singles.size() / 2], reps, tStart, tEnd, prepNs / static_cast<double>(prepCalls) / 1000.0, intervals,
+            starts[starts.size() / 2], gateUs / 1000.0, repeated, mark};
 }
 
 std::string clean(std::string text) {   // commas and line breaks become ';', so that the text stays one field for readers that split lines on commas
@@ -431,7 +508,7 @@ std::string clean(std::string text) {   // commas and line breaks become ';', so
 #define E16_LIBRARY_COLUMNS                                                                                                                                              \
     {"gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max",       \
      "single_ms_median", "tflops_median", "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note",       \
-     "prep_us_per_call"}
+     "prep_us_per_call", "start_us_per_call", "gate_ms", "blocks_repeated"}
 
 // the notes of <program>_repetitions.csv
 const char* const E16_REPETITIONS_NOTES = "a repetition = one block of `calls` calls enqueued back to back between two CUDA events, in the order of measurement, after the warm-up of its row; the rows are in <program>.csv";
@@ -442,15 +519,15 @@ void writeRow(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, const std
               const std::string& note) {
     const double flops = 4.0 * pt.bh * static_cast<double>(pt.seq) * pt.seq * pt.d * (pt.causal ? 0.5 : 1.0);
     const double tflops = t.median > 0 ? flops / (t.median * 1e-3) / 1e12 : 0.0;
-    std::ostringstream prep;   // empty in profile mode (reps = 0), where nothing is timed
-    if (t.reps > 0) prep << std::setprecision(9) << t.prepUs;
+    std::ostringstream prep, start, gateMs, again;   // empty in profile mode (reps = 0), where nothing is timed
+    if (t.reps > 0) { prep << std::setprecision(9) << t.prepUs; start << std::setprecision(4) << t.startUs; gateMs << t.gateMs; again << t.repeated; }
     csv.row(gpu, variant, pt.d, pt.seq, pt.bh, pt.causal ? 1 : 0, position, iters, t.reps, t.tStartMs, t.tEndMs, t.median, t.min, t.max, t.single, tflops, maxErr, meanErr, kf.kernels,
-            clean(schedule), blockQ, blockKV, numWarps, splitKV, clean(kf.text), clean(note), prep.str());
+            clean(schedule), blockQ, blockKV, numWarps, splitKV, clean(kf.text), clean(t.mark + (t.mark.empty() || note.empty() ? "" : "; ") + note), prep.str(), start.str(), gateMs.str(), again.str());
     csv.flush();
     if (t.reps > 0) { repetitions.alone("d" + std::to_string(pt.d) + "_c" + (pt.causal ? "1" : "0") + "_s" + std::to_string(pt.seq), variant, t.intervals, t.reps); }
     std::cout << variant << " D=" << pt.d << " S=" << pt.seq << " BH=" << pt.bh << " causal=" << pt.causal << ": " << t.median << " ms (" << t.reps << " calls per block), single " << t.single
               << " ms, " << tflops << " TFLOP/s, preparation " << t.prepUs << " us per call, max err " << maxErr << ", mean err " << meanErr << ", kernels " << kf.kernels
-              << (note.empty() ? "" : " | " + note) << std::endl;
+              << (note.empty() ? "" : " | " + note) << (t.mark.empty() ? "" : " | " + t.mark) << std::endl;
 }
 
 // the notes of E16's CSV that hold for these programs too
@@ -459,7 +536,7 @@ const char* const E16_LIBRARY_COMMON_NOTES =
     "only read here; the size and SHA-256 of every file and the result of the e4m3 re-quantisation check are at the end of these notes); time_ms_* = per call, from `blocks` blocks of "
     "`calls_per_block` calls enqueued back to back between two CUDA events (the GPU time of the call, no host gap between calls; the block lasts about E16_BLOCK_MS), after a warm-up of "
     "at least E16_WARMUP_MS of GPU time; E16's timeCall with a cudaStream_t; every call launches its own argument set, rebuilt before the events; prep_us_per_call = host time "
-    "(steady_clock) of building that set and releasing the one it replaces, per call; position = place of the variant in the order of its configuration (ORDER: the three groups "
+    "(steady_clock) of building that set and releasing the one it replaces, per call; start_us_per_call = CPU time to start one call; gate_ms = length of the gate in front of every block (E16_GATE; 0: none), blocks_repeated = blocks that did not count because the gate had opened too early; position = place of the variant in the order of its configuration (ORDER: the three groups "
     "{plain}, {epilogue}, {fp8 dequant} rotated by (configuration + E16_ROTATE) mod 3); t_start_ms and t_end_ms = wall clock of the blocks, for the join with the SM clock sampler; "
     "single_ms_median = median of `blocks` single calls, each between two events and synchronised (launch latency included); TFLOP/s = 4 BH S^2 D (halved for causal) / time_ms_median; "
     "error against E16's fp32 attention of the same (dequantised) inputs for the first and the last head (copied from e16_attention.cu; the epilogue rows against reference * a + b); "

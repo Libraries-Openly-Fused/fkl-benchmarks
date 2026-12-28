@@ -258,7 +258,7 @@ struct Runner {
         std::vector<V> variants;
         const auto add = [&](const std::string& name, const auto& prepare, const auto& launch, const float* kr, const float* vr, const float a, const float b, const std::string& schedule,
                              const int group, const bool tuned) {
-            variants.push_back({name, [=] { launch(prepare()); }, [=] { return timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs); }, kr, vr, a, b, schedule, group, tuned});
+            variants.push_back({name, [=] { launch(prepare()); }, [=] { return timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs, true); }, kr, vr, a, b, schedule, group, tuned});
         };
         for (const bool tuned : {false, true}) {
             cudnn_frontend::graph::Graph &sdpa = sdpas[tuned].graph, &affine = affines[tuned].graph;

@@ -77,7 +77,7 @@ import torch
 import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
-from e16_baselines import COLUMNS, Repetitions, clean, errors, file_sha256, first_line, flops, measure, os_kernel_lines, reference
+from e16_baselines import COLUMNS, GATE_LINE, Repetitions, clean, errors, file_sha256, first_line, flops, measure, os_kernel_lines, reference
 
 ROWS = ["flashinfer", "flashinfer_epilogue_fused", "flashinfer_fp8kv"]   # the official rows: the default of --rows
 MORE_ROWS = ["flashinfer_fp16", "flashinfer_fmha_v2", "flashinfer_fmha_v2_direct"]   # only if --rows names them
@@ -323,6 +323,7 @@ def header_lines(inputs, options, facts, probe):
         return lines
     lines.append("# input: the files e16_input_d<D>_s<S>_bh<BH>.bin of the FKL program (bf16 Q, K, V; e4m3 K and V with fp32 per-token scales); every row reads views of (BH, S, D) contiguous tensors, no copy "
                  "unless a line below says so; time = per call from blocks of back-to-back calls between two CUDA events, single = one synchronised call; warm-up before; fp32 accumulation inside the kernels")
+    lines.append(GATE_LINE)
     lines.append("# preparation: outside the timed call and not in prep_us_per_call: workspace, wrapper, plan() (its time is in the column schedule, 'plan() <ms> ms') and the compilation of the kernels; the output "
                  "buffer exists before timing")
     names = {name for name, _ in facts}
@@ -502,7 +503,8 @@ def main():
                                     torch.cuda.synchronize()
                                 emit(name, position, blocks=0, schedule=clean(schedule), split_kv=split, note="profile run: one call in an NVTX range, not timed")
                                 return
-                            ms, lo, hi, single, reps, t0, t1, per_call = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                            ms, lo, hi, single, reps, t0, t1, per_call, gate = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                            gate["note"] = clean(gate["note"])
                             mx, mean = errors(out.reshape(1, bh, seq, d), ref_for, heads)
                             try:
                                 names = kernels_of(fn)
@@ -512,7 +514,7 @@ def main():
                             block_q, block_kv, warps = tile_of(names)
                             emit(name, position, blocks=a.iters, calls_per_block=reps, t_start_ms=t0, t_end_ms=t1, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}",
                                  single_ms_median=f"{single:.5f}", tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", kernels=kernels,
-                                 kernel_facts=clean(facts), schedule=clean(schedule), block_q=block_q, block_kv=block_kv, num_warps=warps, split_kv=split, prep_us_per_call="none")
+                                 kernel_facts=clean(facts), schedule=clean(schedule), block_q=block_q, block_kv=block_kv, num_warps=warps, split_kv=split, prep_us_per_call="none", **gate)
                             repetitions.write(name, d, seq, causal, per_call, reps)
                         except Exception as e:  # noqa: BLE001
                             emit(name, position, blocks=0, note=clean(first_line(e)))

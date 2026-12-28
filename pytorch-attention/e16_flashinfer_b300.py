@@ -37,7 +37,7 @@ every process compiles them again, before its first timed row, with one small ca
 the checksum of every kernel: the same package versions give the same file for the same architecture.
 
 NO DOWNLOAD. For D = 128 cute-dsl first asks NVIDIA's server for a ready kernel. FLASHINFER_DSL_FMHA_LOCAL_DIR, set by this program to an empty folder, makes it look there instead, find nothing and compile its
-own source. It looks again in every call; the CPU time of a call is in the column schedule.
+own source. It looks again in every call; the CPU time of a call is in the column start_us_per_call.
 """
 import argparse
 import atexit
@@ -65,7 +65,7 @@ from flashinfer.attention.cute_dsl.fmha import cute_dsl_fmha_ragged_prefill  # n
 from flashinfer.cute_dsl.attention import AttentionVariant, BatchPrefillCuteDSLWrapper  # noqa: E402
 from torch.nn.attention import SDPBackend, sdpa_kernel  # noqa: E402
 
-from e16_baselines import COLUMNS, Repetitions, clean, errors, file_sha256, flops, measure, reference  # noqa: E402
+from e16_baselines import COLUMNS, GATE_LINE, Repetitions, clean, errors, file_sha256, flops, measure, reference  # noqa: E402
 from e16_flashinfer import cached_libraries, header_lines, message_of, module_facts, nvcc_options, tile_of, why_compile  # noqa: E402
 from e16_flashinfer_prims import program_commit  # noqa: E402
 from e16_fp8_baselines import PEAKED, PEAKED_OUTPUT, name_of  # noqa: E402
@@ -300,12 +300,13 @@ def main():
               f"# program: fkl-benchmarks {program_commit()}", *common,
               "# environment: " + "; ".join(f"{n}={v}" for n, v in sorted(os.environ.items()) if n.startswith(("FLASHINFER_", "CUTE_DSL_"))),
               "# no download: FLASHINFER_DSL_FMHA_LOCAL_DIR, set by this program, is an empty folder. The library looks there for a ready kernel and not on NVIDIA's server, finds none and compiles its own source. It "
-              "looks again in every call of the kernel fmha: this is part of the CPU time in the column schedule",
+              "looks again in every call of the kernel fmha: this is part of the CPU time in the column start_us_per_call",
               "# kernels of cute-dsl: compiled by this process before its first timed row, by the CuTe DSL of the package nvidia-cutlass-dsl; none is compiled later (counted before and after every timed row). "
               "cuDNN can compile with the same DSL, also in the first call of a row, which comes before the warm-up: the column schedule then says so",
               *(f"# {line}" for line in kernels),
               "# input: the files of the FKL programs (bf16 Q, K, V; e4m3 Q, K, V with one fp32 scale each); every row reads views of (BH, S, D) contiguous tensors; time = per call from blocks of back-to-back calls "
               "between two CUDA events, single = one synchronised call; warm-up before; fp32 accumulation inside the kernels; bf16 output",
+              GATE_LINE,
               "# preparation: outside the timed call and not in prep_us_per_call: workspace, wrapper and plan() (together in the column schedule) and the compilation; the output buffer exists before timing",
               "# the modular kernel (flashinfer_tmem_bf16 for D = 64, @modular, _epilogue_fused) writes into a buffer of its wrapper, and run() then copies this buffer into the output: a copy of the library inside every "
               "timed call. The other kernels write into the output",
@@ -367,23 +368,18 @@ def main():
                             torch.cuda.synchronize()
                         note = "profile run: one call in an NVTX range, not timed"
                     else:
-                        ms, lo, hi, single, reps, start, end, per_call = measure(call, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                        ms, lo, hi, single, reps, start, end, per_call, gate = measure(call, a.warmup, a.iters, a.block_ms, a.warmup_ms)
                         if count := new_kernels():
                             raise RuntimeError(f"{count} kernels were compiled during the timing")
-                        torch.cuda.synchronize()
-                        t0 = time.perf_counter()
-                        for _ in range(20):
-                            call()
-                        host_us = (time.perf_counter() - t0) / 20 * 1e6   # the time of the CPU to start one call; the block time is a GPU time only while this is below it
-                        torch.cuda.synchronize()
                         ran, copies = gpu_work_of(call)
                         kernel = "modular" if any("attentionprefill" in x for x in ran) else "fmha" if any("attentionfmha" in x for x in ran) else ""   # parts of the names of the two kernels of cute-dsl
                         tile_q, tile_kv, warps = (128, 128, "") if kernel else tile_of(ran)
-                        text += f"{f'; kernel {kernel}' if kernel else ''}; {copies} copies per call; CPU time to start a call {host_us:.0f} us"
+                        text += f"{f'; kernel {kernel}' if kernel else ''}; {copies} copies per call"
                         row.update(blocks=a.iters, calls_per_block=reps, t_start_ms=start, t_end_ms=end, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}",
                                    single_ms_median=f"{single:.5f}", tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", kernels=len(ran), kernel_facts=clean(" ; ".join(ran)),
-                                   block_q=tile_q, block_kv=tile_kv, num_warps=warps, prep_us_per_call="none")
-                        note = "THE CPU IS THE LIMIT: starting a call takes longer than 0.8 of its time" if host_us > 800 * ms else ""
+                                   block_q=tile_q, block_kv=tile_kv, num_warps=warps, prep_us_per_call="none", **gate)
+                        limit = "THE CPU IS THE LIMIT: starting a call takes longer than 0.8 of its time" if gate["gate_ms"] == "0" and float(gate["start_us_per_call"]) > 800 * ms else ""   # only without a gate: behind one the block has the time of the GPU
+                        note = "; ".join(x for x in (gate["note"], limit) if x)
                 except Exception as e:  # noqa: BLE001
                     row["blocks"], note = 0, "not run: " + message_of(e)
                     torch.cuda.empty_cache()
