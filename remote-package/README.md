@@ -138,33 +138,34 @@ second line (with the minus before the number) ends the compiler too. The step t
 
 ## The first half hour
 
-What `machine-check.sh` can say, and what we do then. What Oscar said about the machine on 2026-12-28: it has internet, it is only for us, and the type of its processor is not known. We may use administrator rights,
-**but only after a question to Oscar**: nothing is installed or changed outside our folder before Oscar's answer, and we try nothing. The question names the exact command and what it changes. The downloads and the
-builds can go on while a question is open, except where the table says stop: then nothing is started before the answer.
+**What we know about the machine** (2026-12-28). It has internet. It is only for us. The type of its processor is not known. We may use administrator rights, but only after a question to **the owner**, the person who rented
+the machine: nothing is installed or changed outside our folder before the owner's answer, and we try nothing. The question names the exact command and what it changes.
+
+The table has what `machine-check.sh` can say, and what we do then. The downloads and the builds can go on while a question is open, except where the table says stop: then nothing is started before the answer.
 
 | what we see | what we do |
 |---|---|
-| no GPU of compute capability 10.3 | **stop, ask Oscar**: it is another machine than agreed. `b4test` and everything of FKL on tensor memory is made for sm_103a |
-| the driver is older than 580, or there is none, or `nvidia-smi` hangs, or `libcuda.so.1` is missing | **stop, ask Oscar**: no program can run. An administrator has to install the driver |
-| the GPU interconnect is not ready | ask Oscar: an administrator has to start the Fabric Manager. If `smoke` works all the same, go on |
-| MIG is on, or the compute mode is Prohibited | ask Oscar: an administrator has to change it. Downloads and builds go on, nothing is timed before that |
+| no GPU of compute capability 10.3 | **stop, ask the owner**: it is another machine than agreed. `b4test` and everything of FKL on tensor memory is made for sm_103a |
+| the driver is older than 580, or there is none, or `nvidia-smi` hangs, or `libcuda.so.1` is missing | **stop, ask the owner**: no program can run. An administrator has to install the driver |
+| the GPU interconnect is not ready | ask the owner: an administrator has to start the Fabric Manager. If `smoke` works all the same, go on |
+| MIG is on, or the compute mode is Prohibited | ask the owner: an administrator has to change it. Downloads and builds go on, nothing is timed before that |
 | more than one GPU | go on. `GPU=<number>` before every `run.sh` names a free one, by its number in `nvidia-smi`, and always the same one. If `CUDA_VISIBLE_DEVICES` is set, somebody has chosen: take that number. The machine is only for us, so a second free GPU can take the tests of FKL: `B4_GPU=<number>` for `b4test` |
-| another program uses the GPU | a surprise, because the machine is only for us: ask Oscar whose program it is, and take another free GPU until then. We never stop it. Nothing is timed beside it |
-| GPU counters only for administrators, or not known | go on **without `ncu`**, and ask Oscar whether we may open them (the option `NVreg_RestrictProfilingToAdminUsers=0` of the NVIDIA kernel module, and the driver has to be loaded again: so before the first run, or after the last one). In `printed` only the part `ncu` at the end is then missing, and the step says NOT COMPLETE. No time depends on them |
-| less than 30 GB free | first another folder: the check shows the space of three others. With 25 to 30 GB go on **without `pipelines` and `clusters`**: `ONLY="toolkit uv env cudnn929 rows b4 b4old cutlass frontend"` before `fetch.sh` (about 23 GB, calculated). With less: ask Oscar |
-| the folder cannot be written, or programs may not run in it (noexec) | another folder. If there is none: ask Oscar |
-| no g++ 11 to 16 | if the check names another one, go on with `HOSTCXX=g++-14` (its name) before every `run.sh`. If there is none: ask Oscar whether we may install one, with its gcc (for example the package `g++-14`). The downloads go on, `build` does not |
-| `make`, `git`, `curl`, `tar`, `xz` or `flock` is missing (`fetch.sh` says it for the last one) | ask Oscar whether we may install it |
-| glibc older than 2.28, or musl | **stop, ask Oscar**: PyTorch, cuDNN and flash-attention 4 do not run there. Perhaps the machine offers another system image |
+| another program uses the GPU | a surprise, because the machine is only for us: ask the owner whose program it is, and take another free GPU until then. We never stop it. Nothing is timed beside it |
+| GPU counters only for administrators, or not known | go on **without `ncu`**, and ask the owner whether we may open them (the option `NVreg_RestrictProfilingToAdminUsers=0` of the NVIDIA kernel module, and the driver has to be loaded again: so before the first run, or after the last one). In `printed` only the part `ncu` at the end is then missing, and the step says NOT COMPLETE. No time depends on them |
+| less than 30 GB free | first another folder: the check shows the space of three others. With 25 to 30 GB go on **without `pipelines` and `clusters`**: `ONLY="toolkit uv env cudnn929 rows b4 b4old cutlass frontend"` before `fetch.sh` (about 23 GB, calculated). With less: ask the owner |
+| the folder cannot be written, or programs may not run in it (noexec) | another folder. If there is none: ask the owner |
+| no g++ 11 to 16 | if the check names another one, go on with `HOSTCXX=g++-14` (its name) before every `run.sh`. If there is none: ask the owner whether we may install one, with its gcc (for example the package `g++-14`). The downloads go on, `build` does not |
+| `make`, `git`, `curl`, `tar`, `xz` or `flock` is missing (`fetch.sh` says it for the last one) | ask the owner whether we may install it |
+| glibc older than 2.28, or musl | **stop, ask the owner**: PyTorch, cuDNN and flash-attention 4 do not run there. Perhaps the machine offers another system image |
 | the CPU is an Arm | go on with everything, in the order below the table |
 | less than 32 GB of memory | go on. If the system ends a build, repeat the step |
-| no answer from a server | if the check says that a proxy is set, only try `fetch.sh`. If not, ask Oscar whether the machine has a proxy. Without internet nothing of the package can start: **stop** |
+| no answer from a server | if the check says that a proxy is set, only try `fetch.sh`. If not, ask the owner whether the machine has a proxy. Without internet nothing of the package can start: **stop** |
 | a slow connection (`download speed`) | below 3 MB/s the downloads take more than 40 minutes. Go on, but fetch the attention part first (the list above), then the rest with a second plain call |
-| inside a job, or a job scheduler exists | go on if the check runs where the GPU is and says "inside a job: no". Else ask Oscar how long the job may be: it needs the hours of the table above. With a shorter one, only the steps that fit, in the proposed order, and `pack` as the last one |
-| the CPU time of a program is limited | ask Oscar: long steps would be ended in the middle |
+| inside a job, or a job scheduler exists | go on if the check runs where the GPU is and says "inside a job: no". Else ask the owner how long the job may be: it needs the hours of the table above. With a shorter one, only the steps that fit, in the proposed order, and `pack` as the last one |
+| the CPU time of a program is limited | ask the owner: long steps would be ended in the middle |
 | none of tmux, screen, nohup | no problem: one of `nohup` and `setsid` is enough. Without both: `(trap "" HUP; exec bash ...)` in place of `nohup setsid bash ...` |
-| the small program of "Over SSH" is gone after a logout | keep one connection open for the whole day (`ssh -N b300` in a terminal), and ask Oscar whether the machine can let programs go on |
-| inside a container | go on. Ask Oscar whether the folder is still there after a restart of the container, and bring every archive home at once |
+| the small program of "Over SSH" is gone after a logout | keep one connection open for the whole day (`ssh -N b300` in a terminal), and ask the owner whether the machine can let programs go on |
+| inside a container | go on. Ask the owner whether the folder is still there after a restart of the container, and bring every archive home at once |
 
 If the check says "MISSING: nothing", start `fetch.sh` at once, then `machine build`.
 
@@ -183,7 +184,8 @@ and the sources of the attention programs have no code that is only for x86. `fe
 `REHEARSAL=1` before every `run.sh` makes a practice day on a GPU without tensor memory (compute capability 8.9 or 12.x, for example an RTX 5050), with the same steps and calls: `REHEARSAL=1 bash run.sh <work folder>`.
 It sets `ARCH` for this GPU and `TOKENS=65536` by itself. The programs of the day are built and checked as on the day, then their stand-ins run: FKL's attention without tensor memory, with the rows `fkl_tmem_fp8` and `fkl_tmem_bf16` only.
 The lists A, B and C of `b4-day-tuning.md` need other rows, so a practice day does not have them.
-In `b4test` the tests cannot run completely there, so the step ends NOT COMPLETE and `b4` waits, as after a failed test on the day. CUTLASS's example 77 does not exist for such a GPU: `build` and what follows say so. Every line of the
+In `b4test` the tests cannot run completely there, so the step ends NOT COMPLETE and `b4` waits, as after a failed test on the day. On the day both outputs then go to AMD, the author of these kernels, and somebody waits for the answer. A practice day has nobody to ask, and
+the answer is always the same: go on, with `B4_GO=1` and without `B4_ROWS`: `REHEARSAL=1 B4_GO=1 bash run.sh <work folder> b4 check timed nsys ncu pack`. CUTLASS's example 77 does not exist for such a GPU: `build` and what follows say so. Every line of the
 logs, every step's folder, every table and the archives say REHEARSAL: **no number of it is a result**. On a GPU with tensor memory `run.sh` stops with this setting.
 
 ## The application pipelines of the paper

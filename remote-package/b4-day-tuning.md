@@ -158,7 +158,7 @@ If the day goes on with the fallback: its plain rows take one value at a time an
 
 ## The affine step on tensor memory (E16 with o * a + b, bf16)
 
-Written by the AMD session on 2026-12-28, before there is any number. Oscar's decision of that day. Changed on the same day by NVIDIA's session on the word of the coordinator, with AMD's yes: a wrong row takes only itself away, and the script decides which rows run. Nothing of this has run on tensor memory yet.
+Written by the AMD session on 2026-12-28, before there is any number. Changed on the same day by NVIDIA's session on the word of the coordinator, with AMD's yes: a wrong row takes only itself away, and the script decides which rows run. Nothing of this has run on tensor memory yet.
 
 fkl-benchmarks, branch e16-tmem-affine, commit ce803c9ce72e0103d0bde75157a7d48e0acd160d. It is commit 541e6591 plus one new program, `e16_tmem_affine_cu`. FusedKernelLibrary stays at 0e17c760. This commit takes the place of 541e6591 in the clone of the final version: the preset `b300-tmem` now builds both programs, and `e16_tmem_cu` still has the machine code of 0b806ce9.
 
