@@ -1,21 +1,22 @@
 # The application pipelines of the paper: the steps pipebuild and pipelines of run.sh, which reads this file. They only run when they are named; README.md says what they give.
-# Four programs of fkl-benchmarks b358fa00 (FKL 37a47fd4), unchanged, each with the protocol of its printed RTX 4090 record (the window-script.sh in results/rtx4090/<record>):
-#   e4    e4_preprocessing_cu, record e4-build-once: a warm-up (E4a, batch 300), then three complete runs, on the GPU's cores
-#   npp   benchmark_npp_batchresize_x_split3D_cu, record cleanup-window-a: three runs, not pinned. One process runs both of its tests, and both count:
-#         FastNPP's CPU part in every call, as NPP does it, and once before the calls (..._No_CPU_Overhead)
-#   e19   e19_crop_sweep_cu, record e19-crop-sweep-retime-94fd215: a sweep is one process per N (1, 10, ..., 150); a warm-up sweep, then three sweeps
-#   e20   e20_reductions_cu, record e20-reductions: a complete unused run, then three runs, then one under Nsight Systems
-# Every process checks its outputs before it times them, and pipelines_check.py reads these checks: a program with a failed check is not timed any further, the others go on.
-# At the end pipelines_ratios.py writes ratios.csv, with every ratio computed as its printed figure or table does it.
+# Four programs of fkl-benchmarks d118b425 (FKL 413df91a), unchanged, each with the protocol of the official RTX 4090 record (results/rtx4090/repetitions-100, window/window-script.sh): only the pairs that the paper
+# compares, and the two programs of a pair are timed in turn, one block of each after the other
+#   e4    e4_preprocessing_cu, 10 to 150 crops: OpenCV against cvGPUSpeedup, and the hand-written version against FKL
+#   npp   benchmark_npp_batchresize_x_split3D_cu, 10 to 150 crops: NPP against FastNPP, whose CPU part runs once before the calls, or in every call
+#   e19   e19_crop_sweep_cu, 1 and 10 to 150 crops, one process each: OpenCV and NPP against FKL
+#   e20   e20_reductions_cu, 1 and 10 to 150 crops: OpenCV, NPP and Thrust against FKL
+# Every time is the mean of 100 repetitions: five starts of each program (run1 to run5) with 20 repetitions of every row. All four programs run in every start, and their order changes from start to start, by the
+# rule of the official run. Before the first start one of them runs once to warm the GPU (heat-up, not used). After the last start each program runs once under Nsight Systems (nsys/, no times).
+# Every process checks its outputs before it times them, and pipelines_check.py reads these checks and the repetitions: a program with a failed check does not start again, the others go on.
+# At the end tables.py writes tables/times.csv and tables/speedups.csv, and beside them the ratios of the RTX 4090.
 # Environment:
 #   PIPELINES="e19 e20"   only these programs (default: e4 npp e19 e20)
 #   HOSTCXX=g++-14        another C++ compiler, for both steps: pipelines runs the programs that pipebuild made with it
 #   CAP=10.3              pipebuild for this compute capability, also on a machine without a GPU (default: that of the measured GPU)
 CAP=${CAP:-$($SMI --query-gpu=compute_cap --format=csv,noheader 2> /dev/null)}
-PSRC=$W/fkl-benchmarks-pipelines; PCOMMIT=b358fa00635614f08ed8a83ca32a870b723c28a5; PFKL=37a47fd4a22beef3ef4fff6b51a71ede05655c0e
+PSRC=$W/fkl-benchmarks-pipelines; PCOMMIT=d118b425516ada590b3628b13f7c583d6b783c48; PFKL=413df91ae3d67e7adf07848c7888f46b28bacb28
 BTAG=$CAP-$CXXTAG   # the C++ compiler and its version, see run.sh
 OCV=$W/opencv-4.14.0-$BTAG; PBLD=$W/build-pipelines-$BTAG; PIPELINES=${PIPELINES:-e4 npp e19 e20}
-ANYCORE=$(taskset -pc $$ | awk '{ print $NF }')   # every core that this script may use
 PTARGETS="e4_preprocessing_cu benchmark_npp_batchresize_x_split3D_cu e19_crop_sweep_cu e20_reductions_cu"
 declare -A PROGRAM=([e4]=e4_preprocessing_cu [npp]=benchmark_npp_batchresize_x_split3D_cu [e19]=e19_crop_sweep_cu [e20]=e20_reductions_cu)
 [[ $CAP =~ ^[0-9]+\.[0-9]$ ]] || [[ " $STEPS " != *" pip"* ]] || { echo "the compute capability of GPU $GPU is not known ($CAP): name it, for example CAP=10.3"; exit 1; }
@@ -78,16 +79,16 @@ program_ok() {   # the commits in the program are the fixed ones, without local 
 
 # ---- the timed step
 others() { $SMI --query-compute-apps=process_name --format=csv,noheader | grep -v '^/usr/' | grep -c .; }   # programs on the measured GPU; /usr/ is a desktop session
-IDLE=0.5; FOLLOWS=0   # the printed runs started below this 1-minute load
-idle() {   # before a run: no other program on the GPU, and a quiet machine, for which it waits up to 5 minutes. e19 and e20 wait before every run, as in their printed windows; e4 and npp only
-           # before their first one (FOLLOWS=1: the next runs start at once, as printed, so that e4's warm-up is right before its first timed run)
+IDLE=0.5
+busy_cores() { local a b; a=$(head -1 /proc/stat); sleep 3; b=$(head -1 /proc/stat); awk -v a="$a" -v b="$b" -v n=$(nproc --all) 'BEGIN { split(a, x); split(b, y); for (i = 2; i <= 9; i++) { d = y[i] - x[i]; t += d; if (i != 5 && i != 6) s += d }; printf "%.2f", (t > 0 ? n * s / t : 99) }'; }
+idle() {   # before every run: no other program on the GPU, and less than half a core at work during 3 s, as in the official run. It waits up to 5 minutes for that
   local t0=$(date +%s) l n
   while :; do
-    l=$(cut -d' ' -f1 /proc/loadavg); n=$(others); [ $n = 0 ] && { [ $FOLLOWS = 1 ] || awk -v l=$l -v m=$IDLE 'BEGIN { exit !(l < m) }'; } && return 0
-    [ $(( $(date +%s) - t0 )) -ge 300 ] && break; sleep 5
+    l=$(busy_cores); n=$(others); [ $n = 0 ] && awk -v l=$l -v m=$IDLE 'BEGIN { exit !(l < m) }' && return 0
+    [ $(( $(date +%s) - t0 )) -ge 300 ] && break
   done
   [ $n = 0 ] || { say "  ${1#$OUT/} NOT STARTED: another program uses GPU $GPU"; return 1; }
-  IDLE=$(awk -v l=$l 'BEGIN { print l + 0.5 }'); say "  after 5 minutes the load of this machine is still $l, from other programs. The runs go on, from now on below $IDLE"
+  IDLE=$(awk -v l=$l 'BEGIN { print l + 0.5 }'); say "  after 5 minutes other programs still keep $l cores of this machine at work. The runs go on, from now on below $IDLE"
 }
 COMPILERS='cc1plus|cc1|cudafe\+\+|cicc|ptxas|nvlink|lto1|rustc|clang|clang\+\+'
 watch() {   # watch <folder>: every 2 s during a run, a line in monitor.txt when the GPU has another program than the run's own (also a second one without a name), or a compiler works
@@ -100,25 +101,48 @@ watch() {   # watch <folder>: every 2 s during a run, a line in monitor.txt when
 one() {   # one <folder> <time limit in s> <kind of check> <command ...>: one run, then its checks
   local d=$1 t=$2 kind=$3 k rc; shift 3; idle $d || return 1; mkdir -p $d; echo "before $(cat /proc/loadavg)" > $d/load.txt; : > $d/monitor.txt
   watch $d 7>&- 8>&- 9>&- & k=$!; go $d $t "$@"; rc=$?; kill $k; wait $k 2> /dev/null; [ $rc = 0 ] || return 1; echo "after $(cat /proc/loadavg)" >> $d/load.txt
-  $PY -I -B $HERE/pipelines_check.py $kind $d || return 1
+  $PY -I -B $HERE/pipelines_check.py $kind $d > $d/check.txt 2>&1 || { cat $d/check.txt; return 1; }   # tables.py leaves out a program with a line in check.txt
   for k in 1 2 3 4 5; do [ $(others) = 0 ] && break; sleep 1; done   # its own entry can stay for a moment
   [ $(others) = 0 ] && [ ! -s $d/monitor.txt ] || { say "  ${d#$OUT/}: another program ran beside it, so this run does not count: $(head -1 $d/monitor.txt | cut -c1-150)"; return 1; }
 }
-pipe_e4() { local n FOLLOWS=0 p=$PBLD/bin/e4_preprocessing_cu; one $OUT/e4/warmup 1800 e4 env E4_EXPERIMENTS=E4a E4_BATCHES_ONLY=300 $p || return 1; FOLLOWS=1; for n in 1 2 3; do one $OUT/e4/quiet-run$n 1800 e4 $p || return 1; done; }
-pipe_npp() { local n FOLLOWS=0; for n in 1 2 3; do one $OUT/npp/run$n 1200 npp taskset -c $ANYCORE $PBLD/bin/benchmark_npp_batchresize_x_split3D_cu || return 1; FOLLOWS=1; done; }
-pipe_e19() { local k n; for k in warmup quiet-run1 quiet-run2 quiet-run3; do for n in 1 $(seq 10 10 150); do one $OUT/e19/$k/N$(printf %03d $n) 600 e19 env E19_CROPS=$n $PBLD/bin/e19_crop_sweep_cu || return 1; done; done; }
-pipe_e20() {
-  local k p=$PBLD/bin/e20_reductions_cu; for k in unused quiet-run1 quiet-run2 quiet-run3; do one $OUT/e20/$k 1800 e20 $p || return 1; done
-  one $OUT/e20/nsys 1800 e20 $CUDA/bin/nsys profile --trace=cuda,nvtx --sample=none --cpuctxsw=none -o $OUT/e20/nsys/e20 $p   # not a time: what every call enqueues, and whether the spin covers it
+CROPS=10,20,30,40,50,60,70,80,90,100,110,120,130,140,150; SWEEP=$PSRC/results/rtx4090/repetitions-100/window/e19_sweep.sh   # the script of the official run: one process per number of crops
+pipe() {   # pipe <program> <folder> <start 0 to 4>: one start with the options of the official run. The odd starts of e19 and e20 go from many crops to few
+  local b=$PBLD/bin/${PROGRAM[$1]} dir=up n=1,$CROPS; [ $(( $3 % 2 )) = 0 ] || { dir=down; n=$(echo $n | tr , '\n' | tac | paste -sd,); }
+  case $1 in
+    e4) one $2 900 e4 env E4_EXPERIMENTS=E4a E4_BATCHES_ONLY=$CROPS E4_PAIRS_ONLY=1 $b;;
+    npp) one $2 900 npp $b;;
+    e19) one $2 900 e19 bash $SWEEP $b 1 $dir;;
+    e20) one $2 900 e20 env E20_CROPS=$n E20_PAIRS_ONLY=1 $b;;
+  esac
+}
+pipe_nsys() {   # pipe_nsys <program>: once under Nsight Systems, not a time: how much of a call is the GPU's part and how much the CPU's
+  local b=$PBLD/bin/${PROGRAM[$1]} d=$OUT/nsys/$1 bad=0 n; local N=($CUDA/bin/nsys profile --trace=cuda,nvtx --sample=none --cpuctxsw=none)
+  case $1 in
+    e4) one $d 900 e4 env E4_EXPERIMENTS=E4a E4_BATCHES_ONLY=$CROPS E4_PAIRS_ONLY=1 ${N[@]} -o $d/e4 $b || bad=1;;
+    npp) one $d 900 npp ${N[@]} -o $d/npp $b || bad=1;;
+    e19) for n in 30 150; do one $d/N$(printf %03d $n) 900 e19:$n env E19_CROPS=$n E19_PAIRS_ONLY=1 ${N[@]} -o $d/N$(printf %03d $n)/e19 $b || bad=1; done;;
+    e20) one $d 900 e20 env E20_CROPS=1,$CROPS E20_PAIRS_ONLY=1 ${N[@]} -o $d/e20 $b || bad=1;;
+  esac; return $bad
+}
+turn() {   # turn <start 0 to 4> <program ...>: the order of the programs in this start, by the rule of the official run
+  local r=$1 i n s; shift; n=$#; s=$(( r / 2 )); local l=("$@")
+  for (( i = 0; i < n; i++ )); do [ $(( r % 2 )) = 0 ] && echo ${l[$(( (i + s) % n ))]} || echo ${l[$(( (4 * n - 1 - i - s) % n ))]}; done
 }
 do_pipelines() {
-  need $PY && built pipebuild $PBLD $W/build-pipelines-$CAP-* && need $PBLD/programs.sha256 || return 1; local p t bad=0
+  need $PY && built pipebuild $PBLD $W/build-pipelines-$CAP-* && need $PBLD/programs.sha256 $SWEEP || return 1; local p r t todo="" out="" bad=0
   ( cd $PBLD/bin && sha256sum -c --quiet ../programs.sha256 ) || { say "  the programs are not the ones that pipebuild checked: run pipebuild again"; return 1; }
   exec 8>> $W/state/fetch.lock; flock -n 8 || { say "  fetch.sh still runs: nothing is timed beside downloads"; return 1; }
-  cp $PBLD/programs.sha256 $OUT/; cp $W/versions.txt $OUT/ 2> /dev/null; say "  $PIPELINES on the cores $CORES (npp: not pinned)"; sampler
+  cp $PBLD/programs.sha256 $OUT/; cp $W/versions.txt $OUT/ 2> /dev/null; say "  $PIPELINES on the cores $CORES"; sampler
   for p in $PIPELINES; do
-    grep -q "^[0-9a-f]*  ${PROGRAM[$p]}\$" $PBLD/programs.sha256 || { say "  $p: NOT COMPLETE: pipebuild did not build it, or did not accept it"; bad=1; continue; }
-    t=$(date +%s); if pipe_$p; then say "  $p complete, $(( ($(date +%s) - t + 30) / 60 )) min"; else say "  $p: NOT COMPLETE"; bad=1; fi
+    if grep -q "^[0-9a-f]*  ${PROGRAM[$p]}\$" $PBLD/programs.sha256; then todo="$todo $p"; else say "  $p: NOT COMPLETE: pipebuild did not build it, or did not accept it"; bad=1; fi
   done
-  kill $SAMPLER; flock -u 8; $PY -I -B $HERE/pipelines_ratios.py $OUT $PSRC/results/rtx4090 || bad=1; return $bad   # ratios.csv, by the rule of the printed figures
+  [ -z "$todo" ] || { p=$(turn 0 $todo | head -1); pipe $p $OUT/heat-up/$p 0 || bad=1; }
+  for r in $(seq 0 $(( ROUNDS - 1 ))); do
+    t=$(date +%s); say "  start $(( r + 1 )):" $(turn $r $todo)
+    for p in $(turn $r $todo); do [[ " $out " == *" $p "* ]] && continue; pipe $p $OUT/run$(( r + 1 ))/$p $r || { say "  $p: NOT COMPLETE, it does not start again"; out="$out $p"; bad=1; }; done
+    say "  start $(( r + 1 )) took $(( $(date +%s) - t )) s"
+  done
+  [ -z "$todo" ] || tables $OUT $PSRC || bad=1
+  for p in $todo; do [[ " $out " == *" $p "* ]] || pipe_nsys $p || { say "  $p: no profile"; bad=1; }; done
+  kill $SAMPLER; flock -u 8; return $bad
 }

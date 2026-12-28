@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The tables of a record of the step clusters, and whether the record is complete.
 
-  python3 clusters_table.py <record> <rounds> [probes] [compare]      (default: both parts)
+  python3 clusters_table.py <record> <starts> [probes] [compare]      (default: both parts)
 
-compare: from compare/round<r>/d<D>/clusters_d<D>.csv, the files clusters.csv (one line per row and configuration) and clusters.md. A ratio is time / time of another row of the same process, in every round,
-then the median of the rounds: below 1 is faster. There are two of them, because the cluster kernels do not ask whether a block-sparse mask skips a tile and the library does:
+compare: from compare/run<r>/d<D>/clusters_d<D>.csv and clusters_d<D>_repetitions.csv, the files clusters.csv (one line per row and configuration) and clusters.md. Every row has 20 repetitions in each start.
+A ratio is repetition i of a row / repetition i of another row in the same start, and the tables show the mean of all these ratios, 100 with five starts: below 1 is faster. ms is the mean of the 100 times.
+_min and _max are the smallest and the largest mean of one start. There are two kinds of ratios, because the cluster kernels do not ask whether a block-sparse mask skips a tile and the library does:
   /library   against FKL's own kernel
   /like      against the same kernel without this question ("library without the mask question"): what the clusters alone do
 probes: from probes/multicast/clusters_multicast.csv, the rate of a multicast against the best way by which every block loads alone.
@@ -15,9 +16,9 @@ import os
 import statistics
 import sys
 
-record, rounds, parts = sys.argv[1], int(sys.argv[2]), sys.argv[3:] or ["probes", "compare"]
+record, starts, parts = sys.argv[1], int(sys.argv[2]), sys.argv[3:] or ["probes", "compare"]
 SEQS, CONFIGS = (512, 1024, 2048, 4096, 8192), [(c, s) for c in (0, 1) for s in (512, 1024, 2048, 4096, 8192)]
-LIBRARY, LIKE, ROWS = "library", "library without the mask question", 17
+LIBRARY, LIKE, ROWS, REPETITIONS = "library", "library without the mask question", 17, 20
 problems, text = [], []
 
 
@@ -42,37 +43,52 @@ def rows(path):
     return [x for x in table if None not in x.values()]
 
 
+def repetitions(path):   # {(version, causal, S): [20 times]}. clusters_compare.cu writes the name of a row as a version: without colons, with _ for a blank
+    out = collections.defaultdict(list)
+    for x in rows(path):
+        _, c, s = x["point"].split("_")
+        if int(x["repetition"]) == len(out[x["version"], int(c[1:]), int(s[1:])]):
+            out[x["version"], int(c[1:]), int(s[1:])].append(float(x["time_ms"]))
+    return out
+
+
 def compare():
     out = []
     for d in (64, 128):
         ms, info, names = collections.defaultdict(dict), {}, []
-        for r in range(rounds):
-            table = rows(os.path.join(record, f"compare/round{r}/d{d}/clusters_d{d}.csv"))
+        for r in range(1, starts + 1):
+            folder = os.path.join(record, f"compare/run{r}/d{d}")
+            table = rows(os.path.join(folder, f"clusters_d{d}.csv"))
+            each = repetitions(os.path.join(folder, f"clusters_d{d}_repetitions.csv")) if table else {}
             for x in table:
                 key = (x["row"], int(x["causal"]), int(x["seq"]))
-                where = f"round {r}, D {d}, {'causal' if key[1] else 'dense'}, S {key[2]}, {x['row']}"
+                where = f"run{r}, D {d}, {'causal' if key[1] else 'dense'}, S {key[2]}, {x['row']}"
+                times = each.get((x["row"].replace(":", "").replace(" ", "_"), *key[1:]), [])
                 if x["row"] not in names:
                     names.append(x["row"])
                 info[key] = x
                 if x["check"] == "WRONG":
                     problems.append(f"{where}: wrong output, {x['values_not_as_library']} values differ")
-                elif not float(x["ms_median"]) > 0:
-                    problems.append(f"{where}: no time")
+                elif len(times) != REPETITIONS or not min(times) > 0:
+                    problems.append(f"{where}: {len(times)} times, not {REPETITIONS} above zero")
                 else:
-                    ms[key][r] = float(x["ms_median"])
+                    ms[key][r] = times
             if table and collections.Counter((int(x["causal"]), int(x["seq"])) for x in table) != {c: ROWS for c in CONFIGS}:
-                problems.append(f"round {r}, D {d}: not {ROWS} rows in each of the ten configurations")
+                problems.append(f"run{r}, D {d}: not {ROWS} rows in each of the ten configurations")
 
-        def ratios(row, base, c, s):
+        def ratios(row, base, c, s):   # one list for each start
             a, b = ms[row, c, s], ms[base, c, s]
-            return [a[r] / b[r] for r in sorted(a) if r in b]
+            return [[x / y for x, y in zip(a[r], b[r])] for r in sorted(a) if r in b]
+
+        def mean(series):   # of all values of all starts
+            return statistics.fmean(x for one in series for x in one)
         for c, s in CONFIGS:
             for n in names:
                 x, lib, like = info.get((n, c, s)), ratios(n, LIBRARY, c, s), ratios(n, LIKE, c, s)
                 if x and lib and like:
-                    out.append([d, c, s, n, x["kind"], x["cluster"], x["check"], len(lib), f"{statistics.median(ms[n, c, s].values()):.5f}", f"{statistics.median(lib):.4f}", f"{min(lib):.4f}", f"{max(lib):.4f}",
-                                f"{statistics.median(like):.4f}", f"{min(like):.4f}", f"{max(like):.4f}", x["active_blocks"], x["registers"], x["local_bytes"]])
-        cell = lambda v: f"{statistics.median(v):.3f}" if v else "-"
+                    each = [f"{y:.4f}" for v in (lib, like) for y in (mean(v), min(map(statistics.fmean, v)), max(map(statistics.fmean, v)))]
+                    out.append([d, c, s, n, x["kind"], x["cluster"], x["check"], len(lib), sum(map(len, lib)), f"{mean(ms[n, c, s].values()):.5f}", *each, x["active_blocks"], x["registers"], x["local_bytes"]])
+        cell = lambda v: f"{mean(v):.3f}" if v else "-"
         head = "| " + " | ".join(["row", "output"] + [f"dense {s}" for s in SEQS] + [f"causal {s}" for s in SEQS] + ["blocks at a time", "registers + spilled bytes"]) + " |"
         for base, title in ((LIBRARY, "time / time of the library"), (LIKE, "time / time of the library without the mask question")):
             text.extend(["", f"## D {d}: {title}", "", head, "|" + "---|" * 14])
@@ -84,12 +100,12 @@ def compare():
                             + " | " + ", ".join(dict.fromkeys(x["active_blocks"] for x in i)) + " | " + ", ".join(dict.fromkeys(f"{x['registers']} + {x['local_bytes']}" for x in i)) + " |")
         real = [n for n in names if n.startswith("clusters ")]
         for base, title in ((LIBRARY, "the library"), (LIKE, "the library without the mask question")):
-            best = [(min(((statistics.median(v), n) for n in real if (v := ratios(n, base, c, s))), default=None), c, s) for c, s in CONFIGS]
+            best = [(min(((mean(v), n) for n in real if (v := ratios(n, base, c, s))), default=None), c, s) for c, s in CONFIGS]
             if all(b[0] for b in best):
                 print(f"  D {d}, the fastest cluster kernel / {title}: dense " + " ".join(f"{b[0][0]:.3f}" for b in best[:5]) + ", causal " + " ".join(f"{b[0][0]:.3f}" for b in best[5:]) + " (S 512 to 8192)")
     with open(os.path.join(record, "clusters.csv"), "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow("d,causal,seq,row,kind,cluster,check,rounds,ms,over_library,over_library_min,over_library_max,over_like,over_like_min,over_like_max,active_blocks,registers,local_bytes".split(","))
+        w.writerow("d,causal,seq,row,kind,cluster,check,starts,repetitions,ms,over_library,over_library_min,over_library_max,over_like,over_like_min,over_like_max,active_blocks,registers,local_bytes".split(","))
         w.writerows(out)
 
 

@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""The tables of a timed step: times.csv and speedups.csv, made by scripts/repetitions_tables.py of fkl-benchmarks, which is not changed.
+
+  python3 tables.py <record> <starts> <name of the GPU> <fkl-benchmarks>
+
+<record> has the folders run1 to run<starts>, one for each start, and in each of them a folder for each program, with its exit_code.txt and its files *_repetitions.csv (monitor.txt and check.txt, where a step writes them, have to be empty). The result goes to <record>/tables:
+  times.csv            for every row and point: the mean of all its repetitions, their standard deviation, the smallest, the largest, and the mean of each start
+  speedups.csv         for every comparison and point: the mean of the ratios. A ratio is made of two values with the same start and the same number of the repetition
+  old-and-new.csv      the same comparisons, one after the other, with the smallest and the largest of all points (the columns "old" are empty: there is no older record of this GPU)
+  compared.csv         the list of these comparisons. The pipelines time their pairs in turn, so their files name them. For the attention, every row is compared with each row of FKL that does the same work
+  against-rtx4090.csv  only the pipelines: the same ratio of the official RTX 4090 run beside it
+A program counts only if all its starts ended well and have the same rows with 20 repetitions each. Another one is left out completely, a line says why, and the script ends with 1. The other programs keep their
+tables. The script of fkl-benchmarks reads folders results/<gpu>/...: so the files are copied into such a folder for its run, and the copy is removed. It prints its own problems and then writes nothing."""
+import collections
+import csv
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+record, starts, gpu, benchmarks = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+REPETITIONS, out = 20, os.path.join(record, "tables")
+gpu = re.sub(r"nvidia|geforce|[^a-z0-9]", "", gpu.lower()) or "gpu"   # NVIDIA GeForce RTX 5050: rtx5050
+
+
+def table(path):
+    with open(path, encoding="utf-8") as f:
+        return list(csv.DictReader(x for x in f if not x.startswith("#")))
+
+
+def read(path):
+    return open(path, encoding="utf-8").read().strip() if os.path.exists(path) else None
+
+
+def files_of(folder):
+    return sorted(os.path.relpath(os.path.join(d, f), folder) for d, _, names in os.walk(folder) for f in names if f.endswith("_repetitions.csv"))
+
+
+def program(name):
+    """The files of a program, below the folder of a start, and its rows: {(experiment, version): points}. A ValueError says why it does not count."""
+    seen = []
+    for r in range(1, starts + 1):
+        folder = os.path.join(record, f"run{r}", name)
+        code = read(os.path.join(folder, "exit_code.txt"))
+        if code != "0":
+            raise ValueError(f"run{r} " + ("is missing" if code is None else f"ended with exit code {code}"))
+        if read(os.path.join(folder, "monitor.txt")):
+            raise ValueError(f"run{r} does not count: another program ran beside it")
+        if read(os.path.join(folder, "check.txt")):
+            raise ValueError(f"run{r} did not pass its checks (check.txt)")
+        files, count = files_of(folder), collections.Counter()
+        for f in files:
+            if "# INCOMPLETE" in read(os.path.join(folder, f)):
+                raise ValueError(f"run{r}: {f} is not complete")
+            for x in table(os.path.join(folder, f)):
+                count[x["experiment"], x["point"], x["pair"], x["version"]] += 1
+        for key, n in count.items():
+            if n != REPETITIONS:
+                raise ValueError(f"run{r} has {n} repetitions of {key[3]} at point {key[1]}, not {REPETITIONS}")
+        seen.append((files, set(count)))
+    for r, x in enumerate(seen, 1):
+        if x != seen[0]:
+            other = sorted(x[1] ^ seen[0][1]) or sorted(set(x[0]) ^ set(seen[0][0]))
+            raise ValueError(f"run1 and run{r} do not have the same rows: {other[0]}")
+    rows = collections.defaultdict(set)
+    for experiment, point, _, version in seen[0][1]:
+        rows[experiment, version].add(point)
+    return seen[0][0], rows
+
+
+def work(row):   # what a row of the attention computes, from its name. A row that converts K and V and then runs the attention in bf16 does the work of the FP8 cache
+    for name, parts in (("the affine step", ("epilogue",)), ("K and V in fp8, products in bf16", ("dequant", "fp8kv")), ("K and V in int8, products in bf16", ("int8kv",)), ("Q, K and V in fp8", ("fp8",)),
+                        ("products in fp16", ("fp16",))):
+        if any(p in row for p in parts):
+            return name
+    return "Q, K and V in bf16"
+
+
+def on_top(a, b):   # two rows of FKL: is it a / b? The variant is on top: the longer name (same length: the first one of the alphabet). But a row over the same row with _scalar, as in b4-day-tuning.md
+    if a.replace("_scalar", "") == b.replace("_scalar", ""):
+        return "_scalar" in b
+    return (len(a), b) > (len(b), a)
+
+
+def comparisons(rows):   # one line of the list for two rows of the same work: a / b, b is a row of FKL. Points: all where both are
+    own = sorted((v for v in rows if v.startswith(("fkl_", "mma_"))), key=lambda v: (len(v), v))
+    for b in own:
+        for a in sorted(rows):
+            points = sorted(rows[a] & rows[b], key=lambda p: [int(x) for x in re.findall(r"\d+", p)])
+            if a != b and work(a) == work(b) and points and (a not in own or on_top(a, b)):
+                yield [f"{work(a)}: {a} over {b}", "ratio", gpu, "attention", " ".join(points), a, b, "", "", ""]
+
+
+def against_rtx4090():
+    path = os.path.join(benchmarks, "results/rtx4090/repetitions-100/analysis/tables/speedups.csv")
+    if not os.path.exists(path):
+        return
+    old = {(x["experiment"], x["point"], x["a"], x["b"]): x["mean_of_a_over_b"] for x in table(path)}
+    new = [x for x in table(os.path.join(out, "speedups.csv")) if x["experiment"] != "attention"]
+    if new:
+        with open(os.path.join(out, "against-rtx4090.csv"), "w", newline="") as f:
+            w = csv.writer(f, lineterminator="\n")
+            w.writerow(["experiment", "point", "a", "b", f"mean_of_a_over_b_{gpu}", "mean_of_a_over_b_rtx4090"])
+            w.writerows([x["experiment"], x["point"], x["a"], x["b"], x["mean_of_a_over_b"], old.get((x["experiment"], x["point"], x["a"], x["b"]), "")] for x in new)
+
+
+names = sorted({x.name for r in range(1, starts + 1) if os.path.isdir(os.path.join(record, f"run{r}")) for x in os.scandir(os.path.join(record, f"run{r}")) if x.is_dir()})
+bad, take, rows = 0, {}, collections.defaultdict(set)
+for name in names:
+    try:
+        files, mine = program(name)
+    except (ValueError, KeyError, csv.Error) as problem:
+        print(f"  no tables for {name}: {problem}")
+        bad = 1
+        continue
+    if not files:
+        print(f"  {name} has no timed row")
+        continue
+    take[name] = files
+    for (experiment, version), points in mine.items():
+        if experiment == "attention":
+            rows[version] |= points
+if not take:
+    print(f"  no tables: the record has no program with {starts} complete starts")
+    sys.exit(1)
+if os.path.exists(out):
+    shutil.rmtree(out)
+os.mkdir(out)
+with open(os.path.join(out, "compared.csv"), "w", newline="") as f:
+    w = csv.writer(f, lineterminator="\n")
+    w.writerow("label,what,gpu,experiment,points,a,b,old_record,old_a,old_b".split(","))
+    w.writerows(comparisons(rows))
+with tempfile.TemporaryDirectory() as t:
+    copy = os.path.join(t, "results", gpu, "record")
+    for name, files in take.items():
+        for r in range(1, starts + 1):
+            for f in files:
+                to = os.path.join(copy, f"run{r}", name, f)
+                os.makedirs(os.path.dirname(to), exist_ok=True)
+                shutil.copyfile(os.path.join(record, f"run{r}", name, f), to)
+    said = subprocess.run([sys.executable, "-I", "-B", os.path.join(benchmarks, "scripts/repetitions_tables.py"), "--out", out, "--list", os.path.join(out, "compared.csv"), "--starts", str(starts), copy],
+                          capture_output=True, text=True)
+with open(os.path.join(out, "log.txt"), "w") as f:
+    f.write((said.stdout + said.stderr).replace(t, ""))
+if said.returncode:
+    print("  no tables: " + " ".join(said.stderr.replace(t, "").split())[:400] + " (tables/log.txt)")
+    sys.exit(1)
+against_rtx4090()
+count = lambda name: len(table(os.path.join(out, name)))
+print(f"  tables: {count('times.csv')} rows in times.csv, {count('speedups.csv')} in speedups.csv, from {', '.join(take)}: {starts} starts with {REPETITIONS} repetitions"
+      + ("" if starts == 5 else ". A TRIAL: the paper's numbers need 5 starts"))
+sys.exit(bad)

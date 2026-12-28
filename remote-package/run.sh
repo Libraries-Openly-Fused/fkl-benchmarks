@@ -10,29 +10,37 @@
 #        smoke    one small case of every program, with a check of its output (a minute)
 #        b4test   FKL's attention on tensor memory: build, its machine code against the examined one, its two tests, on the measured GPU or on the one that B4_GPU names. Send both outputs
 #                 to AMD at once. Then the smoke programs again (CUTLASS's allocates tensor memory, FKL's does not): if one fails now, the script stops before any timed run
+#        b4       FKL's attention on tensor memory: which of its rows are right? The main rows in three rounds, then each other row alone (b4-day-tuning.md). No time of this step is printed. Then the
+#                 smoke programs again, as after b4test
 #        check    is another plan of the libraries faster than their own choice? The file of its choices (records/check*/plan-choices.tsv) adds rows *_alt to the later steps
-#        timed    three rounds of all rows of the libraries
-#        nsys     the same once under Nsight Systems: kernel times
+#        timed    the comparison: FKL's attention on tensor memory and all rows of the libraries, in turn, five starts of every program with 20 repetitions each (HUNDRED below). It takes the
+#                 rows of FKL that passed b4, names the others, and does not start if FP8 or bf16 has none; nsys and ncu too. Every start is checked for wrong outputs
+#        nsys     the same programs once under Nsight Systems: kernel times
 #        ncu      once under Nsight Compute: registers, occupancy, instruction types
-#        b4       FKL's attention on tensor memory: the first complete run, three rounds (b4-day-tuning.md says how to go on)
 #        pack     all records so far in one archive, and the files above 100 MB in a second one, each with its checksum. The first one goes home first and names what is in the second
 # More steps, which only run when they are named (nobody starts them before the list of experiments is agreed):
 #        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu, example 77 of
-#                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. Its own check of the plans, three rounds, nsys and ncu, about an hour
+#                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. Its own check of the plans, five starts, nsys and ncu, about MINUTES_PRINTED minutes
 #        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
-#        pipelines  the runs of these programs, about 40 minutes. pipelines.sh has both steps and their options
+#        pipelines  the runs of these programs, about MINUTES_PIPELINES minutes. pipelines.sh has both steps and their options
 #        clusters   do thread block clusters make FKL's attention with K and V in FP8 faster on this GPU? Needs no other step. clusters.sh has its parts and options
 # records/day.log has every line of all steps. A step that fails does not stop the others, but the exit code is 1 then; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
-# Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=3
+# Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=5 (the starts of every program in timed, printed, pipelines and clusters: the paper's numbers need 5)
 #   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16), at every start: each compiler has build folders of its own, and a step runs only the programs of the named one
-#   B4_VERSION=fallback   the steps b4test and b4 use the fallback version of B4, with its own tests and rows (default: final). We choose it, the script never does
+#   B4_VERSION=fallback   the steps b4test, b4, timed, nsys and ncu use the fallback version of B4, with its own tests and rows (default: final). We choose it, the script never does
 #   B4_GPU=1              the GPU for the tests of b4test; name only a GPU that is ours (default: the measured one)
-#   B4_ROWS=row,row,...   other rows for the step b4;  B4_GO=1: run b4 although a test failed, on AMD's word
+#   B4_ROWS='row,row|row,row'   other rows of FKL for the steps b4, timed, nsys and ncu: main rows|other rows, the second part is optional. B4_ROWS=none: the libraries without FKL's rows
+#   B4_GO=1   run b4 although a test of b4test failed, on AMD's word
 set -u; ulimit -c 0   # no core files: they are large and can hold anything
 W=$(cd "${1:?usage: bash run.sh <work folder> [step ...]}" && pwd) || exit 1; shift
-GPU=${GPU:-0}; TOKENS=${TOKENS:-262144}; ARCH=${ARCH:-103a}; ROUNDS=${ROUNDS:-3}; HERE=$(cd "$(dirname "$0")" && pwd)
+GPU=${GPU:-0}; TOKENS=${TOKENS:-262144}; ARCH=${ARCH:-103a}; ROUNDS=${ROUNDS:-5}; HERE=$(cd "$(dirname "$0")" && pwd)
 [[ $W$HERE =~ [[:space:]] ]] && { echo "STOP: the path of the work folder or of this package has white space: '$W', '$HERE'. Use another path"; exit 1; }   # the scripts use it without quotes, also in rm -rf
-ALL="machine build inputs smoke b4test check timed nsys ncu b4 pack"; STEPS=${*:-$ALL}
+[[ $ROUNDS =~ ^[1-9]$ ]] || { echo "ROUNDS is the number of starts, 1 to 9, not '$ROUNDS'"; exit 1; }
+# HUNDRED: every time that the paper could print is the mean of 100 repetitions: five starts of the program (run1 to run5) with 20 blocks each, after a heat-up whose times are not used. The settings are those of
+# the official runs of the RTX 4090 and the RTX 5050 (fkl-benchmarks, results/*/repetitions-100). Every block is in <program>_repetitions.csv. The other steps keep the defaults of the programs
+E100="E16_ITERS=20 E16_BLOCK_MS=20 E16_WARMUP=10 E16_WARMUP_MS=500"; P100="--iters 20 --block-ms 20 --warmup 10 --warmup-ms 500"
+LIMIT=3600   # seconds for one program of a comparison; the smoke test takes less, because it also asks whether the GPU still works
+ALL="machine build inputs smoke b4test b4 check timed nsys ncu pack"; STEPS=${*:-$ALL}
 REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PLAIN=${ARCH%a}; PY=$W/venv/bin/python; CMAKE=$W/venv/bin/cmake; I16=$W/inputs-$TOKENS; I8=$W/inputs-fp8-$TOKENS
 # The C++ compiler and its version are in the names of the build folders: in the folder of another compiler CMake drops its options, and a second start gives a build of both compilers
 CXXP=$(command -v "${HOSTCXX:-g++}"); CXXV=$([ -n "$CXXP" ] && "$CXXP" -dumpfullversion 2> /dev/null); CXXID="$CXXP, $([ -n "$CXXP" ] && "$CXXP" --version 2> /dev/null | head -1)"; CXXTAG=$(basename "${CXXP:-none}" | tr + x)-$CXXV
@@ -127,30 +135,23 @@ do_inputs() {   # written by FKL's E16 program, which runs no row here; the FP8 
 }
 programs() {   # programs <folder> <rotate> <order: 0 or 1> <extra environment for the C++ programs> <extra options for Python> [prefix: a profiler with its options, %D = output path]
   local d=$1 r=$2 order=$3 e=$4 x=$5 pre=${6:-} bad=0 p; mkdir -p $d
-  for p in $([ $order = 1 ] && echo "python cutlass77 cudnn fkl" || echo "fkl cudnn cutlass77 python"); do
+  for p in $([ $order = 1 ] && echo "python cutlass77 cudnn tmem fkl" || echo "fkl tmem cudnn cutlass77 python"); do
     case $p in
-      fkl) [ -x $BLDP/bin/e16_fp8_cu ] && { go $d/fkl 3600 env E16_ROTATE=$r E16_VARIANTS=$ROWSFKL $e ${pre//%D/$d/fkl/fkl} $BLDP/bin/e16_fp8_cu || bad=1; };;
-      cudnn) [ -x $BLDP/bin/e16_fp8_cudnn_cu ] && { go $d/cudnn 3600 env E16_ROTATE=$r $e ${pre//%D/$d/cudnn/cudnn} $BLDP/bin/e16_fp8_cudnn_cu || bad=1; };;
-      cutlass77) if [ -x $BLD/bin/e16_cutlass77_cu ]; then go $d/cutlass77 3600 env E16_ROTATE=$r E16_VARIANTS=$ROWS77 $e ${pre//%D/$d/cutlass77/cutlass77} $BLD/bin/e16_cutlass77_cu || bad=1; else say "  no e16_cutlass77_cu for $ARCH"; fi;;
-      python) go $d/python 3600 ${pre//%D/$d/python/python} $(native) $(chosen) --rotate $r $x || bad=1;;
+      fkl) [ -x $BLDP/bin/e16_fp8_cu ] && { go $d/fkl $LIMIT env E16_ROTATE=$r E16_VARIANTS=$ROWSFKL $e ${pre//%D/$d/fkl/fkl} $BLDP/bin/e16_fp8_cu || bad=1; };;
+      tmem) [ $TMEM = 0 ] || tmem $d/tmem $r $TROWS "$e" "${pre//%D/$d/tmem/tmem}" || bad=1;;
+      cudnn) [ -x $BLDP/bin/e16_fp8_cudnn_cu ] && { go $d/cudnn $LIMIT env E16_ROTATE=$r $e ${pre//%D/$d/cudnn/cudnn} $BLDP/bin/e16_fp8_cudnn_cu || bad=1; };;
+      cutlass77) if [ -x $BLD/bin/e16_cutlass77_cu ]; then go $d/cutlass77 $LIMIT env E16_ROTATE=$r E16_VARIANTS=$ROWS77 $e ${pre//%D/$d/cutlass77/cutlass77} $BLD/bin/e16_cutlass77_cu || bad=1; else say "  no e16_cutlass77_cu for $ARCH"; fi;;
+      python) go $d/python $LIMIT ${pre//%D/$d/python/python} $(native) $(chosen) --rotate $r $x || bad=1;;
     esac
   done; return $bad
 }
-smoke() {   # smoke <folder>: one small case of every program; fails if a program fails, or if an output is wrong
-  built_e16 || return 1; programs $1 0 0 "E16_DIMS=64 E16_SEQS=512 E16_CAUSAL=0 E16_ITERS=3" "--dims 64 --seqs 512 --causal 0 --iters 3"; local rc=$?
-  $PY -I -B - $1 <<'PYEOF' | tee $1/summary.txt
-import csv, glob, re, sys
-bad = rows = 0
-for p in sorted(glob.glob(sys.argv[1] + '/*/e16_*.csv')):
-    for x in csv.DictReader((l for l in open(p) if not l.startswith('#')), skipinitialspace=True):
-        t = float(x['time_ms_median'] or 0); m = re.search(r'should be ([0-9.]+); got (\S+) to (\S+)', x['note'].replace(',', ';'))
-        if t: e = float(x['mean_abs_err']); wrong = not e < 0.005; text = f"{t:8.4f} ms, mean error {e:.2e}, kernels {x['kernels']}"
-        elif m: want, lo, hi = map(float, m.groups()); wrong = not (abs(lo - want) < 0.02 and abs(hi - want) < 0.02); text = f'check input: {lo} to {hi}, should be {want}'
-        else: wrong = False; text = x['note'][:150]   # a row that the library refuses is not a failure of the machine
-        rows += 1; bad += wrong; print(f"  {'WRONG ' if wrong else ''}{x['variant']:28s} D{x['d']} S{x['seq']} {text}")
-print(f'OUTPUTS WRONG: {bad}' if bad else 'outputs right' if rows else 'NO ROWS: no program wrote one, so no output was checked')
-PYEOF
-  grep -q '^outputs right' $1/summary.txt || rc=1; return $rc
+smoke() {   # smoke <folder>: one small case of every program that needs no step b4test; fails if a program fails, or if an output is wrong
+  local TMEM=0 LIMIT=300; built_e16 || return 1; programs $1 0 0 "E16_DIMS=64 E16_SEQS=512 E16_CAUSAL=0 E16_ITERS=3" "--dims 64 --seqs 512 --causal 0 --iters 3"; local rc=$?
+  outputs $1; cat $1/summary.txt; grep -q '^outputs right' $1/summary.txt || rc=1; return $rc
+}
+outputs() { $PY -I -B $HERE/outputs.py $1 > $1/summary.txt 2>&1; }   # outputs <folder>: are the outputs of the programs in <folder>/* right? One line per row in summary.txt, the last one says it
+start_right() {   # start_right <folder>: after a start in timed and printed. The log names a wrong row
+  outputs $1; grep -q '^outputs right' $1/summary.txt || { say "  ${1#$OUT/}: $(tail -1 $1/summary.txt) (${1#$OUT/}/summary.txt)"; return 1; }
 }
 do_smoke() { need $PY $I8/e16_fp8_d64_s512_bh$(( TOKENS / 512 )).bin || return 1; smoke $OUT; }
 do_check() {   # no time of this step is a result. cuDNN from C++ needs no check: its program calls cuDNN's own autotune() (rows *_autotune)
@@ -160,24 +161,55 @@ do_check() {   # no time of this step is a result. cuDNN from C++ needs no check
   CHOICES=$OUT/plan-choices.tsv; [ -e $CHOICES ] || CHOICES=""; return $bad
 }
 sampler() { ${SCORE:+taskset -c $SCORE} $SMI --query-gpu=timestamp,clocks.sm,clocks.mem,pstate,utilization.gpu,power.draw,temperature.gpu,pcie.link.gen.current,pcie.link.width.current --format=csv,noheader -lms 100 > $OUT/gpu_clocks.csv 2> /dev/null 9>&- & SAMPLER=$!; }
-do_timed() { need $PY && built_e16 || return 1; [ -n "$CHOICES" ] && cp $CHOICES $OUT/ || say "  no check yet: only the libraries' own choices are timed"; local r bad=0; sampler; for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  round $r"; programs $OUT/round$r $r $(( r % 2 )) "E16_PROFILE=0" "" || bad=1; done; kill $SAMPLER; return $bad; }
-do_nsys() { need $PY && built_e16 || return 1; programs $OUT 0 0 "E16_PROFILE=0" "" "$CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o %D"; }
+tables() {   # tables <record> <fkl-benchmarks with scripts/repetitions_tables.py>: times.csv and speedups.csv from the repetitions of run1 to run5
+  $PY -I -B $HERE/tables.py $1 $ROUNDS "$($SMI --query-gpu=name --format=csv,noheader)" $2
+}
+do_timed() {
+  need $PY && built_e16 && tmem_rows || return 1; [ -n "$CHOICES" ] && cp $CHOICES $OUT/ || say "  no check yet: only the libraries' own choices are timed"; local r bad=$LACK; sampler
+  [ -x $BLDP/bin/e16_fp8_cu ] && { go $OUT/heat-up 3600 env E16_ROTATE=0 E16_VARIANTS=$ROWSFKL E16_PROFILE=0 $E100 $BLDP/bin/e16_fp8_cu || bad=1; }   # on a cold GPU the first rows were up to 3 % faster (RTX 5050)
+  for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  start $(( r + 1 ))"; programs $OUT/run$(( r + 1 )) $r $(( r % 2 )) "E16_PROFILE=0 $E100" "$P100" || bad=1; start_right $OUT/run$(( r + 1 )) || bad=1; done
+  kill $SAMPLER; tables $OUT $SRC || bad=1; tmem_said; return $bad
+}
+do_nsys() { need $PY && built_e16 && tmem_rows || return 1; local bad=$LACK; programs $OUT 0 0 "E16_PROFILE=0" "" "$CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o %D" || bad=1; tmem_said; return $bad; }
 do_ncu() {   # application-only, here and in do_printed: every program launches its kernels itself, and ncu can hang when it follows child processes (5 of 14 calls, against 0 of 22)
-  need $PY && built_e16 || return 1; local m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only --export %D" n="--nvtx --nvtx-include regex:E16.*/" bad=0
+  need $PY && built_e16 && tmem_rows || return 1; local m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only --export %D" n="--nvtx --nvtx-include regex:E16.*/" bad=$LACK
   [ -x $BLDP/bin/e16_fp8_cudnn_cu ] && { go $OUT/cudnn 3600 env E16_PROFILE=1 ${m//%D/$OUT/cudnn/cudnn} $n $BLDP/bin/e16_fp8_cudnn_cu || bad=1; }
   [ -x $BLDP/bin/e16_fp8_cu ] && { go $OUT/fkl 3600 env E16_PROFILE=1 E16_VARIANTS=$ROWSFKL ${m//%D/$OUT/fkl/fkl} --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel" $BLDP/bin/e16_fp8_cu || bad=1; }
+  [ $TMEM = 0 ] || tmem $OUT/tmem 0 $TROWS "E16_PROFILE=1" "${m//%D/$OUT/tmem/tmem} --kernel-name-base demangled --kernel-name regex:launchDPP_Kernel" || bad=1
   [ -x $BLD/bin/e16_cutlass77_cu ] && { go $OUT/cutlass77 3600 env E16_PROFILE=1 E16_VARIANTS=$ROWS77 ${m//%D/$OUT/cutlass77/cutlass77} --kernel-name-base demangled --kernel-name "regex:cutlass::device_kernel" $BLD/bin/e16_cutlass77_cu || bad=1; }
-  go $OUT/python 3600 ${m//%D/$OUT/python/python} $n $(native) $(chosen) --profile || bad=1; return $bad
+  go $OUT/python 3600 ${m//%D/$OUT/python/python} $n $(native) $(chosen) --profile || bad=1; tmem_said; return $bad
 }
 B4_VERSION=${B4_VERSION:-final}
-case $B4_VERSION in   # see b4-day-tuning.md: the sha256 of kernels.tsv (final: the machine code that AMD examined; fallback: of our own builds before the day), the lines of the two tests, the rows of the first complete run
+case $B4_VERSION in   # see b4-day-tuning.md: the sha256 of kernels.tsv (final: the machine code that AMD examined; fallback: of our own builds before the day), the lines of the two tests, the rows of the step b4: <main rows>|<other rows>
   final) SRC4=$W/fkl-benchmarks-b4; B4_KERNELS=0b806ce9a80d04e1cb0bc9e1752624a804c7322948f6ffcdf1644f341107da25; B4_LINES="54 lines of the GPU, then 22 of the CPU; 222 lines"
-         B4_FIRST=fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar;;
+         B4_FIRST='fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128,fkl_tmem_fp8_pack4,fkl_tmem_fp8_kv64_pack4';;
   fallback) SRC4=$W/fkl-benchmarks-b4-fallback; B4_KERNELS=3f052eb94595a3b1995ac1e06e149bd477d919e7ce7aa643678ca1854ba447de; B4_LINES="53 lines of the GPU, then those of the CPU; 92 lines"; B4_FIRST=fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64;;
   *) echo "B4_VERSION is final or fallback, not $B4_VERSION"; exit 1;;
 esac
 B4BIN=$SRC4/build/b300-tmem/bin/e16_tmem_cu; B4TESTS=$SRC4/build/fkl-tests-103a/bin/Release
 built_b4() { built b4test $SRC4/build/b300-tmem $SRC4/build/b300-tmem; }
+FORM='^[a-z0-9_]+(,[a-z0-9_]+)*([|][a-z0-9_]+(,[a-z0-9_]+)*)?$'; [[ ${B4_ROWS:-none} =~ $FORM ]] || { echo "B4_ROWS=$B4_ROWS: the form is row,row or 'row,row|row,row', in quotation marks, or none"; exit 1; }
+TROWS=""; TMEM=0; NOTMEM=""; LACK=0
+tmem() {   # tmem <folder> <rotate> <row,row,...> <environment> <a profiler with its options, or nothing>: e16_tmem. Its time limit is about four times what it needs. After a stop it does not start again in this step
+  go $1 $(( 180 + 120 * $(echo $3 | tr , '\n' | grep -c .) )) env E16_ROTATE=$2 E16_VARIANTS=$3 $4 $5 $B4BIN && return
+  case $(cat $1/exit_code.txt) in 124|137) TMEM=0; NOTMEM="e16_tmem was stopped by its time limit in ${1#$OUT/}, perhaps a kernel that never ends. It does not start again in this step";; esac; return 1
+}
+tmem_rows() {   # before timed, nsys and ncu: TROWS = the rows of FKL that passed the step b4 (its newest run with that row). LACK=1 if one is missing. The step does not start if FP8 or bf16 has none
+  local x f d want have="" lack=""; TROWS=""; TMEM=0; NOTMEM=""; LACK=0
+  [ "${B4_ROWS:-}" != none ] || { say "  B4_ROWS=none: without FKL's rows on tensor memory"; return 0; }
+  need $B4BIN && built_b4 || { say "  NOT STARTED: FKL's program for tensor memory is not there (step b4test). B4_ROWS=none runs the libraries alone"; return 1; }
+  want=${B4_ROWS:-$B4_FIRST,$(cat $(ls -t $REC/b4/added-$B4_VERSION $REC/b4-*/added-$B4_VERSION 2> /dev/null | head -1) /dev/null | paste -sd,)}
+  for x in ${want//[,|]/ }; do
+    d=""; for f in $(ls -t $REC/b4/rows-$B4_VERSION $REC/b4-*/rows-$B4_VERSION 2> /dev/null); do grep -qxF $x $f && { d=${f%/*}; break; }; done
+    if [ -n "$d" ] && grep -qxF $x $d/passed-$B4_VERSION; then have="$have $x"; else lack="$lack $x"; fi
+  done
+  for x in fp8 bf16; do
+    [[ $want != *fkl_tmem_$x* ]] || [[ $have == *fkl_tmem_$x* ]] || { say "  NOT STARTED: no $x row of FKL on tensor memory ($B4_VERSION version) has passed the step b4. B4_ROWS=none runs the libraries alone"; return 1; }
+  done
+  TROWS=$(echo $have | tr ' ' ,); TMEM=1; say "  FKL on tensor memory: $B4_VERSION version, rows $TROWS"
+  [ -z "$lack" ] || { LACK=1; NOTMEM="these rows of FKL have not passed the step b4 and are not in this step:$lack"; say "  $NOTMEM"; }
+}
+tmem_said() { [ -z "$NOTMEM" ] || say "  NOT COMPLETE: $NOTMEM"; }
 b4_build() {   # b4_build <clone> <record folder>: as b4-day-tuning.md, section 0: the benchmark with its code record, then the two tests
   rm -rf $1/build/b300-tmem $1/build/fkl-tests-103a   # --fresh alone keeps objects of an earlier version of the same compiler
   ( cd $1 && export FKLB_CUDA_HOME=$CUDA CUDA_VISIBLE_DEVICES=$GPU PATH=$CUDA/bin:$PATH && $CMAKE --fresh --preset b300-tmem "${CXX_OPT[@]}" && $CMAKE --build --preset b300-tmem -j $JOBS -- VERBOSE=1 ) > $2/build-tmem.log 2>&1 \
@@ -203,19 +235,33 @@ do_b4test() {   # early in the day: AMD needs the output of the tests at once
   [ $bad = 0 ] && : > $OUT/passed-$B4_VERSION || say "  a line failed: the table in b4-day-tuning.md, section 1, helps to tell the cases apart. Not decided here: B4_GO=1 (go on), or B4_VERSION=fallback for b4test and b4"
   return $bad
 }
-after_b4test() {   # the measured GPU after the first tensor-memory kernels of FKL: the smoke programs again. Example 77 allocates tensor memory itself, so it notices what a stopped test left behind
+after_tmem() {   # after b4test and after b4: the measured GPU after FKL's kernels on tensor memory: the smoke programs again. Example 77 allocates tensor memory itself, so it notices what a stopped test left behind
   if smoke $OUT/smoke-again; then
-    grep -qE 'cutlass77_fp8 .* ms, ' $OUT/smoke-again/summary.txt && say "  THE CHECK AFTER B4's TESTS: GPU $GPU still works, with a program that allocates tensor memory (example 77) and with programs that do not" \
-      || say "  THE CHECK AFTER B4's TESTS: GPU $GPU still works, but NO program that allocates tensor memory was in the check (example 77 did not run)"
+    grep -qE 'cutlass77_fp8 .* ms, ' $OUT/smoke-again/summary.txt && say "  THE CHECK AFTER FKL's KERNELS: GPU $GPU still works, with a program that allocates tensor memory (example 77) and with programs that do not" \
+      || say "  THE CHECK AFTER FKL's KERNELS: GPU $GPU still works, but NO program that allocates tensor memory was in the check (example 77 did not run)"
     return 0
   fi
-  say "STOP: a smoke program fails on GPU $GPU after B4's tests (smoke-again/summary.txt). Nothing was timed. Ask before going on"; ABORT=1; return 1
+  say "STOP: a smoke program fails on GPU $GPU after FKL's kernels on tensor memory (smoke-again/summary.txt). The comparison was not timed. Ask before going on"; ABORT=1; return 1
 }
-do_b4() {   # b4-day-tuning.md, section 2: the first complete run; section 5: the second one, with other rows
+do_b4() {   # b4-day-tuning.md, section 2. No time of this step is printed. It says which rows of FKL are right, and only these run in timed, nsys and ncu
+  [ "${B4_ROWS:-}" != none ] || { say "  B4_ROWS=none: nothing to run"; return 0; }
   need $B4BIN && built_b4 || return 1; ls $REC/b4test*/passed-$B4_VERSION > /dev/null 2>&1 || [ "${B4_GO:-0}" = 1 ] || { say "  the tests of the $B4_VERSION version have not passed: ask AMD, then B4_GO=1 bash run.sh $W b4"; return 1; }
-  local r bad=0 rows=${B4_ROWS:-$B4_FIRST}; cp $HERE/b4-day-tuning.md $OUT/; echo $B4_VERSION > $OUT/version.txt; say "  B4, $B4_VERSION version, rows $rows"; sampler
-  for r in $(seq 0 $(( ROUNDS - 1 ))); do go $OUT/round$r 3600 env E16_ROTATE=$r E16_VARIANTS=$rows $B4BIN || bad=1; done; kill $SAMPLER
-  say "  the run is complete. How to go on: b4-day-tuning.md (B4_ROWS=... bash run.sh $W b4 runs other rows)"; return $bad
+  local r x bad=0 stops=0 rows=${B4_ROWS:-$B4_FIRST} main other=""; TMEM=1; main=${rows%%|*}; [[ $rows != *"|"* ]] || other=${rows#*|}; other=${other//,/ }
+  cp $HERE/b4-day-tuning.md $OUT/; echo $B4_VERSION > $OUT/version.txt; say "  B4, $B4_VERSION version, the main rows $main, in three rounds"; sampler
+  for r in 0 1 2; do tmem $OUT/round$r $r $main "" "" || { say "  the main rows run again, each one alone, and only these runs count"; other="${main//,/ } $other"; bad=1; break; }; done   # nobody knows which row it was. The step ends NOT COMPLETE, also if all of them are right alone
+  main=${main//,/ }; [ $TMEM = 1 ] || stops=1
+  if [ -z "${B4_ROWS:-}" ] && [ $B4_VERSION = final ]; then
+    $PY -I -B $HERE/outputs.py --scalar $OUT 2> $OUT/added.txt > $OUT/added-$B4_VERSION; cat $OUT/added.txt; other="$other $(paste -sd' ' $OUT/added-$B4_VERSION)"
+  fi
+  [ -z "${other// /}" ] || say "  each one alone, one round:" $other
+  for x in $other; do   # a kernel that never ends can block the GPU for the runs after it too: after three stopped runs there is no further one, and the smoke programs say how the GPU is
+    [ $stops -lt 3 ] || { say "  three runs were stopped by their time limit: the other rows do not run"; break; }
+    TMEM=1; tmem $OUT/alone-$x 0 $x "" ""; [ $TMEM = 1 ] || stops=$(( stops + 1 ))
+  done
+  kill $SAMPLER; outputs $OUT; echo $main $other | tr ' ' '\n' | awk '!n[$1]++' > $OUT/rows-$B4_VERSION
+  $PY -I -B $HERE/outputs.py --passed $OUT $(cat $OUT/rows-$B4_VERSION) > $OUT/passed-$B4_VERSION 2> $OUT/not-passed.txt; cat $OUT/not-passed.txt
+  say "  $(grep -c . $OUT/passed-$B4_VERSION) of $(grep -c . $OUT/rows-$B4_VERSION) rows passed. How to go on: b4-day-tuning.md (B4_ROWS='...' bash run.sh $W b4 runs other rows)"
+  cmp -s $OUT/rows-$B4_VERSION $OUT/passed-$B4_VERSION && return $bad
 }
 do_printed() {   # the programs of E16's record, for sm_103: FKL's kernels do not use tensor memory
   need $BLDP/bin/e16_attention_cu $PY $I16/e16_input_d64_s512_bh$(( TOKENS / 512 )).bin $I8/e16_fp8_d64_s512_bh$(( TOKENS / 512 )).bin && compiler_ok && built_e16 || return 1; local bad=0 r p order prog c n m base
@@ -229,11 +275,12 @@ do_printed() {   # the programs of E16's record, for sm_103: FKL's kernels do no
     [rows4]="$base --out e16_rows4.csv --backends flash_attn4,cudnn_python,epilogue_flashattn4,fp8dequant_flashattn4,fp8dequant_compiled_flashattn4,cudnn_fp8kv_python,cudnn_fp8kv_bi_python --plan-choices $OUT/plan-choices.tsv")
   local all="fkl cudnn cutlass77 rows4" back="rows4 cutlass77 cudnn fkl" v77=cutlass77_bf16,cutlass77_bf16_persistent,cutlass77_epilogue,cutlass77_epilogue_persistent,cutlass77_fp8dequant,cutlass77_fp8dequant_persistent
   [ -x $BLD/bin/e16_cutlass77_cu ] || { say "  no e16_cutlass77_cu for $ARCH"; all="fkl cudnn rows4"; back="rows4 cudnn fkl"; }
-  sampler
+  sampler; go $OUT/heat-up 3600 env E16_ROTATE=0 $E100 ${CMD[fkl]} || bad=1
   for r in $(seq 0 $(( ROUNDS - 1 ))); do
-    say "  round $r"; order=$all; [ $(( r % 2 )) = 1 ] && order=$back
-    for p in $order; do go $OUT/round$r/$p 3600 env E16_ROTATE=$r $([ $p = cutlass77 ] && echo E16_VARIANTS=$v77) ${CMD[$p]} $([ $p = rows4 ] && echo --rotate $r) || bad=1; done
+    say "  start $(( r + 1 ))"; order=$all; [ $(( r % 2 )) = 1 ] && order=$back
+    for p in $order; do go $OUT/run$(( r + 1 ))/$p 3600 env E16_ROTATE=$r $E100 $([ $p = cutlass77 ] && echo E16_VARIANTS=$v77) ${CMD[$p]} $([ $p = rows4 ] && echo --rotate $r $P100) || bad=1; done; start_right $OUT/run$(( r + 1 )) || bad=1
   done
+  tables $OUT $SRC || bad=1
   for p in $all; do go $OUT/nsys/$p 3600 $([ $p = cutlass77 ] && echo env E16_VARIANTS=$v77) $CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o $OUT/nsys/$p/$p ${CMD[$p]} || bad=1; done
   kill $SAMPLER; m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only"; n="--nvtx --nvtx-include regex:E16.*/"
   go $OUT/ncu/fkl 3600 env E16_PROFILE=1 $m --export $OUT/ncu/fkl/fkl --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel|affineBf16" ${CMD[fkl]} || bad=1
@@ -267,7 +314,7 @@ for s in $STEPS; do
   k=""; while [ -e $REC/$s$k ]; do k=-$(( ${k#-} + 1 )); done; OUT=$REC/$s$k; mkdir -p $OUT; t=$(date +%s); log "== $s (records/$s$k)"
   { gpu_state; echo "cores $CORES, tokens $TOKENS, arch $ARCH"; } > $OUT/start.txt 2>&1
   ABORT=0; do_$s > >(tee -a $OUT/console.txt $REC/day.log) 2>&1; rc=$?; sleep 0.2
-  [ $s = b4test ] && [ $ABORT = 0 ] && { after_b4test > >(tee -a $OUT/console.txt $REC/day.log) 2>&1 || rc=1; sleep 0.2; }
+  [[ $s = b4test || $s = b4 ]] && [ $ABORT = 0 ] && { after_tmem > >(tee -a $OUT/console.txt $REC/day.log) 2>&1 || rc=1; sleep 0.2; }
   flock -u 7 2> /dev/null; [ $rc = 0 ] || failed=1
   ( cd $OUT && find . -type f ! -name SHA256SUMS | sort | xargs -d '\n' sha256sum > SHA256SUMS ); RESULT[$s]="$([ $rc = 0 ] && echo ok || echo "NOT COMPLETE"), $(( ($(date +%s) - t + 30) / 60 )) min"; log "== $s: ${RESULT[$s]}"; [ $ABORT = 0 ] || exit 1
 done

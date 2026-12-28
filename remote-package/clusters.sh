@@ -6,7 +6,7 @@
 #   probes    clusters_multicast.cu: one load of a K and a V tile for 2, 4 and 8 blocks, against the same load by every block alone; every byte is compared before any time
 #             clusters_probe.cu: which clusters form, how many blocks work at a time, what a cluster barrier costs, how fast data go from block to block
 #   compare   clusters_compare.cu: the library, the version before it, seven cluster kernels, five limits with wrong output on purpose, and K and V in bf16. D 64 and 128, dense and causal,
-#             S 512 to 8192, three rounds. The bits of every real row are compared with the library's before it is timed
+#             S 512 to 8192. Every time is the mean of 100 repetitions: five starts (compare/run1 to run5) with 20 repetitions each. The bits of every real row are compared with the library's before it is timed
 # At the end clusters_table.py writes clusters.csv and clusters.md, and says whether the record is complete.
 # Environment:
 #   CLUSTERS="probes"   only these parts (default: probes compare; "build" alone runs no program on the GPU)
@@ -46,7 +46,7 @@ cluster_stop() { STOPPED="$STOPPED $1"; REASON=$2; REASONS="$REASONS; $2"; }   #
 cluster_run() {   # cluster_run <folder> <time limit in s> <last line of its output> <command ...>: a quiet machine before it, nothing else beside it (pipelines.sh), its own checks passed
   local d=$1 t=$2 last=$3 k rc p s; shift 3; p=${1##*/}; p=${p%_d[0-9]*}; [ -x $1 ] || { say "  ${d#$OUT/}: NOT RUN: ${1##*/} was not built"; return 1; }
   [[ " $STOPPED " != *" $p "* ]] || { say "  ${d#$OUT/}: NOT RUN: $REASON"; return 1; }
-  idle $d || { cluster_stop "clusters_multicast clusters_probe clusters_compare" "another program did not leave the GPU before ${d#$OUT/}"; return 1; }; FOLLOWS=1; s=$SECONDS; mkdir -p $d; echo "before $(cat /proc/loadavg)" > $d/load.txt; : > $d/monitor.txt
+  idle $d || { cluster_stop "clusters_multicast clusters_probe clusters_compare" "another program did not leave the GPU before ${d#$OUT/}"; return 1; }; s=$SECONDS; mkdir -p $d; echo "before $(cat /proc/loadavg)" > $d/load.txt; : > $d/monitor.txt
   watch $d 7>&- 8>&- 9>&- & k=$!; go $d $t "$@"; rc=$?; kill $k; wait $k 2> /dev/null; echo "after $(cat /proc/loadavg)" >> $d/load.txt
   if [ $rc = 124 ] || [ $rc = 137 ]; then   # by timeout, or killed
     echo "was stopped after $(( SECONDS - s )) s (exit $rc, time limit $t s)" > $d/stopped.txt; cluster_stop $p "${d#$OUT/} $(cat $d/stopped.txt)"
@@ -64,7 +64,7 @@ cluster_inputs() {   # cluster_inputs <D>: the input files of this D, written if
     || { say "  D $d: NOT RUN: the input files differ from the RTX 4090 record (inputs-d$d/diff.txt)"; return 1; }
 }
 do_clusters() {
-  local PBLD=$OUT/build FOLLOWS=0 bad=0 dims="" STOPPED="" REASON="" REASONS="" m r n   # PBLD: watch() of pipelines.sh knows our programs by it
+  local PBLD=$OUT/build bad=0 dims="" STOPPED="" REASON="" REASONS="" m r n   # PBLD: watch() of pipelines.sh knows our programs by it
   [ -x $PY ] || local PY=$(ls -d $W/python/cpython-3.12*/bin/python3.12 2> /dev/null | head -1)   # uv's Python is enough: this step needs no package
   [ -n "$PY" ] || { say "  no Python: fetch the item uv first"; return 1; }
   need $CSRC/include/fused_kernel && compiler_ok || return 1
@@ -82,7 +82,7 @@ do_clusters() {
   if [[ " $CLUSTERS " == *" compare "* ]]; then
     for n in 64 128; do cluster_inputs $n && dims="$dims $n" || bad=1; done
     for r in $(seq 0 $(( ROUNDS - 1 ))); do for n in $([ $(( r % 2 )) = 0 ] && echo $dims || echo $dims | awk '{ print $2, $1 }'); do
-      cluster_run $OUT/compare/round$r/d$n $COMPARE_LIMIT "outputs right" $PBLD/bin/clusters_compare_d$n run $(( r * 6 )) || bad=1
+      cluster_run $OUT/compare/run$(( r + 1 ))/d$n $COMPARE_LIMIT "outputs right" $PBLD/bin/clusters_compare_d$n run $(( r * 6 )) || bad=1
     done; done
   fi
   kill $SAMPLER; flock -u 8

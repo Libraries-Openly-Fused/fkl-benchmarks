@@ -33,29 +33,29 @@ else
 fi
 UV_V=0.11.23; PY_V=3.12.13; TK_LIST=$HERE/cuda-13.4.3-$ARCH.txt; TK_MB=$(awk '!/^#/ { s += $3 } END { printf "%d", s / 1e6 }' "$TK_LIST")
 BENCH=https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git
-ROWS=b42df180fd05693e2b5c5d91fb7d866ecbe9da8b   # the programs of the libraries and of FKL's attention without tensor memory (FKL 413df91)
-B4=8eac05d2872d1d7179172f7e318fa7b8bc01d231   # FKL's attention on tensor memory (FKL 0e17c76), in a clone of its own
-B4_OLD=e12968a36dfa722d9ab9b4fef040cb9179a5486c   # its fallback (FKL d93064a), see b4-day-tuning.md
+ROWS=4a30106df8887103056754baa02ffb73b85cac84   # the programs of the libraries and of FKL's attention without tensor memory (FKL 413df91)
+B4=541e659163f0adfee2aa19d9b8cfa2e345f33d1d   # FKL's attention on tensor memory (FKL 0e17c76), in a clone of its own
+B4_OLD=a2604008a43c444c0451e2ccd52843fba14c21b0   # its fallback (FKL d93064a), see b4-day-tuning.md
 CUTLASS=0383f97e16189dd5872503395e2f9be7dcf26c3f    # v4.9.0
 FRONTEND=9fcfa0e86cff618778fcfb9eb0e96b541dcf2cef   # cudnn-frontend v1.35.1
 OPENCV=0654a42e19215ef25b1d367d822f3c630447e7c7     # 4.14.0
 CONTRIB=a8e9acd62cabd30419dba83007f2ac0d07de5e2c    # 4.14.0
 IPP=8338862a733cb3980d8b51d8e14917fe0e695f71/ippicv/ippicv_2026.0.0_lnx_intel64_20260630_general.tgz   # what OpenCV 4.14.0 downloads by itself on x86-64: here with a SHA-256
-PIPES=b358fa00635614f08ed8a83ca32a870b723c28a5   # the application pipelines (FKL 37a47fd)
+PIPES=d118b425516ada590b3628b13f7c583d6b783c48   # the application pipelines (FKL 413df91)
 LIBRARY=https://github.com/Libraries-Openly-Fused/FusedKernelLibrary.git; . "$HERE/clusters-library.env"   # the step clusters: the library itself, at the two commits of that file
 # item | what | MB
 ITEMS="toolkit|CUDA toolkit 13.4.3 (NVIDIA's archives: compiler, runtime, profilers)|$TK_MB
 uv|uv $UV_V and Python $PY_V|55
 env|Python packages (PyTorch 2.14.1, flash-attention 4, cuDNN 9.24 with its Python frontend) and CMake|$ENV_MB
 cudnn929|cuDNN 9.29 and its NVRTC, for the C++ program|$DNN_MB
-rows|fkl-benchmarks with FKL|97
+rows|fkl-benchmarks with FKL|102
 b4|fkl-benchmarks with FKL, tensor-memory version|95
 b4old|the same, fallback version|95
 cutlass|CUTLASS 4.9.0|48
 frontend|cudnn-frontend 1.35.1|47
 npp|NPP 13.2.0.58, NVIDIA's archive, into the toolkit|$NPP_MB
 opencv|OpenCV 4.14.0 and opencv_contrib, the sources|$OCV_MB
-pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|97
+pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|102
 clusters|FKL at two commits, for the thread block clusters|5"
 want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 say() { echo "$(date +%H:%M:%S) $*"; }

@@ -1,6 +1,7 @@
 // Do thread block clusters make FKL's attention with K and V stored in FP8 faster? One program per head dimension (-DCLUSTERS_D=64 or 128), started by clusters.sh.
 //   clusters_compare_d<D> inputs          writes the input files that are missing (the ones of the E16 programs, the same bytes)
-//   clusters_compare_d<D> run <offset>    checks the output of every row, then times it: ten configurations (dense and causal, S 512 to 8192), into clusters_d<D>.csv
+//   clusters_compare_d<D> run <offset>    checks the output of every row, then times it: ten configurations (dense and causal, S 512 to 8192), into clusters_d<D>.csv. Every row is timed 20 times,
+//                                         10 in each of two passes, and every single value is in clusters_d<D>_repetitions.csv, in the format of fkl-benchmarks (repetitions 0 to 9: the first pass)
 // Environment: E16_INPUT_DIR, E16_TOKENS (262144: batch x heads = tokens / S)
 // The kernels come from clusters_bodies.py, which makes them from the library at a fixed commit. Kinds of rows:
 //   real    the same attention as the library's own kernel ("library"), whose bits it must give. A row with other bits is not timed
@@ -18,6 +19,7 @@
 #include <cuda_fp8.h>
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -228,7 +230,8 @@ struct Row {
     std::string check;                    // of its output
     long different = -1;                  // values with other bits than the library's
     double largest = 0.0;                 // the largest absolute difference to them
-    std::vector<double> ms;
+    std::vector<double> ms;               // one value per repetition: the mean time of the calls between two events
+    std::vector<int> calls;               // how many calls these were
 };
 
 template <int CLUSTER>
@@ -317,12 +320,19 @@ void timeRow(Row& row, const cudaEvent_t a, const cudaEvent_t b, const int sampl
     double one = elapsed(2) / 2;
     for (double spent = 0.0; spent < warmMs;) { const double t = elapsed(4); spent += t; one = t / 4; }
     const int calls = std::max(1, std::min(200, static_cast<int>(std::ceil(sampleMs / one))));
-    for (int i = 0; i < samples; ++i) { row.ms.push_back(elapsed(calls) / calls); }
+    for (int i = 0; i < samples; ++i) { row.ms.push_back(elapsed(calls) / calls); row.calls.push_back(calls); }
+}
+
+std::string digits(const double x) { char t[32]; return std::string(t, std::to_chars(t, t + sizeof(t), x).ptr); }   // all of them: the same value when it is read again
+std::string version(std::string name) {   // of a row in the file of the repetitions, where names have no blanks
+    name.erase(std::remove(name.begin(), name.end(), ':'), name.end());
+    std::replace(name.begin(), name.end(), ' ', '_');
+    return name;
 }
 
 // how many rows have a wrong output, or did not run
 template <int D>
-int configuration(std::FILE* const csv, const int seq, const bool causal, const int index) {
+int configuration(std::FILE* const csv, std::FILE* const each, const int seq, const bool causal, const int index) {
     const int bh = tokens / seq;
     const size_t n = Inputs::size(D);
     Inputs in(D);
@@ -376,12 +386,13 @@ int configuration(std::FILE* const csv, const int seq, const bool causal, const 
     cudaEvent_t a, b;
     CHECK(cudaEventCreate(&a));
     CHECK(cudaEventCreate(&b));
-    // two passes, the second in the opposite order; the first row changes with the configuration and with the round
+    // two passes, the second in the opposite order; the first row changes with the configuration and with the start. The GPU was idle during the checks: 500 ms of calls before the first timed row
+    double warmMs = 500.0;
     for (int pass = 0; pass < 2 && libraryRight; ++pass) {
         for (size_t i = 0; i < rows.size(); ++i) {
             const size_t at = (i + index) % rows.size();
             Row& row = rows[pass == 0 ? at : rows.size() - 1 - at];
-            if (row.check != "WRONG") { timeRow(row, a, b, 5, 10.0, 40.0); }
+            if (row.check != "WRONG") { timeRow(row, a, b, 10, 20.0, warmMs); warmMs = 40.0; }
         }
     }
     CHECK(cudaEventDestroy(a));
@@ -390,8 +401,12 @@ int configuration(std::FILE* const csv, const int seq, const bool causal, const 
         const auto [lo, hi] = std::minmax_element(row.ms.begin(), row.ms.end());
         std::fprintf(csv, "%d,%d,%d,%d,%d/%d/%d,%s,%s,%d,%d,%s,%.5f,%.5f,%.5f,%ld,%.6g,%d,%d\n", D, causal ? 1 : 0, seq, bh, tiles.blockQ, tiles.blockKV, tiles.numWarps, row.name.c_str(), KINDS[row.kind],
                      row.cluster, row.blocks, row.check.c_str(), median(row.ms), row.ms.empty() ? 0.0 : *lo, row.ms.empty() ? 0.0 : *hi, row.different, row.largest, row.registers, row.local);
+        for (size_t i = 0; i < row.ms.size(); ++i) {
+            std::fprintf(each, "clusters,d%d_c%d_s%d,,%s,%zu,%s,%d\n", D, causal ? 1 : 0, seq, version(row.name).c_str(), i, digits(row.ms[i]).c_str(), row.calls[i]);
+        }
     }
     std::fflush(csv);
+    std::fflush(each);
     std::printf("D %d, %s, S %d: %zu rows, %d wrong\n", D, causal ? "causal" : "dense", seq, rows.size(), bad);
     std::fflush(stdout);
     for (void* p : {static_cast<void*>(x.q), static_cast<void*>(x.kf8), static_cast<void*>(x.vf8), static_cast<void*>(x.kf8s), static_cast<void*>(x.vf8s), static_cast<void*>(x.o),
@@ -413,11 +428,17 @@ int main(int argc, char** argv) {
     CHECK(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, 0));
     std::FILE* const csv = std::fopen(("clusters_d" + std::to_string(CLUSTERS_D) + ".csv").c_str(), "w");
     if (!csv) { std::printf("cannot write the CSV\n"); return 1; }
-    std::fprintf(csv, "# %s, compute capability %d.%d, %d multiprocessors, CUDA %d of the driver, nvcc %d.%d.%d; FKL " LIBRARY_COMMIT "; %d tokens, order %d\n", prop.name, prop.major, prop.minor, sms, driver,
-                 __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__, __CUDACC_VER_BUILD__, tokens, index);
+    std::FILE* const each = std::fopen(("clusters_d" + std::to_string(CLUSTERS_D) + "_repetitions.csv").c_str(), "w");
+    if (!each) { std::printf("cannot write the CSV of the repetitions\n"); return 1; }
+    for (std::FILE* const f : {csv, each}) {
+        std::fprintf(f, "# %s, compute capability %d.%d, %d multiprocessors, CUDA %d of the driver, nvcc %d.%d.%d; FKL " LIBRARY_COMMIT "; %d tokens, order %d\n", prop.name, prop.major, prop.minor, sms, driver,
+                     __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__, __CUDACC_VER_BUILD__, tokens, index);
+    }
+    std::fprintf(each, "experiment,point,pair,version,repetition,time_ms,calls\n");
     std::fprintf(csv, "d,causal,seq,bh,tiles,row,kind,cluster,active_blocks,check,ms_median,ms_min,ms_max,values_not_as_library,largest_difference,registers,local_bytes\n");
-    for (const bool causal : {false, true}) { for (const int seq : SEQS) { bad += configuration<CLUSTERS_D>(csv, seq, causal, index++); } }
+    for (const bool causal : {false, true}) { for (const int seq : SEQS) { bad += configuration<CLUSTERS_D>(csv, each, seq, causal, index++); } }
     std::fclose(csv);
+    std::fclose(each);
     std::printf(bad == 0 ? "outputs right\n" : "OUTPUTS WRONG: %d\n", bad);
     return bad == 0 ? 0 : 1;
 }

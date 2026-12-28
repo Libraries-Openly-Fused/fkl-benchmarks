@@ -1,11 +1,11 @@
 # B4 on the day: FKL's attention on tensor memory
 
-Written by the AMD session, frozen on 2026-12-26. "Tell AMD" and "send AMD" mean: the complete output, through the coordinator. Nothing of this has run on tensor memory yet. All instruction numbers are counts from the sm_103a machine code, not measurements.
+Written by the AMD session, frozen on 2026-12-26. Changed on 2026-12-28 by NVIDIA's session after AMD's answer of that day and on the word of the coordinator: the two commits of fkl-benchmarks, which now write every repetition (the machine code is the same), the rows that run, and sections 1, 2, 4 and 5. "Tell AMD" and "send AMD" mean: the complete output, through the coordinator. Nothing of this has run on tensor memory yet. All instruction numbers are counts from the sm_103a machine code, not measurements.
 
-| | FusedKernelLibrary, branch LTS-C++17-tmem-attention | fkl-benchmarks, branch e16-tmem |
+| | FusedKernelLibrary, branch LTS-C++17-tmem-attention | fkl-benchmarks, branches e16-tmem and e16-tmem-fallback |
 |---|---|---|
-| for the day | 0e17c760ba7360263fa71d098d934a240b4fb97e | 8eac05d2872d1d7179172f7e318fa7b8bc01d231 |
-| fallback | d93064aaef0fcf3aca87595b66c11ce216238d12 | e12968a36dfa722d9ab9b4fef040cb9179a5486c |
+| for the day | 0e17c760ba7360263fa71d098d934a240b4fb97e | 541e659163f0adfee2aa19d9b8cfa2e345f33d1d |
+| fallback | d93064aaef0fcf3aca87595b66c11ce216238d12 | a2604008a43c444c0451e2ccd52843fba14c21b0 |
 
 ## 0. Before the day: build
 
@@ -42,25 +42,42 @@ Each should take less than a minute. Time limits: 15 minutes for the first, 5 mi
 
 | What fails | What it means | What to do |
 |---|---|---|
-| line 35, and in the GPU test "one key 8 above 4095 others, d64, tcgen05" | the FP8 sum of the tensor cores loses small products | no reason for the fallback. If the GPU test passes with "the tiles added by an IOp, tcgen05", run `fkl_tmem_fp8_sum` and `fkl_tmem_fp8_scalar_sum` in step 2 in the place of `fkl_tmem_fp8` and `fkl_tmem_fp8_scalar`; the same rule compares them. With D 128 only one block runs at a time then, so expect them slower |
+| line 35, and in the GPU test "one key 8 above 4095 others, d64, tcgen05" | the FP8 sum of the tensor cores loses small products | no reason for the fallback. If the GPU test passes with "the tiles added by an IOp, tcgen05", the `_sum` rows take the place of the rows without it: list C below. The same rules compare them. With D 128 only one block runs at a time then, so expect them slower |
 | line 36 | the same in bf16 | there is no such row: tell AMD, it takes minutes |
 | lines 46 to 53 | fewer blocks run at once than planned | the outputs are right, only the speed suffers: go on |
-| line 54, "pairs differ" | the paired operations give other bits | the `_scalar` rows count |
+| line 54, "pairs differ": of its five counts only "word of four e4m3" is not zero | the packing of four values at once gives other bits | the plain rows still count, and only the two `_pack4` rows go out: list A below |
+| line 54, "pairs differ": another count is not zero, or "the fma" differs | the paired operations give other bits | the `_scalar` rows count: list B below |
 | another line of the first test | a tcgen05 instruction does not do what the manual says | the fallback has the same instructions and does not help: tell AMD |
 | "no answer in 60 s: a wait does not end" in the first test | a tcgen05 instruction never reports that it is done | the same: tell AMD. If the program then reaches the time limit, the lines up to there are enough |
 | only the GPU test: it reaches the time limit, or a line with `tcgen05` has a large error against the exact result (FP8: largest above 0.0625 or mean above 0.004; bf16: above 0.003) | a mistake in the pattern | the fallback, after its own two tests (53 lines of the GPU, and 92) |
 | only the GPU test, but only lines with `emulated`, or only the difference to FlashAttentionMmaDPP is too large | no mistake in the pattern. It is the old pattern, whose FP8 products are emulated on the B300, or tensor cores that keep fewer bits | no reason for the fallback: tell AMD |
 
-## 2. The first complete run
+**After one of these lines** the step `b4` waits for a word, and `timed`, `nsys` and `ncu` do not start. Let this first call of `run.sh` come to its end: its step `check` still runs, and without it `timed` has only the libraries' own choices. Then these are the complete commands. The part before the `|` are the main rows, the part after it the other rows (section 2). `B4_GO=1` says that a test failed and we go on, and the list has to be named again at every later start of `timed`, `nsys` and `ncu`.
 
-    E16_VARIANTS=fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar build/b300-tmem/bin/e16_tmem_cu
+    A   B4_GO=1 B4_ROWS='fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128' bash run.sh <work folder> b4 timed nsys ncu pack
+    B   B4_GO=1 B4_ROWS='fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_scalar_kv64,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128,fkl_tmem_fp8_scalar_pack4,fkl_tmem_fp8_scalar_kv64_pack4' bash run.sh <work folder> b4 timed nsys ncu pack
+    C   B4_GO=1 B4_ROWS='fkl_tmem_fp8_sum,fkl_tmem_bf16,fkl_tmem_fp8_scalar_sum,fkl_tmem_bf16_scalar|fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128,fkl_tmem_fp8_sum_pack4' bash run.sh <work folder> b4 timed nsys ncu pack
 
-All 20 configurations, with the input folders of `e16_fp8_cu`. The timed part is about one minute: 80 rows of 300 ms warm-up and 15 blocks of 20 ms. After it the day has its result, whatever the tuning brings. The first FP8 lines of the CSV are the check input: every element should be close to 0.57872. If it is clearly lower or higher, that means the same as a failing line 35.
+If line 35 and line 54 both fail: ask AMD.
+
+## 2. Which rows are right, and which count
+
+    bash run.sh <work folder> b4
+
+This step comes before the libraries are timed. It says which rows of FKL are right, and only these run in `timed`, `nsys` and `ncu`. None of its times is printed.
+
+1. The main rows, `fkl_tmem_fp8`, `fkl_tmem_bf16`, `fkl_tmem_fp8_scalar` and `fkl_tmem_bf16_scalar`, run in one program call, in three rounds. If a round does not end well, there is no further one: each of the four runs again alone, one round, and only these runs count for them.
+2. Then each other row runs alone, one round, so that a bad row takes only itself away: `fkl_tmem_fp8_kv64`, `fkl_tmem_bf16_kv64`, `fkl_tmem_bf16_kv128`, `fkl_tmem_fp8_pack4`, `fkl_tmem_fp8_kv64_pack4`. They are all choices of section 4 for the plain rows. Two of them are the kernel of `fkl_tmem_bf16` itself (128 keys with D 64, 64 keys with D 128): their difference to it shows the noise of the run.
+3. The step adds the variants of a `_scalar` row by itself, for each type: if the median of the 60 ratios plain / `_scalar` (three rounds, 20 configurations, `time_ms_median`) is above 0.98, or if rule (b) below fails, or if there are not 60 ratios. In FP8 these are `fkl_tmem_fp8_scalar_kv64`, `fkl_tmem_fp8_scalar_pack4` and `fkl_tmem_fp8_scalar_kv64_pack4`, in bf16 `fkl_tmem_bf16_scalar_kv64` and `fkl_tmem_bf16_scalar_kv128`. The 0.98 is a margin, because this step is short. With `B4_ROWS` nothing is added.
+
+**A row passes** if it is right in all 20 configurations of all its runs: `mean_abs_err` below 0.005 in FP8 and below 0.001 in bf16 (FKL's rows on the RTX 4090 have at most 0.0022 and 0.00026), and every element of the check input within 0.02 of 0.57872. If the check input is clearly lower or higher, that means the same as a failing line 35. A program call may take 180 s and 120 s more for each of its rows, here and in the later steps. After three runs that were stopped by this limit, `b4` starts no further one. After this step the smoke programs run again, as after `b4test`.
 
 **Which rows count.** The plain rows take two values at a time, the `_scalar` rows one. For each type the plain row counts if
-- (a) line 54 finds the same bits;
-- (b) `max_abs_err` and `mean_abs_err` of the two rows are within 0.1 % of each other in all 20 configurations. They cannot be equal: the pairs have one rounding more per tile and add a row in another order;
-- (c) the plain row is not slower: the median of the 20 ratios of the times is at most 1.
+- (a) line 54 finds the same bits (known after `b4test`);
+- (b) (known after `b4`) `max_abs_err` and `mean_abs_err` of the two rows are within 0.1 % of each other in all 20 configurations. They cannot be equal: the pairs have one rounding more per tile and add a row in another order;
+- (c) (known after `timed`) the plain row is not slower: the median of the 20 ratios plain / `_scalar` is at most 1. In `timed` the ratio of a configuration is the mean of its 100 ratios, as in `tables/speedups.csv`.
+
+The step `timed` decides, not `b4`. After it the day has its result.
 
 Otherwise the `_scalar` row counts for all 20 configurations of that type, and the plain call of the library gets the scalar operations before the merge.
 
@@ -85,7 +102,9 @@ To compare a dense row of the CSV with this table: cycles per tile = 65.536 x D 
 
 Lines 46, 47, 48 and 53 of the instruction test belong to the plain rows. Each one gives N, the blocks at once on an SM (2 expected in these four), and C, the cycles of a block for 128 keys. Share of the tensor cores = T x N / C. Share of the instructions = I x N / C, with the second number of I.
 
-## 4. Tuning with the fast loop: the plain row and the variant always in the same program call
+## 4. The variants, and what a result means
+
+The rows of the points 1 to 3 run in every `timed` in the same program call as the plain rows. So the conditions in this section only explain a result. They do not decide which rows run. The rows of point 4 only run if `B4_ROWS` names them.
 
 1. **FP8, the instructions are close to 100 %:** `fkl_tmem_fp8_pack4`, with 5 to 6 % fewer instructions (528 / 578 with D 64, 566 / 660 with D 128). See "If the packing wins" below.
 2. **D 64, a large wait for the products and neither share close to 100 %:** `fkl_tmem_fp8_kv64`, `fkl_tmem_bf16_kv64`. 4 blocks at once instead of 2, but 16 to 29 % more instructions.
@@ -105,13 +124,24 @@ Lines 46, 47, 48 and 53 of the instruction test belong to the plain rows. Each o
 
 Not useful: with the third product, tiles of 64 keys do not let more blocks run at once.
 
-**If the packing wins** (coordinator, 2026-12-26): it counts for all 20 FP8 configurations or for none, by the median of the 20 ratios, and the record holds both rows. Both operations give the same word, so the library keeps ONE operation after the day: PackE4m3x4 then uses the faster form only in builds with tensor memory (the condition FK_HAS_TCGEN05), and the second name goes away. In all other builds its machine code must not change. For that reason e16_fp8_cu and e16_attention_cu are built for sm_103 on the B300, not for sm_103a. If it does not win, the second operation goes out before the merge.
+**If the packing wins** (coordinator, 2026-12-26; section 5 says when it wins): it counts for all 20 FP8 configurations or for none, and the record holds both rows. Both operations give the same word, so the library keeps ONE operation after the day: PackE4m3x4 then uses the faster form only in builds with tensor memory (the condition FK_HAS_TCGEN05), and the second name goes away. In all other builds its machine code must not change. For that reason e16_fp8_cu and e16_attention_cu are built for sm_103 on the B300, not for sm_103a. If it does not win, the second operation goes out before the merge.
 
-## 5. The complete run again, for the record
+## 5. The decision, from the step `timed`
 
-    E16_VARIANTS=<the rows that count>,<their rows with 64 and with 128 keys>,<what won in step 4>,<the row with both, if two choices won>
+The complete run for the record is the step `timed`: all rows of FKL that passed `b4`, in turn with all rows of the libraries, five starts with 20 repetitions of every row, about MINUTES_TIMED minutes with nine rows of FKL. A second `timed` is only needed if rows count that the first one did not have. Then
 
-If two choices win for the same type and D, the row with BOTH runs in the complete run as well. Otherwise the plain call after the merge would be a kernel that nobody measured. If the row with both is slower than a row with one of them, that faster row counts. **The rule behind it: only a row that ran in the complete run, in all its configurations, can count** (coordinator, 2026-12-26).
+    B4_ROWS='<the rows that count, with their variants>' bash run.sh <work folder> b4 timed nsys ncu pack
+
+and this second one alone is the record and alone decides. No ratio mixes two runs.
+
+**Before any decision** AMD and the coordinator compare errors in the record: `max_abs_err` and `mean_abs_err` have to be equal to the last digit for a `_pack4` row and the same row without it, for the two pairs of bf16 rows with the same kernel, and for each row in all its runs. If they are not equal, nothing is decided, and AMD gets the CSV files.
+
+**How the tile and the packing are decided** (AMD, 2026-12-28, before there is any number). A ratio is the mean of the 100 ratios of one configuration, `mean_of_a_over_b` in `tables/speedups.csv`, and the median goes over the configurations. The variant is always on top, over today's choice of the library, and it counts if the median is below 1. At 1 or above, today's choice stays.
+- bf16: for each D, the median of the 10 ratios other tile / library's tile. With D 64 the other tile is `fkl_tmem_bf16_kv64`, with D 128 `fkl_tmem_bf16_kv128`.
+- FP8: first the tile for each D in the same way, `fkl_tmem_fp8_kv64` / `fkl_tmem_fp8`, and once more with the packing, `fkl_tmem_fp8_kv64_pack4` / `fkl_tmem_fp8_pack4`. Then the packing: the median of the 20 ratios of `_pack4` with its tiles / the row without it with its tiles. Below 1, `_pack4` counts for all 20 configurations.
+- If the `_scalar` rows count after section 2, the same with their variants.
+
+If two choices win for the same type and D, the row with BOTH has to be in the complete run as well. Otherwise the plain call after the merge would be a kernel that nobody measured. If the row with both is slower than a row with one of them, that faster row counts. **The rule behind it: only a row that ran in the complete run, in all its configurations, can count** (coordinator, 2026-12-26).
 
 The library chooses 64 keys for bf16 with D 128, else 128. The other tile can count instead, on three conditions:
 1. The choice depends only on the type and on D, never on a single configuration.
@@ -120,4 +150,4 @@ The library chooses 64 keys for bf16 with D 128, else 128. The other tile can co
 
 For the proof after the merge, keep for every FKL program the folder that `cuda_code_record.py record` writes: the measured binary with its sha256, its machine code, and the compiler with its version and options. `cuda_code_record.py compare` then shows whether the merged version has the same machine code.
 
-If the day goes on with the fallback: its plain rows take one value at a time and always 128 keys, and it has no `_scalar`, `_kv128` and `_pack4` rows. Its first run is `E16_VARIANTS=fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64`.
+If the day goes on with the fallback: its plain rows take one value at a time and always 128 keys, and it has no `_scalar`, `_kv128` and `_pack4` rows. Every step has to name it: `B4_VERSION=fallback bash run.sh <work folder> b4test b4 timed nsys ncu pack`. Its four rows, all main rows, are `fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64`, and nothing is added to them.
