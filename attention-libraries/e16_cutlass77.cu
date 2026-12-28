@@ -89,6 +89,7 @@ struct StepBuffers {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
+    fklb::RepetitionsCsv& repetitions;
     cudaStream_t stream;
     const int warmup, iters;
     const double blockMs, warmupMs;
@@ -142,11 +143,11 @@ struct Runner {
         e16ErrorAgainst(o, ref, D, pt.seq, pt.bh, pt.causal, maxErr, meanErr, step == Step::EPILOGUE ? epiA : 1.f, step == Step::EPILOGUE ? epiB : 0.f);
         const bool profile = envString("E16_PROFILE", "0") == "1";   // one call per row and no timing: for Nsight Compute
         if (peaked || profile) {
-            writeRow(csv, gpu, pt, name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, text.str(), 256, 128, 0, "false", peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
+            writeRow(csv, repetitions, gpu, pt, name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, text.str(), 256, 128, 0, "false", peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
         } else {
             const KernelFacts facts = captureFacts(stream, [&] { launch(prepare()); });
             const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs);
-            writeRow(csv, gpu, pt, name, position, iters, t, maxErr, meanErr, facts, text.str(), 256, 128, 0, "false", "");
+            writeRow(csv, repetitions, gpu, pt, name, position, iters, t, maxErr, meanErr, facts, text.str(), 256, 128, 0, "false", "");
         }
         if (workspace) { FKLB_CUDA_CHECK(cudaFree(workspace)); }
     }
@@ -237,8 +238,8 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, cudaStream_t stream, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
-    Runner<D> runner{csv, stream, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
+void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, cudaStream_t stream, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
+    Runner<D> runner{csv, repetitions, stream, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), gpu};
     if (D == PEAKED_D) { runner.run(Point{PEAKED_D, PEAKED_SEQ, PEAKED_BH, false}, true); }
     for (const int seq : seqs) {
@@ -256,6 +257,7 @@ int launch() {
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkFp8InputFiles(dims, seqs, tokens, minBh, fixedBh);
     {
+        fklb::RepetitionsCsv repetitions("e16_cutlass77_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
         fklb::CsvWriter csv("e16_cutlass77.csv", "E16 with CUTLASS's example 77 (attention for GPUs with tensor memory), in fp8 and in bf16", E16_LIBRARY_COLUMNS,
                             std::string(E16_FP8_COMMON_NOTES) + "; cutlass77_fp8 = both products in fp8; cutlass77_bf16 = both products in bf16, on E16's bf16 inputs, its error against their fp32 attention; "
                             "the kernel, tiles (256 x 128) and default scheduler of the example; output bf16; compiled with the example's --use_fast_math, the reference and the separate kernels without it; "
@@ -263,8 +265,8 @@ int launch() {
                             "cutlass77_bf16, its error against the fp32 attention of the dequantised K and V; these two and all rows *_persistent (the example's other tile scheduler) only on request; ORDER: "
                             "the groups fp8, bf16, epilogue, fp8dequant (those of the run) are rotated by (configuration index + E16_ROTATE), and the two schedulers change places when that sum is odd; columns block_q, block_kv = the tiles, num_warps not used (0)" + inputNotes);
         for (const int d : dims) {
-            if (d == 64) { runDim<64>(csv, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
-            else if (d == 128) { runDim<128>(csv, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+            if (d == 64) { runDim<64>(csv, repetitions, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+            else if (d == 128) { runDim<128>(csv, repetitions, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
             else { throw std::runtime_error("head dimension " + std::to_string(d) + " is not compiled"); }
         }
     }
