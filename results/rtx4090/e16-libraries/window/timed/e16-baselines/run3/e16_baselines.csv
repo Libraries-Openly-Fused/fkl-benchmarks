@@ -1,0 +1,109 @@
+# experiment: E16 forward attention baselines (PyTorch SDPA backends, flash-attn, Triton)
+# date: 2026-12-26T21:11:39
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB
+# torch: 2.14.1+cu130, cuda 13.0, cudnn 92400
+# flash-attn: 2.8.3.post2
+# triton: 3.8.0; TRITON_PTXAS_PATH=/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/ptxas
+# nvidia-smi driver: 610.43.02
+# nvidia-smi (driver, sm clock now, max sm clock, power limit): 610.43.02, 2685 MHz, 3105 MHz, 450.00 W
+# probe flash: ok
+# probe cudnn: ok
+# probe flash_attn: ok
+# probe triton: ok
+# note: dequant_flash, dequant_compiled_flash, epilogue_flash and the E16-COMPOSE rows (epilogue_flashattn, fp8dequant_*) are compositions of off-the-shelf PyTorch pieces that a user has today (elementwise kernels around the flash kernel); they are not a hand-fused quantised-cache attention kernel such as the ones in serving systems, and not the best that could be written for these two cases
+# input: the files e16_input_d<D>_s<S>_bh<BH>.bin written by whichever FKL program runs first (the bytes of the FKL program: bf16 Q, K, V, int8 and e4m3 K and V with fp32 per-token scales); layout (BH, S, D) contiguous; time = per call from blocks of back-to-back calls between two CUDA events, single = one synchronised call; warm-up before; fp32 accumulation inside the kernels
+# preparation: none (prep_us_per_call = none): the tensors exist before timing, and torch.compile and Triton's autotuner run once before timing
+# fp8dequant_* (eager): .to(bfloat16), exact for e4m3, then torch.mul by the fp32 scales into bf16: two elementwise kernels per tensor (PyTorch refuses fp8 x fp32); the result is bf16(float(e4m3) * scale), the arithmetic of the FKL program; the E16-COMPOSE rows run in their own invocation, never with the other rows; their ORDER: the groups {epilogue_flashattn}, {fp8dequant_flash, fp8dequant_compiled_flash}, {fp8dequant_flashattn, fp8dequant_compiled_flashattn}, rotated by (configuration index + --rotate) mod 3
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s512_bh512.bin 171966464 bytes sha256 f585456e8a9f42b29770a978fbad4e755e0d2770bcac49eb670c3304985dadf1
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s1024_bh256.bin 171966464 bytes sha256 64cbf82faa38ee802cb4603d6aec829750df29df2268975bb6e55a6665bbfc67
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s2048_bh128.bin 171966464 bytes sha256 5e48f51b9bce24a2a96ab651ff3a356e2ca2eae33480fa20d979be71090097ba
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s4096_bh64.bin 171966464 bytes sha256 057442fa4da6096cb08db7810766868580dc363087cdeb434eebdfe1ee2fc646
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s8192_bh32.bin 171966464 bytes sha256 43036022ac84da59296155f32d981160a6c388287d339fd7639078bdcb5c410c
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d128_s512_bh512.bin 339738624 bytes sha256 4ed01cd81790aa9e043dd26a68d186e0c2458b784e9d5d0a7eb5b6cebee810ae
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d128_s1024_bh256.bin 339738624 bytes sha256 616d9917dce64c955991ba072804126bd8aa5e51f95ab7955d6d9e9bdf3ef8e3
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d128_s2048_bh128.bin 339738624 bytes sha256 807248c516ab178acd9b794aab661dd3da5a37b7dd376f3c38d5ffba3cfd073e
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d128_s4096_bh64.bin 339738624 bytes sha256 aa40eff4f083ea34a47c6f3f5db398a0cd8b2730771fab9bb180713f9be1f653
+# input file: /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d128_s8192_bh32.bin 339738624 bytes sha256 b871426457883fe1718d2633ec6d3f6aa2aafd6c54cf7c151f9fb19e42ecfae4
+gpu,variant,d,seq,bh,causal,position,blocks,calls_per_block,t_start_ms,t_end_ms,time_ms_median,time_ms_min,time_ms_max,single_ms_median,tflops_median,max_abs_err,mean_abs_err,kernels,schedule,block_q,block_kv,num_warps,split_kv,kernel_facts,note,prep_us_per_call
+NVIDIA GeForce RTX 4090,flash_attn,64,512,512,0,1,15,73,1798315899489,1798315899757,0.24583,0.24322,0.24596,0.27955,139.772,0.00183594,0.00018243,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,64,512,512,0,2,15,73,1798315902924,1798315903185,0.23850,0.23510,0.23925,0.27616,144.066,0.00183594,0.000181683,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,64,512,512,0,3,15,74,1798315903501,1798315903775,0.24675,0.24408,0.24687,0.27584,139.250,0.00183594,0.000182433,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,cudnn,64,512,512,0,4,15,70,1798315904343,1798315904612,0.25609,0.25595,0.25615,0.28925,134.169,0.00183594,0.000181683,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,triton,64,512,512,1,1,15,101,1798315907670,1798315907919,0.16464,0.16080,0.16638,0.20227,104.347,0.00542438,0.000256174,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,64,512,512,1,2,15,98,1798315908235,1798315908499,0.17993,0.17795,0.18083,0.20426,95.481,0.00542438,0.000258217,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,cudnn,64,512,512,1,3,15,80,1798315909092,1798315909353,0.21756,0.21749,0.21776,0.25024,78.964,0.00542438,0.000257714,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,flash_attn,64,512,512,1,4,15,92,1798315909669,1798315909916,0.17881,0.17731,0.17901,0.21978,96.076,0.00542438,0.000258217,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,flash,64,1024,256,0,1,15,42,1798315910249,1798315910539,0.45994,0.45730,0.46245,0.48573,149.410,0.00180095,0.000157349,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,cudnn,64,1024,256,0,2,15,40,1798315910884,1798315911168,0.47402,0.47387,0.47426,0.50614,144.970,0.00180095,0.000157002,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,flash_attn,64,1024,256,0,3,15,41,1798315911488,1798315911778,0.47409,0.45718,0.47699,0.51808,144.951,0.00180095,0.000157349,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,64,1024,256,0,4,15,42,1798315915018,1798315915300,0.44699,0.44493,0.44864,0.48979,153.737,0.00180095,0.000157002,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,cudnn,64,1024,256,1,1,15,53,1798315915645,1798315915921,0.34653,0.34642,0.34665,0.38019,99.155,0.00752234,0.000210483,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,flash_attn,64,1024,256,1,2,15,60,1798315916238,1798315916501,0.29176,0.29106,0.29439,0.33667,117.768,0.00752234,0.000211187,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,64,1024,256,1,3,15,61,1798315919640,1798315919904,0.28822,0.28331,0.29162,0.32595,119.214,0.00752234,0.000209595,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,64,1024,256,1,4,15,62,1798315920220,1798315920494,0.29567,0.29105,0.29958,0.31914,116.208,0.00752234,0.000211187,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,flash_attn,64,2048,128,0,1,15,22,1798315920832,1798315921132,0.90450,0.89452,0.92074,0.96115,151.950,0.00117853,0.000142082,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,64,2048,128,0,2,15,22,1798315924524,1798315924810,0.86596,0.86548,0.87882,0.91542,158.712,0.00114438,0.000142135,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,64,2048,128,0,3,15,22,1798315925140,1798315925437,0.90129,0.89081,0.90209,0.91930,152.491,0.00117853,0.000142085,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,cudnn,64,2048,128,0,4,15,22,1798315925793,1798315926096,0.91510,0.91494,0.91565,0.94765,150.191,0.00114438,0.000142135,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,triton,64,2048,128,1,1,15,36,1798315929375,1798315929664,0.53421,0.53258,0.53646,0.57494,128.638,0.00598073,0.000178124,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,64,2048,128,1,2,15,37,1798315929986,1798315930283,0.53490,0.52999,0.53720,0.55872,128.472,0.00598073,0.000179071,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,cudnn,64,2048,128,1,3,15,31,1798315930636,1798315930921,0.61212,0.61187,0.61296,0.64595,112.264,0.00598073,0.00017866,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,flash_attn,64,2048,128,1,4,15,36,1798315931243,1798315931530,0.53175,0.52906,0.53322,0.57130,129.232,0.00598073,0.000179073,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,flash,64,4096,64,0,1,15,12,1798315931889,1798315932205,1.75201,1.73470,1.76035,1.78749,156.893,0.00110111,0.000132412,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,cudnn,64,4096,64,0,2,15,11,1798315932585,1798315932882,1.79493,1.79412,1.79560,1.82602,153.142,0.00109637,0.000132424,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,flash_attn,64,4096,64,0,3,15,12,1798315933243,1798315933563,1.76991,1.76977,1.80063,1.85504,155.306,0.00110111,0.000132412,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,64,4096,64,0,4,15,12,1798315937183,1798315937492,1.71494,1.71424,1.72574,1.76899,160.285,0.00109637,0.000132423,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,cudnn,64,4096,64,1,1,15,17,1798315937864,1798315938157,1.14749,1.14720,1.14802,1.18064,119.773,0.00472069,0.000157084,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,flash_attn,64,4096,64,1,2,15,19,1798315938494,1798315938783,1.01142,1.00847,1.01903,1.04566,135.887,0.00472069,0.000157323,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,64,4096,64,1,3,15,19,1798315942207,1798315942502,1.02837,1.02470,1.06115,1.09878,133.648,0.00472069,0.00015684,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,64,4096,64,1,4,15,19,1798315942837,1798315943127,1.01568,1.00996,1.01996,1.04173,135.317,0.00472069,0.000157323,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,flash_attn,64,8192,32,0,1,15,6,1798315943525,1798315943843,3.52778,3.52525,3.54985,3.58330,155.836,0.00107664,0.000127183,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,64,8192,32,0,2,15,6,1798315947818,1798315948126,3.41658,3.41614,3.41854,3.45037,160.908,0.0010674,0.000127192,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,64,8192,32,0,3,15,6,1798315948534,1798315948849,3.48882,3.48808,3.49134,3.51306,157.577,0.00107664,0.000127183,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,cudnn,64,8192,32,0,4,15,6,1798315949290,1798315949611,3.56301,3.55968,3.56538,3.58960,154.295,0.0010674,0.000127192,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,triton,64,8192,32,1,1,15,10,1798315953296,1798315953602,2.02304,2.00717,2.08872,2.10794,135.873,0.00453222,0.000143307,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,64,8192,32,1,2,15,10,1798315953967,1798315954265,1.98601,1.97367,1.99988,1.99693,138.407,0.00453222,0.000143521,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; ,,none
+NVIDIA GeForce RTX 4090,cudnn,64,8192,32,1,3,15,9,1798315954656,1798315954955,2.21359,2.21097,2.21544,2.24499,124.177,0.00453222,0.000143408,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_128x,,none
+NVIDIA GeForce RTX 4090,flash_attn,64,8192,32,1,4,15,11,1798315955319,1798315955645,1.97495,1.96328,1.99071,2.02045,139.182,0.00453222,0.000143521,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64; 128; 128; 4; ,,none
+NVIDIA GeForce RTX 4090,flash,128,512,512,0,1,15,40,1798315956041,1798315956325,0.47300,0.47078,0.47361,0.50454,145.285,0.00181842,0.000155139,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128;,,none
+NVIDIA GeForce RTX 4090,cudnn,128,512,512,0,2,15,38,1798315956874,1798315957156,0.49418,0.49315,0.49449,0.52845,139.057,0.00181842,0.000155804,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,512,512,0,3,15,39,1798315957476,1798315957756,0.47909,0.47480,0.47949,0.52141,143.437,0.00181842,0.000155136,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128; 32; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,128,512,512,0,4,15,40,1798315960530,1798315960817,0.47560,0.47081,0.48838,0.52707,144.492,0.00181842,0.000155385,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,cudnn,128,512,512,1,1,15,54,1798315961381,1798315961659,0.34314,0.34055,0.34330,0.37702,100.134,0.00572181,0.000230441,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,512,512,1,2,15,56,1798315961976,1798315962243,0.31650,0.31609,0.31706,0.35670,108.562,0.00572181,0.000230582,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; 64; 4; f,,none
+NVIDIA GeForce RTX 4090,triton,128,512,512,1,3,15,52,1798315964944,1798315965214,0.34657,0.34451,0.34764,0.38320,99.142,0.00572181,0.000228754,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,128,512,512,1,4,15,58,1798315965531,1798315965807,0.31695,0.31531,0.31788,0.34416,108.409,0.00572181,0.000230583,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; ,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,1024,256,0,1,15,22,1798315966161,1798315966452,0.88298,0.88142,0.88348,0.92394,155.654,0.00113699,0.000130801,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128; 32; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,128,1024,256,0,2,15,22,1798315969357,1798315969654,0.89393,0.88791,0.91236,0.94963,153.747,0.00121531,0.000130788,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,128,1024,256,0,3,15,22,1798315969985,1798315970283,0.90279,0.89352,0.90859,0.92272,152.238,0.00113699,0.000130798,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128;,,none
+NVIDIA GeForce RTX 4090,cudnn,128,1024,256,0,4,15,21,1798315970640,1798315970933,0.92621,0.92558,0.93559,0.95994,148.389,0.0012137,0.000130914,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,triton,128,1024,256,1,1,15,33,1798315973745,1798315974032,0.57733,0.57521,0.58051,0.62131,119.030,0.00528669,0.000184777,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,128,1024,256,1,2,15,35,1798315974352,1798315974635,0.53884,0.53120,0.54396,0.56029,127.532,0.00528669,0.000185541,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; ,,none
+NVIDIA GeForce RTX 4090,cudnn,128,1024,256,1,3,15,33,1798315974983,1798315975267,0.57406,0.57394,0.57424,0.60819,119.708,0.00528669,0.000185389,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,1024,256,1,4,15,35,1798315975588,1798315975868,0.53355,0.53059,0.53390,0.57405,128.797,0.00528669,0.000185544,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; 64; 4; f,,none
+NVIDIA GeForce RTX 4090,flash,128,2048,128,0,1,15,12,1798315976236,1798315976552,1.75087,1.75054,1.75137,1.77843,156.995,0.00114849,0.000115493,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128;,,none
+NVIDIA GeForce RTX 4090,cudnn,128,2048,128,0,2,15,11,1798315976935,1798315977232,1.79772,1.79753,1.79806,1.82928,152.904,0.00114059,0.000115547,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,2048,128,0,3,15,12,1798315977586,1798315977899,1.73911,1.73869,1.75621,1.77814,158.056,0.00114849,0.000115496,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128; 32; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,128,2048,128,0,4,15,12,1798315980993,1798315981305,1.72928,1.72574,1.74919,1.78822,158.955,0.00111088,0.000115493,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,cudnn,128,2048,128,1,1,15,19,1798315981679,1798315981977,1.04529,1.04506,1.04570,1.07850,131.484,0.00687194,0.000153953,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,2048,128,1,2,15,20,1798315982314,1798315982610,0.98665,0.97144,0.99121,1.03344,139.299,0.00687194,0.000153776,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; 64; 4; f,,none
+NVIDIA GeForce RTX 4090,triton,128,2048,128,1,3,15,19,1798315985535,1798315985839,1.06458,1.05869,1.07080,1.10819,129.102,0.00687194,0.000153441,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,128,2048,128,1,4,15,20,1798315986172,1798315986472,0.99720,0.99117,0.99924,1.02806,137.826,0.00687194,0.000153779,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; ,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,4096,64,0,1,15,6,1798315986871,1798315987182,3.45875,3.45789,3.46029,3.49568,158.946,0.00110409,0.000106184,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128; 32; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,128,4096,64,0,2,15,6,1798315990578,1798315990886,3.41723,3.41643,3.42238,3.45034,160.878,0.00106162,0.000106138,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,128,4096,64,0,3,15,6,1798315991292,1798315991606,3.48207,3.48094,3.48390,3.50714,157.882,0.00110409,0.000106183,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128;,,none
+NVIDIA GeForce RTX 4090,cudnn,128,4096,64,0,4,15,6,1798315992044,1798315992362,3.53618,3.53471,3.56884,3.56410,155.466,0.00105295,0.000106155,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,triton,128,4096,64,1,1,15,10,1798315995508,1798315995815,2.04802,2.04685,2.04928,2.08400,134.216,0.00517488,0.000131916,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,128,4096,64,1,2,15,11,1798315996175,1798315996491,1.91677,1.87206,1.93524,1.96147,143.407,0.00517488,0.000131838,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; ,,none
+NVIDIA GeForce RTX 4090,cudnn,128,4096,64,1,3,15,10,1798315996879,1798315997177,1.98519,1.98456,1.98564,2.01696,138.464,0.00517488,0.000131915,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,4096,64,1,4,15,11,1798315997540,1798315997851,1.88100,1.85417,1.90803,1.94493,146.134,0.00517488,0.000131839,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; 64; 4; f,,none
+NVIDIA GeForce RTX 4090,flash,128,8192,32,0,1,15,3,1798315998314,1798315998627,6.94166,6.93946,6.94316,6.96154,158.393,0.00104389,0.000100436,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128;,,none
+NVIDIA GeForce RTX 4090,cudnn,128,8192,32,0,2,15,3,1798315999162,1798315999478,7.02458,7.02329,7.08927,7.04922,156.524,0.00105885,0.000100434,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,8192,32,0,3,15,3,1798315999981,1798316000292,6.90016,6.89876,6.90285,6.92819,159.346,0.00104389,0.000100436,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 128; 32; 4; ,,none
+NVIDIA GeForce RTX 4090,triton,128,8192,32,0,4,15,3,1798316004277,1798316004583,6.80378,6.80201,6.80853,6.82912,161.603,0.00105885,0.00010044,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,cudnn,128,8192,32,1,1,15,6,1798316005077,1798316005424,3.85535,3.85386,3.85653,3.88570,142.595,0.00766397,0.000117686,1,,,,,,cudnn_generated_fort_native_sdpa_sm80_flash_fprop_wmma_f16_knob_1_64x6,,none
+NVIDIA GeForce RTX 4090,flash_attn,128,8192,32,1,2,15,6,1798316005839,1798316006169,3.65320,3.63166,3.73133,3.77642,150.486,0.00766397,0.000117673,1,,,,,,void flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; 64; 4; f,,none
+NVIDIA GeForce RTX 4090,triton,128,8192,32,1,3,15,5,1798316009625,1798316009925,3.99073,3.98883,3.99338,4.02266,137.758,0.00766397,0.000117687,1,,,,,,_attn_fwd,,none
+NVIDIA GeForce RTX 4090,flash,128,8192,32,1,4,15,6,1798316010346,1798316010681,3.71168,3.67196,3.77597,3.78605,148.115,0.00766397,0.000117673,1,,,,,,void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128; 64; ,,none

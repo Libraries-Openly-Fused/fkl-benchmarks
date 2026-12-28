@@ -34,9 +34,14 @@
 // Each library reads its own copy of the frame (OpenCV: a GpuMat uploaded from the noise bytes; FastNPP: a cudaMallocPitch image of the same bytes) and
 // R1, M2 and R2 write buffers of their own library (R1: a continuous GpuMat; M2 and R2: dense cudaMalloc tensors through plane pointers). Every call of a
 // variant builds its batch and its operations: the crop locations may change on every image, so the ROIs and the descriptor arrays are made in the call.
+// THE PRINTED PAIR, R1 and M1, is also timed in turn (fklb::timePair of common/cuda_timing.h), after the four variants: 20 repetitions of one block of
+// R1 and then one block of M1, each block the replays of a CUDA graph of 100 calls that last about E9_BLOCK_MS (as graph_ms), after at least 500 ms of the
+// same blocks. e9_cross_library_repetitions.csv has every one of them, in ms per call (common/repetitions_csv.h).
 // Environment: E9_NSYS (one call of each variant and of the two listings in a cudaProfilerStart/Stop range, then exit; for nsys), E9_RUN (0, 1, 2: the order of the four variants is rotated by it), E9_SEEDS (3), E9_BLOCK_MS (20), E9_BLOCKS (15).
 #include <common/main.h>
 #include <common/csv_writer.h>
+#include <common/cuda_timing.h>
+#include <common/repetitions_csv.h>
 #include <common/status_check.h>
 
 #include <cvGPUSpeedup.cuh>
@@ -150,8 +155,8 @@ int kernelNodes(cudaStream_t stream, const std::function<void()>& call) {
     return kernels;
 }
 
-struct Timing { double median = 0, min = 0, max = 0; };
-Timing timeCall(cudaStream_t stream, const std::function<void()>& call, const int blocks, const double blockMs) {
+struct BlockTiming { double median = 0, min = 0, max = 0; };
+BlockTiming timeCall(cudaStream_t stream, const std::function<void()>& call, const int blocks, const double blockMs) {
     cudaEvent_t e0, e1;
     FKLB_CUDA_CHECK(cudaEventCreate(&e0)); FKLB_CUDA_CHECK(cudaEventCreate(&e1));
     for (int i = 0; i < 10; ++i) call();
@@ -357,7 +362,7 @@ int launch() {
             int position = 0;
             const int callsPerGraph = 100;
             // GPU time per call: callsPerGraph calls captured into one graph and replayed, so that the launch overhead of the host does not enter (a call is about 6 us of GPU time)
-            auto timeGraph = [&](const std::function<void()>& call) -> Timing {
+            auto timeGraph = [&](const std::function<void()>& call) -> BlockTiming {
                 cudaGraph_t graph{};
                 cudaGraphExec_t exec{};
                 FKLB_CUDA_CHECK(cudaStreamBeginCapture(cs, cudaStreamCaptureModeThreadLocal));
@@ -365,17 +370,48 @@ int launch() {
                 FKLB_CUDA_CHECK(cudaStreamEndCapture(cs, &graph));
                 FKLB_CUDA_CHECK(cudaGraphInstantiate(&exec, graph, 0));
                 const std::function<void()> replay = [&] { FKLB_CUDA_CHECK(cudaGraphLaunch(exec, cs)); };
-                Timing t = timeCall(cs, replay, blocks, blockMs);
+                BlockTiming t = timeCall(cs, replay, blocks, blockMs);
                 t.median /= callsPerGraph; t.min /= callsPerGraph; t.max /= callsPerGraph;
                 FKLB_CUDA_CHECK(cudaGraphExecDestroy(exec)); FKLB_CUDA_CHECK(cudaGraphDestroy(graph));
                 return t;
             };
             for (const size_t v : rot) {
-                const Timing t = timeCall(cs, variants[v].call, blocks, blockMs);
-                const Timing g = timeGraph(variants[v].call);
+                const BlockTiming t = timeCall(cs, variants[v].call, blocks, blockMs);
+                const BlockTiming g = timeGraph(variants[v].call);
                 timing.row(run, variants[v].name, ++position, kernels[v], t.median, t.min, t.max, g.median, g.min, g.max, callsPerGraph);
                 timing.flush();
                 std::cout << variants[v].name << ": " << kernels[v] << " kernel(s) per call, launch loop " << t.median << " ms (min " << t.min << ", max " << t.max << "), graph " << g.median << " ms (min " << g.min << ", max " << g.max << ")" << std::endl;
+            }
+            // The printed pair in turn: R1 (cvGPUSpeedup's operations only) and M1 (the operations of the two libraries), each as a graph of callsPerGraph calls
+            // replayed as often as a block of about blockMs needs
+            const size_t printed[2] = {2, 0};   // R1 and M1 in `variants`
+            cudaGraph_t graphs[2]{};
+            cudaGraphExec_t execs[2]{};
+            int replays[2]{};
+            for (int k = 0; k < 2; ++k) {
+                FKLB_CUDA_CHECK(cudaStreamBeginCapture(cs, cudaStreamCaptureModeThreadLocal));
+                for (int i = 0; i < callsPerGraph; ++i) variants[printed[k]].call();
+                FKLB_CUDA_CHECK(cudaStreamEndCapture(cs, &graphs[k]));
+                FKLB_CUDA_CHECK(cudaGraphInstantiate(&execs[k], graphs[k], 0));
+                const std::function<void()> replay = [&] { FKLB_CUDA_CHECK(cudaGraphLaunch(execs[k], cs)); };
+                replays[k] = std::max(1, static_cast<int>(blockMs / timeCall(cs, replay, 1, blockMs).median));
+            }
+            const auto block = [&](const int k) {
+                for (int j = 0; j < replays[k]; ++j) FKLB_CUDA_CHECK(cudaGraphLaunch(execs[k], cs));
+            };
+            std::vector<double> msA, msB;
+            fklb::timePair(cs, [&] { block(0); }, [&] { block(1); }, msA, msB);
+            fklb::RepetitionsCsv repetitions("e9_cross_library_repetitions.csv", "crosslib",
+                                             "R1 (cvGPUSpeedup's operations only) and M1 (operations of cvGPUSpeedup, FastNPP and the user in one kernel) timed in turn, one "
+                                             "block each per repetition: replays of a CUDA graph of 100 calls between two CUDA events (graph_ms of e9_timing.csv), after at "
+                                             "least 500 ms of the same blocks; point = crops");
+            repetitions.pair(std::to_string(BATCH), variants[printed[0]].name, variants[printed[1]].name, msA, msB, static_cast<size_t>(replays[0]) * callsPerGraph,
+                             static_cast<size_t>(replays[1]) * callsPerGraph);
+            std::cout << variants[printed[0]].name << " and " << variants[printed[1]].name << " in turn: " << msA.size() << " repetitions, blocks of "
+                      << replays[0] * callsPerGraph << " and " << replays[1] * callsPerGraph << " calls" << std::endl;
+            for (int k = 0; k < 2; ++k) {
+                FKLB_CUDA_CHECK(cudaGraphExecDestroy(execs[k]));
+                FKLB_CUDA_CHECK(cudaGraphDestroy(graphs[k]));
             }
         }
         FKLB_CUDA_CHECK(cudaFree(outM2));

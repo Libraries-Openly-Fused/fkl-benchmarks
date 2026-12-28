@@ -1,0 +1,70 @@
+2026-12-26T22:13:32+01:00
+1.02 1.36 1.34 2/1241 2633847
+    PID %CPU PSR COMMAND         COMMAND
+   7511  5.1   1 localsearch-3   /usr/libexec/localsearch-3
+   9221  0.8   5 ptyxis          /usr/bin/ptyxis --gapplication-service
+2633561  0.3   1 window.sh       /bin/bash /home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window.sh
+1781861  0.3   8 claude          claude --resume
+   9664  0.2   0 claude          claude --resume
+   7127  0.2   0 gnome-shell     /usr/bin/gnome-shell --mode=ubuntu
+   9785  0.1   3 claude          claude --resume
+   9584  0.1   0 claude          claude --resume
+    608  0.1  30 nvidia-modeset/ [nvidia-modeset/kthread_q]
+   3181  0.1   0 hermes          /home/oscar/.hermes/hermes-agent/venv/bin/python -m hermes_cli.main gateway run
+ 145268  0.0  17 dropbox         /home/oscar/.dropbox-dist/dropbox-lnx.x86_64-282.4.9093/dropbox
+   2611  0.0  19 wpa_supplicant  /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev
+   7084  0.0   0 gnome-remote-de /usr/libexec/gnome-remote-desktop-daemon
+2227098  0.0   4 bash            /bin/bash -c source /home/oscar/.claude/shell-snapshots/snapshot-bash-1797278314452-cmmw52.sh 2>/dev/null || true && 
+    790  0.0  28 systemd-oomd    /usr/lib/systemd/systemd-oomd
+compute contexts on both GPUs: 7084, /usr/libexec/gnome-remote-desktop-daemon;9221, /usr/bin/ptyxis;
+remote desktop: .
+manifest:
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_attention_cu: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_cudnn_cu: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_cutlass_cu: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_fp8_cu: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_fp8_cutlass_cu: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/main/pytorch-attention/e16_baselines.py: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/main/pytorch-attention/e16_fp8_baselines.py: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/main/scripts/e16_plan_choices.py: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/main/scripts/triton_env.sh: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/main/pytorch-attention/e16_flashinfer.py: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/main cd1780de4360459acd0ded354509f8f0dfeb6feb
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/main/external/fkl 413df91ae3d67e7adf07848c7888f46b28bacb28
+inputs (/home/oscar/tfkl-bench/e16-work/inputs-t65536):
+e16_input_d128_s1024_bh64.bin: OK
+e16_input_d128_s2048_bh32.bin: OK
+e16_input_d128_s4096_bh16.bin: OK
+e16_input_d128_s512_bh128.bin: OK
+e16_input_d128_s8192_bh8.bin: OK
+e16_input_d64_s1024_bh64.bin: OK
+e16_input_d64_s2048_bh32.bin: OK
+e16_input_d64_s4096_bh16.bin: OK
+e16_input_d64_s512_bh128.bin: OK
+e16_input_d64_s8192_bh8.bin: OK
+cuDNN and NVRTC files:
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn_adv.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn_cnn.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn_engines_precompiled.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn_engines_runtime_compiled.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn_engines_tensor_ir.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn_ext.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn_graph.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn_heuristic.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn_ops.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn.so.9: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cu13/lib/libnvrtc.so.13: OK
+/home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cu13/lib/libnvrtc-builtins.so.13.5: OK
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_attention_cu: commits 413df91ae3d67e7adf07848c7888f46b28bacb28 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d cd1780de4360459acd0ded354509f8f0dfeb6feb 
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_cudnn_cu: commits 413df91ae3d67e7adf07848c7888f46b28bacb28 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d cd1780de4360459acd0ded354509f8f0dfeb6feb 
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_cutlass_cu: commits 413df91ae3d67e7adf07848c7888f46b28bacb28 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c a1b5e245d7dd70fba23dcb51a0aea80495dbc61d cd1780de4360459acd0ded354509f8f0dfeb6feb 
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_attention_cu (this shell):
+	libcudart.so.13 => /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/lib64/libcudart.so.13 (0x000075cd7c800000)
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_cudnn_cu (env -i):
+	libcudnn.so.9 => /home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cudnn/lib/libcudnn.so.9 (0x000075b367a00000)
+	libnvrtc.so.13 => /home/oscar/tfkl-bench/venv-xlib-jax/lib/python3.12/site-packages/nvidia/cu13/lib/libnvrtc.so.13 (0x000075b35ee00000)
+/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_cutlass_cu (env -i):
+	libcudart.so.13 => /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/targets/x86_64-linux/lib/libcudart.so.13 (0x00007e40f6400000)
+nsys: /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nsys NVIDIA Nsight Systems version 2026.3.2.476-263238834031v0
+ncu: /home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/ncu Version 2026.3.1.0 (build 38829034) (public-release)
+python: Python 3.12.13; torch 2.14.1+cu130 cuda 13.0 cudnn 92400 triton 3.8.0 flash-attn 2.8.3.post2 flash-attn-4 4.0.0b45 nvidia-cutlass-dsl 4.9.0 nvidia-cudnn-frontend 1.35.1 nvidia-cudnn-cu13 9.24.0.43

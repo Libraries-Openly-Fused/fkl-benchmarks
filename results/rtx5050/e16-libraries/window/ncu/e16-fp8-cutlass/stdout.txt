@@ -1,0 +1,9 @@
+==PROF== Connected to process 2684344 (/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/build/bin/e16_fp8_cutlass_cu)
+==PROF== Profiling "<unnamed>::dequantQKVe4m3x16(const signed char *, const signed char *, const signed char *, float, float, float, __nv_bfloat16 *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 4 passes
+==PROF== Profiling "void attention_kernel_batched_impl<AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, (bool)1, (int)64, (int)64, (int)64, (bool)0, (bool)0, DefaultToBatchHook>>(T1::Params)": 0%....50%....100% - 4 passes
+cutlass_fp8in D=64 S=4096 BH=4 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.000585735, mean err 0.000585735, kernels -1 | check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125
+==PROF== Profiling "<unnamed>::dequantQKVe4m3x16(const signed char *, const signed char *, const signed char *, float, float, float, __nv_bfloat16 *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 4 passes
+==PROF== Profiling "void attention_kernel_batched_impl<AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, (bool)1, (int)64, (int)64, (int)64, (bool)0, (bool)0, DefaultToBatchHook>>(T1::Params)": 0%....50%....100% - 4 passes
+cutlass_fp8in D=64 S=512 BH=128 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.0050683, mean err 0.000345683, kernels -1 | profile run: one call, not timed
+==PROF== Disconnected from process 2684344
+==PROF== Report: /home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/ncu/e16-fp8-cutlass/e16-fp8-cutlass.ncu-repz

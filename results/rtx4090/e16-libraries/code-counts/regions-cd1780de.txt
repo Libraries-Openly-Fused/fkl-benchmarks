@@ -1,0 +1,574 @@
+The source lines of every region of counts.csv, at cd1780de4360459acd0ded354509f8f0dfeb6feb (git show cd1780de:<file>), with their line numbers.
+
+== e16_mma_raw region: scale 572-573  (fkl-self/attention/e16_attention.cu)
+  572          const float scale = rsqrtf(static_cast<float>(D));
+  573          const float scale2 = scale * 1.4426950408889634f;
+
+== e16_mma_raw region: operations 593-602  (fkl-self/attention/e16_attention.cu)
+  593              [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
+  594                                           fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+  595                                           fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+  596                                           fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+  597                                                          fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+  598                                                          fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+  599                                                          fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+  600                                                          fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+  601                                           fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+  602                                               reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
+
+== e16_mma_raw region: call 604-607  (fkl-self/attention/e16_attention.cu)
+  604                  const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+  605                  // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
+  606                  fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
+  607                      stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+
+== e16_mma_epilogue_fused region: scale 572-573  (fkl-self/attention/e16_attention.cu)
+  572          const float scale = rsqrtf(static_cast<float>(D));
+  573          const float scale2 = scale * 1.4426950408889634f;
+
+== e16_mma_epilogue_fused region: operations 690-699  (fkl-self/attention/e16_attention.cu)
+  690              [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(k, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(v, pt.bh, pt.seq, D),
+  691                                           fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+  692                                           fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+  693                                           fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+  694                                                          fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+  695                                                          fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+  696                                                          fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+  697                                                          fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build().then(fk::Mul<float>::build(epiA)).then(fk::Add<float>::build(epiB))),
+  698                                           fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+  699                                               reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
+
+== e16_mma_epilogue_fused region: call 701-704  (fkl-self/attention/e16_attention.cu)
+  701                  const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+  702                  // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
+  703                  fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
+  704                      stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+
+== e16_mma_fp8kv_fused region: scale 572-573  (fkl-self/attention/e16_attention.cu)
+  572          const float scale = rsqrtf(static_cast<float>(D));
+  573          const float scale2 = scale * 1.4426950408889634f;
+
+== e16_mma_fp8kv_fused region: operations 650-659  (fkl-self/attention/e16_attention.cu)
+  650              [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(kf8, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(vf8, pt.bh, pt.seq, D),
+  651                                           fk::make_tuple(fk::NoStage{}, fk::TokenDequantStage<__nv_fp8_e4m3>::build({kf8s, pt.seq}), fk::TokenDequantStage<__nv_fp8_e4m3>::build({vf8s, pt.seq})),
+  652                                           fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+  653                                           fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+  654                                                          fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+  655                                                          fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+  656                                                          fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+  657                                                          fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+  658                                           fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+  659                                               reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
+
+== e16_mma_fp8kv_fused region: call 661-664  (fkl-self/attention/e16_attention.cu)
+  661                  const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+  662                  // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
+  663                  fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D, fk::AttentionStaging::COPY, fk::AttentionStaging::COPY_THEN_STAGE>>(
+  664                      stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+
+== e16_mma_fp8kv_separate region: scale 572-573  (fkl-self/attention/e16_attention.cu)
+  572          const float scale = rsqrtf(static_cast<float>(D));
+  573          const float scale2 = scale * 1.4426950408889634f;
+
+== e16_mma_fp8kv_separate region: scale 568-568  (fkl-self/attention/e16_attention.cu)
+  568          const uint kvWidth = static_cast<uint>(pt.seq) * D / 8;   // the separate conversions: a row is a head, a thread writes 8 values
+
+== e16_mma_fp8kv_separate region: operations 667-680  (fkl-self/attention/e16_attention.cu)
+  667              [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(kd, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(vd, pt.bh, pt.seq, D),
+  668                                           fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+  669                                           fk::make_tuple(fk::MmaM16N8K16Bf16::build(), fk::MmaM16N8K16Bf16::build()),
+  670                                           fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+  671                                                          fk::ScaledRowMax::build(scale2), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+  672                                                          fk::Exp2ScaledProbability::build(scale2), fk::Exp2ScaledEdgeProbability::build(scale2),
+  673                                                          fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+  674                                                          fk::PackBf16x2::build(), fk::InvSum::build(), fk::Mul<float, float, float, fk::UnaryType>::build()),
+  675                                           fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+  676                                               reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))})),
+  677                                           fk::makeTokenBytesRead<D>(kf8, pt.bh, pt.seq), fk::TokenDequantStage<__nv_fp8_e4m3>::build({kf8s, pt.seq}), fk::PerThreadWrite<fk::ND::_2D, uint4>::build(fk::RawPtr<fk::ND::_2D, uint4>{
+  678                                               reinterpret_cast<uint4*>(kd), fk::PtrDims<fk::ND::_2D>(kvWidth, pt.bh, kvWidth * sizeof(uint4))}),
+  679                                           fk::makeTokenBytesRead<D>(vf8, pt.bh, pt.seq), fk::TokenDequantStage<__nv_fp8_e4m3>::build({vf8s, pt.seq}), fk::PerThreadWrite<fk::ND::_2D, uint4>::build(fk::RawPtr<fk::ND::_2D, uint4>{
+  680                                               reinterpret_cast<uint4*>(vd), fk::PtrDims<fk::ND::_2D>(kvWidth, pt.bh, kvWidth * sizeof(uint4))})); },
+
+== e16_mma_fp8kv_separate region: call 682-687  (fkl-self/attention/e16_attention.cu)
+  682                  const auto& [qr, kr, vr, stages, products, softmax, output, kBytes, kDequant, kWrite, vBytes, vDequant, vWrite] = set;
+  683                  fk::executeOperations<fk::TransformDPP<>>(stream, kBytes, kDequant, kWrite);
+  684                  fk::executeOperations<fk::TransformDPP<>>(stream, vBytes, vDequant, vWrite);
+  685                  // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
+  686                  fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
+  687                      stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+
+== e16_fkl_fp8 region: scale 103-105  (fkl-self/attention/e16_fp8.cu)
+  103          const float scale2 = rsqrtf(static_cast<float>(D)) * 1.4426950408889634f;
+  104          const float scale8 = scale2 * in8.scales[0] * in8.scales[1];
+  105          const float scaleV = in8.scales[2];
+
+== e16_fkl_fp8 region: operations 122-131  (fkl-self/attention/e16_fp8.cu)
+  122              [&] { return std::make_tuple(fk::makeAttentionRead<__nv_fp8_e4m3>(q8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(k8, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_fp8_e4m3>(v8, pt.bh, pt.seq, D),
+  123                                           fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
+  124                                           fk::make_tuple(fk::MmaM16N8K32E4m3::build(), fk::MmaM16N8K32E4m3::build()),
+  125                                           fk::make_tuple(fk::AttentionInit::build(), fk::KeepScore::build(), fk::MaskOutsideScore::build(), fk::FMax::build(),
+  126                                                          fk::ScaledShiftedRowMax::build({scale8, 8.f}), fk::Exp2Difference::build(), fk::MaxChanged::build(),
+  127                                                          fk::Exp2ScaledProbability::build(scale8), fk::Exp2ScaledEdgeProbability::build(scale8),
+  128                                                          fk::Add<float, float, float, fk::UnaryType>::build(), fk::Mul<float, float, float, fk::UnaryType>::build(),
+  129                                                          fk::PackE4m3x4::build(), fk::InvSum::build().then(fk::Mul<float>::build(scaleV)), fk::Mul<float, float, float, fk::UnaryType>::build()),
+  130                                           fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
+  131                                               reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
+
+== e16_fkl_fp8 region: call 133-136  (fkl-self/attention/e16_fp8.cu)
+  133                  const auto& [qr, kr, vr, stages, products, softmax, output] = set;
+  134                  // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
+  135                  fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
+  136                      stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+
+== cudnn_sdpa region: handle 352-353  (attention-libraries/e16_cudnn.cu)
+  352      cudnnHandle_t handle;
+  353      const cudnnStatus_t created = cudnnCreate(&handle);
+
+== cudnn_sdpa region: handle!noif 357-357  (attention-libraries/e16_cudnn.cu)
+  357      if (cudnnSetStream(handle, stream) != CUDNN_STATUS_SUCCESS) { throw std::runtime_error("cudnnSetStream failed"); }
+
+== cudnn_sdpa region: graph sdpa 164-172  (attention-libraries/e16_cudnn.cu)
+  164              cudnn_frontend::graph::Graph& sdpa = built.graph;
+  165              sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  166              {
+  167                  const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  168                  const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  169                  const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  170                  auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+  171                  if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+  172                  auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+
+== cudnn_sdpa region: graph sdpa 174-174  (attention-libraries/e16_cudnn.cu)
+  174                  ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+
+== cudnn_sdpa region: graph sdpa 176-180  (attention-libraries/e16_cudnn.cu)
+  176              E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+  177              E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+  178              E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  179              E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+  180              E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_sdpa region: call 273-274  (attention-libraries/e16_cudnn.cu)
+  273                  [&] { return std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, o}}; },
+  274                  [&, sdpaWorkspace](auto&& pack) { E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, pack, sdpaWorkspace)); },
+
+== cudnn_epilogue region: handle 352-353  (attention-libraries/e16_cudnn.cu)
+  352      cudnnHandle_t handle;
+  353      const cudnnStatus_t created = cudnnCreate(&handle);
+
+== cudnn_epilogue region: handle!noif 357-357  (attention-libraries/e16_cudnn.cu)
+  357      if (cudnnSetStream(handle, stream) != CUDNN_STATUS_SUCCESS) { throw std::runtime_error("cudnnSetStream failed"); }
+
+== cudnn_epilogue region: graph sdpa 164-172  (attention-libraries/e16_cudnn.cu)
+  164              cudnn_frontend::graph::Graph& sdpa = built.graph;
+  165              sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  166              {
+  167                  const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  168                  const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  169                  const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  170                  auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+  171                  if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+  172                  auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+
+== cudnn_epilogue region: graph sdpa 174-174  (attention-libraries/e16_cudnn.cu)
+  174                  ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+
+== cudnn_epilogue region: graph sdpa 176-180  (attention-libraries/e16_cudnn.cu)
+  176              E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+  177              E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+  178              E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  179              E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+  180              E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_epilogue region: graph affine 191-199  (attention-libraries/e16_cudnn.cu)
+  191              cudnn_frontend::graph::Graph& affine = built.graph;
+  192              affine.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  193              {
+  194                  const auto xt = affine.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("X").set_uid(UID_X).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  195                  const auto mul = affine.pointwise(xt, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiA)),
+  196                                                    cudnn_frontend::graph::Pointwise_attributes().set_name("mul_a").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  197                  const auto yt = affine.pointwise(mul, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiB)),
+  198                                                   cudnn_frontend::graph::Pointwise_attributes().set_name("add_b").set_mode(cudnn_frontend::PointwiseMode_t::ADD).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  199                  yt->set_output(true).set_uid(UID_Y).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+
+== cudnn_epilogue region: graph affine 201-205  (attention-libraries/e16_cudnn.cu)
+  201              E16_CUDNN_CHECK("affine validate", affine.validate());
+  202              E16_CUDNN_CHECK("affine build_operation_graph", affine.build_operation_graph(handle));
+  203              E16_CUDNN_CHECK("affine create_execution_plans", affine.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  204              E16_CUDNN_CHECK("affine check_support", affine.check_support());
+  205              E16_CUDNN_CHECK("affine build_plans", affine.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_epilogue region: call 277-277  (attention-libraries/e16_cudnn.cu)
+  277                  [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, ot}}, std::unordered_map<int64_t, void*>{{UID_X, ot}, {UID_Y, o}}); },
+
+== cudnn_epilogue region: call 279-280  (attention-libraries/e16_cudnn.cu)
+  279                      E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.first, sdpaWorkspace));
+  280                      E16_CUDNN_CHECK("affine execute", affine.execute(handle, packs.second, affineWorkspace));
+
+== cudnn_fp8dequant region: handle 352-353  (attention-libraries/e16_cudnn.cu)
+  352      cudnnHandle_t handle;
+  353      const cudnnStatus_t created = cudnnCreate(&handle);
+
+== cudnn_fp8dequant region: handle!noif 357-357  (attention-libraries/e16_cudnn.cu)
+  357      if (cudnnSetStream(handle, stream) != CUDNN_STATUS_SUCCESS) { throw std::runtime_error("cudnnSetStream failed"); }
+
+== cudnn_fp8dequant region: graph dequant 214-230  (attention-libraries/e16_cudnn.cu)
+  214          cudnn_frontend::graph::Graph dequant;
+  215          dequant.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  216          {
+  217              const auto k8t = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K8").set_uid(UID_K8).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::FP8_E4M3));
+  218              const auto kst = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("KS").set_uid(UID_KS).set_dim(scaleDims).set_stride(scaleStrides).set_data_type(cudnn_frontend::DataType_t::FLOAT));
+  219              const auto kdt = dequant.pointwise(k8t, kst, cudnn_frontend::graph::Pointwise_attributes().set_name("dequant_K").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  220              kdt->set_output(true).set_uid(UID_KD).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+  221              const auto v8t = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V8").set_uid(UID_V8).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::FP8_E4M3));
+  222              const auto vst = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("VS").set_uid(UID_VS).set_dim(scaleDims).set_stride(scaleStrides).set_data_type(cudnn_frontend::DataType_t::FLOAT));
+  223              const auto vdt = dequant.pointwise(v8t, vst, cudnn_frontend::graph::Pointwise_attributes().set_name("dequant_V").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  224              vdt->set_output(true).set_uid(UID_VD).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+  225          }
+  226          E16_CUDNN_CHECK("dequant validate", dequant.validate());
+  227          E16_CUDNN_CHECK("dequant build_operation_graph", dequant.build_operation_graph(handle));
+  228          E16_CUDNN_CHECK("dequant create_execution_plans", dequant.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  229          E16_CUDNN_CHECK("dequant check_support", dequant.check_support());
+  230          E16_CUDNN_CHECK("dequant build_plans", dequant.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_fp8dequant region: graph sdpa 164-172  (attention-libraries/e16_cudnn.cu)
+  164              cudnn_frontend::graph::Graph& sdpa = built.graph;
+  165              sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  166              {
+  167                  const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  168                  const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  169                  const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  170                  auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+  171                  if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+  172                  auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+
+== cudnn_fp8dequant region: graph sdpa 174-174  (attention-libraries/e16_cudnn.cu)
+  174                  ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+
+== cudnn_fp8dequant region: graph sdpa 176-180  (attention-libraries/e16_cudnn.cu)
+  176              E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+  177              E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+  178              E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  179              E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+  180              E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_fp8dequant region: call 284-285  (attention-libraries/e16_cudnn.cu)
+  284                  [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_K8, kf8}, {UID_KS, kf8s}, {UID_V8, vf8}, {UID_VS, vf8s}, {UID_KD, kd}, {UID_VD, vd}},
+  285                                              std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, kd}, {UID_V, vd}, {UID_O, o}}); },
+
+== cudnn_fp8dequant region: call 287-288  (attention-libraries/e16_cudnn.cu)
+  287                      E16_CUDNN_CHECK("dequant execute", dequant.execute(handle, packs.first, dequantWorkspace));
+  288                      E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.second, sdpaWorkspace));
+
+== cudnn_sdpa_autotune region: handle 352-353  (attention-libraries/e16_cudnn.cu)
+  352      cudnnHandle_t handle;
+  353      const cudnnStatus_t created = cudnnCreate(&handle);
+
+== cudnn_sdpa_autotune region: handle!noif 357-357  (attention-libraries/e16_cudnn.cu)
+  357      if (cudnnSetStream(handle, stream) != CUDNN_STATUS_SUCCESS) { throw std::runtime_error("cudnnSetStream failed"); }
+
+== cudnn_sdpa_autotune region: graph sdpa 164-172  (attention-libraries/e16_cudnn.cu)
+  164              cudnn_frontend::graph::Graph& sdpa = built.graph;
+  165              sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  166              {
+  167                  const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  168                  const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  169                  const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  170                  auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+  171                  if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+  172                  auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+
+== cudnn_sdpa_autotune region: graph sdpa 174-174  (attention-libraries/e16_cudnn.cu)
+  174                  ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+
+== cudnn_sdpa_autotune region: graph sdpa 176-180  (attention-libraries/e16_cudnn.cu)
+  176              E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+  177              E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+  178              E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  179              E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+  180              E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_sdpa_autotune region: tune!noif 183-183  (attention-libraries/e16_cudnn.cu)
+  183              if (tuned) { E16_CUDNN_CHECK("sdpa autotune", sdpa.autotune(handle, sdpaPack, built.workspace)); }
+
+== cudnn_sdpa_autotune region: call 273-274  (attention-libraries/e16_cudnn.cu)
+  273                  [&] { return std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, o}}; },
+  274                  [&, sdpaWorkspace](auto&& pack) { E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, pack, sdpaWorkspace)); },
+
+== cudnn_epilogue_autotune region: handle 352-353  (attention-libraries/e16_cudnn.cu)
+  352      cudnnHandle_t handle;
+  353      const cudnnStatus_t created = cudnnCreate(&handle);
+
+== cudnn_epilogue_autotune region: handle!noif 357-357  (attention-libraries/e16_cudnn.cu)
+  357      if (cudnnSetStream(handle, stream) != CUDNN_STATUS_SUCCESS) { throw std::runtime_error("cudnnSetStream failed"); }
+
+== cudnn_epilogue_autotune region: graph sdpa 164-172  (attention-libraries/e16_cudnn.cu)
+  164              cudnn_frontend::graph::Graph& sdpa = built.graph;
+  165              sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  166              {
+  167                  const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  168                  const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  169                  const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  170                  auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+  171                  if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+  172                  auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+
+== cudnn_epilogue_autotune region: graph sdpa 174-174  (attention-libraries/e16_cudnn.cu)
+  174                  ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+
+== cudnn_epilogue_autotune region: graph sdpa 176-180  (attention-libraries/e16_cudnn.cu)
+  176              E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+  177              E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+  178              E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  179              E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+  180              E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_epilogue_autotune region: tune!noif 183-183  (attention-libraries/e16_cudnn.cu)
+  183              if (tuned) { E16_CUDNN_CHECK("sdpa autotune", sdpa.autotune(handle, sdpaPack, built.workspace)); }
+
+== cudnn_epilogue_autotune region: graph affine 191-199  (attention-libraries/e16_cudnn.cu)
+  191              cudnn_frontend::graph::Graph& affine = built.graph;
+  192              affine.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  193              {
+  194                  const auto xt = affine.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("X").set_uid(UID_X).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  195                  const auto mul = affine.pointwise(xt, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiA)),
+  196                                                    cudnn_frontend::graph::Pointwise_attributes().set_name("mul_a").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  197                  const auto yt = affine.pointwise(mul, affine.tensor(cudnn_frontend::graph::Tensor_attributes(epiB)),
+  198                                                   cudnn_frontend::graph::Pointwise_attributes().set_name("add_b").set_mode(cudnn_frontend::PointwiseMode_t::ADD).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  199                  yt->set_output(true).set_uid(UID_Y).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+
+== cudnn_epilogue_autotune region: graph affine 201-205  (attention-libraries/e16_cudnn.cu)
+  201              E16_CUDNN_CHECK("affine validate", affine.validate());
+  202              E16_CUDNN_CHECK("affine build_operation_graph", affine.build_operation_graph(handle));
+  203              E16_CUDNN_CHECK("affine create_execution_plans", affine.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  204              E16_CUDNN_CHECK("affine check_support", affine.check_support());
+  205              E16_CUDNN_CHECK("affine build_plans", affine.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_epilogue_autotune region: tune!noif 208-208  (attention-libraries/e16_cudnn.cu)
+  208              if (tuned) { E16_CUDNN_CHECK("affine autotune", affine.autotune(handle, affinePack, built.workspace)); }
+
+== cudnn_epilogue_autotune region: call 277-277  (attention-libraries/e16_cudnn.cu)
+  277                  [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, k}, {UID_V, v}, {UID_O, ot}}, std::unordered_map<int64_t, void*>{{UID_X, ot}, {UID_Y, o}}); },
+
+== cudnn_epilogue_autotune region: call 279-280  (attention-libraries/e16_cudnn.cu)
+  279                      E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.first, sdpaWorkspace));
+  280                      E16_CUDNN_CHECK("affine execute", affine.execute(handle, packs.second, affineWorkspace));
+
+== cudnn_fp8dequant_autotune region: handle 352-353  (attention-libraries/e16_cudnn.cu)
+  352      cudnnHandle_t handle;
+  353      const cudnnStatus_t created = cudnnCreate(&handle);
+
+== cudnn_fp8dequant_autotune region: handle!noif 357-357  (attention-libraries/e16_cudnn.cu)
+  357      if (cudnnSetStream(handle, stream) != CUDNN_STATUS_SUCCESS) { throw std::runtime_error("cudnnSetStream failed"); }
+
+== cudnn_fp8dequant_autotune region: graph dequant 214-230  (attention-libraries/e16_cudnn.cu)
+  214          cudnn_frontend::graph::Graph dequant;
+  215          dequant.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  216          {
+  217              const auto k8t = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K8").set_uid(UID_K8).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::FP8_E4M3));
+  218              const auto kst = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("KS").set_uid(UID_KS).set_dim(scaleDims).set_stride(scaleStrides).set_data_type(cudnn_frontend::DataType_t::FLOAT));
+  219              const auto kdt = dequant.pointwise(k8t, kst, cudnn_frontend::graph::Pointwise_attributes().set_name("dequant_K").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  220              kdt->set_output(true).set_uid(UID_KD).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+  221              const auto v8t = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V8").set_uid(UID_V8).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::FP8_E4M3));
+  222              const auto vst = dequant.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("VS").set_uid(UID_VS).set_dim(scaleDims).set_stride(scaleStrides).set_data_type(cudnn_frontend::DataType_t::FLOAT));
+  223              const auto vdt = dequant.pointwise(v8t, vst, cudnn_frontend::graph::Pointwise_attributes().set_name("dequant_V").set_mode(cudnn_frontend::PointwiseMode_t::MUL).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT));
+  224              vdt->set_output(true).set_uid(UID_VD).set_dim(tokDims).set_stride(tokStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16);
+  225          }
+  226          E16_CUDNN_CHECK("dequant validate", dequant.validate());
+  227          E16_CUDNN_CHECK("dequant build_operation_graph", dequant.build_operation_graph(handle));
+  228          E16_CUDNN_CHECK("dequant create_execution_plans", dequant.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  229          E16_CUDNN_CHECK("dequant check_support", dequant.check_support());
+  230          E16_CUDNN_CHECK("dequant build_plans", dequant.build_plans(cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_fp8dequant_autotune region: graph sdpa 164-172  (attention-libraries/e16_cudnn.cu)
+  164              cudnn_frontend::graph::Graph& sdpa = built.graph;
+  165              sdpa.set_io_data_type(cudnn_frontend::DataType_t::BFLOAT16).set_intermediate_data_type(cudnn_frontend::DataType_t::FLOAT).set_compute_data_type(cudnn_frontend::DataType_t::FLOAT);
+  166              {
+  167                  const auto qt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("Q").set_uid(UID_Q).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  168                  const auto kt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("K").set_uid(UID_K).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  169                  const auto vt = sdpa.tensor(cudnn_frontend::graph::Tensor_attributes().set_name("V").set_uid(UID_V).set_dim(bhsdDims).set_stride(bhsdStrides).set_data_type(cudnn_frontend::DataType_t::BFLOAT16));
+  170                  auto options = cudnn_frontend::graph::SDPA_attributes().set_name("sdpa").set_generate_stats(false).set_attn_scale(1.f / std::sqrt(static_cast<float>(D)));
+  171                  if (pt.causal) { options.set_diagonal_alignment(cudnn_frontend::DiagonalAlignment_t::TOP_LEFT).set_diagonal_band_right_bound(0); }
+  172                  auto [ot_, stats] = sdpa.sdpa(qt, kt, vt, options);
+
+== cudnn_fp8dequant_autotune region: graph sdpa 174-174  (attention-libraries/e16_cudnn.cu)
+  174                  ot_->set_output(true).set_uid(UID_O).set_dim(bhsdDims).set_stride(bhsdStrides);
+
+== cudnn_fp8dequant_autotune region: graph sdpa 176-180  (attention-libraries/e16_cudnn.cu)
+  176              E16_CUDNN_CHECK("sdpa validate", sdpa.validate());
+  177              E16_CUDNN_CHECK("sdpa build_operation_graph", sdpa.build_operation_graph(handle));
+  178              E16_CUDNN_CHECK("sdpa create_execution_plans", sdpa.create_execution_plans({cudnn_frontend::HeurMode_t::A}));
+  179              E16_CUDNN_CHECK("sdpa check_support", sdpa.check_support());
+  180              E16_CUDNN_CHECK("sdpa build_plans", sdpa.build_plans(tuned ? cudnn_frontend::BuildPlanPolicy_t::ALL : cudnn_frontend::BuildPlanPolicy_t::HEURISTICS_CHOICE));
+
+== cudnn_fp8dequant_autotune region: tune!noif 183-183  (attention-libraries/e16_cudnn.cu)
+  183              if (tuned) { E16_CUDNN_CHECK("sdpa autotune", sdpa.autotune(handle, sdpaPack, built.workspace)); }
+
+== cudnn_fp8dequant_autotune region: call 284-285  (attention-libraries/e16_cudnn.cu)
+  284                  [&] { return std::make_pair(std::unordered_map<int64_t, void*>{{UID_K8, kf8}, {UID_KS, kf8s}, {UID_V8, vf8}, {UID_VS, vf8s}, {UID_KD, kd}, {UID_VD, vd}},
+  285                                              std::unordered_map<int64_t, void*>{{UID_Q, q}, {UID_K, kd}, {UID_V, vd}, {UID_O, o}}); },
+
+== cudnn_fp8dequant_autotune region: call 287-288  (attention-libraries/e16_cudnn.cu)
+  287                      E16_CUDNN_CHECK("dequant execute", dequant.execute(handle, packs.first, dequantWorkspace));
+  288                      E16_CUDNN_CHECK("sdpa execute", sdpa.execute(handle, packs.second, sdpaWorkspace));
+
+== cutlass_fmha region: type 91-92  (attention-libraries/e16_cutlass.cu)
+  91      using AK = std::conditional_t<D <= 64, AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 64, 64, false, false>,
+  92                                    AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 128, false, false>>;
+
+== cutlass_fmha region: smem 125-126  (attention-libraries/e16_cutlass.cu)
+  125          const int smem = static_cast<int>(sizeof(typename AK::SharedStorage));
+  126          if (smem > 0xc000) { FKLB_CUDA_CHECK(cudaFuncSetAttribute(attention_kernel_batched_impl<AK>, cudaFuncAttributeMaxDynamicSharedMemorySize, smem)); }
+
+== cutlass_fmha region: params 130-155  (attention-libraries/e16_cutlass.cu)
+  130              typename AK::Params p;
+  131              p.query_ptr = reinterpret_cast<cutlass::bfloat16_t*>(q);
+  132              p.key_ptr = reinterpret_cast<cutlass::bfloat16_t*>(k);
+  133              p.value_ptr = reinterpret_cast<cutlass::bfloat16_t*>(v);
+  134              p.output_ptr = reinterpret_cast<cutlass::bfloat16_t*>(o);
+  135              p.logsumexp_ptr = nullptr;
+  136              p.output_accum_ptr = nullptr;
+  137              p.scale = 1.f / std::sqrt(static_cast<float>(D));
+  138              p.num_heads = 1;
+  139              p.num_batches = pt.bh;
+  140              p.head_dim = D;
+  141              p.head_dim_value = D;
+  142              p.num_queries = pt.seq;
+  143              p.num_keys = pt.seq;
+  144              if (pt.causal) { p.custom_mask_type = AK::CausalFromTopLeft; }
+  145              p.q_strideH = D;
+  146              p.k_strideH = D;
+  147              p.v_strideH = D;
+  148              p.q_strideM = D;
+  149              p.k_strideM = D;
+  150              p.v_strideM = D;
+  151              p.q_strideB = static_cast<int64_t>(D) * pt.seq;
+  152              p.k_strideB = static_cast<int64_t>(D) * pt.seq;
+  153              p.v_strideB = static_cast<int64_t>(D) * pt.seq;
+  154              p.o_strideM = D;   // head_dim_value * num_heads
+  155              return p;
+
+== cutlass_fmha region: call 214-214  (attention-libraries/e16_cutlass.cu)
+  214              [&](const typename AK::Params& p) { attention_kernel_batched_impl<AK><<<p.getBlocksGrid(), p.getThreadsGrid(), smem, stream>>>(p); },
+
+== cutlass_epilogue region: type 91-92  (attention-libraries/e16_cutlass.cu)
+  91      using AK = std::conditional_t<D <= 64, AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 64, 64, false, false>,
+  92                                    AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 128, false, false>>;
+
+== cutlass_epilogue region: smem 125-126  (attention-libraries/e16_cutlass.cu)
+  125          const int smem = static_cast<int>(sizeof(typename AK::SharedStorage));
+  126          if (smem > 0xc000) { FKLB_CUDA_CHECK(cudaFuncSetAttribute(attention_kernel_batched_impl<AK>, cudaFuncAttributeMaxDynamicSharedMemorySize, smem)); }
+
+== cutlass_epilogue region: params 130-155  (attention-libraries/e16_cutlass.cu)
+  130              typename AK::Params p;
+  131              p.query_ptr = reinterpret_cast<cutlass::bfloat16_t*>(q);
+  132              p.key_ptr = reinterpret_cast<cutlass::bfloat16_t*>(k);
+  133              p.value_ptr = reinterpret_cast<cutlass::bfloat16_t*>(v);
+  134              p.output_ptr = reinterpret_cast<cutlass::bfloat16_t*>(o);
+  135              p.logsumexp_ptr = nullptr;
+  136              p.output_accum_ptr = nullptr;
+  137              p.scale = 1.f / std::sqrt(static_cast<float>(D));
+  138              p.num_heads = 1;
+  139              p.num_batches = pt.bh;
+  140              p.head_dim = D;
+  141              p.head_dim_value = D;
+  142              p.num_queries = pt.seq;
+  143              p.num_keys = pt.seq;
+  144              if (pt.causal) { p.custom_mask_type = AK::CausalFromTopLeft; }
+  145              p.q_strideH = D;
+  146              p.k_strideH = D;
+  147              p.v_strideH = D;
+  148              p.q_strideM = D;
+  149              p.k_strideM = D;
+  150              p.v_strideM = D;
+  151              p.q_strideB = static_cast<int64_t>(D) * pt.seq;
+  152              p.k_strideB = static_cast<int64_t>(D) * pt.seq;
+  153              p.v_strideB = static_cast<int64_t>(D) * pt.seq;
+  154              p.o_strideM = D;   // head_dim_value * num_heads
+  155              return p;
+
+== cutlass_epilogue region: size 189-189  (attention-libraries/e16_cutlass.cu)
+  189          const size_t n8 = n / 8;                                     // affineBf16x8: one thread per 8 values
+
+== cutlass_epilogue region: call 219-220  (attention-libraries/e16_cutlass.cu)
+  219                  attention_kernel_batched_impl<AK><<<p.getBlocksGrid(), p.getThreadsGrid(), smem, stream>>>(p);
+  220                  affineBf16x8<<<(n8 + 255) / 256, 256, 0, stream>>>(o, n8, epiA, epiB);
+
+== cutlass_epilogue region: gpu affineBf16x8 78-86  (attention-libraries/e16_cutlass.cu)
+  78  __global__ void affineBf16x8(__nv_bfloat16* o, const size_t n8, const float a, const float b) {
+  79      const size_t i = static_cast<size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  80      if (i >= n8) { return; }
+  81      uint4 u = reinterpret_cast<const uint4*>(o)[i];
+  82      __nv_bfloat16* values = reinterpret_cast<__nv_bfloat16*>(&u);
+  83  #pragma unroll
+  84      for (int j = 0; j < 8; ++j) { values[j] = __float2bfloat16(__bfloat162float(values[j]) * a + b); }
+  85      reinterpret_cast<uint4*>(o)[i] = u;
+  86  }
+
+== cutlass_fp8dequant region: type 91-92  (attention-libraries/e16_cutlass.cu)
+  91      using AK = std::conditional_t<D <= 64, AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 64, 64, false, false>,
+  92                                    AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 128, false, false>>;
+
+== cutlass_fp8dequant region: smem 125-126  (attention-libraries/e16_cutlass.cu)
+  125          const int smem = static_cast<int>(sizeof(typename AK::SharedStorage));
+  126          if (smem > 0xc000) { FKLB_CUDA_CHECK(cudaFuncSetAttribute(attention_kernel_batched_impl<AK>, cudaFuncAttributeMaxDynamicSharedMemorySize, smem)); }
+
+== cutlass_fp8dequant region: params 158-183  (attention-libraries/e16_cutlass.cu)
+  158              typename AK::Params p;
+  159              p.query_ptr = reinterpret_cast<cutlass::bfloat16_t*>(q);
+  160              p.key_ptr = reinterpret_cast<cutlass::bfloat16_t*>(kd);
+  161              p.value_ptr = reinterpret_cast<cutlass::bfloat16_t*>(vd);
+  162              p.output_ptr = reinterpret_cast<cutlass::bfloat16_t*>(o);
+  163              p.logsumexp_ptr = nullptr;
+  164              p.output_accum_ptr = nullptr;
+  165              p.scale = 1.f / std::sqrt(static_cast<float>(D));
+  166              p.num_heads = 1;
+  167              p.num_batches = pt.bh;
+  168              p.head_dim = D;
+  169              p.head_dim_value = D;
+  170              p.num_queries = pt.seq;
+  171              p.num_keys = pt.seq;
+  172              if (pt.causal) { p.custom_mask_type = AK::CausalFromTopLeft; }
+  173              p.q_strideH = D;
+  174              p.k_strideH = D;
+  175              p.v_strideH = D;
+  176              p.q_strideM = D;
+  177              p.k_strideM = D;
+  178              p.v_strideM = D;
+  179              p.q_strideB = static_cast<int64_t>(D) * pt.seq;
+  180              p.k_strideB = static_cast<int64_t>(D) * pt.seq;
+  181              p.v_strideB = static_cast<int64_t>(D) * pt.seq;
+  182              p.o_strideM = D;   // head_dim_value * num_heads
+  183              return p;
+
+== cutlass_fp8dequant region: grid 188-188  (attention-libraries/e16_cutlass.cu)
+  188          const dim3 dqGrid((tokens * (D / 16) + 255) / 256, 1, 2);   // dequantKVe4m3x16: one thread per 16 values, z = K, V
+
+== cutlass_fp8dequant region: call 226-227  (attention-libraries/e16_cutlass.cu)
+  226                  dequantKVe4m3x16<D><<<dqGrid, 256, 0, stream>>>(kf8, kf8s, vf8, vf8s, kd, vd, tokens);
+  227                  attention_kernel_batched_impl<AK><<<p.getBlocksGrid(), p.getThreadsGrid(), smem, stream>>>(p);
+
+== cutlass_fp8dequant region: gpu dequantKVe4m3x16 53-54  (attention-libraries/e16_cutlass.cu)
+  53  template <int D>
+  54  __global__ void dequantKVe4m3x16(const int8_t* kq, const float* ks, const int8_t* vq, const float* vs, __nv_bfloat16* ko, __nv_bfloat16* vo, const long tokens) {
+
+== cutlass_fp8dequant region: gpu dequantKVe4m3x16 56-74  (attention-libraries/e16_cutlass.cu)
+  56      const int8_t* q = blockIdx.z == 0 ? kq : vq;
+  57      const float* s = blockIdx.z == 0 ? ks : vs;
+  58      __nv_bfloat16* o = blockIdx.z == 0 ? ko : vo;
+  59      const long i = static_cast<long>(blockIdx.x) * blockDim.x + threadIdx.x;   // the group of 16 values
+  60      if (i >= tokens * (D / 16)) { return; }
+  61      const float scale = s[i / (D / 16)];
+  62      const uint4 in = reinterpret_cast<const uint4*>(q)[i];
+  63      const unsigned char* bytes = reinterpret_cast<const unsigned char*>(&in);
+  64      uint4 out[2];
+  65      __nv_bfloat16* values = reinterpret_cast<__nv_bfloat16*>(out);
+  66  #pragma unroll
+  67      for (int j = 0; j < 16; ++j) {
+  68          __nv_fp8_e4m3 f8;
+  69          f8.__x = static_cast<__nv_fp8_storage_t>(bytes[j]);
+  70          values[j] = __float2bfloat16(static_cast<float>(f8) * scale);
+  71      }
+  72      reinterpret_cast<uint4*>(o)[2 * i] = out[0];
+  73      reinterpret_cast<uint4*>(o)[2 * i + 1] = out[1];
+  74  }

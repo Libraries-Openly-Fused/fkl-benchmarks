@@ -86,12 +86,13 @@
 // The check pass (E21_DUMP_DIR=<folder>): the checks, then every row's output for N, P0 and P1 written to <folder>/<row>_N<N>_P<p>.f32
 // (float32, little endian, N x 3 x 224 x 224) with its sha256 in e21_cpp_dump.csv; nothing is timed. The pair comparison is
 // e21_compare_outputs.py.
-// The timing (e21_cpp_timing.csv, every call in e21_cpp_calls.csv), for every N after its checks, the rows in the order fkl,
+// The timing (e21_cpp_timing.csv, every call in e21_cpp_calls.csv and, in the format of all the experiments (common/repetitions_csv.h), in
+// e21_cross_library_repetitions.csv), for every N after its checks, the rows in the order fkl,
 // fkl_half_pixel, hand_cuda, thrust_per_crop, thrust_batch, thrust_batch_table, opencv_percrop, npp (the two library rows last, so that
 // the order of the other rows is the order of the E21 record):
 //   warm-up      untimed calls of the row itself, alternating P0 and P1, each followed by cudaDeviceSynchronize, for at least WARM_UP_MS
 //                (500 ms)
-//   whole_call   TIMED_CALLS (100) calls alternating P0 and P1 (P0 first): the host steady clock around ONE call plus cudaDeviceSynchronize;
+//   whole_call   TIMED_CALLS (20; 5 starts of the program make the 100 repetitions of a row) calls alternating P0 and P1 (P0 first): the host steady clock around ONE call plus cudaDeviceSynchronize;
 //                the mean, the minimum and the maximum. Every timed call is inside an NVTX range "call:<row>:<N>:P<p>" that is pushed
 //                BEFORE the clock starts and popped AFTER it stops (for the nsys runs: e21_nsys_calls.py)
 // The rows fkl, fkl_half_pixel, hand_cuda and the Thrust rows use no intermediate buffer (intermediate_bytes 0 by construction). The
@@ -104,6 +105,7 @@
 #include <common/main.h>
 #include <common/csv_writer.h>
 #include <common/nan_safe.h>
+#include <common/repetitions_csv.h>
 #include <common/resize_reference.h>
 #include <common/sha256.h>
 #include <common/status_check.h>
@@ -163,7 +165,7 @@ constexpr float ALPHA = 0.3f;
 constexpr float SUBV[3] = {1.f, 4.f, 3.2f};
 constexpr float DIVV[3] = {3.2f, 0.6f, 11.8f};
 constexpr double TOLERANCE = 1e-4;
-constexpr int TIMED_CALLS = 100;
+constexpr int TIMED_CALLS = fklb::REPETITIONS;   // in one start of the program
 constexpr double WARM_UP_MS = 500;
 const std::vector<int> CROP_COUNTS = {10, 150};
 const std::vector<std::string> ROWS = {"fkl", "fkl_half_pixel", "hand_cuda", "thrust_per_crop", "thrust_batch", "thrust_batch_table", "opencv_percrop", "npp"};
@@ -447,6 +449,7 @@ struct Writers {
     fklb::CsvWriter& timing;
     fklb::CsvWriter& calls;
     fklb::CsvWriter* dump;
+    fklb::RepetitionsCsv& repetitions;
 };
 
 using Clock = std::chrono::steady_clock;
@@ -721,6 +724,7 @@ bool runN(const std::vector<unsigned char>& frame, const std::array<std::vector<
             }
             const double warmMs = microseconds(w0, Clock::now()) / 1000.0;
             double sum = 0, mn = 1e300, mx = 0;
+            std::vector<double> repetitionMs;
             for (int c = 0; c < TIMED_CALLS; ++c) {
                 const int s = c % 2;
                 const std::string range = "call:" + r.name + ":" + std::to_string(N) + ":P" + std::to_string(s);
@@ -736,8 +740,10 @@ bool runN(const std::vector<unsigned char>& frame, const std::array<std::vector<
                 mn = std::min(mn, us);
                 mx = std::max(mx, us);
                 w.calls.row(N, r.name, c, s, us);
+                repetitionMs.push_back(std::chrono::duration<double, std::milli>(t1 - t0).count());
             }
             w.calls.flush();
+            w.repetitions.alone(std::to_string(N), r.name, repetitionMs);
             w.timing.row(N, r.name, r.pair.empty() ? "-" : r.pair, samplingName(r.sampling), TIMED_CALLS, sum / TIMED_CALLS, mn, mx, warmCalls, warmMs, r.intermediateBytes);
             w.timing.flush();
             std::cout << "N " << N << "  " << r.name << ": whole_call mean " << sum / TIMED_CALLS << " us (min " << mn << ", max " << mx << "), after " << warmCalls
@@ -800,7 +806,8 @@ int launch() {
         dump = std::make_unique<fklb::CsvWriter>("e21_cpp_dump.csv", "E21 cross-library pre-processing: the check pass's outputs of the C++ rows",
                                                  std::initializer_list<const char*>{"n", "positions", "row", "sampling", "pair", "file", "bytes", "sha256"}, notes);
     }
-    Writers w{checks, timingCsv, calls, dump.get()};
+    fklb::RepetitionsCsv repetitions("e21_cross_library_repetitions.csv", "table3", "the timed calls of e21_cpp_calls.csv, every row timed alone; " + notes);
+    Writers w{checks, timingCsv, calls, dump.get(), repetitions};
     bool ok = true;
     for (const int n : CROP_COUNTS) {
         if (!listed("E21_CROPS", std::to_string(n))) continue;

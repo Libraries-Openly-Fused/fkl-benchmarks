@@ -1,0 +1,23 @@
+==PROF== Connected to process 2684622 (/home/oscar/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12)
+NVIDIA GeForce RTX 5050 cudnn_fp8_python 64 4096 4 0 1 0         0.000591457 0.000591457  check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+NVIDIA GeForce RTX 5050 flashattn4_fp8in 64 4096 4 0 2 0         0.000591457 0.000591457  check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+NVIDIA GeForce RTX 5050 flashattn4_fp8in_compiled 64 4096 4 0 3 0         0.000591457 0.000591457  check input (one key far above 4095 equal ones; not timed): every output element should be 0.578720; got 0.578125 to 0.578125
+==PROF== Profiling "cudnn_sdpa_fwd_sm120_fp8_gene..." - 0: 0%....50%....100% - 4 passes
+NVIDIA GeForce RTX 5050 cudnn_fp8_python 64 512 128 0 1 0         0.00856379 0.00138165  profile run: one call in an NVTX range, not timed
+==PROF== Profiling "unrolled_elementwise_kernel" - 1: 0%....50%....100% - 4 passes
+==PROF== Profiling "vectorized_elementwise_kernel" - 2: 0%....50%....100% - 4 passes
+==PROF== Connected to process 2684699 (/home/oscar/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12)
+==PROF== Profiling "unrolled_elementwise_kernel" - 3: 0%....50%....100% - 4 passes
+==PROF== Profiling "vectorized_elementwise_kernel" - 4: 0%....50%....100% - 4 passes
+==PROF== Profiling "unrolled_elementwise_kernel" - 5: 0%....50%....100% - 4 passes
+==PROF== Profiling "vectorized_elementwise_kernel" - 6: 0%....50%....100% - 4 passes
+==PROF== Profiling "kernel_cutlass_kernel_flash_a..." - 7: 0%....50%....100% - 4 passes
+NVIDIA GeForce RTX 5050 flashattn4_fp8in 64 512 128 0 2 0         0.00506854 0.000346438  profile run: one call in an NVTX range, not timed
+==PROF== Profiling "triton_poi_fused__to_copy_mul_0" - 8: 0%....50%....100% - 4 passes
+==PROF== Profiling "triton_poi_fused__to_copy_mul_1" - 9: 0%....50%....100% - 4 passes
+==PROF== Profiling "triton_poi_fused__to_copy_mul_1" - 10: 0%....50%....100% - 4 passes
+==PROF== Profiling "kernel_cutlass_kernel_flash_a..." - 11: 0%....50%....100% - 4 passes
+NVIDIA GeForce RTX 5050 flashattn4_fp8in_compiled 64 512 128 0 3 0         0.00506854 0.000346438  profile run: one call in an NVTX range, not timed
+==PROF== Disconnected from process 2684699
+==PROF== Disconnected from process 2684622
+==PROF== Report: /home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/ncu/e16-fp8-baselines/e16-fp8-baselines.ncu-repz

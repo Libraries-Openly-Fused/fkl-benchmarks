@@ -1,0 +1,452 @@
+E4a batch 10 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.76661, vs HALF_PIXEL 5.35117e-06
+E4a batch 10 3840x2160: frame steps (bytes) FKL 11776, OpenCV 11776; OpenCV output continuous 1
+E4a batch 10 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160: NPP steps (bytes) frame 11776, crop stack 1024, stacks 1024; NPP output dense, 256 bytes per row
+E4a batch 10 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 3851040 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.76661, vs HALF_PIXEL 5.35117e-06
+E4a batch 10 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 10 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.76661, vs HALF_PIXEL 5.35117e-06
+E4a batch 10 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.7666
+E4a batch 10  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 10  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 10  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 10  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 10  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 10  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 10  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 10  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 10  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 10  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 10  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 10  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 10  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 10  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.77393, vs HALF_PIXEL 5.35117e-06
+E4a batch 20 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 7702080 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.77393, vs HALF_PIXEL 5.35117e-06
+E4a batch 20 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 20 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.77393, vs HALF_PIXEL 5.35117e-06
+E4a batch 20 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 20  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 20  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 20  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 20  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 20  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 20  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.77393, vs HALF_PIXEL 5.35117e-06
+E4a batch 30 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 11553120 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.77393, vs HALF_PIXEL 5.35117e-06
+E4a batch 30 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 30 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.77393, vs HALF_PIXEL 5.35117e-06
+E4a batch 30 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.77392
+E4a batch 30  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 30  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 30  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 30  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 30  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 30  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.98145, vs HALF_PIXEL 5.35117e-06
+E4a batch 40 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98145
+E4a batch 40 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 15404160 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.98145, vs HALF_PIXEL 5.35117e-06
+E4a batch 40 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 40 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 6.98145, vs HALF_PIXEL 5.35117e-06
+E4a batch 40 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 6.98144
+E4a batch 40  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 40  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 40  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 40  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 40  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 40  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 50 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 19255200 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 50 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 50 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 50 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 50  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 50  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 50  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 50  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 50  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 50  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 60 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 23106240 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 60 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 60 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 60 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 60  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 60  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 60  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 60  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 60  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 60  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 70 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 26957280 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 70 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 70 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 70 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 70  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 70  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 70  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 70  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 70  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 70  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 80 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 30808320 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 80 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 80 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 80 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 80  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 80  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 80  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 80  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 80  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 80  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 90 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 34659360 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 90 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 90 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 90 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 90  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 90  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 90  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 90  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 90  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 90  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 100 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 38510400 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 100 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 100 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 100 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 100  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 100  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 100  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 100  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 100  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 100  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 110 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 42361440 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 110 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 110 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 110 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 110  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 110  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 110  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 110  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 110  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 110  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 120 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 46212480 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 120 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 120 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 120 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 120  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 120  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 120  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 120  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 120  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 120  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 130 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 50063520 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 130 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 130 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 130 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 130  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 130  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 130  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 130  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 130  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 130  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 140 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 53914560 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 140 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 140 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 140 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 140  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 140  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 140  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 140  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 140  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 140  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150 3840x2160 -> 64x128  fkl_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  fkl_fused_half_pixel (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 150 3840x2160 -> 64x128  opencv_percrop (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 516096 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  npp (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 57765600 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04687, vs HALF_PIXEL 5.35117e-06
+E4a batch 150 3840x2160 -> 64x128  fkl_fused_late (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  hand_batch (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  hand_padded (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  hand_roi (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  fkl_fused_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  cvgs_fused (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  cvgs_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150  opencv_percrop and cvgs_fused_once in turn: 20 repetitions
+E4a batch 150 3840x2160 -> 64x128  fkl_fused_half_pixel_once (HALF_PIXEL): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 7.04688, vs HALF_PIXEL 5.35117e-06
+E4a batch 150 3840x2160 -> 64x128  fkl_fused_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  hand_roi_once (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150 3840x2160 -> 64x128  fkl_fused_once_after (ASYMMETRIC): not timed alone (E4_PAIRS_ONLY), intermediates 0 B, max |err| vs own reference 5.35117e-06, vs ASYMMETRIC 5.35117e-06, vs HALF_PIXEL 7.04688
+E4a batch 150  hand_roi_once and fkl_fused_once in turn: 20 repetitions
+E4a batch 150  fkl_fused_late vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150  fkl_fused_after vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150  hand_batch vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150  hand_padded vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150  hand_roi vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150  cvgs_fused vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150  cvgs_fused vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 150  cvgs_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150  cvgs_fused_once vs opencv_percrop: not bitwise equal, max |difference| 7.62939e-06
+E4a batch 150  fkl_fused_half_pixel_once vs fkl_fused_half_pixel: bitwise equal, max |difference| 0
+E4a batch 150  fkl_fused_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150  hand_roi_once vs fkl_fused: bitwise equal, max |difference| 0
+E4a batch 150  fkl_fused_once_after vs fkl_fused: bitwise equal, max |difference| 0

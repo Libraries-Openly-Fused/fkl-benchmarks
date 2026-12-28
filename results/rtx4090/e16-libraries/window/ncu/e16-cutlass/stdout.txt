@@ -1,0 +1,13 @@
+==PROF== Connected to process 2494666 (/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run-cd1780de/build-89/bin/e16_cutlass_cu)
+e16_cutlass: CUTLASS 4.9.0 (headers and examples/41_fused_multi_head_attention/kernel_forward.h of FKLB_CUTLASS_DIR)
+input /home/oscar/tfkl-bench/e16-work/inputs/e16_input_d64_s512_bh512.bin (read): 171966464 bytes, sha256 f585456e8a9f42b29770a978fbad4e755e0d2770bcac49eb670c3304985dadf1; e4m3 re-quantisation of the file's bf16 K and V: 0 of 33554432 bytes and 0 of 524288 scales differ
+==PROF== Profiling "void attention_kernel_batched_impl<AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, (bool)1, (int)64, (int)64, (int)64, (bool)0, (bool)0, DefaultToBatchHook>>(T1::Params)": 0%....50%....100% - 3 passes
+cutlass_fmha D=64 S=512 BH=512 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.0018357, mean err 0.000181683, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "void attention_kernel_batched_impl<AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, (bool)1, (int)64, (int)64, (int)64, (bool)0, (bool)0, DefaultToBatchHook>>(T1::Params)": 0%....50%....100% - 3 passes
+==PROF== Profiling "<unnamed>::affineBf16x8(__nv_bfloat16 *, unsigned long, float, float)": 0%....50%....100% - 3 passes
+cutlass_epilogue D=64 S=512 BH=512 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.00495749, mean err 0.000774007, kernels -1 | profile run: one call, not timed
+==PROF== Profiling "void <unnamed>::dequantKVe4m3x16<(int)64>(const signed char *, const float *, const signed char *, const float *, __nv_bfloat16 *, __nv_bfloat16 *, long)": 0%....50%....100% - 3 passes
+==PROF== Profiling "void attention_kernel_batched_impl<AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, (bool)1, (int)64, (int)64, (int)64, (bool)0, (bool)0, DefaultToBatchHook>>(T1::Params)": 0%....50%....100% - 3 passes
+cutlass_fp8dequant D=64 S=512 BH=512 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.0026049, mean err 0.000235338, kernels -1 | profile run: one call, not timed
+==PROF== Disconnected from process 2494666
+==PROF== Report: /home/oscar/tfkl-bench/scratch/blackwell/official-4090/run-cd1780de/window/ncu/e16-cutlass/e16-cutlass.ncu-repz

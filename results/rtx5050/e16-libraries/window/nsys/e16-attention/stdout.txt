@@ -1,0 +1,167 @@
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d64_s512_bh128.bin (read): 42991616 bytes, sha256 284a8073594aca1ffeda1d29c1199e1e3ffe89c8b14b81aef0d1f3cd184923cb
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d64_s1024_bh64.bin (read): 42991616 bytes, sha256 b95db6291accb80dc9bd176963665e7a99fdb003f9a6e99215c75e77f44227af
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d64_s2048_bh32.bin (read): 42991616 bytes, sha256 da024ec5c8704d4e90f923dac2a5f7bd28a6110f7278c97caad3be0b4b92089f
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d64_s4096_bh16.bin (read): 42991616 bytes, sha256 cec83e60dcf79bfbc3de8b7022c6d87c3f0a383774a1e3d0ac09621bf8ef5af6
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d64_s8192_bh8.bin (read): 42991616 bytes, sha256 9963378e8f7f4008a00c613f0f81029065f4a6441d4cbfc5b88317ae6b9180c0
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d128_s512_bh128.bin (read): 84934656 bytes, sha256 830f69d56883a6931313bcb3faaa2e57e52833e062562ab1ce45f29acd15d406
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d128_s1024_bh64.bin (read): 84934656 bytes, sha256 f354ee0522938a5b65394ccff6fc4ec624269c52813d1da8b4edcac1d07b9b3a
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d128_s2048_bh32.bin (read): 84934656 bytes, sha256 5a505cde8cab1d5daf980708729d20371a3878fb6ef1f260edce442c1ec47bed
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d128_s4096_bh16.bin (read): 84934656 bytes, sha256 e3293d40128ae488d80856d4414519d978de1030526645282a97d8f60f171858
+input /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d128_s8192_bh8.bin (read): 84934656 bytes, sha256 840b26de3d6ab17df7e2a6b8e9616dd81b13ef67a3c8d90153ed4f2001d3828c
+mma_raw D=64 S=512 BH=128 causal=0: 0.329019 ms (60 calls per block), single 0.33408 ms, 26.1077 TFLOP/s, preparation 0.0042623 us per call, max err 0.00194043, kernels 1
+mma_int8kv_fused D=64 S=512 BH=128 causal=0: 0.35914 ms (55 calls per block), single 0.364352 ms, 23.9181 TFLOP/s, preparation 0.00572619 us per call, max err 0.00284535, kernels 1
+mma_int8kv_separate D=64 S=512 BH=128 causal=0: 0.395415 ms (51 calls per block), single 0.397856 ms, 21.7239 TFLOP/s, preparation 0.00891026 us per call, max err 0.00284535, kernels 3
+mma_fp8kv_fused D=64 S=512 BH=128 causal=0: 0.340652 ms (58 calls per block), single 0.348096 ms, 25.2161 TFLOP/s, preparation 0.00515254 us per call, max err 0.0026049, kernels 1
+mma_fp8kv_separate D=64 S=512 BH=128 causal=0: 0.393952 ms (51 calls per block), single 0.39744 ms, 21.8045 TFLOP/s, preparation 0.00728205 us per call, max err 0.0026049, kernels 3
+mma_epilogue_fused D=64 S=512 BH=128 causal=0: 0.328897 ms (60 calls per block), single 0.334176 ms, 26.1174 TFLOP/s, preparation 0.00446995 us per call, max err 0.00405079, kernels 1
+mma_epilogue_separate D=64 S=512 BH=128 causal=0: 0.374002 ms (53 calls per block), single 0.380192 ms, 22.9676 TFLOP/s, preparation 0.00444444 us per call, max err 0.00432824, kernels 2
+simt_raw D=64 S=512 BH=128 causal=0: 27.113 ms (1 calls per block), single 27.1152 ms, 0.31682 TFLOP/s, preparation 0.0333333 us per call, max err 0.00194043, kernels 1
+mma_int8kv_separate D=64 S=512 BH=128 causal=1: 0.262412 ms (75 calls per block), single 0.267616 ms, 16.3673 TFLOP/s, preparation 0.00694737 us per call, max err 0.0123439, kernels 3
+mma_int8kv_fused D=64 S=512 BH=128 causal=1: 0.242849 ms (81 calls per block), single 0.249632 ms, 17.6858 TFLOP/s, preparation 0.00512195 us per call, max err 0.0123439, kernels 1
+mma_fp8kv_separate D=64 S=512 BH=128 causal=1: 0.261722 ms (75 calls per block), single 0.266176 ms, 16.4104 TFLOP/s, preparation 0.00723596 us per call, max err 0.0100569, kernels 3
+mma_fp8kv_fused D=64 S=512 BH=128 causal=1: 0.230874 ms (86 calls per block), single 0.237408 ms, 18.6031 TFLOP/s, preparation 0.00481992 us per call, max err 0.0100569, kernels 1
+mma_epilogue_separate D=64 S=512 BH=128 causal=1: 0.243692 ms (81 calls per block), single 0.248512 ms, 17.6246 TFLOP/s, preparation 0.00403252 us per call, max err 0.0118683, kernels 2
+mma_epilogue_fused D=64 S=512 BH=128 causal=1: 0.20204 ms (98 calls per block), single 0.205248 ms, 21.258 TFLOP/s, preparation 0.00439057 us per call, max err 0.00939894, kernels 1
+mma_raw D=64 S=512 BH=128 causal=1: 0.202238 ms (98 calls per block), single 0.206144 ms, 21.2372 TFLOP/s, preparation 0.00391246 us per call, max err 0.00506139, kernels 1
+simt_raw D=64 S=512 BH=128 causal=1: 11.3858 ms (2 calls per block), single 11.3906 ms, 0.377221 TFLOP/s, preparation 0.0244444 us per call, max err 0.00449824, kernels 1
+mma_fp8kv_fused D=64 S=1024 BH=64 causal=0: 0.670987 ms (30 calls per block), single 0.67616 ms, 25.6039 TFLOP/s, preparation 0.00670968 us per call, max err 0.00172561, kernels 1
+mma_fp8kv_separate D=64 S=1024 BH=64 causal=0: 0.696914 ms (29 calls per block), single 0.701696 ms, 24.6514 TFLOP/s, preparation 0.00875556 us per call, max err 0.00160623, kernels 3
+mma_epilogue_fused D=64 S=1024 BH=64 causal=0: 0.642964 ms (31 calls per block), single 0.648864 ms, 26.7198 TFLOP/s, preparation 0.00558125 us per call, max err 0.00394097, kernels 1
+mma_epilogue_separate D=64 S=1024 BH=64 causal=0: 0.688588 ms (29 calls per block), single 0.694624 ms, 24.9494 TFLOP/s, preparation 0.00555556 us per call, max err 0.00529659, kernels 2
+mma_raw D=64 S=1024 BH=64 causal=0: 0.642714 ms (31 calls per block), single 0.647552 ms, 26.7302 TFLOP/s, preparation 0.00614583 us per call, max err 0.00189352, kernels 1
+mma_int8kv_fused D=64 S=1024 BH=64 causal=0: 0.70368 ms (29 calls per block), single 0.708928 ms, 24.4143 TFLOP/s, preparation 0.00662222 us per call, max err 0.00187081, kernels 1
+mma_int8kv_separate D=64 S=1024 BH=64 causal=0: 0.698148 ms (29 calls per block), single 0.701856 ms, 24.6078 TFLOP/s, preparation 0.00795556 us per call, max err 0.00187081, kernels 3
+simt_raw D=64 S=1024 BH=64 causal=0: 48.0946 ms (1 calls per block), single 48.1448 ms, 0.35721 TFLOP/s, preparation 0.035 us per call, max err 0.00189352, kernels 1
+mma_epilogue_separate D=64 S=1024 BH=64 causal=1: 0.421838 ms (47 calls per block), single 0.427424 ms, 20.3631 TFLOP/s, preparation 0.00491667 us per call, max err 0.01229, kernels 2
+mma_epilogue_fused D=64 S=1024 BH=64 causal=1: 0.375082 ms (53 calls per block), single 0.383232 ms, 22.9015 TFLOP/s, preparation 0.00477778 us per call, max err 0.0078125, kernels 1
+mma_raw D=64 S=1024 BH=64 causal=1: 0.377738 ms (52 calls per block), single 0.383552 ms, 22.7404 TFLOP/s, preparation 0.00568553 us per call, max err 0.00448298, kernels 1
+mma_int8kv_separate D=64 S=1024 BH=64 causal=1: 0.432972 ms (46 calls per block), single 0.437664 ms, 19.8395 TFLOP/s, preparation 0.00736028 us per call, max err 0.00717616, kernels 3
+mma_int8kv_fused D=64 S=1024 BH=64 causal=1: 0.423847 ms (47 calls per block), single 0.42608 ms, 20.2666 TFLOP/s, preparation 0.00581944 us per call, max err 0.00717616, kernels 1
+mma_fp8kv_separate D=64 S=1024 BH=64 causal=1: 0.430606 ms (47 calls per block), single 0.435584 ms, 19.9485 TFLOP/s, preparation 0.00747222 us per call, max err 0.00872261, kernels 3
+mma_fp8kv_fused D=64 S=1024 BH=64 causal=1: 0.403416 ms (50 calls per block), single 0.408128 ms, 21.293 TFLOP/s, preparation 0.00532026 us per call, max err 0.00872261, kernels 1
+simt_raw D=64 S=1024 BH=64 causal=1: 22.205 ms (1 calls per block), single 22.2205 ms, 0.386846 TFLOP/s, preparation 0.0333333 us per call, max err 0.00388837, kernels 1
+mma_raw D=64 S=2048 BH=32 causal=0: 1.26807 ms (16 calls per block), single 1.27408 ms, 27.0961 TFLOP/s, preparation 0.00733333 us per call, max err 0.00114414, kernels 1
+mma_int8kv_fused D=64 S=2048 BH=32 causal=0: 1.38831 ms (15 calls per block), single 1.39354 ms, 24.7493 TFLOP/s, preparation 0.009375 us per call, max err 0.00162414, kernels 1
+mma_int8kv_separate D=64 S=2048 BH=32 causal=0: 1.32412 ms (16 calls per block), single 1.32838 ms, 25.9492 TFLOP/s, preparation 0.0258824 us per call, max err 0.00162414, kernels 3
+mma_fp8kv_fused D=64 S=2048 BH=32 causal=0: 1.32601 ms (15 calls per block), single 1.33043 ms, 25.9121 TFLOP/s, preparation 0.00775 us per call, max err 0.00172055, kernels 1
+mma_fp8kv_separate D=64 S=2048 BH=32 causal=0: 1.32375 ms (16 calls per block), single 1.32842 ms, 25.9564 TFLOP/s, preparation 0.00992157 us per call, max err 0.00172055, kernels 3
+mma_epilogue_fused D=64 S=2048 BH=32 causal=0: 1.26828 ms (16 calls per block), single 1.27398 ms, 27.0916 TFLOP/s, preparation 0.00701961 us per call, max err 0.00388213, kernels 1
+mma_epilogue_separate D=64 S=2048 BH=32 causal=0: 1.31423 ms (16 calls per block), single 1.31923 ms, 26.1444 TFLOP/s, preparation 0.00662745 us per call, max err 0.00515165, kernels 2
+simt_raw D=64 S=2048 BH=32 causal=0: 96.422 ms (1 calls per block), single 96.4152 ms, 0.356347 TFLOP/s, preparation 0.0366667 us per call, max err 0.000976741, kernels 1
+mma_int8kv_separate D=64 S=2048 BH=32 causal=1: 0.743198 ms (27 calls per block), single 0.748544 ms, 23.1162 TFLOP/s, preparation 0.00933333 us per call, max err 0.00761175, kernels 3
+mma_int8kv_fused D=64 S=2048 BH=32 causal=1: 0.782105 ms (26 calls per block), single 0.788832 ms, 21.9662 TFLOP/s, preparation 0.00725926 us per call, max err 0.00761175, kernels 1
+mma_fp8kv_separate D=64 S=2048 BH=32 causal=1: 0.742959 ms (27 calls per block), single 0.746784 ms, 23.1236 TFLOP/s, preparation 0.00959524 us per call, max err 0.00966966, kernels 3
+mma_fp8kv_fused D=64 S=2048 BH=32 causal=1: 0.747827 ms (27 calls per block), single 0.75008 ms, 22.9731 TFLOP/s, preparation 0.00654762 us per call, max err 0.00966966, kernels 1
+mma_epilogue_separate D=64 S=2048 BH=32 causal=1: 0.735833 ms (28 calls per block), single 0.742624 ms, 23.3475 TFLOP/s, preparation 0.00590805 us per call, max err 0.0128376, kernels 2
+mma_epilogue_fused D=64 S=2048 BH=32 causal=1: 0.688398 ms (29 calls per block), single 0.694656 ms, 24.9563 TFLOP/s, preparation 0.00588889 us per call, max err 0.0079776, kernels 1
+mma_raw D=64 S=2048 BH=32 causal=1: 0.688974 ms (29 calls per block), single 0.694528 ms, 24.9354 TFLOP/s, preparation 0.00573333 us per call, max err 0.00754881, kernels 1
+simt_raw D=64 S=2048 BH=32 causal=1: 44.4628 ms (1 calls per block), single 44.4764 ms, 0.386387 TFLOP/s, preparation 0.035 us per call, max err 0.00754881, kernels 1
+mma_fp8kv_fused D=64 S=4096 BH=16 causal=0: 2.63298 ms (8 calls per block), single 2.63725 ms, 26.0995 TFLOP/s, preparation 0.0114074 us per call, max err 0.00131759, kernels 1
+mma_fp8kv_separate D=64 S=4096 BH=16 causal=0: 2.57832 ms (8 calls per block), single 2.58266 ms, 26.6529 TFLOP/s, preparation 0.0142222 us per call, max err 0.00131759, kernels 3
+mma_epilogue_fused D=64 S=4096 BH=16 causal=0: 2.51802 ms (8 calls per block), single 2.5225 ms, 27.2911 TFLOP/s, preparation 0.012 us per call, max err 0.00385336, kernels 1
+mma_epilogue_separate D=64 S=4096 BH=16 causal=0: 2.56424 ms (8 calls per block), single 2.57043 ms, 26.7992 TFLOP/s, preparation 0.00888889 us per call, max err 0.00468301, kernels 2
+mma_raw D=64 S=4096 BH=16 causal=0: 2.518 ms (8 calls per block), single 2.5225 ms, 27.2913 TFLOP/s, preparation 0.0103704 us per call, max err 0.00113523, kernels 1
+mma_int8kv_fused D=64 S=4096 BH=16 causal=0: 2.75379 ms (8 calls per block), single 2.75859 ms, 24.9545 TFLOP/s, preparation 0.0108148 us per call, max err 0.00126058, kernels 1
+mma_int8kv_separate D=64 S=4096 BH=16 causal=0: 2.5756 ms (8 calls per block), single 2.5808 ms, 26.681 TFLOP/s, preparation 0.0137778 us per call, max err 0.00126058, kernels 3
+mma_epilogue_separate D=64 S=4096 BH=16 causal=1: 1.34327 ms (15 calls per block), single 1.34998 ms, 25.5791 TFLOP/s, preparation 0.00766667 us per call, max err 0.0111165, kernels 2
+mma_epilogue_fused D=64 S=4096 BH=16 causal=1: 1.29608 ms (16 calls per block), single 1.30086 ms, 26.5106 TFLOP/s, preparation 0.00729412 us per call, max err 0.0078125, kernels 1
+mma_raw D=64 S=4096 BH=16 causal=1: 1.29642 ms (16 calls per block), single 1.30163 ms, 26.5036 TFLOP/s, preparation 0.00690196 us per call, max err 0.00472069, kernels 1
+mma_int8kv_separate D=64 S=4096 BH=16 causal=1: 1.35175 ms (15 calls per block), single 1.35514 ms, 25.4188 TFLOP/s, preparation 0.0106667 us per call, max err 0.0111191, kernels 3
+mma_int8kv_fused D=64 S=4096 BH=16 causal=1: 1.49256 ms (14 calls per block), single 1.49114 ms, 23.0207 TFLOP/s, preparation 0.00835556 us per call, max err 0.0111191, kernels 1
+mma_fp8kv_separate D=64 S=4096 BH=16 causal=1: 1.35373 ms (15 calls per block), single 1.35878 ms, 25.3816 TFLOP/s, preparation 0.0107083 us per call, max err 0.00785482, kernels 3
+mma_fp8kv_fused D=64 S=4096 BH=16 causal=1: 1.42904 ms (15 calls per block), single 1.43402 ms, 24.044 TFLOP/s, preparation 0.008875 us per call, max err 0.00785482, kernels 1
+mma_raw D=64 S=8192 BH=8 causal=0: 5.01458 ms (4 calls per block), single 5.01846 ms, 27.4079 TFLOP/s, preparation 0.0134667 us per call, max err 0.00106856, kernels 1
+mma_int8kv_fused D=64 S=8192 BH=8 causal=0: 5.48178 ms (4 calls per block), single 5.48547 ms, 25.0719 TFLOP/s, preparation 0.0168 us per call, max err 0.00118703, kernels 1
+mma_int8kv_separate D=64 S=8192 BH=8 causal=0: 5.07487 ms (4 calls per block), single 5.07827 ms, 27.0823 TFLOP/s, preparation 0.0186667 us per call, max err 0.0012196, kernels 3
+mma_fp8kv_fused D=64 S=8192 BH=8 causal=0: 5.24347 ms (4 calls per block), single 5.24531 ms, 26.2114 TFLOP/s, preparation 0.0186667 us per call, max err 0.00115186, kernels 1
+mma_fp8kv_separate D=64 S=8192 BH=8 causal=0: 5.07618 ms (4 calls per block), single 5.08038 ms, 27.0753 TFLOP/s, preparation 0.0188 us per call, max err 0.00115186, kernels 3
+mma_epilogue_fused D=64 S=8192 BH=8 causal=0: 5.01453 ms (4 calls per block), single 5.01984 ms, 27.4082 TFLOP/s, preparation 0.0153333 us per call, max err 0.00382159, kernels 1
+mma_epilogue_separate D=64 S=8192 BH=8 causal=0: 5.06144 ms (4 calls per block), single 5.06598 ms, 27.1541 TFLOP/s, preparation 0.0137333 us per call, max err 0.00505148, kernels 2
+mma_int8kv_separate D=64 S=8192 BH=8 causal=1: 2.59535 ms (8 calls per block), single 2.60317 ms, 26.4779 TFLOP/s, preparation 0.0140741 us per call, max err 0.00734055, kernels 3
+mma_int8kv_fused D=64 S=8192 BH=8 causal=1: 2.90597 ms (7 calls per block), single 2.91152 ms, 23.6477 TFLOP/s, preparation 0.0118333 us per call, max err 0.00734055, kernels 1
+mma_fp8kv_separate D=64 S=8192 BH=8 causal=1: 2.59713 ms (8 calls per block), single 2.59901 ms, 26.4598 TFLOP/s, preparation 0.0138519 us per call, max err 0.00967479, kernels 3
+mma_fp8kv_fused D=64 S=8192 BH=8 causal=1: 2.78475 ms (8 calls per block), single 2.7865 ms, 24.6771 TFLOP/s, preparation 0.0145185 us per call, max err 0.00967479, kernels 1
+mma_epilogue_separate D=64 S=8192 BH=8 causal=1: 2.58316 ms (8 calls per block), single 2.58877 ms, 26.6029 TFLOP/s, preparation 0.00940741 us per call, max err 0.0121179, kernels 2
+mma_epilogue_fused D=64 S=8192 BH=8 causal=1: 2.5342 ms (8 calls per block), single 2.5408 ms, 27.1168 TFLOP/s, preparation 0.010963 us per call, max err 0.00836331, kernels 1
+mma_raw D=64 S=8192 BH=8 causal=1: 2.53538 ms (8 calls per block), single 2.54496 ms, 27.1043 TFLOP/s, preparation 0.00985185 us per call, max err 0.0057255, kernels 1
+mma_fp8kv_fused D=128 S=512 BH=128 causal=0: 0.729523 ms (28 calls per block), single 0.73552 ms, 23.5494 TFLOP/s, preparation 0.00666667 us per call, max err 0.00236839, kernels 1
+mma_fp8kv_separate D=128 S=512 BH=128 causal=0: 0.819232 ms (25 calls per block), single 0.824672 ms, 20.9707 TFLOP/s, preparation 0.00848718 us per call, max err 0.00236839, kernels 3
+mma_epilogue_fused D=128 S=512 BH=128 causal=0: 0.67437 ms (30 calls per block), single 0.685056 ms, 25.4754 TFLOP/s, preparation 0.00556989 us per call, max err 0.00374527, kernels 1
+mma_epilogue_separate D=128 S=512 BH=128 causal=0: 0.805937 ms (25 calls per block), single 0.812352 ms, 21.3166 TFLOP/s, preparation 0.00566667 us per call, max err 0.00456484, kernels 2
+mma_raw D=128 S=512 BH=128 causal=0: 0.679626 ms (30 calls per block), single 0.686656 ms, 25.2784 TFLOP/s, preparation 0.00552688 us per call, max err 0.001818, kernels 1
+mma_int8kv_fused D=128 S=512 BH=128 causal=0: 0.776965 ms (26 calls per block), single 0.782624 ms, 22.1115 TFLOP/s, preparation 0.0068642 us per call, max err 0.00191405, kernels 1
+mma_int8kv_separate D=128 S=512 BH=128 causal=0: 0.818419 ms (25 calls per block), single 0.82448 ms, 20.9915 TFLOP/s, preparation 0.00925641 us per call, max err 0.00189638, kernels 3
+simt_raw D=128 S=512 BH=128 causal=0: 68.7856 ms (1 calls per block), single 68.701 ms, 0.24976 TFLOP/s, preparation 0.0383333 us per call, max err 0.001818, kernels 1
+mma_epilogue_separate D=128 S=512 BH=128 causal=1: 0.528633 ms (38 calls per block), single 0.534944 ms, 16.2493 TFLOP/s, preparation 0.00511111 us per call, max err 0.0102474, kernels 2
+mma_epilogue_fused D=128 S=512 BH=128 causal=1: 0.405408 ms (49 calls per block), single 0.412768 ms, 21.1884 TFLOP/s, preparation 0.00497333 us per call, max err 0.00796485, kernels 1
+mma_raw D=128 S=512 BH=128 causal=1: 0.406542 ms (49 calls per block), single 0.412256 ms, 21.1292 TFLOP/s, preparation 0.00522667 us per call, max err 0.00598419, kernels 1
+mma_int8kv_separate D=128 S=512 BH=128 causal=1: 0.548067 ms (36 calls per block), single 0.55216 ms, 15.6732 TFLOP/s, preparation 0.00763964 us per call, max err 0.0110703, kernels 3
+mma_int8kv_fused D=128 S=512 BH=128 causal=1: 0.537033 ms (37 calls per block), single 0.543104 ms, 15.9952 TFLOP/s, preparation 0.00580702 us per call, max err 0.0110703, kernels 1
+mma_fp8kv_separate D=128 S=512 BH=128 causal=1: 0.545509 ms (37 calls per block), single 0.550208 ms, 15.7466 TFLOP/s, preparation 0.00803509 us per call, max err 0.0100138, kernels 3
+mma_fp8kv_fused D=128 S=512 BH=128 causal=1: 0.48505 ms (41 calls per block), single 0.48976 ms, 17.7094 TFLOP/s, preparation 0.00550476 us per call, max err 0.0100138, kernels 1
+simt_raw D=128 S=512 BH=128 causal=1: 26.8067 ms (1 calls per block), single 26.8074 ms, 0.32044 TFLOP/s, preparation 0.03 us per call, max err 0.0054791, kernels 1
+mma_raw D=128 S=1024 BH=64 causal=0: 1.31801 ms (16 calls per block), single 1.32342 ms, 26.0695 TFLOP/s, preparation 0.00694118 us per call, max err 0.00121388, kernels 1
+mma_int8kv_fused D=128 S=1024 BH=64 causal=0: 1.50755 ms (14 calls per block), single 1.51382 ms, 22.7918 TFLOP/s, preparation 0.00755556 us per call, max err 0.00177607, kernels 1
+mma_int8kv_separate D=128 S=1024 BH=64 causal=0: 1.46447 ms (14 calls per block), single 1.46979 ms, 23.4622 TFLOP/s, preparation 0.0105333 us per call, max err 0.00177607, kernels 3
+mma_fp8kv_fused D=128 S=1024 BH=64 causal=0: 1.40958 ms (15 calls per block), single 1.41523 ms, 24.3759 TFLOP/s, preparation 0.00829167 us per call, max err 0.00214875, kernels 1
+mma_fp8kv_separate D=128 S=1024 BH=64 causal=0: 1.46323 ms (14 calls per block), single 1.46771 ms, 23.482 TFLOP/s, preparation 0.0102222 us per call, max err 0.00214875, kernels 3
+mma_epilogue_fused D=128 S=1024 BH=64 causal=0: 1.31713 ms (16 calls per block), single 1.32237 ms, 26.0868 TFLOP/s, preparation 0.00737255 us per call, max err 0.00369007, kernels 1
+mma_epilogue_separate D=128 S=1024 BH=64 causal=0: 1.44779 ms (14 calls per block), single 1.45341 ms, 23.7325 TFLOP/s, preparation 0.00662222 us per call, max err 0.00412243, kernels 2
+simt_raw D=128 S=1024 BH=64 causal=0: 118.638 ms (1 calls per block), single 118.793 ms, 0.28962 TFLOP/s, preparation 0.075 us per call, max err 0.000976205, kernels 1
+mma_int8kv_separate D=128 S=1024 BH=64 causal=1: 0.866475 ms (23 calls per block), single 0.87168 ms, 19.8273 TFLOP/s, preparation 0.0113611 us per call, max err 0.00978386, kernels 3
+mma_int8kv_fused D=128 S=1024 BH=64 causal=1: 0.940596 ms (22 calls per block), single 0.948576 ms, 18.2649 TFLOP/s, preparation 0.00681159 us per call, max err 0.00978386, kernels 1
+mma_fp8kv_separate D=128 S=1024 BH=64 causal=1: 0.866685 ms (24 calls per block), single 0.871552 ms, 19.8225 TFLOP/s, preparation 0.00874667 us per call, max err 0.00868058, kernels 3
+mma_fp8kv_fused D=128 S=1024 BH=64 causal=1: 0.86746 ms (23 calls per block), single 0.874944 ms, 19.8048 TFLOP/s, preparation 0.00677778 us per call, max err 0.00868058, kernels 1
+mma_epilogue_separate D=128 S=1024 BH=64 causal=1: 0.851292 ms (24 calls per block), single 0.857344 ms, 20.1809 TFLOP/s, preparation 0.00538667 us per call, max err 0.015625, kernels 2
+mma_epilogue_fused D=128 S=1024 BH=64 causal=1: 0.724227 ms (28 calls per block), single 0.731488 ms, 23.7216 TFLOP/s, preparation 0.00625287 us per call, max err 0.015625, kernels 1
+mma_raw D=128 S=1024 BH=64 causal=1: 0.725402 ms (28 calls per block), single 0.731552 ms, 23.6832 TFLOP/s, preparation 0.00556322 us per call, max err 0.00475657, kernels 1
+simt_raw D=128 S=1024 BH=64 causal=1: 52.7671 ms (1 calls per block), single 52.7892 ms, 0.325579 TFLOP/s, preparation 0.0331667 us per call, max err 0.00453591, kernels 1
+mma_fp8kv_fused D=128 S=2048 BH=32 causal=0: 2.76633 ms (8 calls per block), single 2.7712 ms, 24.8414 TFLOP/s, preparation 0.0108148 us per call, max err 0.00134256, kernels 1
+mma_fp8kv_separate D=128 S=2048 BH=32 causal=0: 2.75102 ms (8 calls per block), single 2.75677 ms, 24.9797 TFLOP/s, preparation 0.0128148 us per call, max err 0.00151509, kernels 3
+mma_epilogue_fused D=128 S=2048 BH=32 causal=0: 2.60207 ms (8 calls per block), single 2.60736 ms, 26.4096 TFLOP/s, preparation 0.0111852 us per call, max err 0.00222102, kernels 1
+mma_epilogue_separate D=128 S=2048 BH=32 causal=0: 2.73232 ms (8 calls per block), single 2.73846 ms, 25.1506 TFLOP/s, preparation 0.00977778 us per call, max err 0.00324588, kernels 2
+mma_raw D=128 S=2048 BH=32 causal=0: 2.60301 ms (8 calls per block), single 2.60822 ms, 26.4 TFLOP/s, preparation 0.00940741 us per call, max err 0.00114033, kernels 1
+mma_int8kv_fused D=128 S=2048 BH=32 causal=0: 2.9663 ms (7 calls per block), single 2.97085 ms, 23.1667 TFLOP/s, preparation 0.0120833 us per call, max err 0.00131661, kernels 1
+mma_int8kv_separate D=128 S=2048 BH=32 causal=0: 2.7515 ms (8 calls per block), single 2.75664 ms, 24.9753 TFLOP/s, preparation 0.0136296 us per call, max err 0.00131661, kernels 3
+simt_raw D=128 S=2048 BH=32 causal=0: 220.596 ms (1 calls per block), single 220.689 ms, 0.311518 TFLOP/s, preparation 0.11 us per call, max err 0.000976145, kernels 1
+mma_epilogue_separate D=128 S=2048 BH=32 causal=1: 1.49496 ms (14 calls per block), single 1.50051 ms, 22.9838 TFLOP/s, preparation 0.0088 us per call, max err 0.0118944, kernels 2
+mma_epilogue_fused D=128 S=2048 BH=32 causal=1: 1.36375 ms (15 calls per block), single 1.36838 ms, 25.195 TFLOP/s, preparation 0.00754167 us per call, max err 0.00781256, kernels 1
+mma_raw D=128 S=2048 BH=32 causal=1: 1.36446 ms (15 calls per block), single 1.36912 ms, 25.182 TFLOP/s, preparation 0.00679167 us per call, max err 0.00576222, kernels 1
+mma_int8kv_separate D=128 S=2048 BH=32 causal=1: 1.51276 ms (14 calls per block), single 1.51718 ms, 22.7133 TFLOP/s, preparation 0.0127111 us per call, max err 0.00894392, kernels 3
+mma_int8kv_fused D=128 S=2048 BH=32 causal=1: 1.73761 ms (12 calls per block), single 1.74714 ms, 19.7742 TFLOP/s, preparation 0.0104103 us per call, max err 0.00894392, kernels 1
+mma_fp8kv_separate D=128 S=2048 BH=32 causal=1: 1.51263 ms (14 calls per block), single 1.51782 ms, 22.7152 TFLOP/s, preparation 0.0151111 us per call, max err 0.00616312, kernels 3
+mma_fp8kv_fused D=128 S=2048 BH=32 causal=1: 1.63116 ms (13 calls per block), single 1.63626 ms, 21.0646 TFLOP/s, preparation 0.00852381 us per call, max err 0.00616312, kernels 1
+simt_raw D=128 S=2048 BH=32 causal=1: 105.494 ms (1 calls per block), single 105.259 ms, 0.325703 TFLOP/s, preparation 0.035 us per call, max err 0.00465226, kernels 1
+mma_raw D=128 S=4096 BH=16 causal=0: 5.16912 ms (4 calls per block), single 5.17405 ms, 26.5885 TFLOP/s, preparation 0.0152 us per call, max err 0.00107372, kernels 1
+mma_int8kv_fused D=128 S=4096 BH=16 causal=0: 5.87854 ms (4 calls per block), single 5.8831 ms, 23.3798 TFLOP/s, preparation 0.0233333 us per call, max err 0.00127733, kernels 1
+mma_int8kv_separate D=128 S=4096 BH=16 causal=0: 5.31764 ms (4 calls per block), single 5.32176 ms, 25.8459 TFLOP/s, preparation 0.0192 us per call, max err 0.00127733, kernels 3
+mma_fp8kv_fused D=128 S=4096 BH=16 causal=0: 5.47111 ms (4 calls per block), single 5.47664 ms, 25.1208 TFLOP/s, preparation 0.0165333 us per call, max err 0.00117853, kernels 1
+mma_fp8kv_separate D=128 S=4096 BH=16 causal=0: 5.31521 ms (4 calls per block), single 5.32003 ms, 25.8577 TFLOP/s, preparation 0.0193333 us per call, max err 0.00117853, kernels 3
+mma_epilogue_fused D=128 S=4096 BH=16 causal=0: 5.16823 ms (4 calls per block), single 5.17405 ms, 26.593 TFLOP/s, preparation 0.0149333 us per call, max err 0.00212792, kernels 1
+mma_epilogue_separate D=128 S=4096 BH=16 causal=0: 5.29894 ms (4 calls per block), single 5.30435 ms, 25.9371 TFLOP/s, preparation 0.0144 us per call, max err 0.00320132, kernels 2
+mma_int8kv_separate D=128 S=4096 BH=16 causal=1: 2.76207 ms (8 calls per block), single 2.7671 ms, 24.8797 TFLOP/s, preparation 0.0133333 us per call, max err 0.00859225, kernels 3
+mma_int8kv_fused D=128 S=4096 BH=16 causal=1: 3.29278 ms (7 calls per block), single 3.30278 ms, 20.8698 TFLOP/s, preparation 0.01025 us per call, max err 0.00859225, kernels 1
+mma_fp8kv_separate D=128 S=4096 BH=16 causal=1: 2.75954 ms (8 calls per block), single 2.76384 ms, 24.9025 TFLOP/s, preparation 0.0126667 us per call, max err 0.00669646, kernels 3
+mma_fp8kv_fused D=128 S=4096 BH=16 causal=1: 3.11634 ms (7 calls per block), single 3.12445 ms, 22.0514 TFLOP/s, preparation 0.0114167 us per call, max err 0.00669646, kernels 1
+mma_epilogue_separate D=128 S=4096 BH=16 causal=1: 2.7437 ms (8 calls per block), single 2.74867 ms, 25.0463 TFLOP/s, preparation 0.00911111 us per call, max err 0.0103612, kernels 2
+mma_epilogue_fused D=128 S=4096 BH=16 causal=1: 2.61328 ms (8 calls per block), single 2.61853 ms, 26.2963 TFLOP/s, preparation 0.00844444 us per call, max err 0.00794616, kernels 1
+mma_raw D=128 S=4096 BH=16 causal=1: 2.61379 ms (8 calls per block), single 2.61773 ms, 26.2911 TFLOP/s, preparation 0.00837037 us per call, max err 0.00499368, kernels 1
+mma_fp8kv_fused D=128 S=8192 BH=8 causal=0: 10.8642 ms (2 calls per block), single 10.8678 ms, 25.3012 TFLOP/s, preparation 0.0273333 us per call, max err 0.00112775, kernels 1
+mma_fp8kv_separate D=128 S=8192 BH=8 causal=0: 10.4395 ms (2 calls per block), single 10.4441 ms, 26.3306 TFLOP/s, preparation 0.0284444 us per call, max err 0.00112841, kernels 3
+mma_epilogue_fused D=128 S=8192 BH=8 causal=0: 10.2969 ms (2 calls per block), single 10.2993 ms, 26.6953 TFLOP/s, preparation 0.0211111 us per call, max err 0.00210105, kernels 1
+mma_epilogue_separate D=128 S=8192 BH=8 causal=0: 10.428 ms (2 calls per block), single 10.4321 ms, 26.3595 TFLOP/s, preparation 0.0315556 us per call, max err 0.00318806, kernels 2
+mma_raw D=128 S=8192 BH=8 causal=0: 10.2961 ms (2 calls per block), single 10.3004 ms, 26.6973 TFLOP/s, preparation 0.0242222 us per call, max err 0.00105849, kernels 1
+mma_int8kv_fused D=128 S=8192 BH=8 causal=0: 11.699 ms (2 calls per block), single 11.7036 ms, 23.4958 TFLOP/s, preparation 0.0217778 us per call, max err 0.00114956, kernels 1
+mma_int8kv_separate D=128 S=8192 BH=8 causal=0: 10.4401 ms (2 calls per block), single 10.4427 ms, 26.3291 TFLOP/s, preparation 0.0264444 us per call, max err 0.00114956, kernels 3
+mma_epilogue_separate D=128 S=8192 BH=8 causal=1: 5.26417 ms (4 calls per block), single 5.26771 ms, 26.1084 TFLOP/s, preparation 0.0132 us per call, max err 0.011763, kernels 2
+mma_epilogue_fused D=128 S=8192 BH=8 causal=1: 5.13329 ms (4 calls per block), single 5.1385 ms, 26.7741 TFLOP/s, preparation 0.0189333 us per call, max err 0.00810623, kernels 1
+mma_raw D=128 S=8192 BH=8 causal=1: 5.13569 ms (4 calls per block), single 5.14077 ms, 26.7615 TFLOP/s, preparation 0.0388 us per call, max err 0.00751352, kernels 1
+mma_int8kv_separate D=128 S=8192 BH=8 causal=1: 5.28062 ms (4 calls per block), single 5.2847 ms, 26.027 TFLOP/s, preparation 0.0321333 us per call, max err 0.00951505, kernels 3
+mma_int8kv_fused D=128 S=8192 BH=8 causal=1: 6.45818 ms (4 calls per block), single 6.47206 ms, 21.2814 TFLOP/s, preparation 0.0176 us per call, max err 0.00951505, kernels 1
+mma_fp8kv_separate D=128 S=8192 BH=8 causal=1: 5.27814 ms (4 calls per block), single 5.28374 ms, 26.0393 TFLOP/s, preparation 0.0201333 us per call, max err 0.0104194, kernels 3
+mma_fp8kv_fused D=128 S=8192 BH=8 causal=1: 6.10134 ms (4 calls per block), single 6.10803 ms, 22.526 TFLOP/s, preparation 0.0162667 us per call, max err 0.0104194, kernels 1
+Collecting data...
+Generating '/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window-tmp/nsys-oscar/nsys-report-934d.qdstrm'
+[1/1] [0%                          ] e16-attention.nsys-rep[1/1] [0%                          ] e16-attention.nsys-rep[1/1] [1%                          ] e16-attention.nsys-rep[1/1] [2%                          ] e16-attention.nsys-rep[1/1] [5%                          ] e16-attention.nsys-rep[1/1] [6%                          ] e16-attention.nsys-rep[1/1] [7%                          ] e16-attention.nsys-rep[1/1] [8%                          ] e16-attention.nsys-rep[1/1] [9%                          ] e16-attention.nsys-rep[1/1] [10%                         ] e16-attention.nsys-rep[1/1] [11%                         ] e16-attention.nsys-rep[1/1] [12%                         ] e16-attention.nsys-rep[1/1] [13%                         ] e16-attention.nsys-rep[1/1] [14%                         ] e16-attention.nsys-rep[1/1] [=15%                        ] e16-attention.nsys-rep[1/1] [=16%                        ] e16-attention.nsys-rep[1/1] [=17%                        ] e16-attention.nsys-rep[1/1] [==18%                       ] e16-attention.nsys-rep[1/1] [==19%                       ] e16-attention.nsys-rep[1/1] [==20%                       ] e16-attention.nsys-rep[1/1] [=======================93%  ] e16-attention.nsys-rep[1/1] [=======================96%  ] e16-attention.nsys-rep[1/1] [========================98% ] e16-attention.nsys-rep[1/1] [========================100%] e16-attention.nsys-rep[1/1] [========================100%] e16-attention.nsys-rep
+Generated:
+	/home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/nsys/e16-attention/e16-attention.nsys-rep

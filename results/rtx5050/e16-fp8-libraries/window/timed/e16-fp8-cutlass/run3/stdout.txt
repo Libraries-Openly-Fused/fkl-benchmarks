@@ -1,0 +1,21 @@
+cutlass_fp8in D=64 S=4096 BH=4 causal=0: 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.000585735, mean err 0.000585735, kernels -1 | check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125
+cutlass_fp8in D=64 S=512 BH=128 causal=0: 0.763097 ms (27 calls per block), single 0.76704 ms, 11.2567 TFLOP/s, preparation 0.0135238 us per call, max err 0.0050683, mean err 0.000345683, kernels 2
+cutlass_fp8in D=64 S=512 BH=128 causal=1: 0.494877 ms (41 calls per block), single 0.498944 ms, 8.67886 TFLOP/s, preparation 0.013619 us per call, max err 0.00852323, mean err 0.000508758, kernels 2
+cutlass_fp8in D=64 S=1024 BH=64 causal=0: 1.39931 ms (15 calls per block), single 1.40275 ms, 12.2774 TFLOP/s, preparation 0.0150417 us per call, max err 0.00329143, mean err 0.000289711, kernels 2
+cutlass_fp8in D=64 S=1024 BH=64 causal=1: 0.822031 ms (25 calls per block), single 0.827328 ms, 10.4496 TFLOP/s, preparation 0.0145128 us per call, max err 0.0100526, mean err 0.000415108, kernels 2
+cutlass_fp8in D=64 S=2048 BH=32 causal=0: 2.67388 ms (8 calls per block), single 2.67686 ms, 12.8501 TFLOP/s, preparation 0.0201481 us per call, max err 0.00263563, mean err 0.000249984, kernels 2
+cutlass_fp8in D=64 S=2048 BH=32 causal=1: 1.48091 ms (14 calls per block), single 1.47952 ms, 11.6009 TFLOP/s, preparation 0.016 us per call, max err 0.0133879, mean err 0.000335318, kernels 2
+cutlass_fp8in D=64 S=4096 BH=16 causal=0: 5.2205 ms (4 calls per block), single 5.2233 ms, 13.1634 TFLOP/s, preparation 0.0238667 us per call, max err 0.00290799, mean err 0.000226698, kernels 2
+cutlass_fp8in D=64 S=4096 BH=16 causal=1: 2.78855 ms (8 calls per block), single 2.79453 ms, 12.3217 TFLOP/s, preparation 0.0227407 us per call, max err 0.0100845, mean err 0.000285606, kernels 2
+cutlass_fp8in D=64 S=8192 BH=8 causal=0: 10.3182 ms (2 calls per block), single 10.3214 ms, 13.3201 TFLOP/s, preparation 0.0335556 us per call, max err 0.00247267, mean err 0.000211747, kernels 2
+cutlass_fp8in D=64 S=8192 BH=8 causal=1: 5.38106 ms (4 calls per block), single 5.37459 ms, 12.7706 TFLOP/s, preparation 0.0252 us per call, max err 0.0104243, mean err 0.000253776, kernels 2
+cutlass_fp8in D=128 S=512 BH=128 causal=0: 1.66952 ms (12 calls per block), single 1.67309 ms, 10.2903 TFLOP/s, preparation 0.0151795 us per call, max err 0.00305331, mean err 0.000254186, kernels 2
+cutlass_fp8in D=128 S=512 BH=128 causal=1: 1.09279 ms (19 calls per block), single 1.09613 ms, 7.86052 TFLOP/s, preparation 0.0152 us per call, max err 0.00955844, mean err 0.000391506, kernels 2
+cutlass_fp8in D=128 S=1024 BH=64 causal=0: 2.90652 ms (7 calls per block), single 2.90906 ms, 11.8216 TFLOP/s, preparation 0.0171667 us per call, max err 0.00339302, mean err 0.000208635, kernels 2
+cutlass_fp8in D=128 S=1024 BH=64 causal=1: 1.75289 ms (12 calls per block), single 1.75702 ms, 9.80091 TFLOP/s, preparation 0.0167179 us per call, max err 0.00882423, mean err 0.000308526, kernels 2
+cutlass_fp8in D=128 S=2048 BH=32 causal=0: 5.58342 ms (4 calls per block), single 5.58653 ms, 12.3078 TFLOP/s, preparation 0.0212 us per call, max err 0.00190914, mean err 0.000176773, kernels 2
+cutlass_fp8in D=128 S=2048 BH=32 causal=1: 3.07082 ms (7 calls per block), single 3.07718 ms, 11.1891 TFLOP/s, preparation 0.01775 us per call, max err 0.0114447, mean err 0.000246344, kernels 2
+cutlass_fp8in D=128 S=4096 BH=16 causal=0: 10.7323 ms (2 calls per block), single 10.7346 ms, 12.8061 TFLOP/s, preparation 0.0342222 us per call, max err 0.0020152, mean err 0.000156868, kernels 2
+cutlass_fp8in D=128 S=4096 BH=16 causal=1: 5.68763 ms (4 calls per block), single 5.69142 ms, 12.0823 TFLOP/s, preparation 0.0221333 us per call, max err 0.0076983, mean err 0.000205331, kernels 2
+cutlass_fp8in D=128 S=8192 BH=8 causal=0: 21.1707 ms (1 calls per block), single 21.1695 ms, 12.9839 TFLOP/s, preparation 0.0376667 us per call, max err 0.00184697, mean err 0.000145827, kernels 2
+cutlass_fp8in D=128 S=8192 BH=8 causal=1: 10.9199 ms (2 calls per block), single 10.923 ms, 12.5861 TFLOP/s, preparation 0.03 us per call, max err 0.0138185, mean err 0.000178726, kernels 2

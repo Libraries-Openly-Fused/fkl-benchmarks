@@ -37,7 +37,7 @@ the check pass's outputs.
 Every on-disk cache is a new empty folder given by the window: TRITON_CACHE_DIR, TRITON_HOME and TMPDIR (checked).
   E21_CROPS=10,150, E21_DUMP_DIR=<folder> (the check pass), E21_NO_TIMING=1. E21_TEST_CPU=1: a test of the program on the CPU (Triton's
   interpreter, TRITON_INTERPRET=1, on CPU tensors; CUDA_VISIBLE_DEVICES empty); its files say so and are no result.
-  Writes e21_triton_checks.csv, e21_triton_compiles.csv, e21_triton_timing.csv, e21_triton_calls.csv (and e21_triton_dump.csv).
+  Writes e21_triton_checks.csv, e21_triton_compiles.csv, e21_triton_timing.csv, e21_triton_calls.csv, e21_triton_repetitions.csv (and e21_triton_dump.csv).
 """
 import os
 import sys
@@ -151,6 +151,7 @@ def main():
                                                       "warmup_ms", "kernels_compiled_before_timing", "kernels_compiled_after_timing",
                                                       "recompiled_during_timing", "intermediate_bytes", "intermediate_note"])
     calls_csv = H.Csv("e21_triton_calls.csv", hdr, ["n", "row", "call", "positions", "whole_call_us"])
+    repetitions = H.Repetitions("e21_triton_repetitions.csv", hdr)
     dump_csv = H.Csv("e21_triton_dump.csv", hdr, ["n", "positions", "row", "sampling", "pair", "file", "bytes", "sha256"]) if dump_dir else None
 
     for n in H.CROP_COUNTS:
@@ -196,7 +197,7 @@ def main():
             continue
         # ---- The timing
         k0 = compiled_kernels()
-        mean, mn, mx, warm, warm_ms = H.time_row("triton", n, call, lambda o: sync(), pos, nvtx, calls_csv)
+        mean, mn, mx, warm, warm_ms = H.time_row("triton", n, call, lambda o: sync(), pos, nvtx, calls_csv, repetitions)
         k1 = compiled_kernels()
         # the intermediate memory: one extra untimed call
         if TEST_CPU:

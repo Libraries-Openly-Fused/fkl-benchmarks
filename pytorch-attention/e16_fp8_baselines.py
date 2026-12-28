@@ -48,7 +48,7 @@ import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from e16_baselines import (COLUMNS, clean, errors, file_sha256, first_line, flash_attn4_choices, flash_attn4_name, flash_attn4_others, flops, kernels_of, measure,  # noqa: E402
+from e16_baselines import (COLUMNS, Repetitions, clean, errors, file_sha256, first_line, flash_attn4_choices, flash_attn4_name, flash_attn4_others, flops, kernels_of, measure,  # noqa: E402
                            os_kernel_lines, read_plan_choices)
 
 PEAKED = (64, 4096, 4)   # D, S, BH of the check input
@@ -115,7 +115,7 @@ def main():
     _dynamo.config.accumulated_cache_size_limit = 1024
     convert = torch.compile(lambda q_, k_, v_, sq, sk, sv: tuple((x.to(torch.float32) * s).to(torch.bfloat16) for x, s in ((q_, sq), (k_, sk), (v_, sv))), dynamic=False)
 
-    with open(a.out, "w", newline="") as f:
+    with open(a.out, "w", newline="") as f, Repetitions(a.out) as repetitions:
         smi = subprocess.run(["nvidia-smi", "--query-gpu=driver_version,clocks.max.sm,power.limit", "--format=csv,noheader", "-i", os.environ.get("CUDA_VISIBLE_DEVICES", "0")], capture_output=True, text=True).stdout
         versions = "; ".join(f"{p} {importlib.metadata.version(p)}" for p in (() if native else ("flash-attn",)) + ("flash-attn-4", "nvidia-cutlass-dsl", "nvidia-cudnn-frontend", "nvidia-cudnn-cu13", "triton"))
         for line in ["# experiment: E16 with FP8 inputs, Python baselines (cuDNN's FP8 attention, flash-attn 2 and flash-attention 4 after a conversion to bf16)",
@@ -172,11 +172,12 @@ def main():
                             torch.cuda.synchronize()
                         emit(name, position, blocks=0, max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", schedule=clean(schedule), note="profile run: one call in an NVTX range, not timed")
                         return
-                    ms, lo, hi, single, reps, t0, t1 = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                    ms, lo, hi, single, reps, t0, t1, per_call = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
                     nk, names = kernels_of(fn)
                     emit(name, position, blocks=a.iters, calls_per_block=reps, t_start_ms=t0, t_end_ms=t1, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}", single_ms_median=f"{single:.5f}",
                          tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", kernels=nk, kernel_facts=clean(names),
                          schedule=clean(schedule), prep_us_per_call="none")
+                    repetitions.write(name, d, seq, causal, per_call, reps)
                 except Exception as e:  # noqa: BLE001
                     emit(name, position, blocks=0, note=clean(first_line(e)))
                     torch.cuda.empty_cache()

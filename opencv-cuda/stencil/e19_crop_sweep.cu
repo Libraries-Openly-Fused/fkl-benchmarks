@@ -143,6 +143,10 @@
 //                E19_SPIN_US (default 5,000 us), so the interval runs from the end of the spin to the end of the call's last kernel, if the host
 //                has enqueued the whole call before the spin ends. An nsys run of the timing shows whether it has (no gap between the kernels)
 //   Each interval of each row is inside an NVTX range ("whole_call:<row>", "kernel_only:<row>"). Every row of the CSV has the column crops (N).
+// The printed pairs (e19_crop_sweep_repetitions.csv), after that: opencv_cuda and fkl_batch timed in turn, then npp and fkl_batch, by fklb::timePair:
+//   20 repetitions of one call of the first row and then one call of the second, each in the whole_call interval, after at least 500 ms of the same
+//   calls. Every value is in the file (common/repetitions_csv.h). A call finds the caches as the other row left them.
+// E19_PAIRS_ONLY=1: the checks and the pairs; the rows are not timed alone, and e19_batched_box.csv is not written.
 // E19_CROPS=<N>: the number of crops, one of 1, 10, 20, ..., 150 (required).
 // E19_ONLY=a,b: only these rows. E19_NO_TIMING=1: the checks only. E19_PROFILE=1: every selected row is called once outside any range (a
 // warm-up, so that what a first call allocates is not counted), then E19_PROFILE_CALLS times (default 10), each call in an NVTX range
@@ -151,6 +155,7 @@
 #include <common/main.h>
 #include <common/csv_writer.h>
 #include <common/cuda_timing.h>
+#include <common/repetitions_csv.h>
 #include <common/status_check.h>
 
 #include <fused_kernel/fused_kernel.h>
@@ -589,10 +594,11 @@ int launchWithCrops() {
     const bool profile = envIs1("E19_PROFILE");
     const bool timing = !profile && !envIs1("E19_NO_TIMING");
     const int profileCalls = std::getenv("E19_PROFILE_CALLS") != nullptr ? std::atoi(std::getenv("E19_PROFILE_CALLS")) : 10;
+    const bool pairsOnly = envIs1("E19_PAIRS_ONLY");
     const char* dumpDir = std::getenv("E19_DUMP");
     std::cout << "E19 batched box: "
               << (profile ? "profile mode (a warm-up call, then E19_PROFILE_CALLS calls per row, each in its NVTX range; nothing compared, nothing timed)"
-                          : (timing ? "checks, then the timing" : "checks only (E19_NO_TIMING=1)"))
+                          : (!timing ? "checks only (E19_NO_TIMING=1)" : (pairsOnly ? "checks, then the timing of the pairs (E19_PAIRS_ONLY=1)" : "checks, then the timing")))
               << std::endl;
     const std::vector<unsigned char> frame = seededNoise(SRC_W, SRC_H);
     const size_t hostRow = static_cast<size_t>(SRC_W) * 3;
@@ -1011,7 +1017,7 @@ int launchWithCrops() {
     //                it), the stop event. The interval runs from the end of the spin to the end of the call's last kernel, if the host has enqueued
     //                the call before the spin ends (an nsys run of the timing checks it).
     // Each interval of each row is inside an NVTX range ("whole_call:<row>", "kernel_only:<row>") for the profiler.
-    if (timing && allOk) {
+    if (timing && allOk && !pairsOnly) {
         fklb::CsvWriter t("e19_batched_box.csv",
                           "E19 batched box: whole-call and kernel-only times of one frame (" + std::to_string(CROPS) + " crops)",
                           {"crops", "version", "interval", "mean_ms", "min_ms", "iterations", "spin_us"});
@@ -1031,6 +1037,25 @@ int launchWithCrops() {
             t.row(CROPS, row.version, "kernel_only", gpu.mean, gpu.min, fklb::ITERATIONS, spinUs());
             std::cout << row.version << ": whole call mean " << whole.mean << " ms (min " << whole.min << "); kernel only mean " << gpu.mean << " ms (min "
                       << gpu.min << ")" << std::endl;
+        }
+    }
+    // ---- The printed pairs, timed in turn (fklb::timePair) in the whole_call interval, after the rows' own timing; every repetition goes to the CSV. Each
+    // pair is inside an NVTX range ("pair:<A>|<B>")
+    if (timing && allOk) {
+        fklb::RepetitionsCsv repetitions("e19_crop_sweep_repetitions.csv", "stencil",
+                                         "E19 crop sweep, whole_call: the two rows of a pair timed in turn, one call each per repetition, CUDA events around one call of "
+                                         "the whole frame, after at least 500 ms of the same calls; point = crops");
+        const auto rowOf = [&](const std::string& version) -> const Row& {
+            return *std::find_if(rows.begin(), rows.end(), [&](const Row& row) { return row.version == version; });
+        };
+        for (const std::string baseline : {"opencv_cuda", "npp"}) {
+            if (!selected(baseline) || !selected("fkl_batch")) continue;
+            std::vector<double> msA, msB;
+            nvtxRangePushA(("pair:" + baseline + "|fkl_batch").c_str());
+            fklb::timePair(cs, rowOf(baseline).call, rowOf("fkl_batch").call, msA, msB);
+            nvtxRangePop();
+            repetitions.pair(std::to_string(CROPS), baseline, "fkl_batch", msA, msB);
+            std::cout << baseline << " and fkl_batch in turn: " << msA.size() << " repetitions" << std::endl;
         }
     } else if (timing) {
         std::cout << "not timed: a check failed" << std::endl;

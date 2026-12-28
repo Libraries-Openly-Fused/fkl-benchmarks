@@ -13,6 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+# This is the script of the record results/rx9060/e21-cross-library-rpp (100 timed calls in every process). The program now makes 20 repetitions in a
+# start and does not read the clock at the timed start; its runs: results/rx9060/repetitions-100/window.sh.
+#
 # e21_rpp_window.sh <out dir> <checkout> <build dir>: the window of E21 on the AMD GPU (rpp/e21_rpp.h: fkl, fkl_half_pixel, rpp), E21's
 # protocol (results/rtx4090/e21-cross-library/README.md) with rocprofv3 in place of nsys.
 #   <checkout>   the detached worktree of the build (cross-library/e21_rpp_build.sh), at a commit of main's first-parent history

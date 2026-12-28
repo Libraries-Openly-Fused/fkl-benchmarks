@@ -21,6 +21,14 @@
 // a fk::Stream, RPP a dense hipMalloc buffer and a hipStream_t, the hand-written kernel a hipMallocPitch image (fk::Ptr2D allocates its device
 // memory with hipMallocPitch too), a hipMalloc output and a hipStream_t. No FKL object is used on the RPP side or by the hand-written kernel.
 //
+// The timing: the two pairs rpp_crop_batch_unsplit|fastrpp_shared_once and hand_roi_halfpixel_once|fkl_fused_halfpixel_once at N = 10 to 150, each
+// 20 repetitions in one start of the program (fklb::repeatPair of common/hip_timing.h: one run of the first, then one run of the second, each on its
+// own stream and in the interval described below, after a warm-up of the same runs of at least 2 s that ends when their time is steady). Every value
+// is in benchmark_rpp_preprocessing_repetitions.csv, and benchmark_rpp_preprocessing_a_GPU_AMD.csv has their median, minimum, maximum and mean. The
+// clocks and links are read before the warm-up and after the last repetition, not between them. The paper's results are the mean of 100
+// repetitions: five starts. The numerical checks run for every variant, whatever is timed.
+// With E5_ALONE=1, the timing of the records before that rule: every variant alone, N = 10 to 300, as follows.
+//
 // Variants. Wall clock on the host, including the synchronisation of the stream (common/hip_wallclock.h): E5_WARMUP (3) warm-up runs, then a
 // warm-up of at least E5_WARMUP_SECONDS (2.0 s; 0 to 10, the warm-up ends after 10 s at the latest) that goes on until the mean time of two
 // consecutive windows of 0.25 s differs by at most 2 percent, then E5_ITERS (30) timed runs; median, min, max, mean.
@@ -79,14 +87,17 @@
 // mean = sub / 0.3 and std = div / 0.3. Output widths are multiples of 8: the kernels of both RPP calls (RPP 3.2.0) write 8 pixels per thread
 // and check only the first against the width. RPP's ROI array has padding for the ROI overflow of RPP 3.2.0 (see runA), and after RPP's calls
 // the program checks that RPP's other pinned arrays are unchanged.
-// Environment: E5_ITERS, E5_WARMUP, E5_WARMUP_SECONDS, E5_ROTATE_OFFSET (checked: common/env_args.h), E5_IMAGE (a binary PPM tiled over the
+// Environment: E5_ALONE (0), and with E5_ALONE=1 also E5_ONLY (a,b: only these variants), E5_ITERS, E5_WARMUP, E5_WARMUP_SECONDS and
+// E5_ROTATE_OFFSET; E5_MAX_CROPS (the largest N: 150, or 300 with E5_ALONE=1) (checked: common/env_args.h), E5_IMAGE (a binary PPM tiled over the
 // frame instead of seeded noise), E5_IMAGE_INFO.
-// CSVs in the working directory: benchmark_rpp_preprocessing_a_GPU_AMD.csv and benchmark_rpp_preprocessing_a_agreement_GPU_AMD.csv. Each timing
+// CSVs in the working directory: benchmark_rpp_preprocessing_repetitions.csv (the pairs), benchmark_rpp_preprocessing_a_GPU_AMD.csv and
+// benchmark_rpp_preprocessing_a_agreement_GPU_AMD.csv. Each timing
 // row records the graphics clock, the memory clock, and the speed and width of two PCIe links at the start of the warm-up, at the start of the
 // timed runs and after them (common/hip_wallclock.h): card_link_* is the GPU function's own link, which on the RX 9060 is the link inside the
 // card (to its PCIe switch), and host_link_* is the link of the root port above the GPU, the link to the host.
 #include <common/csv_writer.h>
 #include <common/env_args.h>
+#include <common/hip_timing.h>
 #include <common/hip_wallclock.h>
 #include <common/main.h>
 #include <common/ppm.h>
@@ -372,7 +383,16 @@ struct Output {
     int warmup, iters;
     double warmupSeconds{2.0}; // minimum warm-up of a variant, see fklb::measureWall (steady state rule)
     int rotateOffset{0};       // E5_ROTATE_OFFSET: added to the index of the point that selects the first variant of the rotated order
+    fklb::RepetitionsCsv* repetitions{nullptr};
+    bool alone{false};         // E5_ALONE
+    int maxCrops{300};         // E5_MAX_CROPS
 };
+
+// E5_ONLY=a,b: with E5_ALONE=1, only these variants
+inline bool selected(const std::string& name) {
+    const char* e = std::getenv("E5_ONLY");
+    return e == nullptr || (std::string(",") + e + ",").find("," + name + ",") != std::string::npos;
+}
 
 struct Variant {
     std::string name;
@@ -380,8 +400,7 @@ struct Variant {
     std::function<void(fklb::WallClock::time_point&)> run;
 };
 
-inline void timeVariant(Output& out, const int batch, const Variant& v) {
-    const fklb::WallStats s = fklb::measureWall(v.run, out.warmup, out.iters, out.warmupSeconds, true);
+inline void statsRow(Output& out, const int batch, const Variant& v, const fklb::WallStats& s) {
     out.timing->row(batch, v.name, v.calls, s.median, s.min, s.max, s.mean, s.firstMedian, s.secondMedian, s.iters, s.warmupSeconds,
                     s.warmupSteady ? 1 : 0, s.gpuClockStartMHz, s.gpuClockTimedMHz, s.gpuClockEndMHz, s.memClockStartMHz, s.memClockTimedMHz,
                     s.memClockEndMHz, s.cardLinkGTsStart, s.cardLinkGTsTimed, s.cardLinkGTsEnd, s.cardLinkWidthStart, s.cardLinkWidthTimed,
@@ -389,6 +408,52 @@ inline void timeVariant(Output& out, const int batch, const Variant& v) {
                     s.hostLinkWidthEnd);
     std::cout << "  " << v.name << ": median " << s.median << " ms (min " << s.min << ", max " << s.max << "; build " << s.firstMedian << ", compute "
               << s.secondMedian << ")" << std::endl;
+}
+
+inline void timeVariant(Output& out, const int batch, const Variant& v) {
+    statsRow(out, batch, v, fklb::measureWall(v.run, out.warmup, out.iters, out.warmupSeconds, true));
+}
+
+// A pair, timed in turn: the interval of a run is the one of fklb::measureWall. The parts of a run are not recorded (NaN), and neither are the clocks
+// and links at the start of the timed runs (-1): nothing is read between the warm-up and the first repetition
+inline void timePairOf(Output& out, const int batch, const Variant& a, const Variant& b) {
+    const auto interval = [](const Variant& v) {
+        fklb::WallClock::time_point split{};
+        const auto start = fklb::WallClock::now();
+        v.run(split);
+        return std::chrono::duration<double, std::milli>(fklb::WallClock::now() - start).count();
+    };
+    fklb::WallStats s;
+    s.gpuClockStartMHz = fklb::amdGpuClockMHz();
+    s.memClockStartMHz = fklb::amdGpuMemClockMHz();
+    s.cardLinkGTsStart = fklb::amdCardLinkGTs();
+    s.cardLinkWidthStart = fklb::amdCardLinkWidth();
+    s.hostLinkGTsStart = fklb::amdHostLinkGTs();
+    s.hostLinkWidthStart = fklb::amdHostLinkWidth();
+    std::vector<double> msA, msB;
+    const fklb::PairWarmUp warmUp = fklb::repeatPair([&] { return interval(a); }, [&] { return interval(b); }, msA, msB);
+    s.gpuClockEndMHz = fklb::amdGpuClockMHz();
+    s.memClockEndMHz = fklb::amdGpuMemClockMHz();
+    s.cardLinkGTsEnd = fklb::amdCardLinkGTs();
+    s.cardLinkWidthEnd = fklb::amdCardLinkWidth();
+    s.hostLinkGTsEnd = fklb::amdHostLinkGTs();
+    s.hostLinkWidthEnd = fklb::amdHostLinkWidth();
+    s.warmupSeconds = warmUp.seconds;
+    s.warmupSteady = warmUp.steady;
+    s.iters = fklb::REPETITIONS;
+    out.repetitions->pair(std::to_string(batch), a.name, b.name, msA, msB);
+    std::cout << "  " << a.name << "|" << b.name << ": warm-up " << warmUp.seconds << " s, " << warmUp.calls << " runs of each, "
+              << (warmUp.steady ? "steady" : "NOT STEADY") << "; sclk " << s.gpuClockEndMHz << " MHz after the last repetition" << std::endl;
+    const auto report = [&](const Variant& v, std::vector<double> ms) {
+        std::sort(ms.begin(), ms.end());
+        s.median = fklb::detail::medianOfSorted(ms);
+        s.min = ms.front();
+        s.max = ms.back();
+        s.mean = fklb::timingOf(ms).mean;
+        statsRow(out, batch, v, s);
+    };
+    report(a, msA);
+    report(b, msB);
 }
 
 // The variants of one point in a rotated order: the first one is variant (pointIndex mod the number of variants). A GPU that was at rest ramps its
@@ -905,8 +970,8 @@ void runA(fk::Stream_<fk::ParArch::GPU_AMD>& fkStream, fk::Ptr2D<fk::uchar3>& fk
     std::cout << "  fastrpp intermediate tensor: " << (fastrppResizedWritten == 0 ? "not written (one kernel)" : "WRITTEN") << std::endl;
 
     // ---- Timing
-    timeRotated(out, N, N / 10 - 1,
-                {{"fkl_fused", 1, fklFused},
+    const std::vector<Variant> variants{
+                 {"fkl_fused", 1, fklFused},
                  {"fkl_fused_halfpixel", 1, fklFusedHalf},
                  {"fkl_perop_batch", 6, fklPerOp},
                  {"rpp_crop_batch", N + 2, rppCropBatch},
@@ -918,7 +983,21 @@ void runA(fk::Stream_<fk::ParArch::GPU_AMD>& fkStream, fk::Ptr2D<fk::uchar3>& fk
                  {"hand_roi_halfpixel_once", 1, handRoiHalfOnce},
                  {"fastrpp_shared", 1, fastrppShared},
                  {"fastrpp_crop_batch", N + 1, fastrppCrop},
-                 {"fastrpp_shared_once", 1, fastrppSharedOnce}});
+                 {"fastrpp_shared_once", 1, fastrppSharedOnce}};
+    if (out.alone) {
+        std::vector<Variant> chosen;
+        for (const Variant& v : variants) {
+            if (selected(v.name)) chosen.push_back(v);
+        }
+        if (chosen.empty()) throw std::runtime_error("E5_ONLY names no variant");
+        timeRotated(out, N, N / 10 - 1, chosen);
+    } else {
+        const auto named = [&](const std::string& name) -> const Variant& {
+            return *std::find_if(variants.begin(), variants.end(), [&](const Variant& v) { return v.name == name; });
+        };
+        timePairOf(out, N, named("rpp_crop_batch_unsplit"), named("fastrpp_shared_once"));
+        timePairOf(out, N, named("hand_roi_halfpixel_once"), named("fkl_fused_halfpixel_once"));
+    }
     checkRppArrays("in the timed calls");
     out.timing->flush();
     out.agreement->flush();
@@ -946,7 +1025,10 @@ template <int... Ns>
 void runAll(fk::Stream_<fk::ParArch::GPU_AMD>& fkStream, fk::Ptr2D<fk::uchar3>& fklFrame, const hipStream_t rppStream, const unsigned char* rppFrame,
             const hipStream_t handStream, const unsigned char* handFrame, const size_t handPitch, const hipStream_t fastrppStream, unsigned char* fastrppFrame,
             const std::vector<unsigned char>& hostFrame, Output& out, std::integer_sequence<int, Ns...>) {
-    (runA<(Ns + 1) * 10>(fkStream, fklFrame, rppStream, rppFrame, handStream, handFrame, handPitch, fastrppStream, fastrppFrame, hostFrame, out), ...);
+    (((Ns + 1) * 10 <= out.maxCrops ? runA<(Ns + 1) * 10>(fkStream, fklFrame, rppStream, rppFrame, handStream, handFrame, handPitch, fastrppStream,
+                                                          fastrppFrame, hostFrame, out)
+                                    : void()),
+     ...);
 }
 
 } // namespace rppbench
@@ -958,6 +1040,9 @@ int launch() {
     const int warmup = fklb::envInt("E5_WARMUP", 3), iters = fklb::envInt("E5_ITERS", 30, 1, 1000000);
     const double warmupSeconds = fklb::envDouble("E5_WARMUP_SECONDS", 2.0, 0.0, 10.0); // the warm-up ends after 10 s whatever the value
     const int rotateOffset = fklb::envInt("E5_ROTATE_OFFSET", 0);
+    const bool alone = fklb::envInt("E5_ALONE", 0, 0, 1) == 1;
+    const int maxCrops = fklb::envInt("E5_MAX_CROPS", alone ? 300 : 150, 10, 300);
+    if (!alone && std::getenv("E5_ONLY") != nullptr) throw std::runtime_error("E5_ONLY chooses variants that are timed alone: it needs E5_ALONE=1");
 
     // The frame, as host bytes (dense RGB, SRC_W * 3 bytes per row): a natural image tiled over it, or seeded noise
     std::vector<unsigned char> hostFrame(static_cast<size_t>(SRC_W) * SRC_H * 3);
@@ -1055,7 +1140,12 @@ int launch() {
                               "two parts of a run: FKL build = the crop views and the operations (host), compute = executeOperations and the "
                               "synchronisation (no synchronisation between them); rpp_crop_batch build = the copies and a stream synchronisation, compute = "
                               "the ROIs, the two RPP calls and a stream synchronisation, so its total has one synchronisation more than "
-                              "rpp_crop_batch_unsplit, which has no parts (nan); the median of the runs is not the sum of the medians of the parts; "
+                              "rpp_crop_batch_unsplit, which has no parts (nan); the median of the runs is not the sum of the medians of the parts; " +
+                              (alone ? std::string() : std::string("TIMED: the pairs rpp_crop_batch_unsplit|fastrpp_shared_once and hand_roi_halfpixel_once|"
+                              "fkl_fused_halfpixel_once in turn, " + std::to_string(fklb::REPETITIONS) + " repetitions, every value in "
+                              "benchmark_rpp_preprocessing_repetitions.csv; the parts (nan) and the values at the start of the timed runs (-1) are not recorded: nothing "
+                              "is read between the warm-up of a pair and its first repetition; the warm-up is runs of the pair, at least 2 s, with the rule below; not "
+                              "timed: the other variants. With E5_ALONE=1 instead: ")) +
                               "warm-up: " + std::to_string(warmup) + " runs, at least " +
                               std::to_string(warmupSeconds).substr(0, std::to_string(warmupSeconds).find('.') + 2) +
                               " s and until the mean time of two consecutive windows of 0.25 s differs by at most 2 percent (cap 10 s; the columns "
@@ -1077,7 +1167,10 @@ int launch() {
     fklb::CsvWriter agreeA("benchmark_rpp_preprocessing_a_agreement_GPU_AMD.csv", "benchmark_rpp_preprocessing_a",
                            {"batch", "comparison", "region", "max_abs_diff", "mean_abs_diff", "fraction_over_1e-4", "pass", "note"},
                            notes + "; pass -1 = informational; tolerance 1e-4 absolute");
-    Output outA{&timingA, &agreeA, true, warmup, iters, warmupSeconds, rotateOffset};
+    fklb::RepetitionsCsv repetitions("benchmark_rpp_preprocessing_repetitions.csv", "pipeline",
+                                     "a repetition = one run of the first version of the pair, then one of the second, each on its own stream: host wall clock around "
+                                     "the call and the synchronisation of its stream, after a warm-up of the same runs (fklb::repeatPair of common/hip_timing.h)");
+    Output outA{&timingA, &agreeA, true, warmup, iters, warmupSeconds, rotateOffset, &repetitions, alone, maxCrops};
     runAll(fkStream, fklFrame, rppStream, rppFrame, handStream, handFrame, handPitch, fastrppStream, fastrppFrame, hostFrame, outA,
            std::make_integer_sequence<int, 30>{});
     FKLB_HIP_CHECK(hipFree(handFrame));

@@ -36,7 +36,7 @@ Every on-disk cache is a new empty folder given by the window: TMPDIR and CUDA_C
 toolkit's NVRTC and headers: LD_LIBRARY_PATH and CUDA_PATH name toolchains/cuda-13.4.3 (checked).
   E21_CROPS=10,150, E21_DUMP_DIR=<folder> (the check pass), E21_NO_TIMING=1. E21_TEST_CPU=1: a test of the program on the CPU (the module
   built for llvm and run on tvm.cpu(); CUDA_VISIBLE_DEVICES empty); its files say so and are no result.
-  Writes e21_tvm_checks.csv, e21_tvm_timing.csv, e21_tvm_calls.csv (and e21_tvm_dump.csv).
+  Writes e21_tvm_checks.csv, e21_tvm_timing.csv, e21_tvm_calls.csv, e21_tvm_repetitions.csv (and e21_tvm_dump.csv).
 """
 import os
 import sys
@@ -147,7 +147,7 @@ def main():
              f"range per timed call pushed before the clock and popped after it; relax.build with the default pipeline, fast math at TVM's default "
              f"(on)" + ("" if timing else "; NOT TIMED (check pass or checks only)") + ("; CPU TEST: llvm target, NOT A RESULT" if test_cpu else ""))
     hdr_lines = None
-    checks = timing_csv = calls_csv = dump_csv = None
+    checks = timing_csv = calls_csv = repetitions = dump_csv = None
 
     for n in H.CROP_COUNTS:
         if not H.listed("E21_CROPS", n):
@@ -165,6 +165,7 @@ def main():
                                                                  "warmup_calls", "warmup_ms", "compiled", "recompiled_during_timing",
                                                                  "intermediate_bytes", "intermediate_note"])
             calls_csv = H.Csv("e21_tvm_calls.csv", hdr_lines, ["n", "row", "call", "positions", "whole_call_us"])
+            repetitions = H.Repetitions("e21_tvm_repetitions.csv", hdr_lines)
             if dump_dir:
                 dump_csv = H.Csv("e21_tvm_dump.csv", hdr_lines, ["n", "positions", "row", "sampling", "pair", "file", "bytes", "sha256"])
 
@@ -193,7 +194,7 @@ def main():
             del out
         if not timing:
             continue
-        mean, mn, mx, warm, warm_ms = H.time_row("tvm", n, call, sync, pos, nvtx, calls_csv)
+        mean, mn, mx, warm, warm_ms = H.time_row("tvm", n, call, sync, pos, nvtx, calls_csv, repetitions)
         timing_csv.row(n, "tvm", "fkl_half_pixel", "HALF_PIXEL", H.TIMED_CALLS, mean, mn, mx, warm, warm_ms, "ahead of time (relax.build)", "no",
                        "-", "not measured: the Relax VM does not report it")
         print(f"N {n}  tvm: whole_call mean {mean:.2f} us (min {mn:.2f}, max {mx:.2f}), {warm} warm-up calls in {warm_ms:.0f} ms", flush=True)

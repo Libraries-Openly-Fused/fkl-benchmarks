@@ -28,7 +28,7 @@ Every on-disk cache is a new empty folder given by the window: TMPDIR and CUDA_C
 is off (its default; checked).
   E21_CROPS=10,150, E21_DUMP_DIR=<folder> (the check pass), E21_NO_TIMING=1. E21_TEST_CPU=1: a test of the program on the CPU
   (JAX_PLATFORMS=cpu, CUDA_VISIBLE_DEVICES empty); its files say so and are no result.
-  Writes e21_jax_checks.csv, e21_jax_timing.csv, e21_jax_calls.csv (and e21_jax_dump.csv).
+  Writes e21_jax_checks.csv, e21_jax_timing.csv, e21_jax_calls.csv, e21_jax_repetitions.csv (and e21_jax_dump.csv).
 """
 import os
 import sys
@@ -111,6 +111,7 @@ def main():
                                                    "warmup_ms", "jit_cache_before_warmup", "jit_cache_after_timing", "recompiled_during_timing",
                                                    "intermediate_bytes", "intermediate_note"])
     calls_csv = H.Csv("e21_jax_calls.csv", hdr, ["n", "row", "call", "positions", "whole_call_us"])
+    repetitions = H.Repetitions("e21_jax_repetitions.csv", hdr)
     dump_csv = H.Csv("e21_jax_dump.csv", hdr, ["n", "positions", "row", "sampling", "pair", "file", "bytes", "sha256"]) if dump_dir else None
 
     for n in H.CROP_COUNTS:
@@ -135,7 +136,7 @@ def main():
         if not timing:
             continue
         c0 = jax_row._cache_size()
-        mean, mn, mx, warm, warm_ms = H.time_row("jax", n, call, sync, pos, nvtx, calls_csv)
+        mean, mn, mx, warm, warm_ms = H.time_row("jax", n, call, sync, pos, nvtx, calls_csv, repetitions)
         c1 = jax_row._cache_size()
         temp = jax_row.lower(frame, np.asarray(pos[0], dtype=np.int32)).compile().memory_analysis().temp_size_in_bytes
         timing_csv.row(n, "jax", "fkl_half_pixel", "HALF_PIXEL", H.TIMED_CALLS, mean, mn, mx, warm, warm_ms, c0, c1, "yes" if c1 != c0 else "no", temp,

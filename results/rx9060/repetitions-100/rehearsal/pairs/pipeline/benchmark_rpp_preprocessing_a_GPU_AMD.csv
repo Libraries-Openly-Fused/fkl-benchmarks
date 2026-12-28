@@ -1,0 +1,78 @@
+# experiment: benchmark_rpp_preprocessing_a
+# notes: FKL HIP vs RPP, FastRPP and hand-written kernels; source: seeded noise (LCG, seed 12345); RPP 3.2.0 (ROCm package amdrocm-rpp), rppt tensor API, HIP back-end; rpp_crop_batch: the N crops copied into one dense batch (one hipMemcpy2DAsync per crop), then rppt_resize_mirror_normalize (BILINEAR, one ROI XYWH per crop: the whole crop, source U8 NHWC with batch stride CROP_H * CROP_W * 3, destination F32 NCHW, mirror off) and rppt_channel_permute (F32 NCHW); RPP has its own frame (dense hipMalloc) and its own hipStream_t; output widths are multiples of 8; FKL: fk::PerThreadRead::build(crop2D views).then(Resize) -> VectorReorder<float3, 2, 1, 0> -> Mul -> Sub -> Div -> TensorSplit, TransformDPP<GPU_AMD, TF::DISABLED>, the crop views and every operation built in every timed call; hand_batch: the hand-written fused kernel of E1c (handwritten-cuda/e1_preproc.cu: handPreproc) ported to HIP (__grid_constant__ dropped), one launch with 32x8 threads per block, ASYMMETRIC sampling; its own frame (hipMallocPitch, pitch 11520 bytes; FKL's frame: pitch 11520 bytes), output (hipMalloc) and hipStream_t; build = the crop pointers (its parameter block, 8 bytes per crop), compute = the launch, hipGetLastError and the stream synchronisation; hand_padded: E1c's diagnostic handPreprocPadded (crop descriptors, the parameter block padded to the size of FKL's read IOp), build = the descriptors; hand_roi: the hand-written kernel of E4 (opencv-cuda/batched-preprocessing/e4_preprocessing.cu: handPreprocRoi) for crops of any location and size, build = the crop rectangles and its CPU function handRoiParameters (plain C++, no library: per crop the pointer, width, height, pitch and resize factors, 32 bytes); the three hand-written kernels share their frame, output and stream, and their compute part has no release of crop views; fkl_fused_halfpixel_once: fkl_fused_halfpixel's kernel with the crop views and operations built once; hand_roi_halfpixel_once: hand_roi in FKL's HALF_PIXEL sampling (e1c::handPreprocRoiHalfPixel) with handRoiParameters run once; both built before the timed calls, each timed call only the launch and the synchronisation: valid only while the crops (their positions and sizes) do not change, the build left out on purpose; fastrpp_shared: FastRPP (RPP's rppt API as FKL operations; external/FastRPP at efbf00912e0a0c35cc3b0bd633948696b07385ce), the frame read in place as a shared-source batch (nStride = 0, one ROI per crop); rppt_resize_mirror_normalize, rppt_channel_permute and rppt_copy return FKL IOps that fastrpp::executeOperations runs as one kernel on the stream of an RPP handle; its own frame (dense hipMalloc), RPP handle, hipStream_t and parameter arrays; build = the ROIs and the three FastRPP calls, compute = executeOperations and the synchronisation; fastrpp_crop_batch: the same on the crops copied into a dense batch (N hipMemcpy2DAsync), build = the copies and a synchronisation, compute = the ROIs, the three FastRPP calls, executeOperations and the synchronisation; fastrpp_shared_once: fastrpp_shared with the ROIs and the three FastRPP calls built once, before the timed calls, each timed call only executeOperations and the synchronisation: valid only while the crops (their positions and sizes) and the parameter arrays do not change, the build left out on purpose; wall clock on the host including the stream synchronisation; build_median_ms and compute_median_ms are the medians of the two parts of a run: FKL build = the crop views and the operations (host), compute = executeOperations and the synchronisation (no synchronisation between them); rpp_crop_batch build = the copies and a stream synchronisation, compute = the ROIs, the two RPP calls and a stream synchronisation, so its total has one synchronisation more than rpp_crop_batch_unsplit, which has no parts (nan); the median of the runs is not the sum of the medians of the parts; TIMED: the pairs rpp_crop_batch_unsplit|fastrpp_shared_once and hand_roi_halfpixel_once|fkl_fused_halfpixel_once in turn, 20 repetitions, every value in benchmark_rpp_preprocessing_repetitions.csv; the parts (nan) and the values at the start of the timed runs (-1) are not recorded: nothing is read between the warm-up of a pair and its first repetition; the warm-up is runs of the pair, at least 2 s, with the rule below; not timed: the other variants. With E5_ALONE=1 instead: warm-up: 3 runs, at least 2.0 s and until the mean time of two consecutive windows of 0.25 s differs by at most 2 percent (cap 10 s; the columns warmup_s and warmup_steady record it); sclk_* and mclk_*: the graphics and the memory clock (MHz); card_link_gts_* and card_link_width_*: the speed (GT/s) and width (lanes) of the GPU function's own PCIe link, which on a card with its own PCIe switch is the link inside the card; host_link_gts_* and host_link_width_*: the same of the root port above the GPU, the link to the host; all at the start of the warm-up, at the start of the timed runs and after them (-1: not readable); the variants of a point are timed in a rotated order: the first one is variant ((index of the point + E5_ROTATE_OFFSET = 0) mod the number of variants)
+# repo: fkl-benchmarks 7939258e3c52fa2dd2d0628f55dfd075e9471cda
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 62, 1124, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.2.3.31700000 | ionic version: N/A
+batch,variant,calls,median_ms,min_ms,max_ms,mean_ms,build_median_ms,compute_median_ms,iters,warmup_s,warmup_steady,sclk_start_mhz,sclk_timed_start_mhz,sclk_end_mhz,mclk_start_mhz,mclk_timed_start_mhz,mclk_end_mhz,card_link_gts_start,card_link_gts_timed_start,card_link_gts_end,card_link_width_start,card_link_width_timed_start,card_link_width_end,host_link_gts_start,host_link_gts_timed_start,host_link_gts_end,host_link_width_start,host_link_width_timed_start,host_link_width_end
+10,rpp_crop_batch_unsplit,12,0.105406,0.10493,0.107951,0.1057919,nan,nan,20,2.00011466,1,1623,-1,3234,772,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+10,fastrpp_shared_once,1,0.030015,0.02966,0.03256,0.03033465,nan,nan,20,2.00011466,1,1623,-1,3234,772,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+10,hand_roi_halfpixel_once,1,0.0352105,0.03461,0.03537,0.0351152,nan,nan,20,2.0000499,1,57,-1,3267,875,-1,772,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+10,fkl_fused_halfpixel_once,1,0.034815,0.034441,0.03558,0.0349761,nan,nan,20,2.0000499,1,57,-1,3267,875,-1,772,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+20,rpp_crop_batch_unsplit,22,0.1495755,0.147781,0.150821,0.1495972,nan,nan,20,2.00000041,1,1894,-1,3391,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+20,fastrpp_shared_once,1,0.03574,0.03478,0.03646,0.0357301,nan,nan,20,2.00000041,1,1894,-1,3391,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+20,hand_roi_halfpixel_once,1,0.03873,0.03847,0.04,0.0388546,nan,nan,20,2.00007893,1,3391,-1,3259,1124,-1,875,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+20,fkl_fused_halfpixel_once,1,0.0392155,0.039041,0.04032,0.0393057,nan,nan,20,2.00007893,1,3391,-1,3259,1124,-1,875,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+30,rpp_crop_batch_unsplit,32,0.193401,0.191501,0.195121,0.1934395,nan,nan,20,2.00012334,1,1431,-1,3380,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+30,fastrpp_shared_once,1,0.04009,0.0383,0.044,0.0402555,nan,nan,20,2.00012334,1,1431,-1,3380,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+30,hand_roi_halfpixel_once,1,0.0426105,0.04228,0.044321,0.04284175,nan,nan,20,2.00005037,1,3380,-1,3201,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+30,fkl_fused_halfpixel_once,1,0.0427555,0.04215,0.04428,0.04297465,nan,nan,20,2.00005037,1,3380,-1,3201,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+40,rpp_crop_batch_unsplit,42,0.236276,0.234971,0.239741,0.2364945,nan,nan,20,2.00000742,1,103,-1,3372,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+40,fastrpp_shared_once,1,0.04374,0.041721,0.04517,0.0436677,nan,nan,20,2.00000742,1,103,-1,3372,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+40,hand_roi_halfpixel_once,1,0.044755,0.04391,0.052101,0.0451687,nan,nan,20,2.00005382,1,3372,-1,3131,1124,-1,875,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+40,fkl_fused_halfpixel_once,1,0.04435,0.0432,0.04553,0.04446665,nan,nan,20,2.00005382,1,3372,-1,3131,1124,-1,875,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+50,rpp_crop_batch_unsplit,52,0.278226,0.276441,0.280161,0.27830805,nan,nan,20,2.00018345,1,998,-1,3364,772,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+50,fastrpp_shared_once,1,0.0471905,0.044541,0.053071,0.0476243,nan,nan,20,2.00018345,1,998,-1,3364,772,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+50,hand_roi_halfpixel_once,1,0.05034,0.04961,0.052,0.0504372,nan,nan,20,2.00008401,1,3364,-1,3144,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+50,fkl_fused_halfpixel_once,1,0.0506005,0.04879,0.05165,0.0504987,nan,nan,20,2.00008401,1,3364,-1,3144,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+60,rpp_crop_batch_unsplit,62,0.319562,0.317891,0.322971,0.31978335,nan,nan,20,2.00000795,1,96,-1,3367,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+60,fastrpp_shared_once,1,0.050895,0.04968,0.05533,0.0508542,nan,nan,20,2.00000795,1,96,-1,3367,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+60,hand_roi_halfpixel_once,1,0.053705,0.05254,0.05483,0.05369565,nan,nan,20,2.00000146,1,3367,-1,3145,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+60,fkl_fused_halfpixel_once,1,0.0547455,0.05356,0.055811,0.0547678,nan,nan,20,2.00000146,1,3367,-1,3145,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+70,rpp_crop_batch_unsplit,72,0.362532,0.361111,0.365752,0.362777,nan,nan,20,2.00038134,1,87,-1,3366,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+70,fastrpp_shared_once,1,0.054005,0.053031,0.05448,0.05392775,nan,nan,20,2.00038134,1,87,-1,3366,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+70,hand_roi_halfpixel_once,1,0.0563455,0.05447,0.058031,0.0562987,nan,nan,20,2.00010966,1,3366,-1,3106,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+70,fkl_fused_halfpixel_once,1,0.058061,0.05757,0.059311,0.0582113,nan,nan,20,2.00010966,1,3366,-1,3106,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+80,rpp_crop_batch_unsplit,82,0.4064465,0.404712,0.417052,0.40745525,nan,nan,20,2.00025532,1,31,-1,3368,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+80,fastrpp_shared_once,1,0.0577905,0.05664,0.0584,0.0577747,nan,nan,20,2.00025532,1,31,-1,3368,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+80,hand_roi_halfpixel_once,1,0.055585,0.05484,0.05617,0.0555683,nan,nan,20,2.00005208,1,3368,-1,3050,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+80,fkl_fused_halfpixel_once,1,0.056245,0.0538,0.058071,0.0561187,nan,nan,20,2.00005208,1,3368,-1,3050,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+90,rpp_crop_batch_unsplit,92,0.4496815,0.447092,0.453922,0.4498724,nan,nan,20,2.0004799,1,93,-1,3355,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+90,fastrpp_shared_once,1,0.06174,0.06055,0.063081,0.06173525,nan,nan,20,2.0004799,1,93,-1,3355,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+90,hand_roi_halfpixel_once,1,0.06234,0.06121,0.064491,0.06260625,nan,nan,20,2.00006229,1,3355,-1,3101,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+90,fkl_fused_halfpixel_once,1,0.0645805,0.062501,0.06583,0.0645123,nan,nan,20,2.00006229,1,3355,-1,3101,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+100,rpp_crop_batch_unsplit,102,0.492407,0.490992,0.494672,0.49257005,nan,nan,20,2.00050473,1,1025,-1,3362,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+100,fastrpp_shared_once,1,0.0689505,0.06747,0.07091,0.0690568,nan,nan,20,2.00050473,1,1025,-1,3362,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+100,hand_roi_halfpixel_once,1,0.066815,0.06491,0.06767,0.06657625,nan,nan,20,2.00012232,1,3362,-1,3105,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+100,fkl_fused_halfpixel_once,1,0.0681855,0.067051,0.06998,0.0681073,nan,nan,20,2.00012232,1,3362,-1,3105,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+110,rpp_crop_batch_unsplit,112,0.534817,0.532742,0.537652,0.5349087,nan,nan,20,2.0003483,1,1039,-1,3370,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+110,fastrpp_shared_once,1,0.0762705,0.075001,0.0772,0.0762479,nan,nan,20,2.0003483,1,1039,-1,3370,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+110,hand_roi_halfpixel_once,1,0.06955,0.068511,0.071201,0.06974985,nan,nan,20,2.00001416,1,3370,-1,3111,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+110,fkl_fused_halfpixel_once,1,0.0709205,0.06806,0.07308,0.07085625,nan,nan,20,2.00001416,1,3370,-1,3111,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+120,rpp_crop_batch_unsplit,122,0.5811875,0.577983,0.585982,0.58092595,nan,nan,20,2.00004145,1,998,-1,3362,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+120,fastrpp_shared_once,1,0.08038,0.078021,0.082111,0.0803363,nan,nan,20,2.00004145,1,998,-1,3362,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+120,hand_roi_halfpixel_once,1,0.0726655,0.07163,0.07385,0.0726208,nan,nan,20,2.00012746,1,3362,-1,3105,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+120,fkl_fused_halfpixel_once,1,0.0746655,0.073791,0.075881,0.0746998,nan,nan,20,2.00012746,1,3362,-1,3105,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+130,rpp_crop_batch_unsplit,132,0.626273,0.619003,0.633233,0.62633,nan,nan,20,2.00007919,1,108,-1,3363,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+130,fastrpp_shared_once,1,0.08438,0.08201,0.0858,0.084384,nan,nan,20,2.00007919,1,108,-1,3363,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+130,hand_roi_halfpixel_once,1,0.0764255,0.07527,0.07792,0.0764818,nan,nan,20,2.00011085,1,3363,-1,3099,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+130,fkl_fused_halfpixel_once,1,0.078585,0.07659,0.080341,0.07863235,nan,nan,20,2.00011085,1,3363,-1,3099,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+140,rpp_crop_batch_unsplit,142,0.673923,0.671593,0.677623,0.67425535,nan,nan,20,2.00012832,1,31,-1,3370,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+140,fastrpp_shared_once,1,0.0878855,0.08638,0.089371,0.08788135,nan,nan,20,2.00012832,1,31,-1,3370,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+140,hand_roi_halfpixel_once,1,0.0794805,0.07799,0.08114,0.07948385,nan,nan,20,2.00000276,1,3370,-1,3104,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+140,fkl_fused_halfpixel_once,1,0.081981,0.08099,0.08383,0.08208785,nan,nan,20,2.00000276,1,3370,-1,3104,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+150,rpp_crop_batch_unsplit,152,0.724413,0.720843,0.727143,0.72415355,nan,nan,20,2.00026132,1,1010,-1,3373,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+150,fastrpp_shared_once,1,0.0897005,0.08783,0.09073,0.0895954,nan,nan,20,2.00026132,1,1010,-1,3373,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+150,hand_roi_halfpixel_once,1,0.0761355,0.07317,0.077921,0.0761294,nan,nan,20,2.25074333,1,3373,-1,3091,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16
+150,fkl_fused_halfpixel_once,1,0.07826,0.07731,0.07924,0.07829675,nan,nan,20,2.25074333,1,3373,-1,3091,1124,-1,1124,32,-1,32,16,-1,16,16,-1,16,16,-1,16

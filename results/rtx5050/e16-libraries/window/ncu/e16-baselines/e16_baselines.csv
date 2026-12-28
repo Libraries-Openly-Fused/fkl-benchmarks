@@ -1,0 +1,24 @@
+# experiment: E16 forward attention baselines (PyTorch SDPA backends, flash-attn, Triton)
+# date: 2026-12-26T23:10:31
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 5050, cc 12.0, 20 SMs, 7746 MiB
+# torch: 2.14.1+cu130, cuda 13.0, cudnn 92400
+# flash-attn: 2.8.3.post2
+# triton: 3.8.0; TRITON_PTXAS_PATH=/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/ptxas
+# nvidia-smi driver: 610.43.02
+# nvidia-smi (driver, sm clock now, max sm clock, power limit): 610.43.02, 2565 MHz, 3090 MHz, 130.00 W
+# probe flash_attn4: ok
+# note: dequant_flash, dequant_compiled_flash, epilogue_flash and the E16-COMPOSE rows (epilogue_flashattn, fp8dequant_*) are compositions of off-the-shelf PyTorch pieces that a user has today (elementwise kernels around the flash kernel); they are not a hand-fused quantised-cache attention kernel such as the ones in serving systems, and not the best that could be written for these two cases
+# input: the files e16_input_d<D>_s<S>_bh<BH>.bin written by whichever FKL program runs first (the bytes of the FKL program: bf16 Q, K, V, int8 and e4m3 K and V with fp32 per-token scales); layout (BH, S, D) contiguous; time = per call from blocks of back-to-back calls between two CUDA events, single = one synchronised call; warm-up before; fp32 accumulation inside the kernels
+# preparation: none (prep_us_per_call = none): the tensors exist before timing, and torch.compile and Triton's autotuner run once before timing
+# fp8dequant_* (eager): .to(bfloat16), exact for e4m3, then torch.mul by the fp32 scales into bf16: two elementwise kernels per tensor (PyTorch refuses fp8 x fp32); the result is bf16(float(e4m3) * scale), the arithmetic of the FKL program; the E16-COMPOSE rows run in their own invocation, never with the other rows; their ORDER: the groups {epilogue_flashattn}, {fp8dequant_flash, fp8dequant_compiled_flash}, {fp8dequant_flashattn, fp8dequant_compiled_flashattn}, rotated by (configuration index + --rotate) mod 3
+# versions of the rows flash_attn4*, cudnn_python* and *_flashattn4: flash-attn-4 4.0.0b45; nvidia-cutlass-dsl 4.9.0; quack-kernels 0.6.5; nvidia-cudnn-frontend 1.35.1; nvidia-cudnn-cu13 9.24.0.43
+# flash_attn4* and cudnn_python*: compiled at the first call and before the timed calls (CuTe DSL), one kernel per call; cudnn_python* writes into an output buffer allocated before timing, as the C++ cuDNN program does; the plan is the first one of cuDNN's own order (heuristic mode A), see the column schedule; their ORDER: the groups {flash_attn4*}, {cudnn_python*}, {epilogue_flashattn4*}, {fp8dequant_flashattn4*, fp8dequant_compiled_flashattn4*}, rotated by (configuration index + --rotate) mod 4
+# rows *_alt: the same calls with another plan than the library's own choice, where the check before the timed rounds found a faster one (see the docstring): /home/oscar/tfkl-bench/scratch/blackwell/official-4090/run5050-cd1780de/window/plan-choices.tsv sha256 2f123551d484c3f4cc81890ccab56bb9a2766922b011c2288aa0e2311f0f3460
+# compute precision: both matrix products of every row in bf16, fp32 accumulation; the fp8dequant_* rows store K and V in e4m3 and convert them to bf16 first
+# input file: /home/oscar/tfkl-bench/e16-work/inputs-t65536/e16_input_d64_s512_bh128.bin 42991616 bytes sha256 284a8073594aca1ffeda1d29c1199e1e3ffe89c8b14b81aef0d1f3cd184923cb
+gpu,variant,d,seq,bh,causal,position,blocks,calls_per_block,t_start_ms,t_end_ms,time_ms_median,time_ms_min,time_ms_max,single_ms_median,tflops_median,max_abs_err,mean_abs_err,kernels,schedule,block_q,block_kv,num_warps,split_kv,kernel_facts,note,prep_us_per_call
+NVIDIA GeForce RTX 5050,flash_attn4,64,512,128,0,1,0,,,,,,,,,,,,flash-attention 4 with its own choice: FwdConfig(device_capacity=12; tile_m=128; tile_n=64; mma_pv_is_rs=False; intra_wg_overlap=False; q_stage=1; pack_gqa=False; use_clc_scheduler=False; is_static_persistent=False; use_tma_o=False; use_s_ping_pong=False; num_splits=1; use_2cta_instrs=False; registers=None; ex2_emu_freq=0; ex2_emu_start_frg=0; overlap_sO_sQ=False; kv_stage=0; sm_stats_cross_stage=False; use_swapab=False; use_dynamic_varlen=False; lpt_global=False; split_p_k64=False; sm_stats_mbarrier=False; sm_stats_early=False) | plan tile_m=128 tile_n=64 use_2cta_instrs=False use_clc_scheduler=False is_static_persistent=False,,,,,,"profile run: one call in an NVTX range, not timed",
+NVIDIA GeForce RTX 5050,cudnn_python,64,512,128,0,2,0,,,,,,,,,,,,cuDNN 92400 frontend 1.35.1; engine id 20544; a Python engine; plan 0 of 0 to 7 | plan sdpa_fwd_sm120_f16_general[PACK_GQA=0; SCHED_POLICY=0; SPLIT_KV=1; TILE_CGA_M=1; TILE_M=128; TILE_N=128],,,,,,"profile run: one call in an NVTX range, not timed",
+NVIDIA GeForce RTX 5050,cudnn_python_alt,64,512,128,0,3,0,,,,,,,,,,,,cuDNN 92400 frontend 1.35.1; engine id 11; an engine of the cuDNN library; plan 7 of 0 to 7 | plan eng11_k24=1_k27=0_k38=0_k40=2_k41=1,,,,,,"profile run: one call in an NVTX range, not timed",
