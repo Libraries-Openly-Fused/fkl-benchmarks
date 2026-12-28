@@ -76,19 +76,22 @@ on an RTX 5050, and for `check` from kernels that were compiled for the B300 wit
 | **the named steps** | **139** | | | | |
 | **all of it** | **242, and 15 for the downloads** | | | | |
 
-**How many hours we need.** The complete list is 4 hours and 20 minutes of work of the machine. With the reserve (85 minutes) and an hour for the people who read and decide, that is **7 hours**. The shortest useful day
-ends after `timed` and `pack`: 1 hour and 45 minutes of the machine, so **2 and a half hours** with the time for the people.
+**How many hours we need.** The complete list with the downloads is 4 hours and 20 minutes. The machine waits for people only in the first half hour and after `b4test`, together about 30 minutes: **5 hours**.
+With a second round it is **6 hours and 15 minutes**. The shortest useful day ends after `timed` and `pack`, with the waiting: **2 hours and 15 minutes**.
 
-**The reserve.** If other rows of FKL have to count (`b4-day-tuning.md`, section 5), `b4`, `timed`, `nsys` and `ncu` run a second time: about 85 minutes.
+**The second round.** If other rows of FKL have to count (`b4-day-tuning.md`, section 5), `b4`, `timed`, `nsys` and `ncu` run again: about 85 minutes.
 
-**If the day is cut short: the order.** What stands last goes out first, as in the last column of the table: `clusters`, then `printed`, then `pipelines`, then `nsys` and `ncu`.
+**The order after the first steps, and what runs while people read**
 
-1. `machine build inputs smoke b4test b4 check timed`, 87 minutes, with `pipebuild` beside the first steps. Then `pack`, and the archive goes home at once.
-2. `nsys ncu`, 15 minutes. They are cheap, and nobody can repeat them later without the machine.
-3. `pipelines`, 17 minutes: a whole section of the paper for little time.
-4. `printed`, 90 minutes.
-5. `clusters`, 24 minutes. It answers a question for later work.
-6. `pack` once more, 1 minute, after each of these steps if possible.
+1. `machine build inputs smoke b4test`, 11 minutes, with `pipebuild` beside them. AMD reads the output of `b4test`, and `b4` waits for the answer only if a test failed.
+2. `b4 check timed pack nsys ncu pipelines` in **one call**, 109 minutes, of which 77 up to `pack`. The archive of `pack` goes home while `nsys` and `ncu` run, not beside `pipelines`, which is timed. At home people decide with the scripts which rows of FKL count, and whether a second round is needed.
+3. **While people read the archive,** the same call goes on with `nsys`, `ncu` and `pipelines`, 32 minutes. They do not depend on the decision, so the machine does not wait. `nsys` and `ncu` are cheap, and nobody can repeat them later without the machine.
+4. The second round, only if it is needed: `b4 timed nsys ncu`, then `pack`.
+5. `printed`, 90 minutes. It comes after the second round, because it takes FKL's rows from the newest `b4`.
+6. `clusters`, 24 minutes. It answers a question for later work.
+7. `pack` once more, 1 minute, after each of these steps if possible.
+
+**If time gets short,** `clusters` goes out first, then `printed`, then `pipelines`, then `nsys` and `ncu`, as in the last column of the table. The second round comes before all of them.
 
 If FKL's tests fail and AMD has no quick answer, the machine does not have to wait: `pipelines`, `printed` and `clusters` do not need them.
 
