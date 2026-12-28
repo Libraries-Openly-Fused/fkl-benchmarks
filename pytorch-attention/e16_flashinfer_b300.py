@@ -100,6 +100,14 @@ def rows_for(selected, d, peaked=False):
     return [name for name in selected if name != f"flashinfer_tmem_bf16@{own_kernel(d)}" and (name.endswith("_fp8") or not peaked)]
 
 
+def new_kernels():
+    """How many kernels the CuTe DSL has compiled since the last question, for whichever library, from the copies that it keeps. The copies are removed."""
+    files = os.listdir(KERNELS)
+    for file in files:
+        os.remove(os.path.join(KERNELS, file))
+    return len(files)
+
+
 def compiled_kernels():
     """How many kernels cute-dsl has compiled in this process, from the counters of the library's own caches."""
     from flashinfer.cute_dsl.attention.fmha.compile import compile_cute_dsl_fmha_kernel
@@ -202,7 +210,7 @@ def first_calls(selected, configs, dev, a, b, keep):
             text = f"REFUSED: {refused[name, d, causal]}"
         for file in sorted(os.listdir(KERNELS)):
             path, arch = os.path.join(KERNELS, file), file.split(".")[-2]   # <function>.<architecture>.cubin
-            if arch != "sm_103a":   # the CuTe DSL takes sm_100 without a word if it cannot ask the GPU
+            if "_tmem_" in name and arch != "sm_103a":   # the CuTe DSL takes sm_100 without a word if it cannot ask the GPU. Not for cuDNN, which can compile with the same DSL and chooses its own target
                 raise SystemExit(f"{label}: the CuTe DSL compiled for {arch} and not for sm_103a; CUTE_DSL_ARCH is {os.environ.get('CUTE_DSL_ARCH', 'not set')}")
             text += f"; new kernel for {arch}, {os.path.getsize(path)} bytes sha256 {file_sha256(path)}"
             if keep:
@@ -293,7 +301,8 @@ def main():
               "# environment: " + "; ".join(f"{n}={v}" for n, v in sorted(os.environ.items()) if n.startswith(("FLASHINFER_", "CUTE_DSL_"))),
               "# no download: FLASHINFER_DSL_FMHA_LOCAL_DIR, set by this program, is an empty folder. The library looks there for a ready kernel and not on NVIDIA's server, finds none and compiles its own source. It "
               "looks again in every call of the kernel fmha: this is part of the CPU time in the column schedule",
-              "# kernels of cute-dsl: compiled by this process before its first timed row, by the CuTe DSL of the package nvidia-cutlass-dsl; none is compiled later (counted before and after every timed row)",
+              "# kernels of cute-dsl: compiled by this process before its first timed row, by the CuTe DSL of the package nvidia-cutlass-dsl; none is compiled later (counted before and after every timed row). "
+              "cuDNN can compile with the same DSL, also in the first call of a row, which comes before the warm-up: the column schedule then says so",
               *(f"# {line}" for line in kernels),
               "# input: the files of the FKL programs (bf16 Q, K, V; e4m3 Q, K, V with one fp32 scale each); every row reads views of (BH, S, D) contiguous tensors; time = per call from blocks of back-to-back calls "
               "between two CUDA events, single = one synchronised call; warm-up before; fp32 accumulation inside the kernels; bf16 output",
@@ -346,6 +355,8 @@ def main():
                     o.zero_()
                     mx, mean = errors(call().view(1, bh, seq, d), ref8 if in8 else ref16 * a.epi_a + a.epi_b if name.endswith("_epilogue_fused") else ref16, heads)
                     row.update(max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}")
+                    if count := new_kernels():   # cuDNN, which can need another kernel for another shape
+                        text += f"; {count} kernels compiled in the first call, before the warm-up"
                     if peaked:
                         note = (f"check input (one key far above 4095 equal ones; not timed): every output element should be {PEAKED_OUTPUT:.6f}; "
                                 f"got {o.float().min().item():.6g} to {o.float().max().item():.6g}")
@@ -357,6 +368,8 @@ def main():
                         note = "profile run: one call in an NVTX range, not timed"
                     else:
                         ms, lo, hi, single, reps, start, end, per_call = measure(call, a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                        if count := new_kernels():
+                            raise RuntimeError(f"{count} kernels were compiled during the timing")
                         torch.cuda.synchronize()
                         t0 = time.perf_counter()
                         for _ in range(20):
