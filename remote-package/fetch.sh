@@ -6,7 +6,8 @@
 # repository by its commit. The CUDA toolkit comes as NVIDIA's archives (cuda-13.4.3-<CPU>.txt), which are only unpacked: no installer runs.
 # As soon as an item is there it is installed, while the others still download. The last lines say what is ready. Options (environment):
 #   CUDA_READY=<folder>   use a CUDA 13.4 toolkit that is already on the machine: no download of it. It is only read, through a link. Give it again at every start in this work folder
-#   ONLY="uv env"         only these items (toolkit uv env cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines clusters; the application pipelines need toolkit uv env npp opencv pipelines, the step clusters only toolkit uv clusters)
+#   FLASHINFER=0          without the item flashinfer. Nothing else needs it: if it fails, the others are ready all the same, and run.sh leaves its rows out
+#   ONLY="uv env"         only these items (toolkit uv env flashinfer cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines clusters; the application pipelines need toolkit uv env npp opencv pipelines, the step clusters only toolkit uv clusters)
 # What was there before is never changed: the script stops at a link in the work folder, and at a folder that it did not make itself (its own ones have the file made-by-fetch.sh).
 set -u
 W=${1:?usage: bash fetch.sh <work folder> [MB/s]}; RATE=${2:-8}; HERE=$(cd "$(dirname "$0")" && pwd)
@@ -25,10 +26,10 @@ export HOME=$W/home TMPDIR=$W/tmp GIT_TERMINAL_PROMPT=0 UV_CACHE_DIR=$W/uv-cache
 for t in curl git tar xz sha256sum awk flock; do command -v $t > /dev/null || { echo "missing on this machine: $t"; exit 1; }; done
 # ---- what is fetched: fixed versions
 if [ $ARCH = x86_64 ]; then
-  UV_SHA=e12c4cda2fe8c305510a78380a88f2c32a27e90cdcd123cefd2873388f0ebb5f; ENV_MB=3353; DNN_MB=557
+  UV_SHA=e12c4cda2fe8c305510a78380a88f2c32a27e90cdcd123cefd2873388f0ebb5f; ENV_MB=3353; FI_MB=147; DNN_MB=557
   NPP=libnpp/linux-x86_64/libnpp-linux-x86_64-13.2.0.58-archive.tar.xz; NPP_SHA=6e219a5472d28d7e038e88c2a5d1ab18f936f3a13cc8dd4c62f08c0e6233780a; NPP_MB=338; OCV_MB=170   # from redistrib_13.4.3.json, as the toolkit
 else
-  UV_SHA=1873a77350f6621279ae1a0d2227f2bd8b67131598f14a7eb0ba2215d3da2c98; ENV_MB=3482; DNN_MB=639
+  UV_SHA=1873a77350f6621279ae1a0d2227f2bd8b67131598f14a7eb0ba2215d3da2c98; ENV_MB=3482; FI_MB=146; DNN_MB=639
   NPP=libnpp/linux-sbsa/libnpp-linux-sbsa-13.2.0.58-archive.tar.xz; NPP_SHA=64deb4d377a3a257bacfbb1aa0141461dcaade53c72ed21eb0b9b412ac7568d5; NPP_MB=296; OCV_MB=143
 fi
 UV_V=0.11.23; PY_V=3.12.13; TK_LIST=$HERE/cuda-13.4.3-$ARCH.txt; TK_MB=$(awk '!/^#/ { s += $3 } END { printf "%d", s / 1e6 }' "$TK_LIST")
@@ -47,6 +48,7 @@ LIBRARY=https://github.com/Libraries-Openly-Fused/FusedKernelLibrary.git; . "$HE
 ITEMS="toolkit|CUDA toolkit 13.4.3 (NVIDIA's archives: compiler, runtime, profilers)|$TK_MB
 uv|uv $UV_V and Python $PY_V|55
 env|Python packages (PyTorch 2.14.1, flash-attention 4, cuDNN 9.24 with its Python frontend) and CMake|$ENV_MB
+flashinfer|FlashInfer 0.7.8, an environment of its own (after env: the large packages are the same)|$FI_MB
 cudnn929|cuDNN 9.29 and its NVRTC, for the C++ program|$DNN_MB
 rows|fkl-benchmarks with FKL|102
 b4|fkl-benchmarks with FKL, tensor-memory version|95
@@ -57,12 +59,13 @@ npp|NPP 13.2.0.58, NVIDIA's archive, into the toolkit|$NPP_MB
 opencv|OpenCV 4.14.0 and opencv_contrib, the sources|$OCV_MB
 pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|102
 clusters|FKL at two commits, for the thread block clusters|5"
+[ "${FLASHINFER:-1}" != 0 ] || ITEMS=$(printf '%s\n' "$ITEMS" | grep -v '^flashinfer|')
 want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 say() { echo "$(date +%H:%M:%S) $*"; }
 echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 30G are needed). Expected times at $RATE MB/s:"
 printf '%s\n' "$ITEMS" | awk -F'|' -v r=$RATE -v only=" ${ONLY:-} " -v ready="${CUDA_READY:-}" '
-  only != "  " && index(only, " " $1 " ") == 0 { next } { mb = ($1 == "toolkit" && ready != "") ? 0 : $3; t += mb; printf "  %-9s %5d MB  %5.1f min alone   %s\n", $1, mb, mb / r / 60, $2 }
-  END { printf "  %-9s %5d MB  %5.1f min for all, side by side\n", "total", t, t / r / 60 }'
+  only != "  " && index(only, " " $1 " ") == 0 { next } { mb = ($1 == "toolkit" && ready != "") ? 0 : $3; t += mb; printf "  %-10s %5d MB  %5.1f min alone   %s\n", $1, mb, mb / r / 60, $2 }
+  END { printf "  %-10s %5d MB  %5.1f min for all, side by side\n", "total", t, t / r / 60 }'
 # ---- helpers: a download that can go on later, and a repository at exactly one commit
 get() {   # get <url> <file> <sha256>
   [ -f "$2" ] && echo "$3  $2" | sha256sum -c --quiet > /dev/null 2>&1 && return 0
@@ -119,15 +122,24 @@ do_uv() {
     nobody) part "$W/uv" && tar -xzf "$W/downloads/uv-$ARCH.tar.gz" -C "$W/uv.part" --strip-components 1 && finish "$W/uv" $UV_SHA || return 1;; esac
   "$W/uv/uv" python install $PY_V
 }
-do_env() {
-  wait_uv || return 1
-  case $(maker "$W/venv") in
-    us) ;; other) foreign "$W/venv"; return 1;; nobody) "$W/uv/uv" venv -q --python $PY_V "$W/venv" && : > "$W/venv/$MARK" || return 1;; esac
+environment() {   # environment <folder> <lock file>: a Python environment with exactly the packages of the lock file
+  case $(maker "$1") in
+    us) ;; other) foreign "$1"; return 1;; nobody) "$W/uv/uv" venv -q --python $PY_V "$1" && : > "$1/$MARK" || return 1;; esac
   # packages go only into this environment: a python without its own pyvenv.cfg would install into the system's Python
-  grep -q '^uv = ' "$W/venv/pyvenv.cfg" && [ ! -L "$W/venv/lib" ] && [ ! -L "$W/venv/bin" ] && [ "$("$W/venv/bin/python" -I -c 'import sys; print(sys.prefix)')" = "$W/venv" ] \
-    || { echo "$W/venv is not the environment that uv made here: move it away, or use another work folder"; return 1; }
-  "$W/uv/uv" pip sync --python "$W/venv/bin/python" --require-hashes --index https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match "$HERE/env-$ARCH.lock" || return 1
+  grep -q '^uv = ' "$1/pyvenv.cfg" && [ ! -L "$1/lib" ] && [ ! -L "$1/bin" ] && [ "$("$1/bin/python" -I -c 'import sys; print(sys.prefix)')" = "$1" ] \
+    || { echo "$1 is not the environment that uv made here: move it away, or use another work folder"; return 1; }
+  "$W/uv/uv" pip sync --python "$1/bin/python" --require-hashes --index https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match "$2"
+}
+do_env() {
+  wait_uv && environment "$W/venv" "$HERE/env-$ARCH.lock" || return 1
   CUDA_VISIBLE_DEVICES= "$W/venv/bin/python" -c 'import cudnn, torch, importlib.metadata as m; from flash_attn.cute import flash_attn_func; print("torch", torch.__version__, "cudnn", cudnn.__version__, "flash-attn-4", m.version("flash-attn-4"))'
+}
+do_flashinfer() {   # 39 of its 56 packages are those of env: it waits for them, so that they are downloaded only once. It compiles its kernels itself: no package with ready kernels may be there
+  wait_uv || return 1; while want env && [ ! -e "$W/state/env.ok" ] && [ ! -e "$W/state/env.failed" ]; do sleep 1; done
+  environment "$W/venv-flashinfer" "$HERE/flashinfer-$ARCH.lock" && mkdir -p "$W/flashinfer" && [ -x "$W/venv-flashinfer/bin/ninja" ] || return 1
+  CUDA_VISIBLE_DEVICES= FLASHINFER_WORKSPACE_BASE=$W/flashinfer "$W/venv-flashinfer/bin/python" -W ignore -c 'import flashinfer, torch, importlib.metadata as m, importlib.util as u
+assert not [x for x in ("flashinfer_jit_cache", "flashinfer_cubin") if u.find_spec(x)], "a package with ready kernels is there"
+print("torch", torch.__version__, "flashinfer", m.version("flashinfer-python"))'
 }
 do_cudnn929() {
   wait_uv || return 1
@@ -168,15 +180,19 @@ trap 'for p in "${PIDS[@]}"; do kill -TERM -- -$p; done 2> /dev/null; echo; say 
 set -m   # every item gets a process group of its own, so that a stop also ends its downloads
 for i in $NAMES; do
   want $i || continue
-  rm -f "$W/state/$i.failed"; [ $i = uv ] && rm -f "$W/state/uv.ok"
+  rm -f "$W/state/$i.failed"; [[ $i = uv || $i = env ]] && rm -f "$W/state/$i.ok"
   ( t=$(date +%s); if do_$i > "$W/logs/$i.log" 2>&1; then echo "$(( $(date +%s) - t ))" > "$W/state/$i.ok"; say "ready: $i after $(( $(date +%s) - t )) s"
     else rm -f "$W/state/$i.ok"; : > "$W/state/$i.failed"; say "FAILED: $i (see $W/logs/$i.log): $(tail -1 "$W/logs/$i.log" | cut -c1-160)"; fi ) & PIDS+=($!)
 done
 set +m; wait
-bad=0; for i in $NAMES; do want $i && [ ! -e "$W/state/$i.ok" ] && bad=$((bad + 1)); done
+bad=0; without=""
+for i in $NAMES; do
+  want $i && [ ! -e "$W/state/$i.ok" ] || continue
+  if [ $i = flashinfer ] && [ -z "${ONLY:-}" ]; then without=", without FlashInfer: run.sh leaves its rows out. To try it again: ONLY=\"uv flashinfer\""; else bad=$((bad + 1)); fi
+done
 { echo "fetched on $(date +%F) for $ARCH"; echo "toolkit $("$W/cuda-13.4.3/bin/nvcc" --version 2> /dev/null | grep -oE 'V[0-9.]+')"; echo "uv $UV_V, Python $PY_V"
   for d in fkl-benchmarks fkl-benchmarks/external/fkl fkl-benchmarks-b4 fkl-benchmarks-b4/external/fkl fkl-benchmarks-b4-fallback fkl-benchmarks-b4-fallback/external/fkl cutlass-v4.9.0 cudnn-frontend-v1.35.1; do echo "$d $(git -C "$W/$d" rev-parse HEAD 2> /dev/null)"; done
   sha256sum "$HERE"/*.lock "$TK_LIST" | sed "s#$HERE/##"; } > "$W/versions.txt"
 for d in opencv opencv_contrib fkl-benchmarks-pipelines fkl-benchmarks-pipelines/external/{fkl,cvGPUSpeedup,FastNPP} fkl-clusters; do [ -e "$W/$d/.git" ] && echo "$d $(git -C "$W/$d" rev-parse HEAD)"; done >> "$W/versions.txt"
 [ -e "$W/cuda-13.4.3/npp-complete" ] && echo "NPP ${NPP##*/}" >> "$W/versions.txt"
-if [ $bad = 0 ]; then say "ALL READY after $(( ($(date +%s) - T0) / 60 )) min $(( ($(date +%s) - T0) % 60 )) s. Next: bash $HERE/run.sh $W"; else say "$bad item(s) not ready; start the script again to repeat only these"; exit 1; fi
+if [ $bad = 0 ]; then say "ALL READY after $(( ($(date +%s) - T0) / 60 )) min $(( ($(date +%s) - T0) % 60 )) s$without. Next: bash $HERE/run.sh $W"; else say "$bad item(s) not ready; start the script again to repeat only these"; exit 1; fi

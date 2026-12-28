@@ -12,7 +12,7 @@ tool "$T/ready" "the toolkit of the machine"; ln -s targets/lib "$T/ready/lib64"
 tool "$T/src/a" "from the archive"; mkdir -p "$T/src/a/lib"; tar -cJf "$T/one.tar.xz" -C "$T/src" a; mkdir -p "$T/src/n/bin"; cp "$T/src/a/bin/ncu" "$T/src/n/ncu"; cp "$T/src/a/bin/nsys" "$T/src/n/bin/nsys"; tar -cJf "$T/two.tar.xz" -C "$T/src" n
 { echo "x/one.tar.xz $(sha256sum < "$T/one.tar.xz" | cut -c1-64) 1000"; echo "nsight_compute/two.tar.xz $(sha256sum < "$T/two.tar.xz" | cut -c1-64) 1000"; echo "nsight_systems/two.tar.xz $(sha256sum < "$T/two.tar.xz" | cut -c1-64) 1000"; } > "$P/cuda-13.4.3-$ARCH.txt"
 work() { mkdir -p "$T/$1/downloads/toolkit" "$T/$1/state" && cp "$T"/*.tar.xz "$T/$1/downloads/toolkit/"; }   # a work folder that has its downloads already
-fetch() { env -i PATH="$PATH" HOME="$T/caller" https_proxy=http://127.0.0.1:9 http_proxy=http://127.0.0.1:9 CUDA_READY="${READY:-}" ONLY="${ONLY:-toolkit}" timeout 60 bash "$P/fetch.sh" "$1" > "$T/out.txt" 2>&1; }
+fetch() { env -i PATH="$PATH" HOME="$T/caller" https_proxy=http://127.0.0.1:9 http_proxy=http://127.0.0.1:9 CUDA_READY="${READY:-}" ONLY="${ONLY:-toolkit}" FLASHINFER="${FLASHINFER:-1}" timeout 60 bash "$P/fetch.sh" "$1" > "$T/out.txt" 2>&1; }
 
 work w1; h=$(tree "$T/ready")
 READY=$T/ready fetch "$T/w1"; ok "1a with CUDA_READY: ready" $?; [ "$(tree "$T/ready")" = "$h" ]; ok "1b the toolkit of the machine is unchanged" $?
@@ -32,6 +32,9 @@ work w5; stub w5; mkdir -p "$T/w5/venv/bin"; ln -s /usr/bin/python3 "$T/w5/venv/
 ONLY=env fetch "$T/w5"; r=$?; [ $r != 0 ] && ! grep -q pip "$T/w5/uv-calls" && [ "$(tree "$T/w5/venv")" = "$h5" ]; ok "4a venv whose python is a link to the system's: stops, installs nothing" $?
 : > "$T/w5/venv/made-by-fetch.sh"; ONLY=env fetch "$T/w5"; r=$?; [ $r != 0 ] && ! grep -q pip "$T/w5/uv-calls"; ok "4b the same with the marker, without uv's pyvenv.cfg: stops, installs nothing" $?
 printf 'home = /usr/bin\n' > "$T/w5/venv/pyvenv.cfg"; ONLY=env fetch "$T/w5"; r=$?; [ $r != 0 ] && ! grep -q pip "$T/w5/uv-calls"; ok "4c an environment that uv did not make: stops, installs nothing" $?
+work w51; stub w51; mkdir -p "$T/w51/venv-flashinfer/bin"; ln -s /usr/bin/python3 "$T/w51/venv-flashinfer/bin/python"; h51=$(tree "$T/w51/venv-flashinfer")
+ONLY=flashinfer fetch "$T/w51"; r=$?; [ $r != 0 ] && ! grep -q pip "$T/w51/uv-calls" && [ "$(tree "$T/w51/venv-flashinfer")" = "$h51" ]; ok "4d FlashInfer: an environment of somebody else: stops, installs nothing" $?
+FLASHINFER=0 ONLY="toolkit flashinfer" fetch "$T/w51"; r=$?; [ $r = 0 ] && ! grep -qE "^  flashinfer |(ready|FAILED): flashinfer" "$T/out.txt" && [ "$(tree "$T/w51/venv-flashinfer")" = "$h51" ]; ok "4e FLASHINFER=0: the item is left out, the rest is ready" $?
 work w6; stub w6; mkdir "$T/w6/cudnn929"; echo x > "$T/w6/cudnn929/file"; h6=$(tree "$T/w6/cudnn929"); ONLY=cudnn929 fetch "$T/w6"; r=$?
 [ $r != 0 ] && ! grep -q install "$T/w6/uv-calls" && [ "$(tree "$T/w6/cudnn929")" = "$h6" ]; ok "5 a cuDNN folder of somebody else: stops, installs nothing" $?
 for i in rows:fkl-benchmarks b4:fkl-benchmarks-b4 b4old:fkl-benchmarks-b4-fallback cutlass:cutlass-v4.9.0 frontend:cudnn-frontend-v1.35.1 opencv:opencv pipelines:fkl-benchmarks-pipelines clusters:fkl-clusters; do
@@ -46,8 +49,8 @@ work n1; npp n1; ONLY="toolkit npp" fetch "$T/n1"; r=$?; [ $r = 0 ] && there "$T
 rm "$T/n1/cuda-13.4.3/npp-complete"; echo ha > "$T/n1/cuda-13.4.3/lib/libnppif.so"; ONLY=npp fetch "$T/n1"; r=$?; [ $r = 0 ] && there "$T/n1/cuda-13.4.3"; ok "10b NPP after an interrupted unpacking: ready, the half file is replaced" $?
 work n2; npp n2; READY=$T/ready ONLY="toolkit npp" fetch "$T/n2"; r=$?; [ $r != 0 ] && [ "$(tree "$T/ready")" = "$h" ]; ok "10c NPP with CUDA_READY, a toolkit without it: not ready, the toolkit of the machine is unchanged" $?
 work n3; npp n3; cp -a "$T/ready" "$T/n3/cuda-13.4.3"; h3=$(tree "$T/n3/cuda-13.4.3"); ONLY=npp fetch "$T/n3"; r=$?; [ $r != 0 ] && [ "$(tree "$T/n3/cuda-13.4.3")" = "$h3" ]; ok "10d NPP, a toolkit folder of somebody else: stops, unchanged" $?
-for n in cuda-13.4.3 cuda-13.4.3.part uv uv-cache python venv cudnn929 fkl-benchmarks fkl-benchmarks-b4 fkl-benchmarks-b4-fallback cutlass-v4.9.0 cudnn-frontend-v1.35.1 opencv opencv_contrib fkl-benchmarks-pipelines fkl-clusters downloads downloads/toolkit downloads/opencv downloads/one.tar.xz state home tmp logs versions.txt; do
-  w=$T/w8-${n//\//-}; mkdir -p "$w" "$T/target"; [ ! -e "$T/target/keep" ] && echo keep > "$T/target/keep"; mkdir -p "$(dirname "$w/$n")"; ln -s "$T/target" "$w/$n"; h8=$(tree "$T/target"); ONLY="toolkit uv env cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines clusters" fetch "$w"; r=$?
+for n in cuda-13.4.3 cuda-13.4.3.part uv uv-cache python venv venv-flashinfer flashinfer cudnn929 fkl-benchmarks fkl-benchmarks-b4 fkl-benchmarks-b4-fallback cutlass-v4.9.0 cudnn-frontend-v1.35.1 opencv opencv_contrib fkl-benchmarks-pipelines fkl-clusters downloads downloads/toolkit downloads/opencv downloads/one.tar.xz state home tmp logs versions.txt; do
+  w=$T/w8-${n//\//-}; mkdir -p "$w" "$T/target"; [ ! -e "$T/target/keep" ] && echo keep > "$T/target/keep"; mkdir -p "$(dirname "$w/$n")"; ln -s "$T/target" "$w/$n"; h8=$(tree "$T/target"); ONLY="toolkit uv env flashinfer cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines clusters" fetch "$w"; r=$?
   [ $r != 0 ] && grep -q "^STOP: $w/$n is a link" "$T/out.txt" && [ "$(tree "$T/target")" = "$h8" ]; ok "7 $n is a link: stops before the first item, target unchanged" $?
 done
 ln -s "$T/target" "$T/w2/records"; h9=$(tree "$T/target"); env -i PATH="$PATH" HOME="$T/caller" bash "$P/run.sh" "$T/w2" machine > "$T/out.txt" 2>&1; r=$?; [ $r != 0 ] && grep -q '^STOP: .*records is a link' "$T/out.txt" && [ "$(tree "$T/target")" = "$h9" ]; ok "8 run.sh: records is a link: stops, target unchanged" $?

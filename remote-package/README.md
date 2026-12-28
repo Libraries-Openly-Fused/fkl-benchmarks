@@ -11,6 +11,8 @@ of its own, and a step runs only the programs of the named one and says so in it
    every file a SHA-256. A file with a wrong hash is deleted and reported. Run it again after a failure: finished items are kept. 30 GB of free disk are needed: 20 GB after the
    downloads and `pipebuild` (measured), about 5 GB for the inputs, the other builds, the records and their archive, and 5 GB of reserve. The CUDA toolkit comes as
    NVIDIA's archives, which are only unpacked: no installer runs.
+   FlashInfer 0.7.8 gets an environment of its own (`venv-flashinfer`, 56 packages in `flashinfer-<CPU>.lock`). Of these only 17 are new, 147 MB; the others are the files of `venv`. Nothing else needs it: if it fails,
+   the other items are ready all the same, and `FLASHINFER=0` leaves it out.
    A toolkit that is already on the machine can be used with `CUDA_READY=<folder>`, at every start; it is only read. Both scripts stop at a link in the work folder and at a folder that they did not make, so nothing outside is ever changed (`test-links.sh` tests this).
 3. **The day:** `bash run.sh <work folder>` runs these steps in this order. Each one has its own folder with a log, the state of the GPU and checksums, so the day can be cut after any of them.
 
