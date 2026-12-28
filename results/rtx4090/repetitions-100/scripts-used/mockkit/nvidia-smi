@@ -1,0 +1,8 @@
+#!/bin/bash
+D=$(dirname "$(readlink -f "$0")")
+case "$*" in
+  *query-compute-apps*) echo "7084, /usr/libexec/gnome-remote-desktop-daemon"; [ -e $D/flag-foreign ] && echo "999999, /home/someone/program";;
+  *-lms*) echo $$ > $D/sampler.pid; while :; do echo "2026/12/27, 2700 MHz, 10501 MHz, P2, 0 %, 50.00 W, 40, 4, 16"; sleep 0.1; done;;
+  *) echo "name, clocks"; echo "mock, 2700 MHz";;
+esac
+exit 0

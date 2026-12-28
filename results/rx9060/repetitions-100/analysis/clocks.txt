@@ -1,0 +1,86 @@
+
+stencil rpp|fkl_batch: memory clock MHz (smallest-largest of the five starts) / core clock MHz (mean of the five starts)
+     1:    456-772 / 3226
+    10:  1124-1124 / 3269
+    20:  1124-1124 / 3287
+    30:  1124-1124 / 3292
+    40:  1124-1124 / 3261
+    50:  1124-1124 / 3292
+    60:  1124-1124 / 3271
+    70:  1124-1124 / 3272
+    80:  1124-1124 / 3266
+    90:  1124-1124 / 3223
+   100:  1124-1124 / 3284
+   110:  1124-1124 / 3261
+   120:  1124-1124 / 3231
+   130:  1124-1124 / 3285
+   140:  1124-1124 / 3237
+   150:  1124-1124 / 3268
+
+pipeline rpp_crop_batch_unsplit|fastrpp_shared_once: memory clock MHz (smallest-largest of the five starts) / core clock MHz (mean of the five starts)
+    10:  1124-1124 / 3318
+    20:  1124-1124 / 3370
+    30:  1124-1124 / 3348
+    40:  1124-1124 / 3341
+    50:  1124-1124 / 3341
+    60:  1124-1124 / 3345
+    70:  1124-1124 / 3346
+    80:  1124-1124 / 3347
+    90:  1124-1124 / 3352
+   100:  1124-1124 / 3361
+   110:  1124-1124 / 3358
+   120:  1124-1124 / 3364
+   130:  1124-1124 / 3369
+   140:  1124-1124 / 3373
+   150:  1124-1124 / 3374
+
+pipeline hand_roi_halfpixel_once|fkl_fused_halfpixel_once: memory clock MHz (smallest-largest of the five starts) / core clock MHz (mean of the five starts)
+    10:    772-772 / 3299
+    20:    875-875 / 3237
+    30:  1124-1124 / 3166
+    40:  1124-1124 / 3112
+    50:  1124-1124 / 3084
+    60:  1124-1124 / 3095
+    70:  1124-1124 / 3077
+    80:  1124-1124 / 3059
+    90:  1124-1124 / 3078
+   100:  1124-1124 / 3100
+   110:  1124-1124 / 3082
+   120:  1124-1124 / 3106
+   130:  1124-1124 / 3105
+   140:  1124-1124 / 3108
+   150:  1124-1124 / 3109
+
+table3 fkl: memory clock MHz (smallest-largest of the five starts) / core clock MHz (mean of the five starts)
+   150:  1124-1124 / 3111
+
+table3 fkl_half_pixel: memory clock MHz (smallest-largest of the five starts) / core clock MHz (mean of the five starts)
+   150:  1124-1124 / 3079
+
+table3 rpp: memory clock MHz (smallest-largest of the five starts) / core clock MHz (mean of the five starts)
+   150:  1124-1124 / 3350
+
+reduction rpp|fkl: memory clock MHz (smallest-largest of the five starts) / core clock MHz (mean of the five starts)
+     1:   not read / 3428
+    10:   not read / 3386
+    20:   not read / 3388
+    30:   not read / 3417
+    40:   not read / 3415
+    50:   not read / 3419
+    60:   not read / 3427
+    70:   not read / 3425
+    80:   not read / 3430
+    90:   not read / 3430
+   100:   not read / 3431
+   110:   not read / 3433
+   120:   not read / 3430
+   130:   not read / 3431
+   140:   not read / 3429
+   150:   not read / 3432
+
+reduction, the whole process: memory clock MHz x seconds, in order (the first seconds are the checks on the CPU before the first warm-up)
+  run1: 96 x 1.4, 875 x 1.7, 772 x 0.1, 1124 x 22.2, 772 x 0.1, 96 x 0.5
+  run2: 96 x 2.0, 772 x 0.1, 1124 x 0.1, 875 x 1.5, 1124 x 22.2, 96 x 0.1
+  run3: 96 x 1.4, 875 x 0.1, 772 x 0.1, 875 x 1.6, 1124 x 22.2, 456 x 0.1, 96 x 0.5
+  run4: 96 x 1.6, 875 x 0.1, 772 x 0.1, 875 x 1.5, 772 x 0.1, 1124 x 22.4, 96 x 0.3
+  run5: 96 x 1.9, 875 x 0.1, 772 x 0.1, 1124 x 0.1, 875 x 1.5, 1124 x 22.2

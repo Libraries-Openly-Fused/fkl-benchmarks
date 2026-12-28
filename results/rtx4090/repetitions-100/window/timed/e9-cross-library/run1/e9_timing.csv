@@ -1,0 +1,23 @@
+# experiment: E9 cross-library kernels: time per call and launches
+# notes: kernels_per_call = kernel nodes of one call captured into a CUDA graph; launch_ms = time per call of plain back-to-back calls, each building its batch and its operations (host and GPU), graph_ms = GPU time per call from a CUDA graph of calls_per_graph calls (no host work; the standing GPU-bound time); blocks between two CUDA events, warm-up of at least 300 ms; the order of the variants is rotated by E9_RUN
+# repo: fkl-benchmarks c1c90b9e56a0cd3d9724e46111a80782e3db0e6a
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c
+# FastNPP: a1b5e245d7dd70fba23dcb51a0aea80495dbc61d
+# nvcc: 13.4.92 (/home/oscar/tfkl-bench/toolchains/cuda-13.4.3/bin/nvcc), architectures 89, -fmad on, -lineinfo on
+# hip: none (none), architectures none
+# host compiler: GNU 15.2.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: 4.14.0
+# cpu: AMD Ryzen 9 5950X 16-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: NVIDIA GeForce RTX 4090, cc 8.9, 128 SMs, 24106 MiB, PCI 0000:09:00.0
+# cuda driver api: 13.3, cuda runtime: 13.4
+# nvidia-smi driver: 610.43.02
+# clocks (sm, mem, max sm, max mem, MHz): 210 MHz, 405 MHz, 3105 MHz, 10501 MHz
+# power limit, temperature at start: 450.00 W, 39
+run,variant,position,kernels_per_call,launch_ms_median,launch_ms_min,launch_ms_max,graph_ms_median,graph_ms_min,graph_ms_max,calls_per_graph
+0,M1,1,1,0.00640693866,0.00638772454,0.00642437255,0.00578319073,0.00577536047,0.00595990598,100
+0,M2,2,1,0.00642456766,0.00641094474,0.00648924895,0.005911991,0.00587776005,0.00594061732,100
+0,R1,3,1,0.00623724563,0.00623483164,0.00623857463,0.00573292494,0.00571278214,0.00573553801,100
+0,R2,4,1,0.00659110863,0.00658861315,0.00660109194,0.0060541743,0.00601810873,0.00607683718,100

@@ -1,0 +1,135 @@
+# experiment: E21 cross-library pre-processing: PyTorch eager and torch.compile
+# notes: E21 cross-library pre-processing, the PyTorch rows (cross-library/e21_torch.py); frame /home/oscar/tfkl-bench/scratch/rep100/run4090-c1c90b9e/frame/frame.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82; P0 = E20's table, P1 = P0 + (-7, -5); whole_call: time.perf_counter_ns around one call plus torch.cuda.synchronize(), 20 calls alternating P0 and P1 after at least 0.5 s of untimed calls; NVTX range per timed call pushed before the clock and popped after it; torch.compile with default settings
+# repo: fkl-benchmarks c1c90b9e56a0cd3d9724e46111a80782e3db0e6a
+# script: /home/oscar/tfkl-bench/scratch/rep100/run4090-c1c90b9e/main/cross-library/e21_torch.py sha256 22c7f62fd89c8e273d808d4d9623903ffecb3826858c50521d6c00c05895a389
+# harness: /home/oscar/tfkl-bench/scratch/rep100/run4090-c1c90b9e/main/cross-library/e21_harness.py sha256 c70d9984e237026a8f7604942047a9bfbda5bff4249e9c109f625384ec8c99a7
+# python: 3.12.13 (/home/oscar/tfkl-bench/venv-torch/bin/python)
+# gpu: NVIDIA GeForce RTX 4090
+# cuda driver api: 13.3 (13030)
+# cpu: AMD Ryzen 9 5950X 16-Core Processor; os: Linux-7.0.0-48-generic-x86_64-with-glibc2.43
+# torch: 2.14.1+cu130
+# triton: 3.8.0
+# numpy: 2.5.4
+# torch.version.cuda: 13.0
+# torch.backends.cudnn: 92400
+# device: NVIDIA GeForce RTX 4090, cc 8.9
+# torch._dynamo.config: recompile_limit 8, automatic_dynamic_shapes True, assume_static_by_default True, specialize_int False
+# caches: TORCHINDUCTOR_CACHE_DIR /home/oscar/tfkl-bench/scratch/rep100/run4090-c1c90b9e/window/caches/timed/e21-torch/run1/inductor, TRITON_CACHE_DIR /home/oscar/tfkl-bench/scratch/rep100/run4090-c1c90b9e/window/caches/timed/e21-torch/run1/triton, TMPDIR /home/oscar/tfkl-bench/scratch/rep100/run4090-c1c90b9e/window/caches/timed/e21-torch/run1/tmp
+# pip freeze: cuda-bindings==13.4.4
+# pip freeze: cuda-pathfinder==1.8.4
+# pip freeze: cuda-toolkit==13.0.3.0
+# pip freeze: einops==0.8.2
+# pip freeze: filelock==4.2.4
+# pip freeze: flash_attn==2.8.3.post2
+# pip freeze: fsspec==2026.9.0
+# pip freeze: Jinja2==3.1.6
+# pip freeze: MarkupSafe==3.0.3
+# pip freeze: mpmath==1.3.0
+# pip freeze: networkx==3.7
+# pip freeze: ninja==1.13.2
+# pip freeze: numpy==2.5.4
+# pip freeze: nvidia-cublas==13.1.1.3
+# pip freeze: nvidia-cuda-cccl==13.3.4.3.1
+# pip freeze: nvidia-cuda-cupti==13.0.85
+# pip freeze: nvidia-cuda-nvrtc==13.0.88
+# pip freeze: nvidia-cuda-runtime==13.0.96
+# pip freeze: nvidia-cudnn-cu13==9.24.0.43
+# pip freeze: nvidia-cufft==12.0.0.61
+# pip freeze: nvidia-cufile==1.15.1.6
+# pip freeze: nvidia-curand==10.4.0.35
+# pip freeze: nvidia-cusolver==12.0.4.66
+# pip freeze: nvidia-cusparse==12.6.3.3
+# pip freeze: nvidia-cusparselt-cu13==0.8.1
+# pip freeze: nvidia-nccl-cu13==2.30.7
+# pip freeze: nvidia-nvjitlink==13.4.92
+# pip freeze: nvidia-nvshmem-cu13==3.4.5
+# pip freeze: nvidia-nvtx==13.0.85
+# pip freeze: packaging==24.1
+# pip freeze: psutil==7.2.2
+# pip freeze: setuptools==78.1.0
+# pip freeze: sympy==1.14.0
+# pip freeze: torch==2.14.1+cu130
+# pip freeze: triton==3.8.0
+# pip freeze: typing_extensions==4.16.0
+# pip freeze: wheel==0.48.0
+experiment,point,pair,version,repetition,time_ms,calls
+table3,150,,torch_slices,0,1.870267,1
+table3,150,,torch_slices,1,1.870417,1
+table3,150,,torch_slices,2,1.871657,1
+table3,150,,torch_slices,3,1.871167,1
+table3,150,,torch_slices,4,1.909156,1
+table3,150,,torch_slices,5,1.888637,1
+table3,150,,torch_slices,6,1.886146,1
+table3,150,,torch_slices,7,1.885976,1
+table3,150,,torch_slices,8,1.871187,1
+table3,150,,torch_slices,9,1.872747,1
+table3,150,,torch_slices,10,1.869336,1
+table3,150,,torch_slices,11,1.872087,1
+table3,150,,torch_slices,12,1.871027,1
+table3,150,,torch_slices,13,1.915717,1
+table3,150,,torch_slices,14,1.877826,1
+table3,150,,torch_slices,15,1.883807,1
+table3,150,,torch_slices,16,1.894377,1
+table3,150,,torch_slices,17,1.885526,1
+table3,150,,torch_slices,18,1.873167,1
+table3,150,,torch_slices,19,1.871957,1
+table3,150,,torch_gather,0,2.015435,1
+table3,150,,torch_gather,1,2.008915,1
+table3,150,,torch_gather,2,2.006325,1
+table3,150,,torch_gather,3,2.008235,1
+table3,150,,torch_gather,4,2.005705,1
+table3,150,,torch_gather,5,2.001195,1
+table3,150,,torch_gather,6,2.006055,1
+table3,150,,torch_gather,7,2.001865,1
+table3,150,,torch_gather,8,2.042065,1
+table3,150,,torch_gather,9,2.008316,1
+table3,150,,torch_gather,10,2.010225,1
+table3,150,,torch_gather,11,2.007565,1
+table3,150,,torch_gather,12,2.002225,1
+table3,150,,torch_gather,13,2.006485,1
+table3,150,,torch_gather,14,2.009635,1
+table3,150,,torch_gather,15,2.004305,1
+table3,150,,torch_gather,16,2.051574,1
+table3,150,,torch_gather,17,2.009565,1
+table3,150,,torch_gather,18,2.011115,1
+table3,150,,torch_gather,19,2.014025,1
+table3,150,,compile_slices,0,0.867719,1
+table3,150,,compile_slices,1,0.871269,1
+table3,150,,compile_slices,2,0.877049,1
+table3,150,,compile_slices,3,0.878619,1
+table3,150,,compile_slices,4,0.868759,1
+table3,150,,compile_slices,5,0.869119,1
+table3,150,,compile_slices,6,0.887439,1
+table3,150,,compile_slices,7,0.878999,1
+table3,150,,compile_slices,8,0.87706,1
+table3,150,,compile_slices,9,0.87034,1
+table3,150,,compile_slices,10,0.86686,1
+table3,150,,compile_slices,11,0.88018,1
+table3,150,,compile_slices,12,0.880619,1
+table3,150,,compile_slices,13,0.867809,1
+table3,150,,compile_slices,14,0.869229,1
+table3,150,,compile_slices,15,0.870279,1
+table3,150,,compile_slices,16,0.873459,1
+table3,150,,compile_slices,17,0.870159,1
+table3,150,,compile_slices,18,0.869149,1
+table3,150,,compile_slices,19,0.86671,1
+table3,150,,compile_gather,0,0.899389,1
+table3,150,,compile_gather,1,0.901609,1
+table3,150,,compile_gather,2,0.907559,1
+table3,150,,compile_gather,3,0.939339,1
+table3,150,,compile_gather,4,0.911248,1
+table3,150,,compile_gather,5,0.910069,1
+table3,150,,compile_gather,6,0.900868,1
+table3,150,,compile_gather,7,0.902089,1
+table3,150,,compile_gather,8,0.918888,1
+table3,150,,compile_gather,9,0.915949,1
+table3,150,,compile_gather,10,0.917298,1
+table3,150,,compile_gather,11,0.913199,1
+table3,150,,compile_gather,12,0.908539,1
+table3,150,,compile_gather,13,0.903329,1
+table3,150,,compile_gather,14,0.900699,1
+table3,150,,compile_gather,15,0.897139,1
+table3,150,,compile_gather,16,0.900299,1
+table3,150,,compile_gather,17,0.902108,1
+table3,150,,compile_gather,18,0.906709,1
+table3,150,,compile_gather,19,0.902689,1
