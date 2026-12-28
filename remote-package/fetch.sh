@@ -35,7 +35,7 @@ fi
 UV_V=0.11.23; PY_V=3.12.13; TK_LIST=$HERE/cuda-13.4.3-$ARCH.txt; TK_MB=$(awk '!/^#/ { s += $3 } END { printf "%d", s / 1e6 }' "$TK_LIST")
 BENCH=https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git
 ROWS=4a30106df8887103056754baa02ffb73b85cac84   # the programs of the libraries and of FKL's attention without tensor memory (FKL 413df91)
-B4=541e659163f0adfee2aa19d9b8cfa2e345f33d1d   # FKL's attention on tensor memory (FKL 0e17c76), in a clone of its own
+B4=ce803c9ce72e0103d0bde75157a7d48e0acd160d   # FKL's attention on tensor memory (FKL 0e17c76), in a clone of its own: 541e6591 and the program with the affine step
 B4_OLD=a2604008a43c444c0451e2ccd52843fba14c21b0   # its fallback (FKL d93064a), see b4-day-tuning.md
 CUTLASS=0383f97e16189dd5872503395e2f9be7dcf26c3f    # v4.9.0
 FRONTEND=9fcfa0e86cff618778fcfb9eb0e96b541dcf2cef   # cudnn-frontend v1.35.1

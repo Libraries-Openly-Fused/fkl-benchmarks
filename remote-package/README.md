@@ -6,6 +6,8 @@ The package comes with `git clone --depth 1 -b remote-package https://github.com
 and a g++ of version 11 to 16 with its gcc. If the default g++ is another one, `HOSTCXX=g++-14` names one, at every start of `run.sh`: each compiler has build folders
 of its own, and a step runs only the programs of the named one and says so in its log. **The path of the work folder must not contain a space**: both scripts stop then.
 
+The sections "Over SSH" and "The first half hour" below have the calls for a machine that we only reach over SSH, and what to do if the check finds something.
+
 1. **Machine:** `sh machine-check.sh` says whether the machine fits (GPU, driver, free disk, cores, other users of the GPU, whether we could reset a GPU ourselves). It changes nothing and tries nothing.
 2. **Downloads, first and in parallel:** `bash fetch.sh <work folder> [MB/s]` prints the size and the expected time of every item, then fetches all of them side by side. Every item has a fixed version, and
    every file a SHA-256. A file with a wrong hash is deleted and reported. Run it again after a failure: finished items are kept. 30 GB of free disk are needed: 20 GB after the
@@ -22,7 +24,7 @@ of its own, and a step runs only the programs of the named one and says so in it
 | build | the programs, with every log (about 3 minutes with 16 jobs; the build in `b4test` about 2). `precision.py` proves from the machine code in which precision each FKL and CUTLASS row computes. If a kernel does not fit the name of its row, the script stops |
 | inputs | the input files; the bf16 ones must have the checksums of the RTX 4090 record |
 | smoke | one small case of every program, with a check of its output |
-| b4test | FKL's attention on tensor memory: the build must have the examined machine code, then its two tests, on the measured GPU or on the one that `B4_GPU` names (only a GPU that is ours). **Send the output of both tests to AMD at once.** Then the smoke programs run again; if one fails, the script stops before any timed run |
+| b4test | FKL's attention on tensor memory: the build must have the examined machine code, then its two tests, on the measured GPU or on the one that `B4_GPU` names (only a GPU that is ours). Last comes the build of FKL's second program, the one with the affine step for `printed`: if it fails or has another machine code, only its rows go out. **Send the output of both tests to AMD at once.** Then the smoke programs run again; if one fails, the script stops before any timed run |
 | b4 | FKL's attention on tensor memory: which of its rows are right? The four main rows in three rounds, then each variant alone, so that a bad row takes only itself away. None of its times is printed. `b4-day-tuning.md` has the rules. `B4_ROWS='row,row\|row,row'` names other rows (main rows, then the others; in the shell without the backslash). After a failed test the step waits for `B4_GO=1`. `B4_VERSION=fallback` runs `b4test`, `b4`, `timed`, `nsys` and `ncu` with the fallback version; we choose that, never the script. Then the smoke programs run again |
 | check | is another plan of a library faster than its own choice? Three passes, no result by itself: its file of choices adds the rows `*_alt` to the later steps |
 | timed | the comparison, about an hour (calculated): the rows of FKL that passed `b4` and all rows of the libraries, in turn, five starts of every program, each one checked for wrong outputs. A missing row of FKL is named, and the step ends NOT COMPLETE. If FP8 or bf16 has no row, `timed`, `nsys` and `ncu` do not start; `B4_ROWS=none` runs the libraries alone. FKL's program has a time limit of about four times what it needs, and does not start again after it |
@@ -36,13 +38,153 @@ A speedup is the mean of 100 ratios, each one of two values with the same start 
 printed ones (`scripts/repetitions_tables.py` of fkl-benchmarks): `tables/times.csv` and `tables/speedups.csv` in the record, where `tables/compared.csv` lists the comparisons. In the attention every row is compared
 with each row of FKL that does the same work; of two rows of FKL the variant is on top. A program without five complete starts is left out, and a line says why. `python3 tables.py <record> 5 "<name of the GPU>" <work folder>/fkl-benchmarks` makes them again.
 
-One more step only runs when it is named, `printed`: the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
+One more step only runs when it is named, `printed` (about 90 minutes): the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
 example 77 and flash-attention 4, all products in bf16. For K and V stored in FP8 it also has cuDNN's own kernels, which convert them inside: `cudnn_fp8kv_python` is what cuDNN chooses by itself (only D = 128),
 `cudnn_fp8kv_bi_python` its kernel for both D, which a graph has to ask for with the note BATCH_INVARIANT. FKL's rows `mma_int8kv_separate` and `mma_fp8kv_separate`
-are the separate step made with the library itself: it converts K, then V, to bf16 and then runs the attention, three kernels per call. The step waits until the list of experiments is agreed.
+are the separate step made with the library itself: it converts K, then V, to bf16 and then runs the attention, three kernels per call.
+On tensor memory FKL has the case o * a + b in bf16 (`e16_tmem_affine_cu`, folder `tmem_affine`): once with the step inside the last operation of the attention, and once as a second kernel. These rows follow
+the bf16 rows that passed `b4`, so nobody has to choose them on the day; `B4_ROWS=none` leaves them out. Their heat-up is their check: a wrong row takes only itself away, and a program that hangs or crashes only its own rows.
+The last section of `b4-day-tuning.md` has the rules. After the step the smoke programs run again. The step waits until the list of experiments is agreed.
 
 `bash run.sh <work folder> check timed` runs only these two. A repeated step gets a new folder, nothing is overwritten. A failed step does not stop the others, except where the table says so, but `run.sh` ends with exit code 1, and a row that a
 library refuses says so in its CSV. `records/day.log` has every line of the day.
+
+## The day in one table
+
+What each step gives, how long it takes, and what is lost without it. The minutes are for the B300 and **calculated**: nothing has run there yet. They come from the official runs on the RTX 4090, from tests
+on an RTX 5050, and for `check` from kernels that were compiled for the B300 without having one. A step that fails can cost more.
+
+| step | minutes | what it gives | what it needs before it | what is lost without it |
+|---|---|---|---|---|
+| `fetch.sh` | 15 at 8 MB/s | all programs and libraries, 7 GB of downloads. No GPU needed | nothing | everything |
+| `machine` | 1 | which GPU, driver and CPU it was | nothing | the description of the machine in the paper |
+| `build` | 3 | the programs of the attention comparison | `fetch.sh` | all attention steps |
+| `inputs` | 1 | the input data, the same as on the RTX 4090 | `build` | all attention steps |
+| `smoke` | 1 | one small case of every program: does everything run and compute right? | `inputs` | no result, but an error then shows up an hour later |
+| `b4test` | 5 | the tests of FKL's new attention for this GPU. AMD reads the output at once | `build` | FKL's rows in the comparison: `b4` and `timed` do not start without them |
+| `b4` | 11 (16 if FKL needs its second variants) | which rows of FKL are right. No time of it is printed | `b4test`, `inputs` | the same: FKL's rows |
+| `check` | 9 | the fastest setting of each library | `inputs` | the libraries run only with their own choice, so we could not say that we compared with their best |
+| **`timed`** | **56** | **the comparison of the day: FKL against cuDNN, CUTLASS and flash-attention 4, with FP8 and with bf16** | `b4`, and `check` for the fastest settings | **the reason for the day** |
+| `nsys` | 9 | the time of each kernel on the GPU alone | `b4` | the explanation, if a time is a surprise |
+| `ncu` | 6 | registers, occupancy and instructions of each kernel | `b4` | the same, and the proof of the precision while it runs |
+| `pack` | 1 | everything so far in an archive that goes home | any step | nothing is lost, but the files have to be collected by hand |
+| **the normal day** | **103** | | | |
+| `pipebuild` | 8 | the programs of the application pipelines. No GPU needed: it can run beside the steps from `machine` to `b4test` | `fetch.sh` | `pipelines` |
+| `pipelines` | 17 | the paper's preprocessing and reduction programs on this GPU: FKL against OpenCV, NPP and Thrust | `pipebuild` | the B300 in that section of the paper |
+| `printed` | 90 (110 if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8 | `build`, `inputs`, and `b4` for FKL's rows on tensor memory | the B300 in that section of the paper |
+| `clusters` | 24 | do thread block clusters make FKL's attention faster on this GPU? | `fetch.sh` | the answer to this question. No other step needs it |
+| **the named steps** | **139** | | | |
+| **all of it** | **242, and 15 for the downloads** | | | |
+
+**How many hours we need.** The complete list is 4 hours and 20 minutes of work of the machine. With the reserve (85 minutes) and an hour for the people who read and decide, that is **7 hours**. The shortest useful day
+ends after `timed` and `pack`: 1 hour and 45 minutes of the machine, so **2 and a half hours** with the time for the people.
+
+**The reserve.** If other rows of FKL have to count (`b4-day-tuning.md`, section 5), `b4`, `timed`, `nsys` and `ncu` run a second time: about 85 minutes.
+
+**If the day is cut short: the proposed order**
+
+1. `machine build inputs smoke b4test b4 check timed`, 87 minutes, with `pipebuild` beside the first steps. Then `pack`, and the archive goes home at once.
+2. `nsys ncu`, 15 minutes. They are cheap, and nobody can repeat them later without the machine.
+3. `pipelines`, 17 minutes: a whole section of the paper for little time.
+4. `printed`, 90 minutes.
+5. `clusters`, 24 minutes. It answers a question for later work.
+6. `pack` once more, 1 minute, after each of these steps if possible.
+
+If FKL's tests fail and AMD has no quick answer, the machine does not have to wait: `pipelines`, `printed` and `clusters` do not need them.
+
+## Over SSH
+
+`b300` is the name of the machine in `~/.ssh/config` on our computer. On the machine everything is in one folder of the home folder, here `day`: the package in `day/fkl-benchmarks/remote-package`, the work
+folder `day/w`. Every line below is one complete call, needs no terminal and starts from nothing. Pipes and `&&` belong inside the quotation marks, and the name comes directly after `ssh`. If the home folder is small, put the full path of another folder in place of `day`.
+
+**Look first.** This leaves nothing on the machine but the empty folder:
+
+    ssh b300 'mkdir -p day && cd day && sh -s' < remote-package/machine-check.sh
+
+**Does a program go on without the connection?** Some machines end everything of a user after the last logout. Start a small one, close all connections, wait a minute, look again. It has to say 1:
+
+    ssh b300 'nohup setsid sleep 600 > /dev/null 2>&1 < /dev/null &'
+    ssh b300 'pgrep -fxc "sleep 600"'
+
+**Get the package, then the downloads:**
+
+    ssh b300 'cd day && git clone --depth 1 -b remote-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git'
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/fetch.sh w > fetch.out 2>&1 < /dev/null & echo $! > fetch.pid; }'
+
+**Start steps.** The call comes back at once, and the steps go on without the connection. Variables stand before `nohup`, lists in double quotes:
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w machine build inputs smoke b4test > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
+    ssh b300 'cd day && { B4_GO=1 B4_ROWS="row,row|row" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
+
+`pipebuild` can run beside them, with names of its own: `pipebuild > build.out ... echo $! > build.pid`. Never start `run.sh` plainly over SSH: it ends with the connection.
+
+**Follow them.** The first call shows the last lines and says whether the steps still run. The second one only comes back when they have ended (if the connection is lost, make the call again). `run.out` ends with one line for each step:
+
+    ssh b300 'tail -n 5 day/w/records/day.log; kill -0 $(cat day/run.pid) 2> /dev/null && echo RUNS || echo ENDED'
+    ssh b300 'tail --pid=$(cat day/run.pid) -f /dev/null; tail -n 15 day/run.out'
+
+**Stop them on purpose.** The first line ends the script and the program on the GPU, and `day.log` says `stopped`. In `build`, `b4test` and `pipebuild` it can wait for a compiler: if the steps still run after ten seconds, the
+second line (with the minus before the number) ends the compiler too. The step that was running has to be repeated, and gets a new folder. Look whether the GPU is free after it:
+
+    ssh b300 'kill -TERM $(cat day/run.pid)'
+    ssh b300 'kill -TERM -$(cat day/run.pid)'
+    ssh b300 'nvidia-smi --query-compute-apps=pid,name --format=csv'
+
+**Bring the archives home**, after every `pack`. `rsync` goes on where it was if the connection breaks; `scp` does it too, but starts again. The last line has to say OK for every archive:
+
+    rsync -a --partial b300:day/w/records-* .
+    scp b300:day/w/records-* .
+    sha256sum -c records-*.sha256
+
+## The first half hour
+
+What `machine-check.sh` can say, and what we do then. What Oscar said about the machine on 2026-12-28: it has internet, it is only for us, and the type of its processor is not known. We may use administrator rights,
+**but only after a question to Oscar**: nothing is installed or changed outside our folder before Oscar's answer, and we try nothing. The question names the exact command and what it changes. The downloads and the
+builds can go on while a question is open, except where the table says stop: then nothing is started before the answer.
+
+| what we see | what we do |
+|---|---|
+| no GPU of compute capability 10.3 | **stop, ask Oscar**: it is another machine than agreed. `b4test` and everything of FKL on tensor memory is made for sm_103a |
+| the driver is older than 580, or there is none, or `nvidia-smi` hangs, or `libcuda.so.1` is missing | **stop, ask Oscar**: no program can run. An administrator has to install the driver |
+| the GPU interconnect is not ready | ask Oscar: an administrator has to start the Fabric Manager. If `smoke` works all the same, go on |
+| MIG is on, or the compute mode is Prohibited | ask Oscar: an administrator has to change it. Downloads and builds go on, nothing is timed before that |
+| more than one GPU | go on. `GPU=<number>` before every `run.sh` names a free one, by its number in `nvidia-smi`, and always the same one. If `CUDA_VISIBLE_DEVICES` is set, somebody has chosen: take that number. The machine is only for us, so a second free GPU can take the tests of FKL: `B4_GPU=<number>` for `b4test` |
+| another program uses the GPU | a surprise, because the machine is only for us: ask Oscar whose program it is, and take another free GPU until then. We never stop it. Nothing is timed beside it |
+| GPU counters only for administrators, or not known | go on **without `ncu`**, and ask Oscar whether we may open them (the option `NVreg_RestrictProfilingToAdminUsers=0` of the NVIDIA kernel module, and the driver has to be loaded again: so before the first run, or after the last one). In `printed` only the part `ncu` at the end is then missing, and the step says NOT COMPLETE. No time depends on them |
+| less than 30 GB free | first another folder: the check shows the space of three others. With 25 to 30 GB go on **without `pipelines` and `clusters`**: `ONLY="toolkit uv env cudnn929 rows b4 b4old cutlass frontend"` before `fetch.sh` (about 23 GB, calculated). With less: ask Oscar |
+| the folder cannot be written, or programs may not run in it (noexec) | another folder. If there is none: ask Oscar |
+| no g++ 11 to 16 | if the check names another one, go on with `HOSTCXX=g++-14` (its name) before every `run.sh`. If there is none: ask Oscar whether we may install one, with its gcc (for example the package `g++-14`). The downloads go on, `build` does not |
+| `make`, `git`, `curl`, `tar`, `xz` or `flock` is missing (`fetch.sh` says it for the last one) | ask Oscar whether we may install it |
+| glibc older than 2.28, or musl | **stop, ask Oscar**: PyTorch, cuDNN and flash-attention 4 do not run there. Perhaps the machine offers another system image |
+| the CPU is an Arm | go on with everything, in the order below the table |
+| less than 32 GB of memory | go on. If the system ends a build, repeat the step |
+| no answer from a server | if the check says that a proxy is set, only try `fetch.sh`. If not, ask Oscar whether the machine has a proxy. Without internet nothing of the package can start: **stop** |
+| a slow connection (`download speed`) | below 3 MB/s the downloads take more than 40 minutes. Go on, but fetch the attention part first (the list above), then the rest with a second plain call |
+| inside a job, or a job scheduler exists | go on if the check runs where the GPU is and says "inside a job: no". Else ask Oscar how long the job may be: it needs the hours of the table above. With a shorter one, only the steps that fit, in the proposed order, and `pack` as the last one |
+| the CPU time of a program is limited | ask Oscar: long steps would be ended in the middle |
+| none of tmux, screen, nohup | no problem: one of `nohup` and `setsid` is enough. Without both: `(trap "" HUP; exec bash ...)` in place of `nohup setsid bash ...` |
+| the small program of "Over SSH" is gone after a logout | keep one connection open for the whole day (`ssh -N b300` in a terminal), and ask Oscar whether the machine can let programs go on |
+| inside a container | go on. Ask Oscar whether the folder is still there after a restart of the container, and bring every archive home at once |
+
+If the check says "MISSING: nothing", start `fetch.sh` at once, then `machine build`.
+
+**If the CPU is an Arm.** Nothing of this package ever ran on an Arm. What we know without one: every archive and every Python package for it downloads with its checksum, the folders and files that the scripts use are in them,
+and the sources of the attention programs have no code that is only for x86. `fetch.sh` takes these downloads by itself. What can fail shows early in this order:
+
+1. `fetch.sh`. If `toolkit`, `uv` or `env` fails, nothing works, because CMake and Python come with them. If `cudnn929`, `rows`, `cutlass` or `frontend` fails, `build` fails. If `npp`, `opencv` or `pipelines` fails, only the application pipelines are lost.
+2. `machine build inputs smoke`, 6 minutes. It shows at once whether nvcc works with the C++ compiler, and whether FKL, cuDNN, CUTLASS, PyTorch and flash-attention 4 run and compute right. A program that fails here is left out of the
+   comparison, and the others go on.
+3. `pipebuild` beside `b4test`. OpenCV is the most likely one to fail: it is much code for the CPU, built from its sources, on an Arm without the libraries IPP and KleidiCV. They only make functions on the CPU faster, and the programs time functions on the GPU.
+   If it fails, only `pipelines` is lost.
+4. `b4test`. The GPU code should not depend on the CPU, but nobody has compared it. If a checksum is another one, AMD gets `kernels.tsv`, as always, and the tests say whether the kernels are right.
+
+## A practice day
+
+`REHEARSAL=1` before every `run.sh` makes a practice day on a GPU without tensor memory (compute capability 8.9 or 12.x, for example an RTX 5050), with the same steps and calls: `REHEARSAL=1 bash run.sh <work folder>`.
+It sets `ARCH` for this GPU and `TOKENS=65536` by itself. The programs of the day are built and checked as on the day, then their stand-ins run: FKL's attention without tensor memory, with the rows `fkl_tmem_fp8` and `fkl_tmem_bf16` only.
+The lists A, B and C of `b4-day-tuning.md` need other rows, so a practice day does not have them.
+In `b4test` the tests cannot run completely there, so the step ends NOT COMPLETE and `b4` waits, as after a failed test on the day. CUTLASS's example 77 does not exist for such a GPU: `build` and what follows say so. Every line of the
+logs, every step's folder, every table and the archives say REHEARSAL: **no number of it is a result**. On a GPU with tensor memory `run.sh` stops with this setting.
 
 ## The application pipelines of the paper
 
@@ -78,7 +220,7 @@ repetition is missing, that program does not start again and the others go on (`
 **OpenCV** is built with the options of the printed records, except: only the eight modules that the programs need, no cuBLAS and cuFFT (only for `gemm` and `dft`), no image formats, and nothing that would be taken
 from the machine if it is there (zlib, LAPACK, Eigen, video).
 
-**What nobody could test before:** anything on an Arm CPU. There NPP is another archive, and OpenCV is built without IPP and KleidiCV, which only concern functions on the CPU. No program of this list has run on
+**What nobody could test before:** anything on an Arm CPU (see "The first half hour"). No program of this list has run on
 compute capability 10.3 either: they compile for it without a change, and that is all we know.
 
 ## Thread block clusters

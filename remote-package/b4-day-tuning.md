@@ -1,10 +1,10 @@
 # B4 on the day: FKL's attention on tensor memory
 
-Written by the AMD session, frozen on 2026-12-26. Changed on 2026-12-28 by NVIDIA's session after AMD's answer of that day and on the word of the coordinator: the two commits of fkl-benchmarks, which now write every repetition (the machine code is the same), the rows that run, and sections 1, 2, 4 and 5 with the last paragraph. AMD read the result on the same day, and its nine changes are in. "Tell AMD" and "send AMD" mean: the complete output, through the coordinator. Nothing of this has run on tensor memory yet. All instruction numbers are counts from the sm_103a machine code, not measurements.
+Written by the AMD session, frozen on 2026-12-26. Changed on 2026-12-28 by NVIDIA's session after AMD's answer of that day and on the word of the coordinator: the two commits of fkl-benchmarks, which now write every repetition (the machine code is the same), the rows that run, and sections 1, 2, 4 and 5 with the last paragraph. AMD read the result on the same day, and its nine changes are in. Later on that day came the last section, with the affine step, and its commit in the table: 541e6591 and one more program. "Tell AMD" and "send AMD" mean: the complete output, through the coordinator. Nothing of this has run on tensor memory yet. All instruction numbers are counts from the sm_103a machine code, not measurements.
 
 | | FusedKernelLibrary, branch LTS-C++17-tmem-attention | fkl-benchmarks, branches e16-tmem and e16-tmem-fallback |
 |---|---|---|
-| for the day | 0e17c760ba7360263fa71d098d934a240b4fb97e | 541e659163f0adfee2aa19d9b8cfa2e345f33d1d |
+| for the day | 0e17c760ba7360263fa71d098d934a240b4fb97e | ce803c9ce72e0103d0bde75157a7d48e0acd160d (branch e16-tmem-affine) |
 | fallback | d93064aaef0fcf3aca87595b66c11ce216238d12 | a2604008a43c444c0451e2ccd52843fba14c21b0 |
 
 ## 0. Before the day: build
@@ -155,3 +155,39 @@ The library chooses 64 keys for bf16 with D 128, else 128. The other tile can co
 For the proof after the merge, keep for every FKL program the folder that `cuda_code_record.py record` writes: the measured binary with its sha256, its machine code, and the compiler with its version and options. `cuda_code_record.py compare` then shows whether the merged version has the same machine code.
 
 If the day goes on with the fallback: its plain rows take one value at a time and always 128 keys, and it has no `_scalar`, `_kv128` and `_pack4` rows. Every step has to name it: `B4_VERSION=fallback bash run.sh <work folder> b4test b4 timed nsys ncu pack`. Its four rows, all main rows, are `fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64`, and nothing is added to them. Its plain rows count; (a) to (c), the lists A to C and the packing do not apply. The tile: for each type and each D, the median of the 10 ratios `_kv64` / plain row. Below 1, 64 keys count.
+
+## The affine step on tensor memory (E16 with o * a + b, bf16)
+
+Written by the AMD session on 2026-12-28, before there is any number. Oscar's decision of that day. Changed on the same day by NVIDIA's session on the word of the coordinator, with AMD's yes: a wrong row takes only itself away, and the script decides which rows run. Nothing of this has run on tensor memory yet.
+
+fkl-benchmarks, branch e16-tmem-affine, commit ce803c9ce72e0103d0bde75157a7d48e0acd160d. It is commit 541e6591 plus one new program, `e16_tmem_affine_cu`. FusedKernelLibrary stays at 0e17c760. This commit takes the place of 541e6591 in the clone of the final version: the preset `b300-tmem` now builds both programs, and `e16_tmem_cu` still has the machine code of 0b806ce9.
+
+    python3 scripts/cuda_code_record.py record build/b300-tmem/bin/e16_tmem_affine_cu <another new folder> build.log
+    sha256sum <another new folder>/kernels.tsv
+
+The last line has to print 5244569b3471e74ab78a5bb68ca029ce223dad173e1eaa2c3bce80bb573cfef5 (20 kernels). If it prints something else, send AMD this kernels.tsv before the day.
+
+**The rows.** The name is the row of `e16_tmem_cu` with the same attention, then the ending:
+- `_epilogue_fused`: o * a + b is part of the last operation of the attention kernel, in fp32, before the only rounding to bf16. One kernel.
+- `_epilogue_separate`: the same attention kernel as the row without the ending, then the kernel affineBf16 of `e16_attention_cu`. Two kernels.
+
+Without E16_VARIANTS the program runs four rows for each D, in turn, in all 20 configurations: both endings with the library's tile (`fkl_tmem_bf16_epilogue_fused`, `fkl_tmem_bf16_epilogue_separate`) and both with the other tile (D 64: `fkl_tmem_bf16_kv64_epilogue_...`, D 128: `fkl_tmem_bf16_kv128_epilogue_...`).
+
+**When.** In the step `printed`, beside the other rows with the affine step, after `b4` and `timed`. The heat-up is also the check: a row that is wrong there is named and goes out, the five starts run the others, and AMD gets the CSV. If the heat-up crashes or reaches its time limit (900 s), all rows of this program call go out. The other programs of `printed` go on in every case, and at the end the smoke programs run again, as after `b4`.
+
+**Which rows run.** The script decides it from the step `b4`, nobody has to on the day:
+- the default rows (folder `tmem_affine`), if `fkl_tmem_bf16` passed `b4`;
+- the `_scalar` rows of the list below (folder `tmem_affine_scalar`), if `fkl_tmem_bf16_scalar` passed `b4` and its variants ran there too, or if it passed and `fkl_tmem_bf16` did not;
+- none with `B4_ROWS=none`, with the fallback, or if no bf16 row passed.
+
+They are two calls of the program, because with E16_VARIANTS it runs every name for both D. The same happens after a wrong row in the heat-up, because the right ones are then named: a tile that is the library's own for one D repeats the plain row there. That costs time and gives no wrong result.
+
+**Which rows count.** The affine rows decide nothing. For each D they follow the choice that `timed` made for bf16: the same tile, and the plain or the `_scalar` form. If `_scalar` counts, the rows of this list count, and the plain affine rows do not:
+
+    E16_VARIANTS=fkl_tmem_bf16_scalar_epilogue_fused,fkl_tmem_bf16_scalar_epilogue_separate,fkl_tmem_bf16_scalar_kv64_epilogue_fused,fkl_tmem_bf16_scalar_kv64_epilogue_separate,fkl_tmem_bf16_scalar_kv128_epilogue_fused,fkl_tmem_bf16_scalar_kv128_epilogue_separate
+
+With this list two of the three tiles are the same kernel for each D. The gain of the fusion is `_epilogue_separate` over `_epilogue_fused` with the same tile and form.
+
+**How they pass.** `mean_abs_err` against the fp32 reference with the same a and b (1.25 and 0.5) is below 0.0015 in all configurations of the row and in every start. These are 20, but 10 for a `_kv64` or `_kv128` row of the default call, which runs only for the D where it is the other tile. The limit of 0.001 for the rows without the affine step does not fit here: the outputs lie around 0.5, where the rounding to bf16 alone gives a mean error of about 0.00073 (0.00081 with two roundings). 0.0015 is the limit of 0.001 carried through the affine step, plus this rounding. An output without one tile of 64 keys has at least 0.0017. Expected, from FKL's rows on the RTX 4090: fused 0.00072 to 0.00076, separate 0.00074 to 0.00083. `max_abs_err` and `mean_abs_err` of a row are the same to the last digit in every start.
+
+The fallback has no affine rows. If the day goes on with the fallback, this program does not run.

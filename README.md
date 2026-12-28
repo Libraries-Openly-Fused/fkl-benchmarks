@@ -1,5 +1,7 @@
 # fkl-benchmarks
 
+**For a day on a rented GPU (this branch, `remote-package`): read [`remote-package/README.md`](remote-package/README.md).**
+
 Benchmarks and measurement tooling for the Fused Kernel Library (FKL) paper (IEEE TPDS, revision 2) and its two wrapper
 libraries, cvGPUSpeedup-FastOpenCV and FastNPP. Apache-2.0 (see `LICENSE`); moved code keeps its original licence headers.
 The libraries are pinned as submodules; the benchmarks were moved here from their `benchmarks/` directories (see
