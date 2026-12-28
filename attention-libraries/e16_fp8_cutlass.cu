@@ -59,6 +59,7 @@ struct Runner {
                                   AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 128, false, false>>;
 
     fklb::CsvWriter& csv;
+    fklb::RepetitionsCsv& repetitions;
     cudaStream_t stream;
     const int warmup, iters;
     const double blockMs, warmupMs;
@@ -127,12 +128,12 @@ struct Runner {
         double maxErr = 0.0, meanErr = 0.0;
         errorAgainst(pt, o, ref8.x[0], ref8.x[1], ref8.x[2], maxErr, meanErr, 1.f, 0.f);
         if (peaked || profile) {
-            writeRow(csv, gpu, pt, "cutlass_fp8in", 1, 0, Timing{}, maxErr, meanErr, KernelFacts{}, text.str(), AK::kQueriesPerBlock, AK::kKeysPerBlock, AK::kNumWarpsPerBlock, "false",
+            writeRow(csv, repetitions, gpu, pt, "cutlass_fp8in", 1, 0, Timing{}, maxErr, meanErr, KernelFacts{}, text.str(), AK::kQueriesPerBlock, AK::kKeysPerBlock, AK::kNumWarpsPerBlock, "false",
                      peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
         } else {
             const KernelFacts facts = captureFacts(stream, [&] { launch(prepare()); });
             const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs);
-            writeRow(csv, gpu, pt, "cutlass_fp8in", 1, iters, t, maxErr, meanErr, facts, text.str(), AK::kQueriesPerBlock, AK::kKeysPerBlock, AK::kNumWarpsPerBlock, "false", "");
+            writeRow(csv, repetitions, gpu, pt, "cutlass_fp8in", 1, iters, t, maxErr, meanErr, facts, text.str(), AK::kQueriesPerBlock, AK::kKeysPerBlock, AK::kNumWarpsPerBlock, "false", "");
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
         for (void* p : {static_cast<void*>(q8), static_cast<void*>(k8), static_cast<void*>(v8), static_cast<void*>(q), static_cast<void*>(k), static_cast<void*>(v), static_cast<void*>(o)}) {
@@ -142,8 +143,8 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, cudaStream_t stream, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
-    Runner<D> runner{csv, stream, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
+void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, cudaStream_t stream, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
+    Runner<D> runner{csv, repetitions, stream, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), gpu};
     if (D == PEAKED_D) { runner.run(Point{PEAKED_D, PEAKED_SEQ, PEAKED_BH, false}, true); }
     for (const int seq : seqs) {
@@ -161,13 +162,14 @@ int launch() {
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkFp8InputFiles(dims, seqs, tokens, minBh, fixedBh);
     {
+        fklb::RepetitionsCsv repetitions("e16_fp8_cutlass_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
         fklb::CsvWriter csv("e16_fp8_cutlass.csv", "E16 with FP8 inputs, CUTLASS: Q, K and V converted from e4m3 to bf16 by a vectorised hand kernel, then CUTLASS's fused attention kernel in bf16",
                             E16_LIBRARY_COLUMNS,
                             std::string(E16_FP8_COMMON_NOTES) + "; cutlass_fp8in CONVERTS: both products are computed in bf16 (example 41's kernel for this GPU takes no FP8 operands); the attention kernel, "
                             "its tiles and its launch as in e16_cutlass.csv; columns block_q, block_kv, num_warps = the kernel's kQueriesPerBlock, kKeysPerBlock, kNumWarpsPerBlock; split_kv = false" + inputNotes);
         for (const int d : dims) {
-            if (d == 64) { runDim<64>(csv, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
-            else if (d == 128) { runDim<128>(csv, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+            if (d == 64) { runDim<64>(csv, repetitions, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
+            else if (d == 128) { runDim<128>(csv, repetitions, stream, seqs, causals, tokens, minBh, fixedBh, prop.name); }
             else { throw std::runtime_error("head dimension " + std::to_string(d) + " is not compiled"); }
         }
     }
