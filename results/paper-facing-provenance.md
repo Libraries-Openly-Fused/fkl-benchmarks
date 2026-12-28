@@ -1,41 +1,62 @@
-# What the paper prints, and the record behind it (2026-12-25)
+# What the paper prints, and the record behind it (2026-12-27)
 
-Figures and tables are named by their LaTeX labels. The RX 9060 is System 3 in the paper, and the RTX 4090 is System 4. Older READMEs use the
-figure, table and system numbers of earlier drafts ("Figure 15" there is `fig:E4pipeline`). Where a README names another record as the paper's
-source, this table replaces it. Results of 2025 are not in the table. The paper prints no result of `rtx4090/e0-cpu-time-*`, `rx9060/fkl-self`,
-`rtx4090/e1-*`, `rtx4090/e2-chain*`, `rtx4090/cleanup-window-c`, `rtx4090/cleanup-window-e`, `rx9060/e3-compile-limits` or the CPU back-end
-(`cpu-5800x3d/*`), although READMEs of these folders may say so.
+**Times.** Every timed value is the mean of 100 repetitions, five starts with 20 each, and every speedup is the mean of the 100 ratios. They were measured
+on 2026-12-27 and are in the three `repetitions-100` records. Compile times are the exception: they are still the median of three compiles per point.
+
+- `scripts/repetitions_printed.csv` lists every timed value that the paper prints, with the record it came from before.
+- `tables/old-and-new.csv` (RX 9060) and `analysis/tables/old-and-new.csv` (RTX 4090, RTX 5050) in the records have the value of every line of that list with
+  all digits. Where the table below says "in the record", the number is from there.
+- The software versions of these runs are in the header lines of the CSV files of each record. Where the header of a `*_repetitions.csv` has only a part of
+  them, the other CSV files of the same run have the rest.
+- What is not timed keeps its earlier record: kernels per call, registers, occupancy, code lines, the agreement of outputs, limits and error messages.
+
+Figures and tables are named by their LaTeX labels. The RX 9060 is System 3 in the paper, and the RTX 4090 is System 4. The RTX 5050 has no number of
+its own: it is in the same computer as System 4. Older READMEs use the figure, table and system numbers of earlier drafts ("Figure 15" there is
+`fig:E4pipeline`). Where a README names another record as the paper's source, this table replaces it. Results of 2025 are not in the table. The paper
+prints no result of `rtx4090/e0-cpu-time-*`, `rx9060/fkl-self`, `rtx4090/e1-*`, `rtx4090/e2-chain*`, `rtx4090/cleanup-window-c`,
+`rtx4090/cleanup-window-e`, `rtx4090/e16-cudnn-autotune`, `rtx5050/e16-libraries`, `rx9060/e3-compile-limits` or the CPU back-end (`cpu-5800x3d/*`),
+although READMEs of these folders may say so.
 
 The text below this section was written on 2026-11-06 and 2026-11-27 and is kept as history.
 
 | record (folder under `results/`) | side, runs or files | GPU | what the paper prints from it |
 |---|---|---|---|
-| `rtx4090/e4-build-once` | window H, three runs | RTX 4090 | the pipeline figure (`fig:E4pipeline`), lines "cvGS vs OpenCV-CUDA" and "FKL vs hand-written kernel"; the text "between 1.00 and 1.05 times its time"; the OpenCV-CUDA part of the Introduction's "over 100x" |
-| `rtx4090/cleanup-window-a` | `cleanup-windows-ab-report.csv`: `test_npp_batchresize_x_split3D`, the variant without CPU overhead, three runs | RTX 4090 | `fig:E4pipeline`, line "FastNPP vs NPP"; the NPP part of the Introduction's "over 100x" |
-| `rtx4090/e21-cross-library` | window: `quiet-run1` to `quiet-run3` (times), `nsys-run1` to `nsys-run3` (kernels), N = 150 | RTX 4090 | the cross-library table (`tab:crosslib`): time, ratio and kernels per call of FKL, C++ CUDA, Thrust, TVM, TorchInductor, XLA (JAX) and PyTorch; the text on the differences between the outputs |
-| `rtx4090/e21-cross-library-triton-halide` | window, N = 150, ratios against its own FKL row | RTX 4090 | `tab:crosslib`: the same columns of Halide and Triton |
-| `rtx4090/e21-cross-library-ocv-npp` | window, the ncu and the code-count folders, N = 150 | RTX 4090 | `tab:crosslib`: every column of OpenCV-CUDA and NPP |
+| `rtx4090/repetitions-100` | `window/timed/`: `e4-preprocessing` | RTX 4090 | the pipeline figure (`fig:E4pipeline`), lines "cvGS vs OpenCV-CUDA" and "FKL vs hand-written kernel"; the text on the time of the FKL pipeline over the hand-written one (in the record 1.003 to 1.100); the OpenCV-CUDA part of the Introduction's "over 100x" |
+| `rtx4090/repetitions-100` | `window/timed/`: `npp-batchresize` | RTX 4090 | `fig:E4pipeline`, line "FastNPP vs NPP"; the text on FastNPP when it computes its CPU part on every call (in the record 33.7 at 10 crops and 115.0 at 150); the NPP part of the Introduction's "over 100x" |
+| `rtx4090/repetitions-100` | `window/timed/`: `e19-crop-sweep`, whole call | RTX 4090 | the stencil and reduction figure (`fig:stencil`), top: against OpenCV-CUDA and NPP |
+| `rtx4090/repetitions-100` | `window/timed/`: `e20-reductions`, whole call | RTX 4090 | `fig:stencil`, bottom: against OpenCV-CUDA and NPP |
+| `rtx4090/repetitions-100` | `window/timed/`: `e21-cpp`, `e21-halide`, `e21-jax`, `e21-torch`, `e21-triton`, `e21-tvm`, N = 150 | RTX 4090 | the cross-library table (`tab:crosslib`): time and ratio of every row except FKL* and RPP* |
+| `rtx4090/repetitions-100` | `window/timed/`: `e9-cross-library`, M1 and R1 | RTX 4090 | the cross-library kernel: the two times per call (in the record 5.89 and 5.70 us) and their ratio (1.033) |
+| `rtx4090/repetitions-100` | `window/timed/`: `e16-attention`, `e16-cudnn`, `e16-cutlass`, `e16-flashinfer`, `e16-baselines` | RTX 4090 | attention: the throughput of FKL over the best of five implementations (in the record 0.937 to 1.044); the attention figure (`fig:attcompose`) and the times in its text; the attention table (`tab:attention`): times, ratios, and the spread in its caption (from `analysis/tables/times.csv`) |
+| `rtx4090/repetitions-100` | `window/timed/`: `e16-fp8` | RTX 4090 | attention: the time with fp16 and with fp8 products over the time with bf16 (in the record 0.994 to 1.000 and 0.542 to 0.615) |
+| `rtx5050/repetitions-100` | `window/timed/`: `e16-fp8`, `e16-fp8-baselines`, `e16-flashinfer-prims` | RTX 5050 | attention with Q, K and V in fp8: the times of cuDNN's fastest plan and of FlashInfer over the time of FKL (in the record 0.994 to 1.252 and 0.946 to 1.299); in how many of the 20 configurations FKL is the fastest (in the record 14); the 65,536 tokens per call |
+| `rx9060/repetitions-100` | `window/run1` to `run5`: `pipeline` | RX 9060 | `fig:E4pipeline`, lines "FastRPP vs RPP" and "FKL vs hand-written kernel"; the text on the time of the FKL pipeline over the hand-written one (in the record 0.995 to 1.036) |
+| `rx9060/repetitions-100` | `window/run1` to `run5`: `n001` to `n150`, whole call | RX 9060 | `fig:stencil`, top: against RPP; its smallest and largest speedup in the text (in the record 1.61 and 2.20), and the smallest in the abstract |
+| `rx9060/repetitions-100` | `window/run1` to `run5`: `reduction`, whole call | RX 9060 | `fig:stencil`, bottom: against RPP; its smallest and largest speedup in the text (in the record 7.69 and 13.89), and the largest in the Introduction |
+| `rx9060/repetitions-100` | `window/run1` to `run5`: `table3`, N = 150 | RX 9060 | `tab:crosslib`: time and ratio of FKL* and RPP* |
+| `rtx4090/e21-cross-library` | window: `nsys-run1` to `nsys-run3` (kernels); `analysis/pairs.csv` (outputs); N = 150 | RTX 4090 | `tab:crosslib`: kernels per call of FKL, C++ CUDA, Thrust, TVM, TorchInductor, XLA (JAX) and PyTorch; the text on the differences between the outputs (at most 7.63e-6, except TVM) |
+| `rtx4090/e21-cross-library-triton-halide` | window: `nsys-run1` to `nsys-run3` (kernels); `analysis/pairs.csv` (outputs); N = 150 | RTX 4090 | `tab:crosslib`: kernels per call of Halide and Triton; the same text on their outputs (at most 7.63e-6) |
+| `rtx4090/e21-cross-library-ocv-npp` | window, the ncu and the code-count folders; `analysis/pairs.csv` (outputs); N = 150 | RTX 4090 | `tab:crosslib`: every column of OpenCV-CUDA and NPP except time and ratio; the same text on their outputs (at most 7.63e-6) |
 | `rtx4090/e21-cross-library-ncu` | N = 150 | RTX 4090 | `tab:crosslib`: registers and achieved occupancy of the nine rows from FKL to PyTorch |
 | `rtx4090/e21-cross-library-code-counts` | `counts.csv` | none (source text) | `tab:crosslib`: code lines, GPU code and own compiler of the same nine rows |
-| `rtx4090/e3-compile/repeat-nolineinfo-ad1dbbb` | variant A, median of three compiles (`e3_table_chains.csv`); `limit-B` | compile only (sm_89) | the compile-time figure (`fig:compile_times`) and its text; the limit N = 3,848 in its caption |
-| `rtx4090/e19-crop-sweep-retime-94fd215` | window, three runs, whole call | RTX 4090 | the stencil and reduction figure (`fig:stencil`), top: against OpenCV-CUDA and NPP |
-| `rtx4090/e20-reductions` | window, three runs, whole call | RTX 4090 | `fig:stencil`, bottom: against OpenCV-CUDA and NPP |
-| `rtx4090/part-e-kernels` | `ncu/part-e-ncu.csv`, `code-counts/counts.csv` | RTX 4090; code counts from the source text | registers, occupancy and code lines of the stencil and the reduction in the text; the attention table (`tab:attention`): registers, achieved occupancy, code lines and GPU code |
-| `rtx4090/e16-retime-ad1dbbb` | side B, three runs | RTX 4090 | attention: "0.94 to 1.04 of the throughput of the best of four implementations" |
-| `rtx4090/e16-compose` | window (the 15 timed runs); window2 (kernels per call); `probe` | RTX 4090 | the attention figure (`fig:attcompose`) and its text; `tab:attention`: time, ratios and kernels per call; the sentence that cuDNN offers no working fused form of the two steps on this GPU (`probe`) |
+| `rtx4090/e3-compile/repeat-nolineinfo-ad1dbbb` | variant A, median of three compiles (`e3_table_chains.csv`); `limit-B` | compile only (sm_89) | the compile-time figure (`fig:compile_times`) and its text: at N = 4,000 also the time (586 s), the memory of the compiler (13.2 GiB), and the sizes of the binary (584,864 bytes) and of the kernel's instructions (226,304 bytes); the same two sizes at N = 1,000 (152,480 and 58,240 bytes); the limit N = 3,848 in the caption |
+| `rtx4090/part-e-kernels` | `ncu/part-e-ncu.csv`, `code-counts/counts.csv` | RTX 4090; code counts from the source text | registers, occupancy and code lines of the stencil and the reduction in the text |
+| `rtx4090/e16-libraries` | `analysis/kernels.csv`, `analysis/rows.csv`, `code-counts/counts.csv`; D = 64, no mask, S = 512 | RTX 4090; code counts from the source text | `tab:attention`: kernels per call, registers and achieved occupancy of every row; code lines and GPU code of FKL, cuDNN and CUTLASS. A call with two kernels has both, the attention kernel first. cuDNN's rows are the `*_autotune` ones: 229 and 16 registers with the affine step, 229 and 36 with the fp8 cache. The text that CUTLASS uses half the registers of FKL and twice its occupancy follows from these columns |
+| `pytorch-attention/e16_flashinfer.md` (from the root of the repository) | section "Lines that the user writes" | none (source text) | `tab:attention`: code lines of FlashInfer (3, 19 and 3) and its GPU code (only with the affine step) |
+| `rtx4090/e16-libraries` | `analysis/kv-bytes-262144.csv` | none (computed, every byte once) | attention: the bytes of K and V, about five times fewer than in the composition (4.8 at head size 64, 4.9 at 128); the 134 MB per call that the composition writes in bf16 at head size 128: (337.6 - 69.2) / 2, because it writes them once and reads them once |
+| `rtx4090/e16-libraries` | `analysis/rows.csv`: `mean_abs_err` of `fkl_fp8` and `fkl_bf16`, mean of the 20 configurations | RTX 4090 | attention: the mean absolute errors 0.0011 (fp8 products) and 0.00016 (bf16) |
+| `rtx5050/e16-fp8-libraries` | `analysis/rows.csv`: `mean_abs_err` of `fkl_fp8`, `cudnn_fp8_python` and `flashinfer_prims_fp8` | RTX 5050 | attention with Q, K and V in fp8: the three libraries have the same error (mean of the 20 configurations 0.0011 each) |
+| `rtx4090/e16-libraries` | `probe-fp8` | RTX 4090 | attention: FlashInfer 0.7.8 has no kernel with both products in fp8 for head sizes 64 and 128 on this GPU (40 of 40 calls refused) |
+| `rtx4090/e16-compose` | `probe` | RTX 4090 | the sentence that cuDNN offers no working fused form of the two steps on this GPU. Its part on CUTLASS, that the attention kernel would have to be modified, comes from the source of that kernel (comment of `attention-libraries/e16_cutlass.cu`), not from a run |
 | `rtx4090/e6-fused-vs-unfused` | pipeline P1, five seeds, `fmad_on` and `fmad_off` | RTX 4090 | the numerical effect: bit-identical without contraction; 23 % at one pair, all from 100 pairs, at most 72 ULP at 1,000 pairs. `e6-fused-vs-unfused-run2` repeats it |
-| `rtx4090/e9-cross-library` | three runs, M1 against R1 | RTX 4090 | the cross-library kernel: one launch per call, bit-identical, 5.9 against 5.7 us. `cleanup-window-a/cleaned/e9-cross-library` repeats it (5.90 against 5.74) |
+| `rtx4090/e9-cross-library` | three runs and `nsys`, M1 against R1 | RTX 4090 | the cross-library kernel: one launch per call, bit-identical. `cleanup-window-a/cleaned/e9-cross-library` repeats both |
 | `rtx4090/pin-move-check-b10fc66-48fbf3f/paper-facts/e11` | rows `head-48fbf3f` | compile only | the error messages with the library's checks, "14 to 40 lines": nvcc |
 | `rx9060/pin-move-devcode-b10fc66-48fbf3f` | `e11/head-48fbf3f` and `gcc-clang/e11/head-48fbf3f` | compile only | the same sentence: amdclang++, g++ and clang++ |
 | `rx9060/e11-diagnostics` | rows `unchanged-c8fcbe8`; `batch-run` | compile only; RX 9060 | the raw errors of "24 to 88 lines"; the batch mismatch that leaves 10 outputs untouched. `rtx4090/e11-diagnostics` repeats the nvcc rows and the batch run |
 | `rx9060/kernarg-limit` | the runs of 2026-11-09 | RX 9060 | "On AMD GPUs the limit we measured is 256 KB" |
-| `rx9060/vfhf-max-speedup` | three runs | RX 9060 | the RX 9060 part of the sentence on the GPU size |
-| `rx9060/rpp-preprocessing-fastrpp` | three runs | RX 9060 | `fig:E4pipeline`, line "FastRPP vs RPP" |
-| `rx9060/rpp-preprocessing-built-once` | three runs | RX 9060 | `fig:E4pipeline`, line "FKL vs hand-written kernel"; the text "between 1.00 and 1.04" |
-| `rx9060/e21-cross-library-rpp` | window, profiling, code-count, N = 150 | RX 9060 | `tab:crosslib`: time, ratio, kernels, registers and code lines of FKL* and RPP* |
+| `rx9060/vfhf-max-speedup` | three runs of 2026-11-08 | RX 9060 | the RX 9060 part of the sentence on the GPU size, which prints no number |
+| `rx9060/e21-cross-library-rpp` | `window/runs` (the profiled runs: kernels), profiling, code-count; `analysis/pairs-split.csv` (outputs); N = 150 | RX 9060 | `tab:crosslib`: kernels per call, registers, code lines, GPU code and own compiler of FKL* and RPP*; the text on the outputs of RPP*, which differ in the last row and column of each crop (at most 7.63e-6 elsewhere) |
 | `rx9060/e21-cross-library-rpp/profiling/achieved-occupancy` | three processes, N = 150 | RX 9060 | `tab:crosslib`: achieved occupancy of FKL* and RPP*, and its caption sentence |
-| `rx9060/e19-crop-sweep-retime-94fd215` | window, three runs, whole call | RX 9060 | `fig:stencil`, top: against RPP; "1.7 to 2.3 times faster"; the "1.7x" of the abstract |
-| `rx9060/e20-reductions` | window, three runs, whole call | RX 9060 | `fig:stencil`, bottom: against RPP; "7.4 to 12.8 times"; "up to 12.8x" in the Introduction |
 | `rx9060/e19-e20-rpp-code-counts` | the whole folder | none (source text) | the code lines of RPP, 22 (stencil) and 45 (reduction) |
 
 # Provenance of the paper-facing 2026 results (written 2026-11-06 from the CSV headers, READMEs and `results/rtx4090/e0-pin-transfer/`)
