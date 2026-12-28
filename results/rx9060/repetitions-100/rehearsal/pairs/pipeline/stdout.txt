@@ -1,0 +1,856 @@
+(a) batch 10
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 246 of the 246 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.31323e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.39531e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.3159e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 5.99716e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.20447e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.22985e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34017e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.80881, over 1e-4 0.999825 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.8401e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.80881, over 1e-4 0.999825 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.31323e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.39531e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.31323e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.39531e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.31323e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.39531e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.3159e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 5.99716e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34017e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26768e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.8401e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.51343e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.80881, over 1e-4 0.999825 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34017e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26768e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00011 s, 14511 runs of each, steady; sclk 3234 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.105406 ms (min 0.10493, max 0.107951; build nan, compute nan)
+  fastrpp_shared_once: median 0.030015 ms (min 0.02966, max 0.03256; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00005 s, 30174 runs of each, steady; sclk 3267 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.0352105 ms (min 0.03461, max 0.03537; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.034815 ms (min 0.034441, max 0.03558; build nan, compute nan)
+(a) batch 20
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 236 of the 236 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.32742e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.36782e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33645e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.0841e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.21259e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.25927e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34623e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.83717, over 1e-4 0.999737 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.86929e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.83717, over 1e-4 0.999737 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.32742e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.36782e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.32742e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.36782e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.32742e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.36782e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33645e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.0841e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34623e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.28879e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.86929e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.58678e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.83717, over 1e-4 0.999737 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34623e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.28879e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2 s, 10731 runs of each, steady; sclk 3391 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.149576 ms (min 0.147781, max 0.150821; build nan, compute nan)
+  fastrpp_shared_once: median 0.03574 ms (min 0.03478, max 0.03646; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00008 s, 26608 runs of each, steady; sclk 3259 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.03873 ms (min 0.03847, max 0.04; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.0392155 ms (min 0.039041, max 0.04032; build nan, compute nan)
+(a) batch 30
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 226 of the 226 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34057e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.29773e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.34091e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.12163e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.21343e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.28037e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34693e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.86064, over 1e-4 0.999825 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88369e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.86064, over 1e-4 0.999825 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34057e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.29773e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34057e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.29773e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34057e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.29773e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.34091e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.12163e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34693e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.28827e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88369e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.61742e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.86064, over 1e-4 0.999825 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34693e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.28827e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00012 s, 8536 runs of each, steady; sclk 3380 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.193401 ms (min 0.191501, max 0.195121; build nan, compute nan)
+  fastrpp_shared_once: median 0.04009 ms (min 0.0383, max 0.044; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00005 s, 24342 runs of each, steady; sclk 3201 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.0426105 ms (min 0.04228, max 0.044321; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.0427555 ms (min 0.04215, max 0.04428; build nan, compute nan)
+(a) batch 40
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 216 of the 216 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33722e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.28637e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33048e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15447e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.2188e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.28768e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.35067e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.9175, over 1e-4 0.999737 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.8809e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.9175, over 1e-4 0.999737 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33722e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.28637e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33722e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.28637e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33722e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.28637e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33048e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15447e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.35067e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.27406e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.8809e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.64949e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.9175, over 1e-4 0.999737 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.35067e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.27406e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00001 s, 7113 runs of each, steady; sclk 3372 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.236276 ms (min 0.234971, max 0.239741; build nan, compute nan)
+  fastrpp_shared_once: median 0.04374 ms (min 0.041721, max 0.04517; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00005 s, 22194 runs of each, steady; sclk 3131 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.044755 ms (min 0.04391, max 0.052101; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.04435 ms (min 0.0432, max 0.04553; build nan, compute nan)
+(a) batch 50
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 206 of the 206 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33647e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.25738e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32947e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.10125e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.22007e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.26834e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34963e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.87728, over 1e-4 0.999719 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88163e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.87728, over 1e-4 0.999719 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33647e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.25738e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33647e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.25738e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33647e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.25738e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32947e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.10125e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34963e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26308e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88163e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.60438e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.87728, over 1e-4 0.999719 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34963e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26308e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00018 s, 5886 runs of each, steady; sclk 3364 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.278226 ms (min 0.276441, max 0.280161; build nan, compute nan)
+  fastrpp_shared_once: median 0.0471905 ms (min 0.044541, max 0.053071; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00008 s, 20508 runs of each, steady; sclk 3144 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.05034 ms (min 0.04961, max 0.052; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.0506005 ms (min 0.04879, max 0.05165; build nan, compute nan)
+(a) batch 60
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 196 of the 196 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34247e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2732e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32864e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.12979e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.22182e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.28012e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34894e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.8609, over 1e-4 0.999708 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88156e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.8609, over 1e-4 0.999708 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34247e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2732e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34247e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2732e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34247e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2732e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32864e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.12979e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34894e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26056e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88156e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.62232e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.8609, over 1e-4 0.999708 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34894e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26056e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00001 s, 5376 runs of each, steady; sclk 3367 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.319562 ms (min 0.317891, max 0.322971; build nan, compute nan)
+  fastrpp_shared_once: median 0.050895 ms (min 0.04968, max 0.05533; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2 s, 19137 runs of each, steady; sclk 3145 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.053705 ms (min 0.05254, max 0.05483; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.0547455 ms (min 0.05356, max 0.055811; build nan, compute nan)
+(a) batch 70
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 186 of the 186 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34064e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.27098e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32715e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15137e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.22568e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.29606e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34409e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.84399, over 1e-4 0.999737 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88093e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.84399, over 1e-4 0.999737 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34064e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.27098e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34064e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.27098e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34064e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.27098e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32715e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15137e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34409e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26135e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88093e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.6421e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.84399, over 1e-4 0.999737 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34409e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26135e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00038 s, 4786 runs of each, steady; sclk 3366 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.362532 ms (min 0.361111, max 0.365752; build nan, compute nan)
+  fastrpp_shared_once: median 0.054005 ms (min 0.053031, max 0.05448; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00011 s, 18060 runs of each, steady; sclk 3106 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.0563455 ms (min 0.05447, max 0.058031; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.058061 ms (min 0.05757, max 0.059311; build nan, compute nan)
+(a) batch 80
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 176 of the 176 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34504e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.27468e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33272e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.13712e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.22486e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.29911e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34141e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.83769, over 1e-4 0.99977 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88361e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.83769, over 1e-4 0.99977 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34504e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.27468e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34504e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.27468e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34504e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.27468e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33272e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.13712e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34141e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26084e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88361e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.63593e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.83769, over 1e-4 0.99977 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34141e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.26084e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00026 s, 4289 runs of each, steady; sclk 3368 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.406447 ms (min 0.404712, max 0.417052; build nan, compute nan)
+  fastrpp_shared_once: median 0.0577905 ms (min 0.05664, max 0.0584; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00005 s, 17739 runs of each, steady; sclk 3050 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.055585 ms (min 0.05484, max 0.05617; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.056245 ms (min 0.0538, max 0.058071; build nan, compute nan)
+(a) batch 90
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 166 of the 166 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34436e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.26636e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.3316e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15787e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.22406e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.29882e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34004e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.83414, over 1e-4 0.999786 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88103e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.83414, over 1e-4 0.999786 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34436e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.26636e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34436e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.26636e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34436e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.26636e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.3316e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15787e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34004e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25786e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88103e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.65685e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.83414, over 1e-4 0.999786 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.34004e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25786e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00048 s, 3896 runs of each, steady; sclk 3355 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.449681 ms (min 0.447092, max 0.453922; build nan, compute nan)
+  fastrpp_shared_once: median 0.06174 ms (min 0.06055, max 0.063081; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00006 s, 16115 runs of each, steady; sclk 3101 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.06234 ms (min 0.06121, max 0.064491; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.0645805 ms (min 0.062501, max 0.06583; build nan, compute nan)
+(a) batch 100
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 156 of the 156 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34527e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.26166e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33402e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.18609e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.222e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.28865e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.33863e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.84157, over 1e-4 0.999798 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88576e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.84157, over 1e-4 0.999798 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34527e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.26166e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34527e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.26166e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34527e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.26166e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33402e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.18609e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.33863e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25431e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88576e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.67905e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.84157, over 1e-4 0.999798 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.33863e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25431e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.0005 s, 3540 runs of each, steady; sclk 3362 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.492407 ms (min 0.490992, max 0.494672; build nan, compute nan)
+  fastrpp_shared_once: median 0.0689505 ms (min 0.06747, max 0.07091; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00012 s, 15325 runs of each, steady; sclk 3105 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.066815 ms (min 0.06491, max 0.06767; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.0681855 ms (min 0.067051, max 0.06998; build nan, compute nan)
+(a) batch 110
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 146 of the 146 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34246e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2505e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33258e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15132e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.22068e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.28095e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.33558e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.82792, over 1e-4 0.999793 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88239e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.82792, over 1e-4 0.999793 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34246e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2505e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34246e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2505e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34246e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2505e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.33258e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15132e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.33558e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25343e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.88239e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.6564e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.82792, over 1e-4 0.999793 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.33558e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25343e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00035 s, 3258 runs of each, steady; sclk 3370 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.534817 ms (min 0.532742, max 0.537652; build nan, compute nan)
+  fastrpp_shared_once: median 0.0762705 ms (min 0.075001, max 0.0772; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00001 s, 14651 runs of each, steady; sclk 3111 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.06955 ms (min 0.068511, max 0.071201; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.0709205 ms (min 0.06806, max 0.07308; build nan, compute nan)
+(a) batch 120
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 136 of the 136 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34163e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.22293e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32955e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15909e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.21914e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.27747e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.33143e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.82766, over 1e-4 0.999803 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.87827e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.82766, over 1e-4 0.999803 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34163e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.22293e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34163e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.22293e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34163e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.22293e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32955e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15909e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.33143e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25429e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.87827e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.66176e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.82766, over 1e-4 0.999803 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.33143e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25429e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00004 s, 3005 runs of each, steady; sclk 3362 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.581187 ms (min 0.577983, max 0.585982; build nan, compute nan)
+  fastrpp_shared_once: median 0.08038 ms (min 0.078021, max 0.082111; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00013 s, 13991 runs of each, steady; sclk 3105 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.0726655 ms (min 0.07163, max 0.07385; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.0746655 ms (min 0.073791, max 0.075881; build nan, compute nan)
+(a) batch 130
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 126 of the 126 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34225e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.20576e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32702e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15896e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.21727e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.27145e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.32994e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.83733, over 1e-4 0.999811 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.87504e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.83733, over 1e-4 0.999811 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34225e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.20576e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34225e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.20576e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34225e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.20576e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32702e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.15896e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.32994e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25128e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.87504e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.64293e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.83733, over 1e-4 0.999811 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.32994e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25128e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00008 s, 2790 runs of each, steady; sclk 3363 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.626273 ms (min 0.619003, max 0.633233; build nan, compute nan)
+  fastrpp_shared_once: median 0.08438 ms (min 0.08201, max 0.0858; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.00011 s, 13418 runs of each, steady; sclk 3099 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.0764255 ms (min 0.07527, max 0.07792; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.078585 ms (min 0.07659, max 0.080341; build nan, compute nan)
+(a) batch 140
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 116 of the 116 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34237e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.21541e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32874e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.1525e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.21464e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.27143e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.32773e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120, mean 7.85468, over 1e-4 0.999818 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.87486e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120, mean 7.85468, over 1e-4 0.999818 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34237e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.21541e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34237e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.21541e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.34237e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.21541e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32874e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.1525e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.32773e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25094e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.87486e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.64201e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120, mean 7.85468, over 1e-4 0.999818 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.32773e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25094e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00013 s, 2609 runs of each, steady; sclk 3370 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.673923 ms (min 0.671593, max 0.677623; build nan, compute nan)
+  fastrpp_shared_once: median 0.0878855 ms (min 0.08638, max 0.089371; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2 s, 12886 runs of each, steady; sclk 3104 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.0794805 ms (min 0.07799, max 0.08114; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.081981 ms (min 0.08099, max 0.08383; build nan, compute nan)
+(a) batch 150
+  RPP's other pinned parameter arrays are unchanged after its calls; RPP rewrote 106 of the 106 padding ROIs
+  fkl_fused vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33907e-07, over 1e-4 0 ok
+  fkl_fused vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2265e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32513e-07, over 1e-4 0 ok
+  fkl_fused_halfpixel vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.17387e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [interior]: max 7.62939e-06, mean 1.21207e-07, over 1e-4 0 ok
+  fkl_perop_batch vs fkl_fused [edge]: max 7.62939e-06, mean 1.28334e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.32739e-07, over 1e-4 0 ok
+  rpp_crop_batch vs scalar reference HALF_PIXEL [edge]: max 120.344, mean 7.83981, over 1e-4 0.999825 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.87097e-07, over 1e-4 0 (informational)
+  rpp_crop_batch vs fkl_fused_halfpixel [edge]: max 120.344, mean 7.83981, over 1e-4 0.999825 (informational)
+  rpp_crop_batch_unsplit vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  rpp_crop_batch_unsplit vs rpp_crop_batch [edge]: max 0, mean 0, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33907e-07, over 1e-4 0 ok
+  hand_batch vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2265e-07, over 1e-4 0 ok
+  hand_batch vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_batch vs fkl_fused: the whole tensors: bitwise equal
+  hand_padded vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33907e-07, over 1e-4 0 ok
+  hand_padded vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2265e-07, over 1e-4 0 ok
+  hand_padded vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_padded vs fkl_fused: the whole tensors: bitwise equal
+  hand_roi vs scalar reference ASYMMETRIC [interior]: max 7.62939e-06, mean 6.33907e-07, over 1e-4 0 ok
+  hand_roi vs scalar reference ASYMMETRIC [edge]: max 7.62939e-06, mean 6.2265e-07, over 1e-4 0 ok
+  hand_roi vs fkl_fused [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi vs fkl_fused: the whole tensors: bitwise equal
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 ok
+  fkl_fused_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [interior]: max 7.62939e-06, mean 6.32513e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs scalar reference HALF_PIXEL [edge]: max 7.62939e-06, mean 6.17387e-07, over 1e-4 0 ok
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [interior]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel [edge]: max 0, mean 0, over 1e-4 0 (informational)
+  hand_roi_halfpixel_once vs fkl_fused_halfpixel: the whole tensors: bitwise equal
+  fastrpp_shared vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.32739e-07, over 1e-4 0 ok
+  fastrpp_shared vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25262e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [interior]: max 7.62939e-06, mean 8.87097e-07, over 1e-4 0 ok
+  fastrpp_shared vs fkl_fused_halfpixel [edge]: max 7.62939e-06, mean 8.66431e-07, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared vs rpp_crop_batch [edge]: max 120.344, mean 7.83981, over 1e-4 0.999825 (informational)
+  fastrpp_crop_batch vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_crop_batch vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [interior]: max 1.90735e-06, mean 4.32739e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs scalar reference HALF_PIXEL [edge]: max 1.90735e-06, mean 4.25262e-07, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [interior]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared [edge]: max 0, mean 0, over 1e-4 0 ok
+  fastrpp_shared_once vs fastrpp_shared: the whole tensors: bitwise equal
+  fastrpp intermediate tensor: not written (one kernel)
+  rpp_crop_batch_unsplit|fastrpp_shared_once: warm-up 2.00026 s, 2446 runs of each, steady; sclk 3373 MHz after the last repetition
+  rpp_crop_batch_unsplit: median 0.724413 ms (min 0.720843, max 0.727143; build nan, compute nan)
+  fastrpp_shared_once: median 0.0897005 ms (min 0.08783, max 0.09073; build nan, compute nan)
+  hand_roi_halfpixel_once|fkl_fused_halfpixel_once: warm-up 2.25074 s, 14239 runs of each, steady; sclk 3091 MHz after the last repetition
+  hand_roi_halfpixel_once: median 0.0761355 ms (min 0.07317, max 0.077921; build nan, compute nan)
+  fkl_fused_halfpixel_once: median 0.07826 ms (min 0.07731, max 0.07924; build nan, compute nan)
+all required numerical checks passed

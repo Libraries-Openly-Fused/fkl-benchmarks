@@ -1,0 +1,78 @@
+# experiment: E21 cross-library pre-processing (AMD): every timed call of the rows
+# notes: E21 cross-library pre-processing on the AMD GPU, FKL and RPP (rpp/e21_rpp.h); RPP 3.2.0 (rpp_version.h), ROCm 10.1.0 (HIP runtime /opt/rocm/core-10.1/lib/libamdhip64.so.7.16.26385-0000000), hipRuntimeGetVersion 71626385, hipDriverGetVersion 71626385; frame /home/cudeiro/rocm-fkl-benchmarks/tmp/windows/7939258/official/window/frame.bin sha256 ccfcf63168c0ed8df0776f9004d7851e315dc7bcf70422cd0c948f8318a6ad82 (E4's seeded noise, LCG seed 12345, verified byte for byte); positions P0 = E20's table, P1 = P0 + (-7, -5), the first call of every row at every N on P2 = P0 + (-3, -2) (not checked, not timed); FKL thread fusion: TF::DISABLED (TransformDPP's default); rpp: E4's batched form (N hipMemcpy2DAsync into a dense U8 NHWC batch, rppt_resize_mirror_normalize BILINEAR to F32 NCHW, rppt_channel_permute), sampling HALF_PIXEL_RPP_EDGE; whole_call: host steady clock around one call plus hipDeviceSynchronize, 20 calls alternating P0 and P1 after untimed calls of the row for at least 2 s and until their time is steady; sclk_mhz_timed_start is empty, because nothing is read between the warm-up and the first timed call; ROCTx range per timed call pushed before the clock and popped after it
+# repo: fkl-benchmarks 7939258e3c52fa2dd2d0628f55dfd075e9471cda
+# fkl: 413df91ae3d67e7adf07848c7888f46b28bacb28
+# cvGPUSpeedup: not checked out (pinned 6d26c65f5a5631cfcdc37c9ccde33d10d8d7c80c)
+# FastNPP: not checked out (pinned a1b5e245d7dd70fba23dcb51a0aea80495dbc61d)
+# nvcc: none (none), architectures native, -fmad on, -lineinfo on
+# hip: 24.0.0 (/opt/rocm/core-10.1/bin/amdclang++), architectures gfx1200
+# host compiler: Clang 24.0.0, Release, -march=native, -ftemplate-depth=1000
+# opencv: none
+# cpu: AMD Ryzen 7 5800X3D 8-Core Processor
+# os: Ubuntu 26.04.1 LTS
+# kernel: Linux 7.0.0-48-generic
+# gpu: AMD Radeon RX 9060, gfx1200, 14 WGPs (28 CUs), wave32, 8144 MiB, PCI 0000:0d:00.0
+# hip driver: 7.16.26385, hip runtime: 7.16.26385
+# clocks (gfx, mem, max gfx, max mem, MHz): 59, 96, 2400, 1124
+# amd-smi: AMDSMI Tool: 27.1.0+7da43026 | AMDSMI Library version: 27.1.0 | ROCm version: 10.1.0 | amdgpu version: 7.2.3.31700000 | ionic version: N/A
+n,row,call,positions,whole_call_us
+150,fkl,0,0,468.773
+150,fkl,1,1,480.542
+150,fkl,2,0,468.703
+150,fkl,3,1,480.582
+150,fkl,4,0,467.033
+150,fkl,5,1,478.562
+150,fkl,6,0,468.623
+150,fkl,7,1,479.692
+150,fkl,8,0,469.933
+150,fkl,9,1,477.712
+150,fkl,10,0,468.543
+150,fkl,11,1,478.392
+150,fkl,12,0,468.563
+150,fkl,13,1,478.942
+150,fkl,14,0,468.853
+150,fkl,15,1,478.892
+150,fkl,16,0,469.743
+150,fkl,17,1,479.072
+150,fkl,18,0,467.813
+150,fkl,19,1,480.303
+150,fkl_half_pixel,0,0,470.472
+150,fkl_half_pixel,1,1,479.543
+150,fkl_half_pixel,2,0,469.112
+150,fkl_half_pixel,3,1,478.643
+150,fkl_half_pixel,4,0,470.482
+150,fkl_half_pixel,5,1,480.143
+150,fkl_half_pixel,6,0,469.593
+150,fkl_half_pixel,7,1,480.882
+150,fkl_half_pixel,8,0,469.482
+150,fkl_half_pixel,9,1,478.773
+150,fkl_half_pixel,10,0,470.672
+150,fkl_half_pixel,11,1,480.943
+150,fkl_half_pixel,12,0,469.473
+150,fkl_half_pixel,13,1,479.512
+150,fkl_half_pixel,14,0,471.003
+150,fkl_half_pixel,15,1,479.472
+150,fkl_half_pixel,16,0,476.293
+150,fkl_half_pixel,17,1,479.452
+150,fkl_half_pixel,18,0,471.063
+150,fkl_half_pixel,19,1,479.862
+150,rpp,0,0,2588.144
+150,rpp,1,1,2931.166
+150,rpp,2,0,2567.354
+150,rpp,3,1,2956.885
+150,rpp,4,0,2584.934
+150,rpp,5,1,2946.606
+150,rpp,6,0,2584.513
+150,rpp,7,1,2962.666
+150,rpp,8,0,2590.924
+150,rpp,9,1,2919.946
+150,rpp,10,0,2566.603
+150,rpp,11,1,2957.916
+150,rpp,12,0,2572.574
+150,rpp,13,1,2954.315
+150,rpp,14,0,2579.134
+150,rpp,15,1,2954.376
+150,rpp,16,0,2584.794
+150,rpp,17,1,2932.715
+150,rpp,18,0,2571.284
+150,rpp,19,1,2932.786
