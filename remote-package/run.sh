@@ -28,7 +28,7 @@
 # records/day.log has every line of all steps. A step that fails does not stop the others, but the exit code is 1 then; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=5 (the starts of every program in timed, printed, pipelines and clusters: the paper's numbers need 5)
 #   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16), at every start: each compiler has build folders of its own, and a step runs only the programs of the named one
-#   B4_VERSION=fallback   the steps b4test, b4, timed, nsys and ncu use the fallback version of B4, with its own tests and rows (default: final). We choose it, the script never does
+#   B4_VERSION=fallback   the steps b4test, b4, timed, nsys, ncu and printed use the fallback version of B4, with its own tests and rows (default: final); printed has no affine rows on tensor memory then. We choose it, the script never does
 #   B4_GPU=1              the GPU for the tests of b4test; name only a GPU that is ours (default: the measured one)
 #   B4_ROWS='row,row|row,row'   other rows of FKL for the steps b4, timed, nsys and ncu: main rows|other rows, the second part is optional. B4_ROWS=none: the libraries without FKL's rows
 #   REHEARSAL=1           a practice day on a GPU without tensor memory (rehearsal.sh): stand-ins for FKL's kernels, ARCH and TOKENS set by themselves, and REHEARSAL in every line. No number of it is a result

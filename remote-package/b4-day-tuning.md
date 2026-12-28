@@ -173,14 +173,14 @@ The last line has to print 5244569b3471e74ab78a5bb68ca029ce223dad173e1eaa2c3bce8
 
 Without E16_VARIANTS the program runs four rows for each D, in turn, in all 20 configurations: both endings with the library's tile (`fkl_tmem_bf16_epilogue_fused`, `fkl_tmem_bf16_epilogue_separate`) and both with the other tile (D 64: `fkl_tmem_bf16_kv64_epilogue_...`, D 128: `fkl_tmem_bf16_kv128_epilogue_...`).
 
-**When.** In the step `printed`, beside the other rows with the affine step, after `b4` and `timed`. The heat-up is also the check: a row that is wrong there is named and goes out, the five starts run the others, and AMD gets the CSV. If the heat-up crashes or reaches its time limit (900 s), all rows of this program call go out. The other programs of `printed` go on in every case, and at the end the smoke programs run again, as after `b4`.
+**When.** In the step `printed`, beside the other rows with the affine step, after `b4` and `timed`. The heat-up is also the check: a row that is wrong there is named and goes out, the five starts run the others, and AMD gets the CSV. If the heat-up crashes, reaches its time limit (900 s) or has no right row, all rows of this program call go out, and the smoke programs run at once. If they are right, the other programs of `printed` go on. If one fails, `run.sh` stops there. At the end of `printed` the smoke programs run again, as after `b4`.
 
 **Which rows run.** The script decides it from the step `b4`, nobody has to on the day:
 - the default rows (folder `tmem_affine`), if `fkl_tmem_bf16` passed `b4`;
 - the `_scalar` rows of the list below (folder `tmem_affine_scalar`), if `fkl_tmem_bf16_scalar` passed `b4` and its variants ran there too, or if it passed and `fkl_tmem_bf16` did not;
 - none with `B4_ROWS=none`, with the fallback, or if no bf16 row passed.
 
-They are two calls of the program, because with E16_VARIANTS it runs every name for both D. The same happens after a wrong row in the heat-up, because the right ones are then named: a tile that is the library's own for one D repeats the plain row there. That costs time and gives no wrong result.
+They are two calls of the program, because with E16_VARIANTS it runs every name for both D. The same happens after a wrong row in the heat-up, because the right ones are then named: a tile that is the library's own for one D repeats the plain row there. That costs time. The repeat is the same kernel, so it is as right or as wrong as the plain row for that D. If the plain row went out, every start says OUTPUTS WRONG for its repeat with the D where it was wrong, and these numbers do not count. With the other D the repeat takes the place of the plain row.
 
 **Which rows count.** The affine rows decide nothing. For each D they follow the choice that `timed` made for bf16: the same tile, and the plain or the `_scalar` form. If `_scalar` counts, the rows of this list count, and the plain affine rows do not:
 
@@ -190,4 +190,4 @@ With this list two of the three tiles are the same kernel for each D. The gain o
 
 **How they pass.** `mean_abs_err` against the fp32 reference with the same a and b (1.25 and 0.5) is below 0.0015 in all configurations of the row and in every start. These are 20, but 10 for a `_kv64` or `_kv128` row of the default call, which runs only for the D where it is the other tile. The limit of 0.001 for the rows without the affine step does not fit here: the outputs lie around 0.5, where the rounding to bf16 alone gives a mean error of about 0.00073 (0.00081 with two roundings). 0.0015 is the limit of 0.001 carried through the affine step, plus this rounding. An output without one tile of 64 keys has at least 0.0017. Expected, from FKL's rows on the RTX 4090: fused 0.00072 to 0.00076, separate 0.00074 to 0.00083. `max_abs_err` and `mean_abs_err` of a row are the same to the last digit in every start.
 
-The fallback has no affine rows. If the day goes on with the fallback, this program does not run.
+The fallback has no affine rows. If the day goes on with the fallback, `printed` has to name it too: `B4_VERSION=fallback bash run.sh <work folder> printed`. Without the name, the script follows the rows of the final version that passed `b4` before, and this program can run.
