@@ -2,6 +2,7 @@
 
 `e16_flashinfer.py` runs FlashInfer in the three cases of the attention section: plain bf16 attention, the affine step `o * a + b` on the output, and K and V in FP8.
 `e16_flashinfer_prims.py` runs it with Q, K and V in FP8, both products on FP8 tensor cores, on the RTX 5050 only: section "Both products in FP8".
+`e16_flashinfer_b300.py` runs it on the B300: `e16_flashinfer_b300.md`.
 FlashInfer is the third library of the official attention measurement, after cuDNN and CUTLASS: Oscar's decisions of 2026-12-26 (his "yes" to the fkl-paper session's questions, for the RTX 4090 and then for
 the RTX 5050), relayed by the coordinator session. The official run on the RTX 4090 also names the row in fp16. This page has the facts about the library, the mapping, the options and the arithmetic.
 The numbers are in the records of the measurements under `results/`.
