@@ -1,6 +1,8 @@
 # RTX 5050: does the number of thread blocks explain the longer GPU times? (2026-12-29)
 
-No. Some rows have a GPU time that is longer than the whole call. The expected cause was a cost of CUPTI in each thread block. This test does not support it. **The cause is not known.**
+Not alone. Some rows have a GPU time that is longer than the whole call. CUPTI adds code of its own to every kernel that it records ("CUPTI instruments the kernel code to collect the timing information", CUPTI
+documentation of CUDA 13.4, section 2.17.1.1, "Execution overhead"), so a recorded kernel takes longer. We expected a fixed cost in each thread block. This test does not support that: **the added time does not
+grow with the number of blocks alone, and how large it is for a given kernel cannot be calculated in advance.**
 
 The test ran after the official window, 23:39:30 to 23:53:38, on the free machine (driver 610.43.02, nvcc 13.4.92, CUPTI 130401). Starts with whole calls and starts with GPU times took turns
 (whole, gpu, gpu, whole), so both kinds are minutes apart. Temperature and clock were not recorded. Its times are not results: no table or comparison of the record uses them.
@@ -15,10 +17,11 @@ The test ran after the official window, 23:39:30 to 23:53:38, on the free machin
 | 512 | 8,192 | 80.03 | 87.14 | +7.11 | +8.9 % |
 | 1,024 | 4,096 | 116.43 | 134.58 | +18.15 | +15.6 % |
 
-The difference does not fall with the number of blocks, and it is largest with the fewest.
+The difference does not fall with the number of blocks, and it is largest with the fewest. Every line starts the same number of threads (4,194,304), so the table does not exclude a cost per thread or per warp.
+Alone, such a cost would not explain the last line.
 
-**Table 2.** Rows of the attention programs, 65,536 tokens, D 128, S 512, causal, six starts of each kind (part A of `rows.csv`). The last two lines are the same row with another block size of its second
-kernel, `affineBf16`.
+**Table 2.** Rows of the attention programs, 65,536 tokens, D 128, S 512, causal, six starts of each kind (part A of `rows.csv`; tables 2 and 3 have the mean of the medians of the starts). The last two lines are the same row with another block size of its second
+kernel, `affineBf16`, which starts 8,388,608 threads in both cases.
 
 | row | thread blocks | whole call | GPU time | longer | longer |
 |---|---|---|---|---|---|

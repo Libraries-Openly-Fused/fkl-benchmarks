@@ -42,9 +42,15 @@ The wrapper is called in the same way in both kinds of start, so the whole calls
 | `cudnn_fp8_python` | D 64 causal S 512 and 1,024 | 3.3 and 3.2 us, 2.25 and 1.39 % |
 | `fkl_fp8` | D 64 causal S 512 | 1.4 us, 1.21 % |
 
-**The kernels themselves take longer while CUPTI records them. The cause is not known.** A test after the window (`block-size-test/`) let the two kinds of start take turns within minutes, and the same rows were
-longer by the same amount: at D 64, S 512, by 1.4 to 3.2 us or 1.1 to 2.2 % in the six points of the last three lines that were in it. Not only the sum of the kernels is longer than the whole call, but also the time from
-the first kernel to the last. The number of thread blocks does not explain it: with the same work in 65,536 to 8,192 blocks a simple kernel was longer by 6.4 to 7.1 us, and in 4,096 blocks by 18.2 us.
+**The kernels themselves take longer while CUPTI records them.** The reason is documented: with `CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL`, which these programs use, "CUPTI instruments the kernel code to collect the
+timing information", and this "can add significant runtime overhead if used on kernels that execute a large number of blocks and that have short execution duration" (CUPTI documentation of CUDA 13.4, section
+2.17.1.1, "Execution overhead").
+
+**How much longer a given kernel takes cannot be calculated in advance.** A test after the window (`block-size-test/`) let the two kinds of start take turns within minutes:
+- The same rows were longer by the same amount: at D 64, S 512, by 1.4 to 3.2 us or 1.1 to 2.2 % in the six points of the last three lines that were in it. Not only the sum of the kernels is longer than the
+  whole call, but also the time from the first kernel to the last.
+- The added time does not grow with the number of thread blocks alone: a simple kernel with the same work was longer by 6.4 to 7.1 us in 65,536 to 8,192 blocks, and by 18.2 us in 4,096 blocks. The number of
+  threads was the same in all these cases, so a cost per thread or per warp is not excluded, but alone it would not explain the 18.2 us.
 
 Every row keeps its measured GPU time, so a ratio of GPU times has on both sides what CUPTI adds. Of the 13 rows, only `fkl_fp8` is used in the 60 comparisons, in three of them; they differ from those with whole
 calls by -0.63, -0.63 and -0.32 %. (`cudnn_fp8_python` is a candidate at these points, but its `_alt` is faster and is the one used.)

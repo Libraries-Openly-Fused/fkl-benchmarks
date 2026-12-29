@@ -35,8 +35,9 @@ with GPU times differ from those with whole calls by -0.51 to +0.87 %. Three of 
 
 **Rows with a GPU time longer than the whole call.** 327 of the 540 rows are longer, nearly all by a few tenths of a percent. `gpu_time_longer` in the table marks a row that is longer by more than 1 % and by
 more than its starts differ. Two rows have the mark, both `mma_epilogue_separate` (causal, S 512): 2.8 us or 1.34 % at D 64 and 5.3 us or 1.18 % at D 128. They are in none of the 183 comparisons.
-The kernels themselves take longer while CUPTI records them. This was tested on the RTX 5050 (`../../rtx5050/repetitions-100-gpu-time/block-size-test`): the number of thread blocks does not explain it, and
-the cause is not known. Every row keeps its measured GPU time, so a ratio of GPU times has on both sides what CUPTI adds.
+The kernels themselves take longer while CUPTI records them, because CUPTI adds code of its own to every kernel (CUPTI documentation of CUDA 13.4, section 2.17.1.1, "Execution overhead"). How much longer a given
+kernel takes cannot be calculated in advance: in a test on the RTX 5050 (`../../rtx5050/repetitions-100-gpu-time/block-size-test`) the number of thread blocks alone did not explain it. Every row keeps its measured
+GPU time, so a ratio of GPU times has on both sides what CUPTI adds.
 
 Before the window another rule was planned for rows with many small thread blocks: their whole call would have counted where it is shorter. It was dropped after that test, and no comparison depended on it.
 
