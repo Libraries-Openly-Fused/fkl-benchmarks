@@ -1,0 +1,21 @@
+cutlass_fp8in D=64 S=4096 BH=4 causal=0: GPU time 0 ms (0 calls per block), single 0 ms, 0 TFLOP/s, preparation 0 us per call, max err 0.000585735, mean err 0.000585735, kernels -1 | check input (one key far above 4095 equal ones; not timed): every output element should be 0.57872; got 0.578125 to 0.578125
+cutlass_fp8in D=64 S=512 BH=128 causal=0: GPU time 0.761566 ms (27 calls per block), single 0 ms, 11.2793 TFLOP/s, preparation 0.0130741 us per call, max err 0.0050683, mean err 0.000345683, kernels 2
+cutlass_fp8in D=64 S=512 BH=128 causal=1: GPU time 0.493801 ms (41 calls per block), single 0 ms, 8.69776 TFLOP/s, preparation 0.0130488 us per call, max err 0.00852323, mean err 0.000508758, kernels 2
+cutlass_fp8in D=64 S=1024 BH=64 causal=0: GPU time 1.39791 ms (15 calls per block), single 0 ms, 12.2897 TFLOP/s, preparation 0.0134 us per call, max err 0.00329143, mean err 0.000289711, kernels 2
+cutlass_fp8in D=64 S=1024 BH=64 causal=1: GPU time 0.821528 ms (25 calls per block), single 0 ms, 10.456 TFLOP/s, preparation 0.013558 us per call, max err 0.0100526, mean err 0.000415108, kernels 2
+cutlass_fp8in D=64 S=2048 BH=32 causal=0: GPU time 2.6726 ms (8 calls per block), single 0 ms, 12.8563 TFLOP/s, preparation 0.0148125 us per call, max err 0.00263563, mean err 0.000249984, kernels 2
+cutlass_fp8in D=64 S=2048 BH=32 causal=1: GPU time 1.48013 ms (14 calls per block), single 0 ms, 11.607 TFLOP/s, preparation 0.0146071 us per call, max err 0.0133879, mean err 0.000335318, kernels 2
+cutlass_fp8in D=64 S=4096 BH=16 causal=0: GPU time 5.21914 ms (4 calls per block), single 0 ms, 13.1668 TFLOP/s, preparation 0.018125 us per call, max err 0.00290799, mean err 0.000226698, kernels 2
+cutlass_fp8in D=64 S=4096 BH=16 causal=1: GPU time 2.78919 ms (8 calls per block), single 0 ms, 12.3189 TFLOP/s, preparation 0.01625 us per call, max err 0.0100845, mean err 0.000285606, kernels 2
+cutlass_fp8in D=64 S=8192 BH=8 causal=0: GPU time 10.3687 ms (2 calls per block), single 0 ms, 13.2552 TFLOP/s, preparation 0.024 us per call, max err 0.00247267, mean err 0.000211747, kernels 2
+cutlass_fp8in D=64 S=8192 BH=8 causal=1: GPU time 5.38458 ms (4 calls per block), single 0 ms, 12.7623 TFLOP/s, preparation 0.019 us per call, max err 0.0104243, mean err 0.000253776, kernels 2
+cutlass_fp8in D=128 S=512 BH=128 causal=0: GPU time 1.66956 ms (12 calls per block), single 0 ms, 10.2901 TFLOP/s, preparation 0.013625 us per call, max err 0.00305331, mean err 0.000254186, kernels 2
+cutlass_fp8in D=128 S=512 BH=128 causal=1: GPU time 1.09344 ms (19 calls per block), single 0 ms, 7.85585 TFLOP/s, preparation 0.0136842 us per call, max err 0.00955844, mean err 0.000391506, kernels 2
+cutlass_fp8in D=128 S=1024 BH=64 causal=0: GPU time 2.90134 ms (7 calls per block), single 0 ms, 11.8427 TFLOP/s, preparation 0.0154286 us per call, max err 0.00339302, mean err 0.000208635, kernels 2
+cutlass_fp8in D=128 S=1024 BH=64 causal=1: GPU time 1.75322 ms (12 calls per block), single 0 ms, 9.79906 TFLOP/s, preparation 0.0146667 us per call, max err 0.00882423, mean err 0.000308526, kernels 2
+cutlass_fp8in D=128 S=2048 BH=32 causal=0: GPU time 5.58238 ms (4 calls per block), single 0 ms, 12.3101 TFLOP/s, preparation 0.018625 us per call, max err 0.00190914, mean err 0.000176773, kernels 2
+cutlass_fp8in D=128 S=2048 BH=32 causal=1: GPU time 3.07301 ms (7 calls per block), single 0 ms, 11.1811 TFLOP/s, preparation 0.0172143 us per call, max err 0.0114447, mean err 0.000246344, kernels 2
+cutlass_fp8in D=128 S=4096 BH=16 causal=0: GPU time 10.7264 ms (2 calls per block), single 0 ms, 12.8131 TFLOP/s, preparation 0.02375 us per call, max err 0.0020152, mean err 0.000156868, kernels 2
+cutlass_fp8in D=128 S=4096 BH=16 causal=1: GPU time 5.68734 ms (4 calls per block), single 0 ms, 12.0829 TFLOP/s, preparation 0.01875 us per call, max err 0.0076983, mean err 0.000205331, kernels 2
+cutlass_fp8in D=128 S=8192 BH=8 causal=0: GPU time 21.1662 ms (1 calls per block), single 0 ms, 12.9866 TFLOP/s, preparation 0.039 us per call, max err 0.00184697, mean err 0.000145827, kernels 2
+cutlass_fp8in D=128 S=8192 BH=8 causal=1: GPU time 10.9219 ms (2 calls per block), single 0 ms, 12.5838 TFLOP/s, preparation 0.025 us per call, max err 0.0138185, mean err 0.000178726, kernels 2

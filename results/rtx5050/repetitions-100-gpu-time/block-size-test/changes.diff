@@ -1,0 +1,64 @@
+--- common/gpu_time.cpp
++++ gpu_time_grids.cpp
+@@ -34,6 +34,7 @@
+ #include <algorithm>
+ #include <chrono>
+ #include <cstdint>
++#include <cstdio>
+ #include <cstdlib>
+ #include <cxxabi.h>
+ #include <mutex>
+@@ -52,6 +53,7 @@
+     uint64_t start, end;   // ns
+     uint32_t context, stream, correlation;   // correlation: grows from launch to launch
+     const char* name;      // CUPTI keeps the names of the kernels
++    int grid[3]{0, 0, 0}, block[3]{0, 0, 0};   // SCRATCH
+ };
+ 
+ std::mutex guard;                    // CUPTI returns full buffers from a thread of its own
+@@ -101,7 +103,10 @@
+     CUptiResult result = CUPTI_SUCCESS;
+     while (validSize > 0 && (result = cuptiActivityGetNextRecord(buffer, validSize, &record)) == CUPTI_SUCCESS) {
+         if (record->kind == CUPTI_ACTIVITY_KIND_KERNEL || record->kind == CUPTI_ACTIVITY_KIND_CONCURRENT_KERNEL) {
+-            operations.push_back(operationOf<CUpti_ActivityKernel13>(record, reinterpret_cast<const CUpti_ActivityKernel13*>(record)->name));
++            const CUpti_ActivityKernel13* k = reinterpret_cast<const CUpti_ActivityKernel13*>(record);
++            operations.push_back(operationOf<CUpti_ActivityKernel13>(record, k->name));
++            Operation& o = operations.back();
++            o.grid[0] = k->gridX; o.grid[1] = k->gridY; o.grid[2] = k->gridZ; o.block[0] = k->blockX; o.block[1] = k->blockY; o.block[2] = k->blockZ;
+         } else if (record->kind == CUPTI_ACTIVITY_KIND_MEMCPY) {
+             operations.push_back(operationOf<CUpti_ActivityMemcpy7>(record, "Memcpy"));
+         } else if (record->kind == CUPTI_ACTIVITY_KIND_MEMSET) {
+@@ -156,6 +161,21 @@
+         ms[i] = static_cast<double>(covered - before) * 1e-6;
+     }
+     perCallOfRow = static_cast<int>(perCall);
++    if (const char* const file = std::getenv("E16_GRIDS")) {   // SCRATCH: one line per operation of a call: its place, grid, block, mean duration and mean gap to the next one, in us
++        std::FILE* f = std::fopen(file, "a");
++        static int row = 0; ++row;
++        for (size_t j = 0; j < perCall; ++j) {
++            double ns = 0, gap = 0; size_t m = 0, g = 0;
++            for (size_t i = j; i < all.size(); i += perCall, ++m) { ns += all[i].end - all[i].start; if (i + 1 < all.size() && (j + 1 < perCall || (m + 1) % calls != 0)) { gap += static_cast<double>(all[i + 1].start) - static_cast<double>(all[i].end); ++g; } }
++            const Operation& o = all[j];
++            std::fprintf(f, "%d\t%zu\t%d\t%d\t%d\t%d\t%d\t%d\t%lld\t%.4f\t%.4f\t%s\n", row, j, o.grid[0], o.grid[1], o.grid[2], o.block[0], o.block[1], o.block[2], 1LL * o.grid[0] * o.grid[1] * o.grid[2], ns / m * 1e-3, g ? gap / g * 1e-3 : 0.0, readable(o.name).substr(0, 90).c_str());
++        }
++        // from the start of the first operation of a block of calls to the end of its last one, per call: the whole call with CUPTI, on the clock of the records
++        const size_t perBlock = perCall * calls; double span = 0; size_t n = 0;
++        for (size_t i = 0; i + perBlock <= all.size(); i += perBlock, ++n) { auto end = all[i].end; for (size_t j = i; j < i + perBlock; ++j) { end = std::max(end, all[j].end); } span += static_cast<double>(end - all[i].start) / calls; }
++        std::fprintf(f, "%d\t-1\t0\t0\t0\t0\t0\t0\t0\t%.4f\t0\tSPAN per call, %zu blocks of %d calls\n", row, n ? span / n * 1e-3 : 0.0, n, calls);
++        std::fclose(f);
++    }
+     names.clear();
+     overlap = covered > 0 ? static_cast<double>(sum - covered) / static_cast<double>(covered) : 0.0;
+     for (size_t i = all.size() - perCall; i < all.size(); ++i) { names += (names.empty() ? "" : "\n") + readable(all[i].name); }
+--- fkl-self/attention/e16_attention.cu
++++ e16_attention_blocks.cu
+@@ -769,7 +769,8 @@
+                 // the short FlashAttentionMmaDPP: its executor chooses the tiles (fk::flashAttentionMmaTiles) and launches one kernel
+                 fk::executeOperations<fk::FlashAttentionMmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
+                     stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+-                affineBf16<<<(n + 255) / 256, 256, 0, stream.getCUDAStream()>>>(o, n, epiA, epiB);
++                static const int B = std::atoi(envString("E16_AFFINE_BLOCK", "256").c_str());   // SCRATCH: threads per block, the same kernel
++                affineBf16<<<(n + B - 1) / B, B, 0, stream.getCUDAStream()>>>(o, n, epiA, epiB);
+             }, kRef, vRef, epiA, epiB, iters, 3);
+         if (pt.seq <= simtMaxSeq) {
+             add("simt_raw",
