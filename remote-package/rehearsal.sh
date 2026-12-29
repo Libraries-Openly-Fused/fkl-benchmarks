@@ -5,7 +5,8 @@ case $CARD in 8.9|12.*) ;; 10.*|11.*) echo "STOP: GPU $GPU has the compute capab
 [ "${ARCH:-${CARD/./}}" = ${CARD/./} ] || { echo "STOP: ARCH=$ARCH, but GPU $GPU needs ${CARD/./}. REHEARSAL=1 sets it by itself"; exit 1; }
 ARCH=${CARD/./}; TOKENS=${TOKENS:-65536}
 tee() { if [ "$1" = -a ]; then sed -u '/REHEARSAL/!s/^/REHEARSAL /' | command tee "$@"; else command tee "$@"; fi; }   # the lines of the Python scripts in the logs, too
-rehearsal_paths() { T4=$SRC4/build/rehearsal-$ARCH; B4TESTS=$SRC4/build/rehearsal-tests-$ARCH/bin/Release; B4_FIRST=fkl_tmem_fp8,fkl_tmem_bf16; B4_LINES="only the lines that need no tensor memory"; }
+rehearsal_paths() { T4=$SRC4/build/rehearsal-$ARCH; B4TESTS=$SRC4/build/rehearsal-tests-$ARCH/bin/Release; B4_FIRST=fkl_tmem_fp8,fkl_tmem_bf16; B4_LINES="only the lines that need no tensor memory"
+  FIROWS=flashinfer_bf16,flashinfer_fp8; FIEPI=""; FICMD="$FICMD --own-choice-test"; }   # of FlashInfer only its own choice runs without tensor memory: its rows say TEST
 rehearsal_build() {   # rehearsal_build <record folder>: after the builds of the real day, which run here too: the stand-ins and the two tests, for this GPU
   local also=""; [ $B4_VERSION = fallback ] || also=e16_tmem_affine_cu; rm -rf $T4 $SRC4/build/rehearsal-tests-$ARCH
   ( cd $SRC4 && export FKLB_CUDA_HOME=$CUDA PATH=$CUDA/bin:$PATH && $CMAKE --preset rtx5050 -B $T4 -DFKLB_CUDA_ARCH=$ARCH -DE16_TMEM_STAND_IN=ON "${CXX_OPT[@]}" && $CMAKE --build $T4 -j $JOBS --target e16_tmem_cu $also \

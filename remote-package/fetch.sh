@@ -34,7 +34,7 @@ else
 fi
 UV_V=0.11.23; PY_V=3.12.13; TK_LIST=$HERE/cuda-13.4.3-$ARCH.txt; TK_MB=$(awk '!/^#/ { s += $3 } END { printf "%d", s / 1e6 }' "$TK_LIST")
 BENCH=https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git
-ROWS=4a30106df8887103056754baa02ffb73b85cac84   # the programs of the libraries and of FKL's attention without tensor memory (FKL 413df91)
+ROWS=a0a1f7cfbdabde6c2afb12f96e673179cec0ae33   # the programs of the libraries, FlashInfer's and the pause before short calls in them, and of FKL's attention without tensor memory (FKL 413df91)
 B4=ce803c9ce72e0103d0bde75157a7d48e0acd160d   # FKL's attention on tensor memory (FKL 0e17c76), in a clone of its own: 541e6591 and the program with the affine step
 B4_OLD=a2604008a43c444c0451e2ccd52843fba14c21b0   # its fallback (FKL d93064a), see b4-day-tuning.md
 CUTLASS=0383f97e16189dd5872503395e2f9be7dcf26c3f    # v4.9.0
@@ -188,7 +188,7 @@ set +m; wait
 bad=0; without=""
 for i in $NAMES; do
   want $i && [ ! -e "$W/state/$i.ok" ] || continue
-  if [ $i = flashinfer ] && [ -z "${ONLY:-}" ]; then without=", without FlashInfer: run.sh leaves its rows out. To try it again: ONLY=\"uv flashinfer\""; else bad=$((bad + 1)); fi
+  if [ $i = flashinfer ] && [ -z "${ONLY:-}" ]; then without=", without FlashInfer: run.sh leaves its rows out (with FLASHINFER=0 before it the steps do not end NOT COMPLETE for that). To try it again: ONLY=\"uv flashinfer\""; else bad=$((bad + 1)); fi
 done
 { echo "fetched on $(date +%F) for $ARCH"; echo "toolkit $("$W/cuda-13.4.3/bin/nvcc" --version 2> /dev/null | grep -oE 'V[0-9.]+')"; echo "uv $UV_V, Python $PY_V"
   for d in fkl-benchmarks fkl-benchmarks/external/fkl fkl-benchmarks-b4 fkl-benchmarks-b4/external/fkl fkl-benchmarks-b4-fallback fkl-benchmarks-b4-fallback/external/fkl cutlass-v4.9.0 cudnn-frontend-v1.35.1; do echo "$d $(git -C "$W/$d" rev-parse HEAD 2> /dev/null)"; done

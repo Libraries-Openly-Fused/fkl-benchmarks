@@ -30,12 +30,16 @@ def limit(row):   # the affine step moves the outputs to about 0.5, where the ro
     return 0.005 if not row.startswith("fkl_tmem_bf16") else 0.0015 if "epilogue" in row else 0.001
 
 
+def marks(x):   # what the program says about the pause before a call (the gate, see run.sh). A mark is no error
+    return re.findall(r"GATE OF ITS OWN: [^;]*|NO GATE: [^;]*(?:; [^;]*CPU)?", x["note"] or "")
+
+
 def judge(x):   # (is it wrong, what it is: "timed", "check input" or "not run", a text)
     time = float(x["time_ms_median"] or 0)
     said = re.search(r"should be ([0-9.]+); got (\S+) to (\S+)", x["note"].replace(",", ";"))
     if time:
         error = float(x["mean_abs_err"] or "nan")
-        return not error < limit(x["variant"]), "timed", f"{time:8.4f} ms, mean error {error:.2e}, kernels {x['kernels']}"
+        return not error < limit(x["variant"]), "timed", f"{time:8.4f} ms, mean error {error:.2e}, kernels {x['kernels']}" + "".join("; " + m for m in marks(x))
     if said:
         want, low, high = map(float, said.groups())
         return not (abs(low - want) < 0.02 and abs(high - want) < 0.02), "check input", f"check input: {low} to {high}, should be {want}"
@@ -43,13 +47,20 @@ def judge(x):   # (is it wrong, what it is: "timed", "check input" or "not run",
 
 
 def show(folder):
-    wrong, count = [], 0
+    wrong, count, had, without, long = [], 0, [], [], []
     for program in sorted(glob.glob(os.path.join(folder, "*/"))):
         for x in rows(program):
             bad, _, text = judge(x)
             count += 1
             wrong += [x["variant"]] * bad
+            had += [x["variant"]] * any(m.startswith("GATE") for m in marks(x))
+            without += [x["variant"]] * any(m.startswith("NO") for m in marks(x))
+            long += [x["variant"]] * (float(x.get("gate_ms") or 0) >= 100)
             print(f"  {'WRONG ' if bad else ''}{x['variant']:28s} D{x['d']} S{x['seq']} {'causal' if x['causal'] in ('1', 'True') else 'dense'} {text}")
+    for names, what in ((had, "THE PAUSE before a call: these rows had it"), (without, "THE PAUSE did not work, the time can be the one of the CPU"),
+                        (long, "THE PAUSE was 100 ms or longer: the clock of the GPU can drop in it, to the disadvantage of these rows")):
+        if names:
+            print(f"  {what}: " + ", ".join(f"{v} ({names.count(v)})" for v in dict.fromkeys(names)))
     print("OUTPUTS WRONG: " + ", ".join(f"{v} ({wrong.count(v)})" for v in dict.fromkeys(wrong)) if wrong else "outputs right" if count else "NO ROWS: no program wrote one, so no output was checked")
 
 

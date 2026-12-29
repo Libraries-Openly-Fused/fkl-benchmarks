@@ -8,11 +8,14 @@
   speedups.csv         for every comparison and point: the mean of the ratios. A ratio is made of two values with the same start and the same number of the repetition
   old-and-new.csv      the same comparisons, one after the other, with the smallest and the largest of all points (the columns "old" are empty: there is no older record of this GPU)
   compared.csv         the list of these comparisons. The pipelines time their pairs in turn, so their files name them. For the attention, every row is compared with each row of FKL that does the same work
+  gated.csv            only the attention: every row and point that had the pause before its calls (the gate, see run.sh) in at least one start, or where a program says that the pause did not work. A row whose CPU needs
+                       about half of the call can have it in some starts and not in others: then its repetitions are of both kinds
   against-rtx4090.csv  only the pipelines: the same ratio of the official RTX 4090 run beside it
 A program counts only if all its starts ended well and have the same rows with 20 repetitions each. Another one is left out completely, a line says why, and the script ends with 1. The other programs keep their
 tables. The script of fkl-benchmarks reads folders results/<gpu>/...: so the files are copied into such a folder for its run, and the copy is removed. It prints its own problems and then writes nothing."""
 import collections
 import csv
+import glob
 import os
 import re
 import shutil
@@ -93,6 +96,35 @@ def comparisons(rows):   # one line of the list for two rows of the same work: a
                 yield [f"{work(a)}: {a} over {b}", "ratio", gpu, "attention", " ".join(points), a, b, "", "", ""]
 
 
+def gated():   # how many rows and points had the pause. The fields are at the end of a row in the CSV of a program; an older program does not have them
+    seen, known = collections.defaultdict(list), False
+    for name in take:
+        for r in range(1, starts + 1):
+            for path in sorted(glob.glob(os.path.join(record, f"run{r}", name, "e16_*.csv"))):
+                for x in () if path.endswith("_repetitions.csv") else table(path):
+                    known |= x.get("start_us_per_call") is not None
+                    if x.get("start_us_per_call") and float(x["time_ms_median"] or 0):
+                        seen[name, x["variant"], int(x["d"]), int(x["causal"] in ("1", "True")), int(x["seq"])].append(x)
+    if not known:
+        return ""
+    lines = []
+    for (name, row, d, causal, seq), mine in sorted(seen.items()):
+        had, failed = sum(float(x["gate_ms"] or 0) > 0 for x in mine), sum("NO GATE" in x["note"] for x in mine)
+        if had or failed:
+            start, call = [float(x["start_us_per_call"]) for x in mine], [1000 * float(x["time_ms_median"]) for x in mine]
+            share = [a / b for a, b in zip(start, call)]
+            lines.append([name, row, f"d{d}_c{causal}_s{seq}", had, failed, len(mine), f"{sum(start) / len(start):.3f}", f"{sum(call) / len(call):.3f}", f"{min(share):.3f}", f"{max(share):.3f}", f"{max(float(x['gate_ms'] or 0) for x in mine):g}",
+                          sum(int(float(x["blocks_repeated"] or 0)) for x in mine)])
+    with open(os.path.join(out, "gated.csv"), "w", newline="") as f:
+        if not lines:
+            f.write("# no row had the pause in any start\n")
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow("program,row,point,starts_with_pause,starts_where_the_pause_did_not_work,starts,start_us_mean,call_us_mean,smallest_start_over_call,largest_start_over_call,longest_pause_ms,blocks_repeated".split(","))
+        w.writerows(lines)
+    part = sum(0 < x[3] < x[5] for x in lines)
+    return f"  the pause: {len(lines)} rows and points in gated.csv" + (f", {part} of them with it in some starts and not in others" if part else "") if lines else "  the pause: no row had it"
+
+
 def against_rtx4090():
     path = os.path.join(benchmarks, "results/rtx4090/repetitions-100/analysis/tables/speedups.csv")
     if not os.path.exists(path):
@@ -148,7 +180,10 @@ if said.returncode:
     print("  no tables: " + " ".join(said.stderr.replace(t, "").split())[:400] + " (tables/log.txt)")
     sys.exit(1)
 against_rtx4090()
+pause = gated()
 count = lambda name: len(table(os.path.join(out, name)))
 print(f"  tables: {count('times.csv')} rows in times.csv, {count('speedups.csv')} in speedups.csv, from {', '.join(take)}: {starts} starts with {REPETITIONS} repetitions"
       + ("" if starts == 5 else ". A TRIAL: the paper's numbers need 5 starts"))
+if pause:
+    print(pause)
 sys.exit(bad)
