@@ -1,0 +1,17 @@
+# The commands of the test. <repo>: fkl-benchmarks; <cuda>: the CUDA 13.4 toolkit; <out>: a new folder; <x>: the inputs and environments of the official windows. RTX 5050 = CUDA_VISIBLE_DEVICES=0 with CUDA_DEVICE_ORDER=PCI_BUS_ID.
+
+# Build. libgrids.so is common/gpu_time.cpp with the first part of changes.diff: it also writes the grid of every kernel. Without E16_GRIDS it does what libe16_gpu_time.so does.
+g++ -std=c++17 -O3 -shared -fPIC -I<cuda>/extras/CUPTI/include -I<cuda>/include gpu_time_grids.cpp -o libgrids.so -L<cuda>/extras/CUPTI/lib64 -lcupti -Wl,-rpath,<cuda>/extras/CUPTI/lib64
+nvcc -std=c++17 -O3 --generate-code=arch=compute_120,code=[compute_120,sm_120] -I<repo> -I<build>/generated blocks.cu -o blocks
+# e16_attention_blocks_cu: fkl-self/attention/e16_attention.cu with the second part of changes.diff, with the command of the repository's build for e16_attention_cu (sm_120)
+
+# Table 1 and table 2: three rounds of whole, gpu, gpu, whole; in a gpu start every command has E16_GPU_TIME=libgrids.so, for table 2 also E16_GRIDS=<out>/grids.tsv. Cores 4-7.
+taskset -c 4-7 ./blocks 4194304 64 0.5
+E16_AFFINE_BLOCK=256  E16_TOKENS=65536 E16_DIMS=128 E16_SEQS=512 E16_CAUSAL=1 E16_ITERS=20 E16_WARMUP_MS=500 E16_VARIANTS=mma_epilogue_separate,mma_epilogue_fused E16_INPUT_DIR=<x> taskset -c 4-7 ./e16_attention_blocks_cu
+E16_AFFINE_BLOCK=1024 (the rest as before)
+taskset -c 4-7 python e16_fp8_baselines.py --rows flashattn4_fp8in,flashattn4_fp8in_compiled --input-dir <x> --tokens 65536 --dims 128 --seqs 512 --causal 0,1 --iters 20 --warmup-ms 500 --out x.csv
+
+# Table 3: one heat-up start of the first program, then whole, gpu, gpu, whole, two times. Programs, inputs and settings of the official window. Cores 4-7.
+taskset -c 4-7 python e16_flashinfer_prims.py --out x.csv --tiles all --input-dir <x> --rotate 0 --iters 20 --block-ms 20 --warmup 10 --warmup-ms 500 --tokens 65536 --dims 64 --seqs 512,2048,8192 --causal 0,1
+E16_ROTATE=0 E16_ITERS=20 E16_BLOCK_MS=20 E16_WARMUP=10 E16_WARMUP_MS=500 E16_TOKENS=65536 E16_DIMS=64 E16_SEQS=512,2048,8192 E16_CAUSAL=0,1 E16_INPUT_DIR=<x> E16_FP8_INPUT_DIR=<x> taskset -c 4-7 e16_fp8_cu
+taskset -c 4-7 python e16_fp8_baselines.py --out x.csv --rows cudnn_fp8_python --plan-choices <x>/plan-choices-fp8.tsv --input-dir <x> (settings as in the first line)

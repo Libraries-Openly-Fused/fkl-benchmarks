@@ -33,10 +33,12 @@ A ratio of two rows takes both times from the same record.
 **At these sizes the two times are nearly the same.** GPU time over whole call: 0.996 to 1.013, median 1.0004 (262,144 tokens, calls of 0.1 to 10 ms). The 183 comparisons
 with GPU times differ from those with whole calls by -0.51 to +0.87 %. Three of them change the side of 1, all three between 0.996 and 1.002.
 
-**Rows with a GPU time longer than the whole call.** One GPU cannot work longer than the call lasts, but these are different starts, and 327 of the 540 rows are longer, nearly all by a few
-tenths of a percent. Only one row is longer by more than 1 %: `mma_epilogue_separate`, at three points (up to 1.34 %, 5.3 us). This row was named before the window: where its whole call is shorter,
-the whole call counts as its GPU time (`named_before_the_window` in the table). The table always keeps the measured number, and none of the named rows is in the 183 comparisons. The reason given
-before the window, a cost of CUPTI in each of the many small blocks of its second kernel, was not confirmed by a test on the RTX 5050 (README of that card). The cause is not known.
+**Rows with a GPU time longer than the whole call.** 327 of the 540 rows are longer, nearly all by a few tenths of a percent. `gpu_time_longer` in the table marks a row that is longer by more than 1 % and by
+more than its starts differ. Two rows have the mark, both `mma_epilogue_separate` (causal, S 512): 2.8 us or 1.34 % at D 64 and 5.3 us or 1.18 % at D 128. They are in none of the 183 comparisons.
+The kernels themselves take longer while CUPTI records them. This was tested on the RTX 5050 (`../../rtx5050/repetitions-100-gpu-time/block-size-test`): the number of thread blocks does not explain it, and
+the cause is not known. Every row keeps its measured GPU time, so a ratio of GPU times has on both sides what CUPTI adds.
+
+Before the window another rule was planned for rows with many small thread blocks: their whole call would have counted where it is shorter. It was dropped after that test, and no comparison depended on it.
 
 **Same results, same kernels.** The errors against the reference are those of `../repetitions-100` in all 2,705 rows. All 55 kernels of the four CUDA programs have the machine code of the programs
 of that record (compared before the window).
