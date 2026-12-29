@@ -34,7 +34,8 @@ The sections "Over SSH" and "The first half hour" below have the calls for a mac
 | pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder |
 
 **A program that fails costs only its own rows.** If a program is not there, crashes, reaches its time limit or computes wrong, the log names it, the step ends NOT COMPLETE, and the rows of all other programs are in the tables.
-- **Wrong outputs:** a row and point that was wrong in one of the five starts is in no table, and the log names it: NOT IN THE TABLES. A program without five complete starts is left out as a whole.
+- **Wrong outputs:** a row and point that was wrong in one of the five starts of the whole calls is in no table, not in those of the GPU times either, and the log names it: NOT IN THE TABLES, NOT IN THE GPU TIMES. If it was wrong only with the GPU time, it is not in the tables of `gputime`, and those of `timed` stay as they are.
+  Then the log says WRONG ONLY WITH THE GPU TIME: send this line to the coordinator. The whole calls of these rows are not used before the coordinator has decided. The same holds for the two halves of `printed`. A program without five complete starts is left out as a whole, but one that only crashed in `timed` keeps its GPU times.
 - **Time limits:** every program has one of about four times what it needs, 20 minutes at most (`LIMITS` in `run.sh`). After a stop by its limit it does not start again in this step. After a stop
   in `smoke`, `timed` or the first five starts of `printed` it does not start in a later step either: `<work folder>/stopped/<program>` says where it was, and `rm` of this file lets it start again. **After the first stop of a program remove its file before the
   next call, so that it gets one more chance. After a second stop leave it.** In the other steps, and for FKL's programs on tensor memory, a stop counts only for the step itself. A program that the system kills (exit 137 before its limit) is not a stop but a crash.
@@ -44,7 +45,8 @@ The sections "Over SSH" and "The first half hour" below have the calls for a mac
 
 **If the script stops** after FKL's kernels (`STOP: after FKL's kernels on tensor memory ...`, in `b4test`, `b4`, `gputime` or `printed`), a program that was right in the newest step `smoke` is not right any more: perhaps FKL's kernels left the GPU in a bad state.
 Send the line to the coordinator. **After this STOP nobody repeats `smoke` before the word has come. If the word is to go on: repeat `smoke`, then make the next call.** After a STOP in `gputime` the times of the whole call are at home already:
-then the next call is `smoke pipelines pack`, and `gputime` only if the coordinator says so. The check compares with the newest `smoke`, so a repeated one makes the new failure a known one.
+then the next call is `smoke pipelines pack`, and `gputime` and `ncu` only if the coordinator says so. The check compares with the newest `smoke`, so a repeated one makes the new failure a known one.
+While you wait: `bash run.sh <work folder> pack`. It starts nothing on the GPU. Bring that archive home, AMD needs `gputime/first-tmem` from it.
 
 **If all FP8 rows of the libraries miss the check input by the same amount** (for example 0.515625, should be 0.57872), no library is at fault: the GPU loses small products, as the RTX 4090 does. The day goes on. For FKL's rows
 `b4-day-tuning.md` has list C. The tables of the day are without these rows of the libraries, but all times are in the record, and the tables are made again at home.
@@ -61,6 +63,11 @@ In a start for the whole call the Python programs leave the columns `kernels`, `
 `gputime/tables/every-row.csv` has one line for every row and point: the whole call, the GPU time, the start of a call, and the GPU operations per call. **The paper takes its times from this table, and its speedups from `timed/tables/speedups.csv` (whole call) and `gputime/tables/gpu-speedups.csv` (GPU time).** There each speedup is the mean of 100 ratios.
 Nobody may divide two times of `every-row.csv`: that gives another number. Its last column says in how many starts the library ran another plan than
 in the start of the whole calls with the same number: some libraries choose again at every start. The log names such rows, and it is no error. `check` compares the plans by the GPU time too.
+
+If the GPU time of a row is longer than its whole call, it is no error, and nobody repeats anything for it. Two reasons are known.
+(1) CUPTI adds code to every thread block, and a kernel with very many small blocks takes longer (RTX 5050: 9 us for 16,384 blocks, 17 us for 32,768). This concerns two kinds of rows: `*_epilogue_separate` of FKL and `fp8dequant_flashattn4`.
+For these the whole call counts as the GPU time where it is shorter; this is done at home, the tables of the day keep the measured number.
+(2) The two times come from different starts, so in every other row a small difference is chance, and the measured GPU time stays. If another row is longer by more than 1 % and by more than its starts differ among themselves, the coordinator looks for the reason.
 
 **If CUPTI gives no GPU time** for a program, only its GPU times are lost, and the others go on. `smoke` tries it with every program. The step ends NOT COMPLETE, the log names the program: **ask the coordinator.** A program that fails with CUPTI in `smoke` does not start with it in a later step, until `smoke` has run
 again. If cuDNN's Python program is one of them, `check` compares the plans by the whole call, and the log says so.

@@ -147,7 +147,7 @@ and this second one alone is the record and alone decides. No ratio mixes two ru
 - FP8: first the tile for each D in the same way, `fkl_tmem_fp8_kv64` / `fkl_tmem_fp8`, and once more with the packing, `fkl_tmem_fp8_kv64_pack4` / `fkl_tmem_fp8_pack4`. Then the packing: the median of the 20 ratios of `_pack4` with its tiles / the row without it with its tiles. Below 1, `_pack4` counts for all 20 configurations.
 - If the `_scalar` rows count after section 2, the same with their variants.
 
-The rows with both choices are in the run, and the comparison above includes them. Nothing else decides. A choice is made only between rows that passed `b4`: without `fkl_tmem_fp8_kv64_pack4`, for example, the tile with the packing is 128 keys. **The rule behind it: only a row that ran in the complete run, in all its configurations, can count** (coordinator, 2026-12-26).
+The rows with both choices are in the run, and the comparison above includes them. Nothing else decides, the GPU times of `gputime` neither. A choice is made only between rows that passed `b4`: without `fkl_tmem_fp8_kv64_pack4`, for example, the tile with the packing is 128 keys. **The rule behind it: only a row that ran in the complete run, in all its configurations, can count** (coordinator, 2026-12-26).
 
 The library chooses 64 keys for bf16 with D 128, else 128. The other tile can count instead, on three conditions:
 1. The choice depends only on the type and on D, never on a single configuration.
@@ -175,7 +175,7 @@ The last line has to print 5244569b3471e74ab78a5bb68ca029ce223dad173e1eaa2c3bce8
 
 Without E16_VARIANTS the program runs four rows for each D, in turn, in all 20 configurations: both endings with the library's tile (`fkl_tmem_bf16_epilogue_fused`, `fkl_tmem_bf16_epilogue_separate`) and both with the other tile (D 64: `fkl_tmem_bf16_kv64_epilogue_...`, D 128: `fkl_tmem_bf16_kv128_epilogue_...`).
 
-**When.** In the step `printed`, beside the other rows with the affine step, after `b4` and `timed`. The heat-up is also the check: a row that is wrong there is named and goes out, the five starts run the others, and AMD gets the CSV. If the heat-up crashes, reaches its time limit (900 s) or has no right row, all rows of this program call go out, and the smoke programs run at once. If every program that was right in the step `smoke` is still right, the other programs of `printed` go on. If one is not, `run.sh` stops there and names it, and the next step waits for the word (README, "If the script stops"). At the end of `printed` the smoke programs run again, as after `b4`.
+**When.** In the step `printed`, beside the other rows with the affine step, after `b4` and `timed`. The heat-up is also the check: a row that is wrong there is named and goes out, the five starts run the others, and AMD gets the CSV. Then one small case with CUPTI, and five more starts with the GPU time, as in `gputime`. If the heat-up crashes, reaches its time limit (900 s) or has no right row, all rows of this program call go out, and the smoke programs run at once. If every program that was right in the step `smoke` is still right, the other programs of `printed` go on. If one is not, `run.sh` stops there and names it, and the next step waits for the word (README, "If the script stops"). At the end of `printed` the smoke programs run again, as after `b4`.
 
 **Which rows run.** The script decides it from the step `b4`, nobody has to on the day:
 - the default rows (folder `tmem_affine`), if `fkl_tmem_bf16` passed `b4`;

@@ -121,7 +121,7 @@ gpu_time() {   # from here on the step wants the GPU time (GT, which the step ha
   [ -e $GTLIB ] || { say "  NOT COMPLETE: NO GPU TIMES: ${GTLIB##*/} is not there (step build)"; return 1; }
   GT=E16_GPU_TIME=$GTLIB
 }
-whole_calls() { local f; f=$(ls -t $REC/timed/tables/times.csv $REC/timed-*/tables/times.csv 2> /dev/null | head -1); echo ${f%/tables/times.csv}; }   # the newest complete record of the step timed
+whole_calls() { local f; for f in $(ls -t $REC/timed/tables/times.csv $REC/timed-*/tables/times.csv 2> /dev/null); do f=${f%/tables/times.csv}; [ "$(cat $f/version.txt 2> /dev/null)" != $B4_VERSION ] || { echo $f; return; }; done; }   # the newest complete record of the step timed with this B4_VERSION
 
 do_machine() { bash $HERE/machine-check.sh > $OUT/machine.txt 2>&1; cp $W/versions.txt $OUT/ 2> /dev/null; tail -3 $OUT/machine.txt; }
 CXX_OPT=(-DCMAKE_CXX_COMPILER=$CXXP -DCMAKE_CUDA_HOST_COMPILER=$CXXP)   # always: without them CMake takes the machine's c++, which can be another compiler than g++
@@ -268,16 +268,16 @@ five_starts() {   # five_starts [record of the whole calls, or none]: timed, and
   for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  start $(( r + 1 ))"; programs $OUT/run$(( r + 1 )) $r $(( r % 2 )) "E16_PROFILE=0 $e" "$p" || bad=1; start_right $OUT/run$(( r + 1 )) || bad=1; done
   kill $SAMPLER; tables $OUT $SRC ${1:-} || bad=1; tmem_said; return $bad
 }
-do_timed() { need $PY && built_e16 && tmem_rows && five_starts; }
+do_timed() { echo $B4_VERSION > $OUT/version.txt; need $PY && built_e16 && tmem_rows && five_starts; }
 first_with_cupti() {   # first_with_cupti <folder> <name> <its rows, as E16_VARIANTS=..., or nothing> <program>: before the day nobody could run FKL's kernels on tensor memory with CUPTI. So first one point, before the first start with the GPU time
   go $1/first-$2/$2 120 env E16_DIMS=64 E16_SEQS=512 E16_CAUSAL=0 E16_ITERS=3 $3 $4 && start_right $1/first-$2 && return
   say "  NOT COMPLETE: no GPU times of $2 (FKL on tensor memory) in this step: its first run with CUPTI did not end well, or was not right. Send first-$2 to AMD"
   after_tmem; return 1   # before the other programs go on: does the GPU still work?
 }
-do_gputime() {   # the starts of the newest timed again, with the GPU time. FKL's kernels on tensor memory meet CUPTI only when their whole calls are measured
+do_gputime() {   # the starts of the newest timed of this B4_VERSION again, with the GPU time. FKL's kernels on tensor memory meet CUPTI only when their whole calls are measured
   local GT="" ONCE=1 CHOICES="$CHOICES" t; t=$(whole_calls); need $PY && built_e16 && gpu_time && tmem_rows || return 1
   if [ -n "$t" ]; then say "  the whole calls: ${t#$REC/}"; CHOICES=$(ls $t/plan-choices.tsv 2> /dev/null)
-  else TMEM=0; LACK=1; NOTMEM="without FKL's rows on tensor memory: the step timed comes first"; say "  $NOTMEM"; fi
+  else TMEM=0; LACK=1; NOTMEM="without FKL's rows on tensor memory: the step timed comes first ($B4_VERSION version)"; say "  $NOTMEM"; fi
   [ $TMEM = 0 ] || first_with_cupti $OUT tmem E16_VARIANTS=$TROWS $B4BIN || { [ $ABORT = 0 ] || return 1; TMEM=0; LACK=1; NOTMEM="without FKL's rows on tensor memory: see first-tmem"; }
   five_starts ${t:-none}
 }

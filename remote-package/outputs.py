@@ -50,12 +50,15 @@ def limit(row):   # the affine step moves the outputs to about 0.5, where the ro
     return 0.005 if not row.startswith("fkl_tmem_bf16") else 0.0015 if "epilogue" in row else 0.001
 
 
-def judge(x):   # (is it wrong, what it is: "timed", "check input" or "not run", a text)
+def judge(x):   # (is it wrong, what it is: "timed", "no GPU time", "check input" or "not run", a text)
     time = float(x["time_ms_median"] or 0)
     said = re.search(r"should be ([0-9.]+); got (\S+) to (\S+)", x["note"].replace(",", ";"))
     if time:
         error = float(x["mean_abs_err"] or "nan")
         return not error < limit(x["variant"]), "timed", f"{time:8.4f} ms, mean error {error:.2e}" + f", kernels {x['kernels']}" * bool(x["kernels"])   # Python counts them only in the starts with the GPU time
+    if "NO GPU TIME" in x["note"]:   # it ran, and only its time is missing
+        error = float(x["mean_abs_err"] or "nan")
+        return not error < limit(x["variant"]), "no GPU time", f"{x['note'][:150]}, mean error {error:.2e}"
     if said:
         want, low, high = map(float, said.groups())
         return not (abs(low - want) < 0.02 and abs(high - want) < 0.02), "check input", f"check input: {low} to {high}, should be {want}"
@@ -189,7 +192,7 @@ def plans(out, name, passes):
             table[run][1].append((line, point, x["variant"]))
             bad, what, text = judge(x)
             if bad:
-                error.setdefault((point, x["variant"]) if what == "timed" else x["variant"], f"{text.split(', kernels')[0]} in {run}")
+                error.setdefault(x["variant"] if what == "check input" else (point, x["variant"]), f"{text.split(', kernels')[0]} in {run}")
             if what == "timed":
                 times.setdefault((point, x["variant"]), set()).add(run)
     for (point, plan), had in times.items():

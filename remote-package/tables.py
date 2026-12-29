@@ -18,7 +18,8 @@ and in a record with GPU times (from CUPTI: the time in which at least one GPU o
                        TABLE, AND ITS SPEEDUPS FROM speedups.csv AND gpu-speedups.csv: nobody may divide two means of this table, because the mean of the ratios is another number
 A program counts only if all its starts ended well and have the same rows with 20 repetitions each. Another one is left out completely, a line says why, and the script ends with 1. The other programs keep their
 tables. In the attention a program has rows of more than one library, so there only the row and point goes out that had a wrong output (outputs.py) or not its 20 repetitions in any start. It is out of all tables,
-a line names it, and the script ends with 1. The script of fkl-benchmarks reads folders results/<gpu>/...: so the files are copied into such a folder for its run, and the copy is removed. It prints its own problems and then writes nothing."""
+a line names it, and the script ends with 1. A wrong output in the whole calls takes the row and point out of the tables of the GPU times too (a program that only crashed there keeps them). A wrong output only with the
+GPU time takes it out of the tables of <record>, every-row.csv too, and leaves those of the whole calls as they are: a line says WRONG ONLY WITH THE GPU TIME, and the coordinator decides. The script of fkl-benchmarks reads folders results/<gpu>/...: so the files are copied into such a folder for its run, and the copy is removed. It prints its own problems and then writes nothing."""
 import collections
 import csv
 import glob
@@ -56,12 +57,21 @@ def point_of(x):
     return f"d{x['d']}_c{int(x['causal'] in ('1', 'True'))}_s{x['seq']}"
 
 
-def outputs_of(folder):   # the rows and points of the attention in this start: {those with a wrong output}, {those with a right one}. A row that fails with the check input is wrong at every point, and
+def outputs_of(rows):   # the rows and points of the attention in these rows of a start: {those with a wrong output}, {those with a right one}. A row that fails with the check input is wrong at every point, and
     # so are its rows with another plan: *_alt and *_autotune have no check input of their own
-    mine = [(x["variant"], point_of(x), *outputs.judge(x)[:2]) for x in outputs.rows(folder) if "mean_abs_err" in x]
+    mine = [(x["variant"], point_of(x), *outputs.judge(x)[:2]) for x in rows if "mean_abs_err" in x]
     always = {row for row, _, bad, what in mine if bad and what == "check input"}
     wrong = {(row, point) for row, point, bad, _ in mine if bad or re.sub("_(alt|autotune)$", "", row) in always}
     return wrong, {(row, point) for row, point, _, what in mine if what == "timed"} - wrong
+
+
+def wrong_in(folder):   # {program: {(row, point): the starts with a wrong output}}, also for a program that did not end well later. first-*: the first run of FKL's kernels on tensor memory with CUPTI
+    found = collections.defaultdict(lambda: collections.defaultdict(list))
+    for path in sorted(p for x in ("run*", "first-*") for p in glob.glob(os.path.join(folder, x, "*/"))) if folder else ():
+        run, name = path.split(os.sep)[-3:-1]
+        for key in outputs_of(outputs.read(path)[0])[0]:
+            found[name][key].append(run)
+    return found
 
 
 def program(name, kind):
@@ -83,7 +93,7 @@ def program(name, kind):
             for x in table(os.path.join(folder, f)):
                 count[x["experiment"], x["point"], x["pair"], x["version"]] += 1
         try:
-            wrong, right = outputs_of(folder)
+            wrong, right = outputs_of(outputs.rows(folder))
         except Exception as e:   # whatever it is: without a check there is no table
             raise ValueError(f"run{r}: its outputs could not be checked ({type(e).__name__}: {e})")
         for row, point in sorted(wrong):
@@ -101,6 +111,9 @@ def program(name, kind):
         for experiment, point, _, row in sorted(set.union(*(x[1] for x in seen)) - mine):
             if experiment.startswith("attention"):
                 out[row][point].append(f"no time in run{r}")
+    for (row, point), runs in wrong_before.get(name, {}).items():
+        if not any(why.startswith("wrong output") for why in out[row][point]):
+            out[row][point].insert(0, f"wrong output in the whole calls ({', '.join(runs)})")
     left = {(row, point): why for row, points in out.items() for point, why in points.items()}
     seen = [(files, {k for k in mine if not k[0].startswith("attention") or (k in everywhere and (k[3], k[1]) not in left)}) for files, mine in seen]
     for r, x in enumerate(seen, 1):
@@ -245,7 +258,7 @@ def every_row():
         return seen
     whole, begin, alone, before, now = means(calls, "times.csv"), means(calls, "start-times.csv"), means(record, "gpu-times.csv"), starts_of(calls), starts_of(record)
     lines, plans, none, only, longer = [], [], [], [], []
-    for row, point in sorted({*whole, *alone}, key=lambda k: (k[0], [int(x) for x in re.findall(r"\d+", k[1])])):
+    for row, point in sorted({*whole, *alone} - only_with_gpu_time, key=lambda k: (k[0], [int(x) for x in re.findall(r"\d+", k[1])])):
         a, b, key = whole.get((row, point), ("", "")), alone.get((row, point), ("", "")), (row, point)
         other = sum(before[key][r][0] != now[key][r][0] for r in before[key] if r in now[key])
         plans += [row] * bool(other)
@@ -267,7 +280,7 @@ def every_row():
     if only and whole:
         print(f"  NO WHOLE CALL IN THE TABLE for these rows, with the number of points: {named(only)}")
     if longer:
-        print(f"  THE GPU TIME IS MORE THAN 1 % LONGER THAN THE WHOLE CALL, no error: {named(x[1] for x in longer)}, by up to {100 * max(longer)[0]:.1f} % ({' '.join(max(longer)[1:])})")
+        print(f"  THE GPU TIME IS MORE THAN 1 % LONGER THAN THE WHOLE CALL, no error, see the README: {named(x[1] for x in longer)}, by up to {100 * max(longer)[0]:.1f} % ({' '.join(max(longer)[1:])})")
     if plans:
         print(f"  ANOTHER PLAN in a start with the GPU time than in the start of the whole calls with the same number, no error: {named(plans)}")
     return int(bool(none))
@@ -277,7 +290,16 @@ names = sorted({x.name for r in range(1, starts + 1) if os.path.isdir(os.path.jo
 if os.path.exists(out):
     shutil.rmtree(out)
 kind = GPU if calls else CALL
+wrong_before, only_with_gpu_time = wrong_in(calls), set()   # calls is empty in a record of whole calls
+if calls:
+    path = os.path.join(calls, "tables", "times.csv")
+    whole = {(x["version"], x["point"]) for x in table(path)} if os.path.exists(path) else set()
+    only_with_gpu_time = {key for found in wrong_in(record).values() for key in found} & whole
+    if only_with_gpu_time:
+        print("  WRONG ONLY WITH THE GPU TIME: " + ", ".join(f"{v} ({n})" for v, n in sorted(collections.Counter(row for row, _ in only_with_gpu_time).items()))
+              + ". The whole calls of these rows are not used before the coordinator has decided")
 bad, take, left, rows = make(kind, names)
+bad |= bool(only_with_gpu_time)
 if not take:
     print(f"  no {'GPU times' if calls else 'tables'}: the record has no program with {starts} complete starts")
     sys.exit(1)
