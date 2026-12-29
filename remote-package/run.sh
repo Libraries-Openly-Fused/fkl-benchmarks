@@ -416,8 +416,8 @@ do_printed() {   # the programs of E16's record, for sm_103, and FKL's rows with
     [tmem_affine_scalar]=E16_VARIANTS=${x}_epilogue_fused,${x}_epilogue_separate,${x}_kv64_epilogue_fused,${x}_kv64_epilogue_separate,${x}_kv128_epilogue_fused,${x}_kv128_epilogue_separate)
   FI=0; [ -z "$FIEPI" ] || fi_ready || bad=1; [ $FI = 0 ] || { all="$all flashinfer"; CMD[flashinfer]="$FICMD --rows $FIEPI $FIFILES"; }
   affine_rows || bad=1; CMD[tmem_affine]=$AFFBIN; CMD[tmem_affine_scalar]=$AFFBIN; all="$(there printed/fkl && echo fkl) $AFFINE $all"; back=$(echo $all | tr ' ' '\n' | tac | paste -sd' ')
-  sampler; heat_up printed/fkl=${ONLY[fkl]#*=} printed/cudnn= cutlass77=cutlass77_bf16 || bad=1
-  for p in $AFFINE; do affine_heat_up $p || bad=1; [ $ABORT = 0 ] || { kill $SAMPLER; return 1; }; done
+  sampler; for p in $AFFINE; do affine_heat_up $p || bad=1; [ $ABORT = 0 ] || { kill $SAMPLER; return 1; }; done
+  heat_up printed/fkl=${ONLY[fkl]#*=} printed/cudnn= cutlass77=cutlass77_bf16 || bad=1
   for r in $(seq 0 $(( ROUNDS - 1 ))); do
     say "  start $(( r + 1 ))"; order=$all; [ $(( r % 2 )) = 1 ] && order=$back
     for p in $order; do printed_run $p $OUT/run$(( r + 1 ))/$p env E16_ROTATE=$r $E100 ${ONLY[$p]:-} ${CMD[$p]} $([[ $p = rows4 || $p = flashinfer ]] && echo --rotate $r $P100) || bad=1; done; start_right $OUT/run$(( r + 1 )) || bad=1
