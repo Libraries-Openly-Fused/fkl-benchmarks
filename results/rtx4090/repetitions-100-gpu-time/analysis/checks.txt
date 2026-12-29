@@ -1,0 +1,78 @@
+GPU times: 54000 values, 540 series; not 5 x 20: 0; the same series as the whole calls: True
+rows of the programs: 2700; without a time: 0; with a second or third attempt: 0; with operations that overlap: 0
+errors against the reference that differ from the whole-call record: 0 of 2705 rows: []; only in one record: 0
+GPU operations per call, rows: 1: cudnn cudnn_sdpa cudnn_sdpa_autotune cutlass_fmha fkl_bf16 fkl_fp16 fkl_fp8 flash flash_attn flashinfer flashinfer_epilogue_fused flashinfer_fp16 flashinfer_fp8kv mma_epilogue_fused mma_fp8kv_fused mma_int8kv_fused mma_raw triton; 2: cudnn_epilogue cudnn_epilogue_autotune cudnn_fp8dequant cudnn_fp8dequant_autotune cutlass_epilogue cutlass_fp8dequant mma_epilogue_separate; 3: mma_fp8kv_separate mma_int8kv_separate
+
+means of the five starts, max/min - 1 in %: whole calls: median 0.57, largest 3.63; GPU times: median 0.56, largest 3.60
+
+start 1 against the mean of starts 2 to 5 in %, GPU times, by row: median of the points (min to max)
+  cudnn                            +0.04 (-0.35 to +0.11)
+  cudnn_epilogue                   +0.01 (-0.20 to +0.18)
+  cudnn_epilogue_autotune          -0.01 (-0.50 to +1.09)
+  cudnn_fp8dequant                 -0.01 (-0.14 to +0.04)
+  cudnn_fp8dequant_autotune        -0.01 (-0.16 to +0.08)
+  cudnn_sdpa                       -0.03 (-0.46 to +0.68)
+  cudnn_sdpa_autotune              +0.03 (-0.66 to +0.94)
+  cutlass_epilogue                 -0.24 (-0.94 to +1.05)
+  cutlass_fmha                     -0.21 (-1.94 to +0.90)
+  cutlass_fp8dequant               -0.25 (-1.15 to +0.58)
+  fkl_bf16                         -0.00 (-1.68 to +0.85)
+  fkl_fp16                         +0.03 (-0.70 to +0.40)
+  fkl_fp8                          +0.15 (-1.93 to +0.67)
+  flash                            -0.04 (-0.71 to +0.47)
+  flash_attn                       +0.04 (-1.57 to +0.89)
+  flashinfer                       -0.03 (-0.58 to +0.24)
+  flashinfer_epilogue_fused        -0.01 (-0.27 to +0.32)
+  flashinfer_fp16                  -0.01 (-0.49 to +1.20)
+  flashinfer_fp8kv                 -0.02 (-0.84 to +0.90)
+  mma_epilogue_fused               +0.41 (-0.77 to +0.75)
+  mma_epilogue_separate            +0.32 (-1.04 to +0.57)
+  mma_fp8kv_fused                  +0.34 (-1.20 to +1.17)
+  mma_fp8kv_separate               +0.32 (-0.58 to +0.74)
+  mma_int8kv_fused                 +0.32 (-1.09 to +1.26)
+  mma_int8kv_separate              +0.38 (-0.50 to +1.15)
+  mma_raw                          +0.40 (-1.05 to +0.99)
+  triton                           -0.04 (-0.50 to +0.50)
+
+card during the timed blocks, by program: C at the first row of start 1 | C, smallest to largest | core clock MHz, median (smallest to largest of the rows); whole calls, then GPU times
+  e16-attention          56 | 56 to 77 | 2588 (2340 to 2670)   ||   60 | 60 to 77 | 2595 (2355 to 2670)
+  e16-baselines          67 | 54 to 76 | 2655 (2400 to 2685)   ||   67 | 65 to 76 | 2640 (2400 to 2670)
+  e16-cudnn              60 | 54 to 73 | 2655 (2550 to 2685)   ||   60 | 60 to 73 | 2655 (2550 to 2670)
+  e16-cutlass            63 | 53 to 75 | 2415 (2220 to 2588)   ||   64 | 61 to 75 | 2415 (2235 to 2595)
+  e16-flashinfer         65 | 63 to 76 | 2655 (2520 to 2670)   ||   62 | 60 to 76 | 2655 (2505 to 2670)
+  e16-fp8                62 | 61 to 73 | 2550 (2295 to 2670)   ||   65 | 62 to 74 | 2542 (2280 to 2670)
+
+GPU time / whole call of the other record: 0.9958 to 1.0134, median 1.0004; longer 327 of 540, by more than 1 %: 3
+GPU time minus whole call by row, us: median of the points (min to max); in %: median (min to max)
+  mma_epilogue_separate               +5.24 (-11.82 to +8.36); +0.53 (-0.16 to +1.34)
+  cudnn_fp8dequant_autotune           +2.04 (-3.82 to +3.58); +0.12 (-0.05 to +0.78)
+  mma_int8kv_fused                    +1.59 (-0.05 to +12.32); +0.14 (-0.00 to +0.63)
+  cutlass_fmha                        +1.40 (-9.97 to +33.59); +0.14 (-0.25 to +0.59)
+  cudnn_fp8dequant                    +1.36 (-1.41 to +3.00); +0.07 (-0.02 to +0.62)
+  cutlass_epilogue                    +1.15 (-13.09 to +28.67); +0.13 (-0.25 to +0.36)
+  cudnn_epilogue_autotune             +1.14 (-2.78 to +11.95); +0.13 (-0.13 to +0.43)
+  cudnn_sdpa_autotune                 +0.98 (-0.24 to +4.20); +0.10 (-0.03 to +0.45)
+  cudnn_sdpa                          +0.82 (-1.05 to +2.95); +0.05 (-0.05 to +0.52)
+  mma_epilogue_fused                  +0.66 (-17.45 to +3.22); +0.12 (-0.25 to +0.26)
+  cutlass_fp8dequant                  +0.60 (-8.82 to +51.47); +0.03 (-0.20 to +0.61)
+  cudnn_epilogue                      +0.51 (-1.37 to +11.42); +0.05 (-0.07 to +0.16)
+  mma_raw                             +0.47 (-20.19 to +3.47); +0.11 (-0.29 to +0.20)
+  mma_int8kv_separate                 +0.23 (-2.77 to +3.88); +0.02 (-0.42 to +0.19)
+  fkl_bf16                            +0.20 (-2.99 to +5.85); +0.02 (-0.25 to +0.23)
+  fkl_fp8                             +0.16 (-4.60 to +4.33); +0.02 (-0.27 to +0.22)
+  mma_fp8kv_fused                     +0.10 (-26.96 to +5.07); +0.01 (-0.37 to +0.29)
+  mma_fp8kv_separate                  +0.03 (-14.00 to +11.09); +0.01 (-0.31 to +0.30)
+  fkl_fp16                            +0.01 (-20.80 to +2.94); +0.00 (-0.30 to +0.35)
+  flashinfer_fp16                     -0.36 (-2.68 to +3.36); -0.05 (-0.12 to +0.54)
+  flashinfer_epilogue_fused           -0.36 (-2.74 to +1.89); -0.02 (-0.19 to +0.33)
+  triton                              -0.47 (-14.73 to +6.98); -0.07 (-0.30 to +0.40)
+  cudnn                               -0.55 (-7.83 to +0.74); -0.09 (-0.26 to +0.15)
+  flashinfer                          -0.61 (-4.31 to +1.24); -0.06 (-0.27 to +0.25)
+  flashinfer_fp8kv                    -0.73 (-8.00 to +2.95); -0.06 (-0.25 to +0.59)
+  flash_attn                          -1.09 (-13.80 to +5.33); -0.16 (-0.34 to +0.40)
+  flash                               -1.38 (-12.06 to +1.41); -0.11 (-0.37 to +0.27)
+
+rows longer by more than 1 %: whole call us, GPU time us, difference; core clock MHz of the five starts in both records; C
+  mma_epilogue_separate          d64_c1_s512    210.02   212.82  +2.80 (+1.34 %) | 2580/2505/2580/2498/2520 | 2580/2490/2580/2460/2520 | 60/67/68/68/68 | 64/67/68/68/68
+  mma_epilogue_separate          d128_c1_s512   450.19   455.51  +5.33 (+1.18 %) | 2648/2610/2550/2588/2625 | 2640/2550/2580/2572/2640 | 67/70/70/70/69 | 68/70/70/70/68
+  mma_epilogue_separate          d64_c1_s1024   328.39   331.73  +3.34 (+1.02 %) | 2580/2475/2475/2475/2550 | 2565/2490/2475/2460/2550 | 65/71/72/71/72 | 68/71/72/71/72
