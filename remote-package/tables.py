@@ -14,7 +14,8 @@
 and in a record with GPU times (from CUPTI: the time in which at least one GPU operation of the call runs. Without overlap it is the sum of their durations):
   gpu-times.csv, gpu-speedups.csv, gpu-compared.csv   as the three above
   every-row.csv        one line for every row and point: the whole call, the GPU time and the start of a call, each the mean of all its repetitions, the GPU operations in a call, and in how many of the starts the
-                       library ran another plan than in the start of the whole calls with the same number (its choice can change from one start to the next). THE PAPER TAKES ITS NUMBERS FROM THIS TABLE
+                       library ran another plan than in the start of the whole calls with the same number (its choice can change from one start to the next). THE PAPER TAKES ITS TIMES FROM THIS
+                       TABLE, AND ITS SPEEDUPS FROM speedups.csv AND gpu-speedups.csv: nobody may divide two means of this table, because the mean of the ratios is another number
 A program counts only if all its starts ended well and have the same rows with 20 repetitions each. Another one is left out completely, a line says why, and the script ends with 1. The other programs keep their
 tables. In the attention a program has rows of more than one library, so there only the row and point goes out that had a wrong output (outputs.py) or not its 20 repetitions in any start. It is out of all tables,
 a line names it, and the script ends with 1. The script of fkl-benchmarks reads folders results/<gpu>/...: so the files are copied into such a folder for its run, and the copy is removed. It prints its own problems and then writes nothing."""
@@ -239,16 +240,19 @@ def every_row():
                         seen[x["variant"], point_of(x)][r] = re.sub(r"\d+(\.\d+)?(?= (ms|us|s)\b)", "#", x["schedule"]), x["kernels"]
         return seen
     whole, begin, alone, before, now = means(calls, "times.csv"), means(calls, "start-times.csv"), means(record, "gpu-times.csv"), starts_of(calls), starts_of(record)
-    lines, plans, none = [], [], []
+    lines, plans, none, only, longer = [], [], [], [], []
     for row, point in sorted({*whole, *alone}, key=lambda k: (k[0], [int(x) for x in re.findall(r"\d+", k[1])])):
         a, b, key = whole.get((row, point), ("", "")), alone.get((row, point), ("", "")), (row, point)
         other = sum(before[key][r][0] != now[key][r][0] for r in before[key] if r in now[key])
         plans += [row] * bool(other)
         none += [row] * (not b[0])
+        only += [row] * (not a[0])
+        if a[0] and b[0] and float(b[0]) > 1.01 * float(a[0]):
+            longer.append((float(b[0]) / float(a[0]) - 1, row, point))
         d, causal, s = re.findall(r"\d+", point)
         lines.append([row, point, d, causal, s, *a, *b, *begin.get(key, ("", "")), "/".join(sorted({x[1] for x in now[key].values()})), other if before[key] and now[key] else ""])
     with open(os.path.join(out, "every-row.csv"), "w", newline="") as f:
-        f.write(f"# times in ms, each one the mean of {starts * REPETITIONS} repetitions ({starts} starts with {REPETITIONS}), with their standard deviation. gpu_time: the time in which at least one GPU operation of the call runs, from CUPTI, in starts of their own\n")
+        f.write(f"# times in ms, each one the mean of {starts * REPETITIONS} repetitions ({starts} starts with {REPETITIONS}), with their standard deviation. gpu_time: the time in which at least one GPU operation of the call runs, from CUPTI, in starts of their own. DO NOT DIVIDE TWO TIMES OF THIS TABLE: the speedups are in speedups.csv (whole calls) and gpu-speedups.csv, each one the mean of {starts * REPETITIONS} ratios\n")
         w = csv.writer(f, lineterminator="\n")
         w.writerow("row,point,d,causal,s,whole_call_ms,whole_call_sd_ms,gpu_time_ms,gpu_time_sd_ms,start_of_a_call_ms,start_of_a_call_sd_ms,gpu_operations_per_call,starts_with_another_plan".split(","))
         w.writerows(lines)
@@ -256,6 +260,10 @@ def every_row():
     print(f"  every-row.csv: {len(lines)} rows and points" + ("" if whole else ", WITHOUT WHOLE CALLS: there is no record of them"))
     if none:
         print(f"  NO GPU TIME IN THE TABLE for these rows, with the number of points: {named(none)}. Ask the coordinator")
+    if only and whole:
+        print(f"  NO WHOLE CALL IN THE TABLE for these rows, with the number of points: {named(only)}")
+    if longer:
+        print(f"  THE GPU TIME IS MORE THAN 1 % LONGER THAN THE WHOLE CALL, no error: {named(x[1] for x in longer)}, by up to {100 * max(longer)[0]:.1f} % ({' '.join(max(longer)[1:])})")
     if plans:
         print(f"  ANOTHER PLAN in a start with the GPU time than in the start of the whole calls with the same number, no error: {named(plans)}")
     return int(bool(none))

@@ -29,7 +29,7 @@ The sections "Over SSH" and "The first half hour" below have the calls for a mac
 | b4 | FKL's attention on tensor memory: which of its rows are right? The four main rows in three rounds, then each variant alone, so that a bad row takes only itself away. None of its times is printed. `b4-day-tuning.md` has the rules. `B4_ROWS="row,row\|row,row"` names other rows (main rows, then the others; in the shell without the backslash). After a failed test the step waits for `B4_GO=1`. `B4_VERSION=fallback` runs `b4test`, `b4`, `timed`, `gputime`, `ncu` and `printed` with the fallback version (`printed` has no affine rows on tensor memory then), and each of these calls has to name it; we choose that, never the script. Then the smoke programs run again |
 | check | is another plan of a library faster than its own choice? Three passes, no result by itself: its file of choices adds the rows `*_alt` to the later steps. A plan with a wrong output in any pass is not chosen: the log names it, and the step ends NOT COMPLETE |
 | timed | the comparison, more than an hour (calculated): the rows of FKL that passed `b4` and all rows of the libraries, in turn, FlashInfer's own choice and its kernels on tensor memory too, five starts of every program, each one checked for wrong outputs. A missing row of FKL is named, and the step ends NOT COMPLETE. If FP8 or bf16 has no row, `timed`, `gputime` and `ncu` do not start; `B4_ROWS=none` runs the libraries alone. |
-| gputime | the same starts once more, with the time that the GPU alone needs for a call ("Two times for every row" below). Its table `every-row.csv` has both times, and the paper takes its numbers from it |
+| gputime | the same starts once more, with the time that the GPU alone needs for a call ("Two times for every row" below). Its table `every-row.csv` has both times of every row |
 | ncu | registers, occupancy and instruction types of every row, FKL's on tensor memory too |
 | pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder |
 
@@ -54,7 +54,8 @@ then the next call is `smoke pipelines pack`, and `gputime` only if the coordina
 - **the GPU time**, in `gputime` and in five more starts of `printed`: the same programs with the same rows and the same checks. It is the time in which at least one GPU operation of the call runs. If no two of them overlap, that is the sum of their durations.
   The library `e16_gpu_time` gets the start and the end of every operation from CUPTI, which is part of the CUDA toolkit. If operations of a row overlap, its note in the CSV says how much.
 
-`gputime/tables/every-row.csv` has one line for every row and point: the whole call, the GPU time, the start of a call, and the GPU operations per call. **The paper takes its numbers from this table.** Its last column says in how many starts the library ran another plan than
+`gputime/tables/every-row.csv` has one line for every row and point: the whole call, the GPU time, the start of a call, and the GPU operations per call. **The paper takes its times from this table, and its speedups from `timed/tables/speedups.csv` (whole call) and `gputime/tables/gpu-speedups.csv` (GPU time).** There each speedup is the mean of 100 ratios.
+Nobody may divide two times of `every-row.csv`: that gives another number. Its last column says in how many starts the library ran another plan than
 in the start of the whole calls with the same number: some libraries choose again at every start. The log names such rows, and it is no error. `check` compares the plans by the GPU time too.
 
 **If CUPTI gives no GPU time** for a program, only its GPU times are lost, and the others go on. `smoke` tries it with every program. The step ends NOT COMPLETE, the log names the program: **ask the coordinator.** A program that fails with CUPTI in `smoke` does not start with it in a later step, until `smoke` has run
@@ -71,7 +72,7 @@ A speedup is the mean of 100 ratios, each one of two values with the same start 
 printed ones (`scripts/repetitions_tables.py` of fkl-benchmarks): `tables/times.csv` and `tables/speedups.csv` in the record, where `tables/compared.csv` lists the comparisons. In the attention every row is compared
 with each row of FKL that does the same work; of two rows of FKL the variant is on top. `python3 tables.py <record> 5 "<name of the GPU>" <work folder>/fkl-benchmarks` makes them again, with the record of the whole calls as a fifth argument for one with GPU times.
 
-One more step only runs when it is named, `printed` (about 155 minutes): the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
+One more step only runs when it is named, `printed` (about 157 minutes): the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
 example 77 and flash-attention 4, all products in bf16. For K and V stored in FP8 it also has cuDNN's own kernels, which convert them inside: `cudnn_fp8kv_python` is what cuDNN chooses by itself (only D = 128),
 `cudnn_fp8kv_bi_python` its kernel for both D, which a graph has to ask for with the note BATCH_INVARIANT. FKL's rows `mma_int8kv_separate` and `mma_fp8kv_separate`
 are the separate step made with the library itself: it converts K, then V, to bf16 and then runs the attention, three kernels per call.
@@ -98,16 +99,16 @@ on an RTX 5050, and for `check` from kernels that were compiled for the B300 wit
 | `b4` | 11 (16 if FKL needs its second variants) | which rows of FKL are right. No time of it is printed | `b4test`, `inputs` | the same: FKL's rows | never |
 | `check` | 9 | the fastest setting of each library | `inputs` | the libraries run only with their own choice, so we could not say that we compared with their best | never |
 | **`timed`** | **69** | **the comparison of the day: FKL against cuDNN, CUTLASS, flash-attention 4 and FlashInfer, with FP8 and with bf16. The time of the whole call** | `b4`, and `check` for the fastest settings | **the reason for the day** | never |
-| **`gputime`** | **70** | **the same comparison with the time of the GPU alone, and the table for the paper** | `timed` | **the numbers of the paper: for a short call the time of the whole call can be the one of the CPU** | never |
+| **`gputime`** | **70** | **the same comparison with the time of the GPU alone, and the table with every row** | `timed` | **the numbers of the paper: for a short call the time of the whole call can be the one of the CPU** | never |
 | `ncu` | 8 | registers, occupancy and instructions of each kernel | `b4` | the explanation, if a time is a surprise, and the proof of the precision while it runs | 4th |
 | `pack` | 1 | everything so far in an archive that goes home | any step | nothing is lost, but the files have to be collected by hand | never |
 | **the normal day** | **183** | | | | |
 | `pipebuild` | 8 | the programs of the application pipelines. No GPU needed: it can run beside the steps from `machine` to `b4test` | `fetch.sh` | `pipelines` | 3rd, with `pipelines` |
 | `pipelines` | 17 | the paper's preprocessing and reduction programs on this GPU: FKL against OpenCV, NPP and Thrust | `pipebuild` | the B300 in that section of the paper | 3rd |
-| `printed` | 155 (185 if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8. Both times | `build`, `inputs`, and `b4` and `timed` for FKL's rows on tensor memory | the B300 in that section of the paper | 2nd |
+| `printed` | 157 (187 if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8. Both times | `build`, `inputs`, and `b4` and `timed` for FKL's rows on tensor memory | the B300 in that section of the paper | 2nd |
 | `clusters` | 24 | do thread block clusters make FKL's attention faster on this GPU? | `fetch.sh` | the answer to this question. No other step needs it | **1st** |
-| **the named steps** | **204** | | | | |
-| **all of it** | **387, and 15 for the downloads** | | | | |
+| **the named steps** | **206** | | | | |
+| **all of it** | **389, and 15 for the downloads** | | | | |
 
 **How many hours we need.** The complete list with the downloads is 6 hours and 45 minutes. The machine waits for people only in the first half hour and after `b4test`, together about 30 minutes: **7 hours and 15 minutes**.
 With a second round it is **10 hours**. If there are only 8, `clusters` goes out first, `printed` second, and then it is 7. The shortest useful day ends after `gputime` and a `pack`, with the waiting: **3 hours and 45 minutes**.
@@ -121,7 +122,7 @@ With a second round it is **10 hours**. If there are only 8, `clusters` goes out
 2. `b4 check timed pack gputime ncu pipelines pack` in **one call**, 186 minutes: 90 up to the first `pack`, 160 up to the end of `gputime`. **Copy the archive of the first `pack` at once:** then the copy falls into the trial of FKL's kernels and the heat-up of `gputime`, whose times nobody uses. Nothing else runs beside a timed step. At home people decide with the scripts which rows of FKL count, and whether a second round is needed.
 3. **While people read the archive,** the same call goes on with `gputime`, `ncu` and `pipelines`, 96 minutes with the second `pack`. They do not depend on the decision, so the machine does not wait. `ncu` is cheap, and nobody can repeat it later without the machine.
 4. The second round, only if it is needed: `b4 timed pack gputime ncu pack`.
-5. `printed`, 155 minutes. It comes after the second round, because it takes FKL's rows from the newest `b4`.
+5. `printed`, 157 minutes. It comes after the second round, because it takes FKL's rows from the newest `b4`.
 6. `clusters`, 24 minutes. It answers a question for later work.
 7. `pack` once more, 1 minute, after each of these steps if possible.
 

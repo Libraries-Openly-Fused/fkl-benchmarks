@@ -16,13 +16,14 @@
 #        check    is another plan of the libraries faster than their own choice? The file of its choices (records/check*/plan-choices.tsv) adds rows *_alt to the later steps
 #        timed    the comparison: FKL's attention on tensor memory and all rows of the libraries, in turn, five starts of every program with 20 repetitions each (HUNDRED below). It takes the
 #                 rows of FKL that passed b4, names the others, and does not start if FP8 or bf16 has none; gputime and ncu too. Every start is checked for wrong outputs
-#        gputime  the same starts once more, with the time that the GPU alone needs for a call (GPU TIME below). Its tables have both times of every row, and the paper takes its numbers from them
+#        gputime  the same starts once more, with the time that the GPU alone needs for a call (GPU TIME below). The paper takes its times from its table every-row.csv, and its
+#                 speedups from speedups.csv of timed and gpu-speedups.csv of gputime: each one is the mean of 100 ratios, which is not the ratio of two means
 #        ncu      once under Nsight Compute: registers, occupancy, instruction types
 #        pack     all records so far in one archive, and the files above 100 MB in a second one, each with its checksum. The first one goes home first and names what is in the second
 # More steps, which only run when they are named (nobody starts them before the list of experiments is agreed):
 #        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu, example 77 of
 #                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. FKL also has o * a + b on tensor memory (e16_tmem_affine_cu), with the rows that follow b4.
-#                 Its own check of the plans, five starts, five more with the GPU time, and ncu, about 155 minutes. Then the smoke programs again, as after b4
+#                 Its own check of the plans, five starts, five more with the GPU time, and ncu, about 157 minutes. Then the smoke programs again, as after b4
 #        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
 #        pipelines  the runs of these programs, about 17 minutes. pipelines.sh has both steps and their options
 #        clusters   do thread block clusters make FKL's attention with K and V in FP8 faster on this GPU? Needs no other step. clusters.sh has its parts and options
@@ -253,15 +254,15 @@ sampler() { ${SCORE:+taskset -c $SCORE} $SMI --query-gpu=timestamp,clocks.sm,clo
 tables() {   # tables <record> <fkl-benchmarks with scripts/repetitions_tables.py> [record of the whole calls or none, if this one has GPU times]: from the repetitions of run1 to run5
   $PY -I -B $HERE/tables.py $1 $ROUNDS "$($SMI --query-gpu=name --format=csv,noheader)" $2 ${3:-}
 }
-heat_up() {   # heat_up <program=its rows, or nothing> ...: a cold GPU is faster (on the RTX 5050 the first rows by up to 3 %), so before the first start one program runs whose times are not used: the first one of these that ends well
-  local x p v d=$OUT/heat-up bad=0
-  for x in "$@"; do p=${x%%=*}; v=${x#*=}; there $p || continue; [ ! -e $d ] || d=$OUT/heat-up-${p#*/}
+heat_up() {   # heat_up <folder> <program=its rows, or nothing> ...: a cold GPU is faster (on the RTX 5050 the first rows by up to 3 %), so before the first start one program runs whose times are not used: the first one of these that ends well
+  local x p v to=$1 d=$1/heat-up bad=0; shift
+  for x in "$@"; do p=${x%%=*}; v=${x#*=}; there $p || continue; [ ! -e $d ] || d=$to/heat-up-${p#*/}
     run $p $d env E16_ROTATE=0 ${v:+E16_VARIANTS=$v} E16_PROFILE=0 $E100 ${FILE[$p]} && return $bad; bad=1
   done; say "  NOT COMPLETE: NO HEAT-UP: none of its programs ended well. The GPU can be cold at the first start"; return 1
 }
 five_starts() {   # five_starts [record of the whole calls, or none]: timed, and gputime with GT
   local r e=$E100 p=$P100 bad=$LACK; [ -n "$CHOICES" ] && cp $CHOICES $OUT/ || say "  no check yet: only the libraries' own choices are timed"; fi_ready || bad=1; sampler
-  heat_up fkl=$ROWSFKL cudnn= cutlass77=cutlass77_fp8,cutlass77_bf16 || bad=1
+  heat_up $OUT fkl=$ROWSFKL cudnn= cutlass77=cutlass77_fp8,cutlass77_bf16 || bad=1
   [ -z "${GT:-}" ] || { e=$E100GPU; p=$P100GPU; }
   for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  start $(( r + 1 ))"; programs $OUT/run$(( r + 1 )) $r $(( r % 2 )) "E16_PROFILE=0 $e" "$p" || bad=1; start_right $OUT/run$(( r + 1 )) || bad=1; done
   kill $SAMPLER; tables $OUT $SRC ${1:-} || bad=1; tmem_said; return $bad
@@ -441,11 +442,12 @@ do_printed() {   # the programs of E16's record, for sm_103, and FKL's rows with
   FI=0; [ -z "$FIEPI" ] || fi_ready || bad=1; [ $FI = 0 ] || { all="$all flashinfer"; CMD[flashinfer]="$FICMD --rows $FIEPI $FIFILES"; }
   affine_rows || bad=1; CMD[tmem_affine]=$AFFBIN; CMD[tmem_affine_scalar]=$AFFBIN; all="$(there printed/fkl && echo fkl) $AFFINE $all"; back=$(echo $all | tr ' ' '\n' | tac | paste -sd' ')
   sampler; for p in $AFFINE; do affine_heat_up $p || bad=1; [ $ABORT = 0 ] || { kill $SAMPLER; return 1; }; done
-  heat_up printed/fkl=${ONLY[fkl]#*=} printed/cudnn= cutlass77=cutlass77_bf16 || bad=1
+  heat_up $OUT printed/fkl=${ONLY[fkl]#*=} printed/cudnn= cutlass77=cutlass77_bf16 || bad=1
   printed_starts $OUT || bad=1; tables $OUT $SRC || bad=1; ONCE=1; t=$(whole_calls)   # from here on a stop counts only in this step
-  if gpu_time; then   # the same starts with the GPU time. The GPU is still warm. For FKL's kernels on tensor memory see do_gputime
+  if gpu_time; then   # the same starts with the GPU time. For FKL's kernels on tensor memory see do_gputime
     [ -n "$t" ] || [ -z "$AFFINE" ] || { GONE="$GONE $AFFINE"; bad=1; say "  NOT COMPLETE: no GPU time of FKL's affine rows on tensor memory: the step timed comes first"; }
     for p in $AFFINE; do [[ " $GONE " = *" $p "* ]] || first_with_cupti $OUT/gputime $p "${ONLY[$p]:-}" $AFFBIN || { GONE="$GONE $p"; bad=1; [ $ABORT = 0 ] || { kill $SAMPLER; return 1; }; }; done
+    heat_up $OUT/gputime printed/fkl=${ONLY[fkl]#*=} printed/cudnn= cutlass77=cutlass77_bf16 || bad=1   # the tables and the trial of the affine rows let the GPU cool down
     printed_starts $OUT/gputime || bad=1; tables $OUT/gputime $SRC $OUT || bad=1; GT=""
   else bad=1; fi
   kill $SAMPLER; m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only"; n="--nvtx --nvtx-include regex:E16.*/"
