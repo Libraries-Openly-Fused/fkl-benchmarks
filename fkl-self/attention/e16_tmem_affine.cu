@@ -69,14 +69,14 @@ std::vector<std::string> wantedRows(const int d) {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
-    fklb::RepetitionsCsv& repetitions;
+    fklb::AttentionRepetitions& repetitions;
     fk::Stream stream;
     const int warmup, iters;
     const double blockMs, warmupMs;
     const float epiA, epiB;
     std::string gpu;
 
-    Runner(fklb::CsvWriter& c, fklb::RepetitionsCsv& r, const int w, const int i, const double block, const double warmMs, const float a, const float b, std::string g)
+    Runner(fklb::CsvWriter& c, fklb::AttentionRepetitions& r, const int w, const int i, const double block, const double warmMs, const float a, const float b, std::string g)
         : csv(c), repetitions(r), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), epiA(a), epiB(b), gpu(std::move(g)) {}
 
     void run(const Point& pt) {
@@ -237,7 +237,14 @@ struct Runner {
                 continue;
             }
             const KernelFacts facts = captureFacts(stream.getCUDAStream(), variant.once);
+            if (fklb::gpuTime.used()) { FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, n * sizeof(__nv_bfloat16), stream.getCUDAStream())); }
             const Timing t = variant.timed();
+            if (fklb::gpuTime.used()) {   // the output of the last traced call: a kernel could be wrong only under CUPTI
+                double maxTraced = 0.0, meanTraced = 0.0;
+                errorAgainst(pt, o, qRef, kRef, vRef, maxTraced, meanTraced, epiA, epiB);
+                maxErr = fklb::maxKeepNaN(maxErr, maxTraced);
+                meanErr = fklb::maxKeepNaN(meanErr, meanTraced);
+            }
             writeRow(csv, repetitions, gpu, pt, variant.name, position, iters, t, maxErr, meanErr, facts, variant.schedule, 0, 0, 0, "", "");
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));
@@ -248,7 +255,7 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const float a, const float b, const std::string& gpu) {
+void runDim(fklb::CsvWriter& csv, fklb::AttentionRepetitions& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const float a, const float b, const std::string& gpu) {
     Runner<D> runner(csv, repetitions, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), a, b, gpu);
     for (const int seq : seqs) {
@@ -265,17 +272,16 @@ int launch() {
     const std::string epiA = envString("E16_EPI_A", "1.25"), epiB = envString("E16_EPI_B", "0.5");
     const float a = static_cast<float>(std::atof(epiA.c_str())), b = static_cast<float>(std::atof(epiB.c_str()));
     const std::string inputNotes = checkInputFiles(dims, seqs, tokens, minBh, fixedBh);
-    fklb::RepetitionsCsv repetitions(E16_TMEM_NAME "_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
-    fklb::CsvWriter csv(E16_TMEM_NAME ".csv", E16_TMEM_WARNING "E16 on tensor memory, FKL: fk::FlashAttentionTmemDPP in bf16 with the affine step o * a + b in its kernel (_epilogue_fused) and in a kernel of its own (_epilogue_separate)",
+    fklb::AttentionRepetitions repetitions(E16_TMEM_NAME);
+    fklb::CsvWriter csv(E16_TMEM_NAME ".csv", fklb::gpuTime.title(E16_TMEM_WARNING "E16 on tensor memory, FKL: fk::FlashAttentionTmemDPP in bf16 with the affine step o * a + b in its kernel (_epilogue_fused) and in a kernel of its own (_epilogue_separate)"),
                         E16_LIBRARY_COLUMNS,
                         std::string(E16_TMEM_WARNING) + "o * " + epiA + " + " + epiB + "; bf16 Q, K, V (BH, S, D) contiguous, normal(0, 1), both products in bf16 with fp32 accumulation, softmax in fp32, bf16 output; "
                         "_epilogue_fused: the affine step is part of the last operation on a value, in fp32, before the only rounding to bf16; _epilogue_separate: the attention rounds to bf16, then the kernel affineBf16 "
                         "(the one of e16_attention.cu) applies the affine step and rounds again; the rest of a name is the row of e16_tmem with this attention; the operations take two neighbouring values at a "
                         "time, in the rows with _scalar one; rows without _kv: the library chooses the tiles (D 128: 64 keys, D 64: 128); rows with _kv64 and _kv128: tiles of 64 or 128 keys, one of them is the "
-                        "kernel of the row without it; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; time_ms_* = per call, from `blocks` blocks of "
-                        "`calls_per_block` calls enqueued back to back between two CUDA events (the GPU time of the call, no host gap between calls; the block lasts about E16_BLOCK_MS), after a warm-up of at "
-                        "least E16_WARMUP_MS of GPU time; every call launches its own argument set, rebuilt before the events; prep_us_per_call = host time of building that set and releasing the one it "
-                        "replaces, per call; t_start_ms and t_end_ms = wall clock of the blocks; single_ms_median = median of `blocks` single calls, each between two events and synchronised; TFLOP/s = "
+                        "kernel of the row without it; ORDER: the rows are rotated by one place from one configuration to the next and with E16_ROTATE; " + fklb::timeNotes() +
+                        "; every call launches its own argument set, rebuilt before the events; prep_us_per_call = host time of building that set and releasing the one it "
+                        "replaces, per call; t_start_ms and t_end_ms = wall clock of the blocks; TFLOP/s = "
                         "4 BH S^2 D (halved for causal) / time_ms_median, the attention's operations alone; error against E16's fp32 attention of the same inputs * a + b, for the first and the last head: "
                         "rounding values around 0.5 to bf16 alone costs a mean error of about 0.0007; kernels and kernel_facts from capturing one call into a CUDA graph; no L2 flush (as E16); the columns "
                         "block_q, block_kv, num_warps and split_kv are not used (0, empty): the tiles are in the column schedule" + inputNotes);

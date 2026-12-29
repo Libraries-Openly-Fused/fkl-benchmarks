@@ -78,13 +78,13 @@ std::vector<std::string> wantedRows() {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
-    fklb::RepetitionsCsv& repetitions;
+    fklb::AttentionRepetitions& repetitions;
     fk::Stream stream;
     const int warmup, iters;
     const double blockMs, warmupMs;
     std::string gpu;
 
-    Runner(fklb::CsvWriter& c, fklb::RepetitionsCsv& r, const int w, const int i, const double block, const double warmMs, std::string g) : csv(c), repetitions(r), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), gpu(std::move(g)) {}
+    Runner(fklb::CsvWriter& c, fklb::AttentionRepetitions& r, const int w, const int i, const double block, const double warmMs, std::string g) : csv(c), repetitions(r), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), gpu(std::move(g)) {}
 
     // one configuration; peaked: the check input, FP8 rows only and not timed
     void run(const Point& pt, const bool peaked = false) {
@@ -299,7 +299,14 @@ struct Runner {
                 continue;
             }
             const KernelFacts facts = captureFacts(stream.getCUDAStream(), variant.once);
+            if (fklb::gpuTime.used()) { FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, n * sizeof(__nv_bfloat16), stream.getCUDAStream())); }
             const Timing t = variant.timed();
+            if (fklb::gpuTime.used()) {   // the output of the last traced call: a kernel could be wrong only under CUPTI
+                double maxTraced = 0.0, meanTraced = 0.0;
+                errorAgainst(pt, o, variant.qRefP, variant.kRefP, variant.vRefP, maxTraced, meanTraced, 1.f, 0.f);
+                maxErr = fklb::maxKeepNaN(maxErr, maxTraced);
+                meanErr = fklb::maxKeepNaN(meanErr, meanTraced);
+            }
             writeRow(csv, repetitions, gpu, pt, variant.name, position, iters, t, maxErr, meanErr, facts, variant.schedule, 0, 0, 0, "", "");
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));
@@ -311,7 +318,7 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
+void runDim(fklb::CsvWriter& csv, fklb::AttentionRepetitions& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
     Runner<D> runner(csv, repetitions, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), gpu);
     if (D == PEAKED_D) { runner.run(Point{PEAKED_D, PEAKED_SEQ, PEAKED_BH, false}, true); }
@@ -327,8 +334,8 @@ int launch() {
     const std::vector<int> dims = envList("E16_DIMS", "64,128"), seqs = envList("E16_SEQS", "512,1024,2048,4096,8192"), causals = envList("E16_CAUSAL", "0,1");
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkFp8InputFiles(dims, seqs, tokens, minBh, fixedBh);
-    fklb::RepetitionsCsv repetitions(E16_TMEM_NAME "_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
-    fklb::CsvWriter csv(E16_TMEM_NAME ".csv", E16_TMEM_WARNING "E16 on tensor memory, FKL: fk::FlashAttentionTmemDPP with both products in FP8 (fkl_tmem_fp8) and in bf16 (fkl_tmem_bf16)",
+    fklb::AttentionRepetitions repetitions(E16_TMEM_NAME);
+    fklb::CsvWriter csv(E16_TMEM_NAME ".csv", fklb::gpuTime.title(E16_TMEM_WARNING "E16 on tensor memory, FKL: fk::FlashAttentionTmemDPP with both products in FP8 (fkl_tmem_fp8) and in bf16 (fkl_tmem_bf16)"),
                         E16_LIBRARY_COLUMNS,
                         std::string(E16_TMEM_WARNING) + E16_FP8_COMMON_NOTES + "; fkl_tmem_bf16 = the same DPP with bf16 products on E16's bf16 inputs, its error against their fp32 attention; both rows: the softmax "
                         "operations take two neighbouring values at a time, and the library chooses the tiles (bf16 with D 128: 64 keys, else 128); rows with _scalar: the same with operations for one value; "

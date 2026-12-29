@@ -14,6 +14,22 @@ include(fklb_targets)
 enable_testing()
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
+# The GPU time of the attention programs (E16) from CUPTI, bin/libe16_gpu_time.so: the programs are not linked to it, they open it if E16_GPU_TIME has its path (common/gpu_time.h).
+# CUPTI is in extras/CUPTI of an installed toolkit, and in include and lib of NVIDIA's archives. Its folder goes into the run path as an absolute path, so no LD_LIBRARY_PATH is needed.
+if(FKLB_HAVE_cu)
+    set(FKLB_TOOLKIT "${CUDAToolkit_LIBRARY_ROOT}" "${CUDAToolkit_TARGET_DIR}" "${CUDAToolkit_BIN_DIR}/..")
+    find_path(FKLB_CUPTI_INCLUDE_DIR cupti.h PATHS ${FKLB_TOOLKIT} PATH_SUFFIXES extras/CUPTI/include include NO_DEFAULT_PATH)
+    find_library(FKLB_CUPTI_LIBRARY NAMES cupti libcupti.so.13 PATHS ${FKLB_TOOLKIT} PATH_SUFFIXES extras/CUPTI/lib64 lib64 lib NO_DEFAULT_PATH)
+    if(FKLB_CUPTI_INCLUDE_DIR AND FKLB_CUPTI_LIBRARY)
+        add_library(e16_gpu_time SHARED common/gpu_time.cpp)
+        set_target_properties(e16_gpu_time PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO LIBRARY_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+        target_include_directories(e16_gpu_time PRIVATE "${FKLB_CUPTI_INCLUDE_DIR}" ${CUDAToolkit_INCLUDE_DIRS})
+        target_link_libraries(e16_gpu_time PRIVATE "${FKLB_CUPTI_LIBRARY}")
+    else()
+        message(STATUS "fkl-benchmarks: e16_gpu_time skipped, the toolkit has no CUPTI (${FKLB_TOOLKIT})")
+    endif()
+endif()
+
 if(FKLB_BUILD_FKL_SELF)
     add_subdirectory(fkl-self)
 endif()

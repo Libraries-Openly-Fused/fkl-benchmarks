@@ -159,11 +159,11 @@ std::string peakedNote(const __nv_bfloat16* o) {
 }
 
 // the notes of the CSV that hold for every FP8 program
-const char* const E16_FP8_COMMON_NOTES =
+const std::string E16_FP8_COMMON_NOTES =
     "Q, K and V (BH, S, D) contiguous in e4m3, one fp32 scale for each of the three (max|x| / 448 of E16's bf16 tensor; nearest, ties to even, saturated), bf16 output; the column schedule says in "
-    "which precision the products are computed; time_ms_* = per call, from `blocks` blocks of `calls_per_block` calls enqueued back to back between two CUDA events, after a warm-up of at least "
-    "E16_WARMUP_MS of GPU time (E16's timeCall); position = place of the row in the order of its configuration; t_start_ms and t_end_ms = wall clock of the blocks, for the join with the clock "
-    "sampler; single_ms_median = median of `blocks` single calls, each synchronised; TFLOP/s = 4 BH S^2 D (halved for causal) / time_ms_median; error against an fp32 attention of the dequantised "
+    "which precision the products are computed; " + fklb::timeNotes() +
+    " (E16's timeCall); position = place of the row in the order of its configuration; t_start_ms and t_end_ms = wall clock of the blocks, for the join with the clock "
+    "sampler; TFLOP/s = 4 BH S^2 D (halved for causal) / time_ms_median; error against an fp32 attention of the dequantised "
     "e4m3 inputs, first and last head; kernels and per-kernel facts from capturing one call into a CUDA graph; one row with blocks = 0 is the check input, see its note";
 
 }  // namespace
