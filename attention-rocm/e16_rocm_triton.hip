@@ -104,7 +104,7 @@ void addE16Kernel(const Buffers& x, const Format& f, std::vector<Row>& rows) {
     }
 }
 
-// index.txt of compile_aiter.py: format, head dimension, tokens, causal, warps, shared memory, file, the number of arguments, and every argument as name:type:value (ptr for a tensor)
+// index.txt of compile_aiter.py: format, head dimension, tokens, causal, BLOCK_M, warps, shared memory, file, the number of arguments, and every argument as name:type:value (ptr for a tensor)
 void addAiterKernel(const Buffers& x, const Format& f, std::vector<Row>& rows) {
     const std::string folder = kernelDir() + "/aiter/";
     std::ifstream index(folder + "index.txt");

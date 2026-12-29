@@ -11,12 +11,12 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Chooses the plans of the rows that have several, from a pass of its own before the timed starts (E16_PLANS=all e16_attention_rocm_hip, where every plan is a row <row>@<plan>):
+"""Chooses the plans of the rows that have several, from passes of their own before the timed starts (E16_PLANS=all e16_attention_rocm_hip, where every plan is a row <row>@<plan>):
 
-  python3 choose_plans.py -o plans.tsv <pass>/e16_attention_rocm.csv [more passes]        then E16_PLAN_CHOICES=plans.tsv for the timed starts
+  python3 choose_plans.py -o plans.tsv <pass>/e16_attention_rocm.csv [more passes: the median counts]        then E16_PLAN_CHOICES=plans.tsv for the timed starts
 
 A row without a choice of its own (triton*: its autotuner would time the same list) gets its fastest plan. A row with one (ck_fmha*) gets a plan, and with it the row <row>_alt, only where a plan is faster
-than the library's own choice. The first five columns are those of the file of scripts/e16_plan_choices.py. The times of this pass are no results.
+than the library's own choice. The first five columns are those of the file of scripts/e16_plan_choices.py. The times of these passes are no results.
 """
 import argparse
 import csv

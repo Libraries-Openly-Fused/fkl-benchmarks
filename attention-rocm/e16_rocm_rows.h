@@ -12,7 +12,7 @@
    See the License for the specific language governing permissions and
    limitations under the License. */
 
-// E16 on AMD GPUs: what the files with the rows share (e16_rocm_fkl.hip, e16_rocm_ck.hip, e16_rocm_triton.hip, e16_rocm_migraphx.hip) and what e16_attention_rocm.hip reads.
+// E16 on AMD GPUs: what the files with the rows share (e16_rocm_fkl.hip, e16_rocm_ck.hip, e16_rocm_pytorch.hip, e16_rocm_triton.hip, e16_rocm_migraphx.hip) and what e16_attention_rocm.hip reads.
 // A row is one way to compute the attention of a configuration: prepare() builds the argument set of one call and launch() starts it, the call of the library written out. timeCall is the one of
 // attention-libraries/e16_library_common.h with the HIP runtime: blocks of back-to-back calls between two events, then single calls, or the GPU time (common/gpu_time.h). Another warm-up: the clock of
 // this GPU follows its power, and it needs more than a second of the same work until it stays. So every row runs for at least E16_WARMUP_MS (2000) of GPU time and until the times of two windows of
@@ -211,6 +211,7 @@ std::string kernelDir();   // E16_KERNEL_DIR: the kernels that Triton, aiter and
 
 void addFklRows(const Buffers& x, std::vector<Row>& rows);
 void addCkRows(const Buffers& x, std::vector<Row>& rows);
+void addPytorchRows(const Buffers& x, std::vector<Row>& rows);
 void addTritonRows(const Buffers& x, std::vector<Row>& rows);
 void addMigraphxRows(const Buffers& x, std::vector<Row>& rows);
 

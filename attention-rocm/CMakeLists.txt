@@ -1,11 +1,12 @@
-# E16 on AMD GPUs: flash attention of FKL against Composable Kernel, flash-attention 2, Triton and MIGraphX (HIP only; -DFKLB_BUILD_ATTENTION_ROCM=ON and the paths of cmake/fklb_options.cmake). README.md
+# E16 on AMD GPUs: flash attention of FKL against Composable Kernel, flash-attention 2, PyTorch, Triton and MIGraphX (HIP only; -DFKLB_BUILD_ATTENTION_ROCM=ON and the paths of cmake/fklb_options.cmake). README.md
 # has the commands that make CK's library and the kernels that the program loads at run time.
-foreach(VAR FKLB_CK_DIR FKLB_CK_FMHA_LIB FKLB_MIGRAPHX_ROOT)
+foreach(VAR FKLB_CK_DIR FKLB_CK_FMHA_LIB FKLB_AOTRITON_DIR FKLB_AOTRITON_LIB FKLB_MIGRAPHX_ROOT)
     if("${${VAR}}" STREQUAL "")
         message(FATAL_ERROR "attention-rocm/: ${VAR} is empty (see cmake/fklb_options.cmake)")
     endif()
 endforeach()
-foreach(FILE "${FKLB_CK_DIR}/example/ck_tile/01_fmha/fmha_fwd.hpp" "${FKLB_CK_FMHA_LIB}" "${FKLB_MIGRAPHX_ROOT}/include/migraphx/migraphx.hpp" "${FKLB_MIGRAPHX_ROOT}/lib/libmigraphx_c.so")
+foreach(FILE "${FKLB_CK_DIR}/example/ck_tile/01_fmha/fmha_fwd.hpp" "${FKLB_CK_FMHA_LIB}" "${FKLB_AOTRITON_DIR}/include/aotriton/flash.h" "${FKLB_AOTRITON_LIB}"
+             "${FKLB_MIGRAPHX_ROOT}/include/migraphx/migraphx.hpp" "${FKLB_MIGRAPHX_ROOT}/lib/libmigraphx_c.so")
     if(NOT EXISTS "${FILE}")
         message(FATAL_ERROR "attention-rocm/: ${FILE} does not exist")
     endif()
@@ -65,9 +66,10 @@ add_dependencies(e16_rocm_ck fklb_build_info)
 
 fklb_add_benchmark(e16_attention_rocm
     BACKENDS hip LIBS fkl
-    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e16_attention_rocm.hip" "${CMAKE_CURRENT_SOURCE_DIR}/e16_rocm_fkl.hip" "${CMAKE_CURRENT_SOURCE_DIR}/e16_rocm_triton.hip" "${CMAKE_CURRENT_SOURCE_DIR}/e16_rocm_migraphx.hip")
-target_include_directories(e16_attention_rocm_hip SYSTEM PRIVATE "${FKLB_MIGRAPHX_ROOT}/include")
-target_link_libraries(e16_attention_rocm_hip PRIVATE e16_rocm_ck "${FKLB_CK_FMHA_LIB}" "${FKLB_MIGRAPHX_ROOT}/lib/libmigraphx_c.so" ${CMAKE_DL_LIBS})
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e16_attention_rocm.hip" "${CMAKE_CURRENT_SOURCE_DIR}/e16_rocm_fkl.hip" "${CMAKE_CURRENT_SOURCE_DIR}/e16_rocm_pytorch.hip" "${CMAKE_CURRENT_SOURCE_DIR}/e16_rocm_triton.hip" "${CMAKE_CURRENT_SOURCE_DIR}/e16_rocm_migraphx.hip")
+configure_file("${FKLB_AOTRITON_DIR}/include/aotriton/config.h.in" "${CMAKE_CURRENT_BINARY_DIR}/aotriton/aotriton/config.h")   # its own build writes this header (no suffix in its namespace)
+target_include_directories(e16_attention_rocm_hip SYSTEM PRIVATE "${FKLB_MIGRAPHX_ROOT}/include" "${FKLB_AOTRITON_DIR}/include" "${CMAKE_CURRENT_BINARY_DIR}/aotriton")
+target_link_libraries(e16_attention_rocm_hip PRIVATE e16_rocm_ck "${FKLB_CK_FMHA_LIB}" "${FKLB_AOTRITON_LIB}" "${FKLB_MIGRAPHX_ROOT}/lib/libmigraphx_c.so" ${CMAKE_DL_LIBS})
 
 add_executable(e16_rocm_migraphx_compile e16_rocm_migraphx_compile.cpp)
 set_target_properties(e16_rocm_migraphx_compile PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)

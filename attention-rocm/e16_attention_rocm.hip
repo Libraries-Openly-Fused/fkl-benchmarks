@@ -17,7 +17,7 @@
 // configurations, the same check against an fp32 attention, the same columns and the same two kinds of starts (common/gpu_time.h). The rows are in e16_rocm_fkl.hip, e16_rocm_ck.hip, e16_rocm_triton.hip
 // and e16_rocm_migraphx.hip; README.md says how to make the kernels that this program loads.
 //
-// For every configuration (D, causal, S; BH x S = 262,144 queries) every row does this, in an order that is rotated from configuration to configuration and from start to start (E16_ROTATE):
+// For every configuration (D, causal, S; BH x S = 262,144 queries) every row does this, in an order that is rotated from configuration to configuration and from start to start (E16_ROTATE), and backwards in the starts 1 and 3:
 //   1. the output is filled with 0xff (NaN), one call runs, and its heads 0 and BH - 1 are compared with the fp32 attention of its inputs;
 //   2. the times (e16_rocm_rows.h);
 //   3. in a start for the GPU time the output of the last traced call is compared again, and the row has the larger errors of the two.
@@ -409,6 +409,7 @@ std::vector<Row> rowsOf(const Buffers& x) {
     std::vector<Row> rows;
     addFklRows(x, rows);
     addCkRows(x, rows);
+    addPytorchRows(x, rows);
     addTritonRows(x, rows);
     addMigraphxRows(x, rows);
     rows.erase(std::remove_if(rows.begin(), rows.end(), [](const Row& r) { return !wanted(r.name); }), rows.end());
@@ -429,8 +430,9 @@ void runConfiguration(const Host& host, const hipStream_t stream, const int inde
     References references(host);
     std::vector<Row> rows = rowsOf(x);
     const size_t start = static_cast<size_t>(std::atoi(envString("E16_ROTATE", "0").c_str()));
+    if (start % 2 == 1) { std::reverse(rows.begin(), rows.end()); }   // starts 1 and 3 go through the rows backwards, so a row has not the same one before it in every start
     for (size_t i = 0; i < rows.size(); ++i) {
-        // Five starts have five places for every row, a fifth of the rows apart
+        // The first place moves on by one with every configuration and by a fifth of the rows with every start
         Row& r = rows[(i + index + start * ((rows.size() + 4) / 5)) % rows.size()];
         const int position = static_cast<int>(i);
         if (!r.refused.empty()) {
@@ -535,14 +537,15 @@ int launch() {
     files += checkFiles(peaked, true);
     {
         fklb::AttentionRepetitions repetitions("e16_attention_rocm");
-        fklb::CsvWriter csv("e16_attention_rocm.csv", fklb::gpuTime.title("E16 on AMD GPUs: flash attention of FKL, Composable Kernel, flash-attention 2, Triton and MIGraphX"),
+        fklb::CsvWriter csv("e16_attention_rocm.csv", fklb::gpuTime.title("E16 on AMD GPUs: flash attention of FKL, Composable Kernel, flash-attention 2, PyTorch, Triton and MIGraphX"),
                             {"gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max", "single_ms_median",
                              "tflops_median", "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call", "start_us_per_call"},
-                            "Q, K and V (BH, S, D) contiguous; mma_raw, ck_fmha, flash_attn, triton, aiter_triton, migraphx in bf16, *_fp16 the same values in fp16 with fp16 output, *_fp8 in e4m3 with one fp32 scale "
+                            "Q, K and V (BH, S, D) contiguous; mma_raw, ck_fmha, flash_attn, flash, triton, aiter_triton, migraphx in bf16, *_fp16 the same values in fp16 with fp16 output, *_fp8 in e4m3 with one fp32 scale "
                             "for each of the three (max|x| / 448) and bf16 output; *_epilogue*: o * " + envString("E16_EPI_A", "1.25") + " + " + envString("E16_EPI_B", "0.5") + " after the attention; *int8*, *fp8kv*, "
                             "*fp8dequant: K and V in one byte with one fp32 scale per token, Q and the products in bf16; " + fklb::timeNotes() + "; the warm-up goes on until the times of two windows of 0.25 s agree within 2 "
                             "percent, 10 s at most; TFLOP/s = 4 BH S^2 D (halved for causal) / time_ms_median; error against an fp32 attention of the same inputs, first and last head; a row with blocks = 0 has the "
-                            "reason in its note or is the check input for fp8 products; the kernels of Triton and aiter are started from C++ (from Python in E16's rows for NVIDIA GPUs); block_q, block_kv, num_warps and "
+                            "reason in its note or is the check input for fp8 products; flash_attn runs the kernels of CK f8d3f0da, as ck_fmha (flash-attention's repository has CK 6ea412f8); flash = PyTorch's own flash attention, the kernels of "
+                            "the AOTriton in its package; the kernels of flash, Triton and aiter are started from C++ (from Python in E16's rows for NVIDIA GPUs); block_q, block_kv, num_warps and "
                             "split_kv are empty here (0), the tile is in the column schedule; kernels = -1 in a start for the whole call" + files);
         const Output output{csv, repetitions, device.name};
         int index = 0;
