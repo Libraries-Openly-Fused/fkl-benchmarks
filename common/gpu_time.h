@@ -38,7 +38,7 @@ class GpuTime {
     Text m_on{nullptr}, m_block{nullptr};
     const char* (*m_off)(int, double*){nullptr};
     double (*m_overlap)(){nullptr};
-    int (*m_operations)(){nullptr};
+    int (*m_operations)(){nullptr}, (*m_flushes)(){nullptr};
     std::string m_title;
 
     template <typename Function>
@@ -64,6 +64,7 @@ class GpuTime {
         find(library, "e16_gpu_time_off", m_off);
         find(library, "e16_gpu_time_overlap", m_overlap);
         find(library, "e16_gpu_time_operations", m_operations);
+        find(library, "e16_gpu_time_flushes", m_flushes);
         check(start(mode == "concurrent"));
         find(library, "e16_gpu_time_on", m_on);
         m_title = "GPU TIME (CUPTI " + std::to_string(version()) + ", " + mode + "): ";
@@ -84,16 +85,22 @@ public:
     std::string title(const std::string& experiment) const { return m_title + experiment; }   // for the first line of <program>.csv
     void on() const { check(m_on()); }         // before the warm-up of a row, with an idle GPU
     void block() const { check(m_block()); }   // before the first call of a block, with an idle GPU
-    // After the last block, with an idle GPU: ms gets the GPU time of every block of `calls` calls, or stays empty. The text is for the column note
-    std::string off(const int calls, const size_t blocks, std::vector<double>& ms) const {
-        ms.assign(blocks, 0.0);
+    // After the last block, with an idle GPU: ms has one element for every block and gets its GPU time, or gets empty if the records of CUPTI are not complete. Then the row is measured again at once, warm-up and
+    // blocks, ATTEMPTS times at most. That is no choice among numbers: such an attempt has none. Returns whether the row is finished. failed: why the attempts before had no GPU time; note: for the column note
+    static constexpr int ATTEMPTS = 3;
+    bool off(const int calls, const int attempt, std::vector<double>& ms, std::string& failed, std::string& note) const {
         if (const char* const why = m_off(calls, ms.data())) {
             ms.clear();
-            return std::string("NO GPU TIME: ") + why;
+            failed += (failed.empty() ? "attempt " : "; attempt ") + std::to_string(attempt) + ": " + why;
+            note = "NO GPU TIME in " + std::to_string(attempt) + " attempts (" + failed + ")";
+            return attempt == ATTEMPTS;
         }
         std::ostringstream text;
-        if (m_overlap() >= 0.001) { text << "the GPU operations overlap: in " << 100.0 * m_overlap() << " % of the GPU time another one ran too"; }
-        return text.str();
+        if (attempt > 1) { text << "; GPU time from attempt " << attempt << " (" << failed << ")"; }
+        if (m_flushes() > 1) { text << "; the last records came with flush " << m_flushes(); }
+        if (m_overlap() >= 0.001) { text << "; the GPU operations overlap: in " << 100.0 * m_overlap() << " % of the GPU time another one ran too"; }
+        note = text.str().substr(text.str().empty() ? 0 : 2);
+        return true;
     }
     int operations() const { return m_operations(); }   // GPU operations per call of the last row, for the column kernels
 };
