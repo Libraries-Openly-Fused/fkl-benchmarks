@@ -26,5 +26,9 @@ set(FKLB_CUDNN_ROOT "" CACHE PATH "attention-libraries/: a cuDNN 9 tree with inc
 set(FKLB_CUDNN_FRONTEND_DIR "" CACHE PATH "attention-libraries/: the cudnn-frontend source tree (header-only; its include/ is used)")
 set(FKLB_NVRTC_LIB "" CACHE FILEPATH "attention-libraries/: the libnvrtc.so.13 of the folder that the RUNPATH of the cuDNN of FKLB_CUDNN_ROOT names (cudnn-frontend calls NVRTC)")
 set(FKLB_CUTLASS_DIR "" CACHE PATH "attention-libraries/: the CUTLASS source tree (include/ and examples/41_fused_multi_head_attention/ are used)")
+option(FKLB_BUILD_ATTENTION_ROCM "Build attention-rocm/ (E16 on AMD GPUs: FKL, Composable Kernel, flash-attention 2, Triton and MIGraphX; HIP only; needs the three paths below)" OFF)
+set(FKLB_CK_DIR "" CACHE PATH "attention-rocm/: the source tree of Composable Kernel (include/ and example/ck_tile/01_fmha/ are used)")
+set(FKLB_CK_FMHA_LIB "" CACHE FILEPATH "attention-rocm/: the libck_fmha.a that attention-rocm/build_ck.sh makes from that source tree")
+set(FKLB_MIGRAPHX_ROOT "" CACHE PATH "attention-rocm/: the folder of MIGraphX with include/migraphx/migraphx.hpp and lib/libmigraphx_c.so")
 
 set(OPENCV_DIR "" CACHE PATH "Install prefix of the system OpenCV build (4.14, with CUDA modules)")
