@@ -6,7 +6,7 @@
 // The work is E20's: of each of N crops of 280 x 280 of one 3840 x 2160 frame of three bytes per pixel, resized to 224 x 224 (bilinear, ASYMMETRIC), the minimum, the maximum, the sum, the number of pixels
 // that are not zero and the sum of the squares, per channel. One call of the library and one kernel for the N crops. The frame, the table of the crops, the five reductions, the probe and the references of
 // the checks are copied from E20, and every call builds its N crop views from the table, as there. common/ is fkl-benchmarks' own folder.
-// The rows. The library is not changed: a row is another policy, the second template parameter of ReduceDPP, or a launch configuration
+// The rows. The library is not changed: a row is another policy, the second template parameter of ReduceDPP
 //   reduce             ReduceDPP<> with its workspace, as printed in the paper. No clusters
 //   clusters_2, _4, _8 the blocks in clusters of 2, 4 or 8. The first block of a cluster takes the values of the others from their shared memory, and the clusters of a crop meet in the workspace. A block has
 //                      at most 3,136 elements in place of 4,096: 16 blocks per crop where the library's rule has its fewest, so whole clusters. With 4,096 it would be 13, and up to 3 empty blocks in the last cluster
@@ -69,7 +69,7 @@ struct Fkl {
     fk::Ptr1D<uchar>& workspace;
 };
 
-// The seven rows for N crops. N is known when the program is compiled (the batched read of FKL), so there are 96 kernels: they are compiled in four files side by side (CLUSTERS_GROUP 1 to 4)
+// The seven rows for N crops. N is known when the program is compiled (the batched read of FKL), so there are 112 kernels: they are compiled in four files side by side (CLUSTERS_GROUP 1 to 4)
 void rowsOfGroup1(int n, Fkl& fkl, const std::vector<Detection>& detections, std::vector<Row>& rows);
 void rowsOfGroup2(int n, Fkl& fkl, const std::vector<Detection>& detections, std::vector<Row>& rows);
 void rowsOfGroup3(int n, Fkl& fkl, const std::vector<Detection>& detections, std::vector<Row>& rows);
@@ -93,6 +93,11 @@ struct ClusterPerCrop : fk::ReduceDPPPolicy {
     static constexpr fk::ReduceDPPClusters CLUSTERS = fk::ReduceDPPClusters::ALWAYS;
     static constexpr uint CLUSTER_BLOCKS = 8;
     static constexpr uint SINGLE_BLOCK_ELEMENTS = 8192;   // one cluster takes a plane of up to 8 x 8,192 elements
+};
+struct Blocks8 : fk::ReduceDPPPolicy {   // at least and at most 6,272 elements per block: 8 blocks for every N on every GPU
+    static constexpr fk::ReduceDPPClusters CLUSTERS = fk::ReduceDPPClusters::NEVER;
+    static constexpr uint BLOCK_ELEMENTS = 6272;
+    static constexpr uint LARGE_BLOCK_ELEMENTS = 6272;
 };
 
 static_assert(std::is_same_v<fk::ReduceDPP<>, fk::ReduceDPP<fk::ParArch::GPU_NVIDIA, fk::ReduceDPPPolicy>>, "the row reduce is not the default of the library");
@@ -119,7 +124,7 @@ auto readOf(const Fkl& fkl, const std::vector<Detection>& detections) {
     return fk::PerThreadRead<fk::ND::_2D, uchar3>::build(crops).then(Resize::build(fk::Size(OUT_W, OUT_H)));
 }
 
-enum class Way { WORKSPACE, NO_WORKSPACE, EIGHT_BLOCKS };
+enum class Way { WORKSPACE, NO_WORKSPACE };
 
 // What the library launches: calculated with its own functions, for the log. What the driver launched is in the record of clusters_launches.cpp, and clusters_table.py compares the two
 template <typename Policy, Way WAY, int N>
@@ -136,16 +141,14 @@ Plan planOf(const Fkl& fkl, const std::vector<Detection>& detections, const fk::
     using Details = typename DPP::template KernelDetails<Partial>;
     const uint multiprocessors = detail::multiprocessorsOfTheDevice();
     const uint threads = detail::blockThreads<Policy, Partial>();
-    const dim3 grid(8, 1, N);
-    const detail::Launch launch = WAY == Way::EIGHT_BLOCKS
-        ? detail::launchOfGrid(OUT_ELEMENTS, N, grid)
-        : detail::launchOf<Policy>(OUT_ELEMENTS, N, multiprocessors, Policy::CLUSTERS == fk::ReduceDPPClusters::ALWAYS ? Policy::CLUSTER_BLOCKS : 1u, WAY == Way::WORKSPACE);
+    const detail::Launch launch =
+        detail::launchOf<Policy>(OUT_ELEMENTS, N, multiprocessors, Policy::CLUSTERS == fk::ReduceDPPClusters::ALWAYS ? Policy::CLUSTER_BLOCKS : 1u, WAY == Way::WORKSPACE);
     Plan plan;
     plan.blockElements = launch.blockElements;
     plan.blocks = launch.blocks;
     plan.clusterBlocks = launch.clusterBlocks;
     plan.clusters = launch.clusters;
-    plan.workspaceBytes = WAY == Way::NO_WORKSPACE ? 0 : WAY == Way::EIGHT_BLOCKS ? DPP::workspaceBytes(read, five, grid) : DPP::workspaceBytes(read, five);
+    plan.workspaceBytes = WAY == Way::NO_WORKSPACE ? 0 : DPP::workspaceBytes(read, five);
     const auto kernel = (void (*)(const Details, const Read, const Five, const Write))fk::launchDPP_Kernel<DPP, Details, Read, Five, Write>;
     int perMultiprocessor = 0;
     FKLB_CUDA_CHECK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&perMultiprocessor, kernel, static_cast<int>(threads), detail::sharedBytes<Partial>(threads)));
@@ -162,8 +165,6 @@ Row rowOf(const char* const name, Fkl& fkl, const std::vector<Detection>& detect
         const auto write = fk::TensorWrite<double3>::build(out.ptr());
         if constexpr (WAY == Way::NO_WORKSPACE) {
             fk::executeOperations<DPP>(fkl.stream, read, reductions(), write);
-        } else if constexpr (WAY == Way::EIGHT_BLOCKS) {
-            fk::executeOperations<DPP>(fkl.stream, DPP::build_details(fkl.workspace, dim3(128, 1, 1), dim3(8, 1, N)), read, reductions(), write);
         } else {
             fk::executeOperations<DPP>(fkl.stream, DPP::build_details(fkl.workspace), read, reductions(), write);
         }
@@ -179,7 +180,7 @@ void rowsFor(Fkl& fkl, const std::vector<Detection>& detections, std::vector<Row
     rows.push_back(rowOf<InClusters<8>, Way::WORKSPACE, N>("clusters_8", fkl, detections, fkl.ofRow));
     rows.push_back(rowOf<Blocks3136, Way::WORKSPACE, N>("blocks_3136", fkl, detections, fkl.ofRow));
     rows.push_back(rowOf<ClusterPerCrop, Way::NO_WORKSPACE, N>("cluster_per_crop", fkl, detections, fkl.ofRow));
-    rows.push_back(rowOf<fk::ReduceDPPPolicy, Way::EIGHT_BLOCKS, N>("blocks_8", fkl, detections, fkl.ofRow));
+    rows.push_back(rowOf<Blocks8, Way::WORKSPACE, N>("blocks_8", fkl, detections, fkl.ofRow));
 }
 
 template <int A, int B, int C, int D>

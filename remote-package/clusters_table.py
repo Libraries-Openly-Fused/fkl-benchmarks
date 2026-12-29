@@ -10,9 +10,11 @@ _min and _max are the smallest and the largest mean of one start. There are two 
   /like      against the same kernel without this question ("library without the mask question"): what the clusters alone do
 probes: from probes/multicast/clusters_multicast.csv, the rate of a multicast against the best way by which every block loads alone.
 reduce: ReduceDPP, from reduce/whole<r> (the whole call), reduce/gpu<r> (the GPU time) and reduce/check (what the driver launched). clusters_reduce.csv and a part of clusters.md:
-  /reduce    the mean of the ratios with the row reduce, which ran in turn with every row, and the geometric mean over the 16 N. Clusters help if one cluster row has a geometric mean of the whole call below 1 by
-             more than its starts differ (the largest minus the smallest geometric mean of one start). This rule was fixed before any number was known
+  /reduce    the mean of the ratios with the row reduce, which ran in turn with every row, and the geometric mean over the 16 N
   /control   the mean time of a cluster row / the mean time of the row with the same blocks without clusters: what the clusters alone do. The two rows did not run in turn
+  The answer. Clusters help if one cluster row fulfils two conditions for the whole call: (1) its geometric mean against reduce is below 1 by more than its starts differ (the largest minus the smallest geometric
+  mean of one start), and (2) the same holds against its control. For (2) every start gives one value, the geometric mean of row / reduce divided by the one of control / reduce, and their mean counts.
+  With (1) alone the row is faster because of the number of its blocks, not because of the clusters. The rule was fixed before there was any number of a B300
   A row with a wrong value at any N, in any start, or without the clusters that its name says, is in no table.
 Exit 1 if a run is missing or does not count, a time is missing, or an output was wrong. The line of the problem says which one."""
 import collections
@@ -149,6 +151,8 @@ def probes():
 
 # row: the blocks of its clusters, its control
 REDUCE = {"reduce": (1, ""), "clusters_2": (2, "blocks_3136"), "clusters_4": (4, "blocks_3136"), "clusters_8": (8, "blocks_3136"), "blocks_3136": (1, ""), "cluster_per_crop": (8, "blocks_8"), "blocks_8": (1, "")}
+POLICIES = {"reduce": "fk::ReduceDPPPolicy>", "clusters_2": "::InClusters<2", "clusters_4": "::InClusters<4", "clusters_8": "::InClusters<8", "blocks_3136": "::Blocks3136>", "cluster_per_crop": "::ClusterPerCrop>",
+            "blocks_8": "::Blocks8>"}   # in the name of the kernel
 CROPS, FRAMES, STATISTICS = [1, *range(10, 151, 10)], ("probe", "frame"), 5
 CANDIDATES, CONTROLS = [n for n in REDUCE if REDUCE[n][0] > 1], [n for n in REDUCE if n != "reduce" and REDUCE[n][0] == 1]
 
@@ -162,9 +166,7 @@ def launched(plan):   # {(row, crops): record of the driver}, and the rows whose
     if not last.startswith("# ") or not last.endswith(" 0 lost"):
         problems.append(f"reduce/check/clusters_launches.csv is not complete: {last[:100]}")
     for x in csv.DictReader(y for y in open(path) if not y.startswith("#")):
-        k, grid = x["kernel"] or "", int(x["grid_x"] or 0)
-        row = next((n for n, text in (("clusters_2", "InClusters<2"), ("clusters_4", "InClusters<4"), ("clusters_8", "InClusters<8"), ("blocks_3136", "Blocks3136"), ("cluster_per_crop", "ClusterPerCrop")) if text in k), None)
-        row = row or ("blocks_8" if grid == 8 else "reduce") if "ReduceDPP" in k else None   # these two are the same kernel
+        row = next((n for n, policy in POLICIES.items() if policy in (x["kernel"] or "")), None)
         if row:
             out[row, int(x["grid_z"])].append(x)
     for n in REDUCE:
@@ -307,17 +309,27 @@ def reduce():
     if starts < 2:
         say("ReduceDPP: with one start there is no answer: nobody knows how much the starts differ")
         return
-    f = {n: faster("whole", n) for n in REDUCE if n != "reduce"}
-    if any(f[n] is None for n in CANDIDATES):
-        say("ReduceDPP: times are missing for " + ", ".join(n for n in CANDIDATES if f[n] is None) + ": the answer is only for the other rows")
-    yes = [n for n in CANDIDATES if f[n] and f[n][1]]
-    say("ReduceDPP, the answer: " + ("CLUSTERS HELP on this GPU: " + ", ".join(yes) if yes else "no cluster row is faster than reduce over all N by more than its starts differ" if any(f[n] for n in CANDIDATES) else "none, there are no times"))
+    f, against = {n: faster("whole", n) for n in REDUCE if n != "reduce"}, {}   # condition (1), and the five values of condition (2)
     for n in CANDIDATES:
-        if f[n] and f[n][2] and n not in yes:
+        if f[n] and f[REDUCE[n][1]]:
+            against[n] = [a / b for a, b in zip(means("whole", n)[1], means("whole", REDUCE[n][1])[1])]
+            s = means("whole", n)[1]
+            say(f"ReduceDPP, the whole call over all N, {n}: / reduce {f[n][0]:.3f} (starts {min(s):.3f} to {max(s):.3f}), / {REDUCE[n][1]} {statistics.fmean(against[n]):.3f} (starts {min(against[n]):.3f} to {max(against[n]):.3f})")
+    if len(against) < len(CANDIDATES):
+        say("ReduceDPP: times of the row or of its control are missing for " + ", ".join(n for n in CANDIDATES if n not in against) + ": the answer is only for the other rows")
+    second = {n: 1 - statistics.fmean(v) > max(v) - min(v) for n, v in against.items()}
+    yes = [n for n in against if f[n][1] and second[n]]
+    say("ReduceDPP, the answer: " + ("CLUSTERS HELP on this GPU: " + ", ".join(yes) if yes else "no, over all N no cluster row is faster than reduce and than the same blocks without clusters by more than the starts differ" if against else "none, there are no times"))
+    for n in CANDIDATES:
+        if f[n] and f[n][1] and n in against and not second[n]:
+            say(f"ReduceDPP: {n} is faster than reduce, but the same blocks without clusters ({REDUCE[n][1]}) are as fast or faster. So the clusters do not help there")
+        elif f[n] and f[n][1] and n not in against:
+            say(f"ReduceDPP: {n} is faster than reduce, but without the times of {REDUCE[n][1]} nobody knows whether the clusters do it")
+        elif f[n] and not f[n][1] and f[n][2]:
             say(f"ReduceDPP: {n} is faster than reduce only at N {', '.join(map(str, f[n][2]))}")
     for n in CONTROLS:
         if f[n] and f[n][1]:
-            say(f"ReduceDPP: {n}, which has no clusters, is faster than reduce too ({f[n][0]:.3f}): that is the number of the blocks, not the clusters")
+            say(f"ReduceDPP: {n}, which has no clusters, is faster than reduce too ({f[n][0]:.3f}): this part of a gain comes from the number of the blocks")
 
 
 if "compare" in parts:

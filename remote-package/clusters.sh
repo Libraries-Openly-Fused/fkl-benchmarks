@@ -42,7 +42,7 @@ cluster_build() {
   for n in 64 128; do [ ! -x $PBLD/bin/clusters_compare_d$n ] || precision $PBLD/bin/clusters_compare_d$n dequantised=HMMA.16816.F32.BF16 bf16=HMMA.16816.F32.BF16 || return 1; done
   [ $(ls $PBLD/bin | grep -vc '^clusters_reduce$') = 4 ]
 }
-reduce_build() {   # the part reduce: the program in five files side by side (96 kernels), and two libraries that only some of its starts load: the GPU time, and the record of the launches
+reduce_build() {   # the part reduce: the program in five files side by side (112 kernels), and two libraries that only some of its starts load: the GPU time, and the record of the launches
   local t=$(date +%s) o=$PBLD/reduce l=$PBLD/lib g p k=() C nv=(env -i HOME=$HOME TMPDIR=$W/tmp LANG=C.UTF-8 PATH=$CUDA/bin:$(dirname $CXXP):/usr/bin:/bin nvcc -ccbin $CXXP)
   [ -e $SRC/common/gpu_time.cpp ] || { say "  NOT BUILT: clusters_reduce: ${SRC##*/} is not there. The part reduce needs the item rows: ONLY=rows bash $HERE/fetch.sh $W"; return 1; }
   mkdir -p $PBLD/bin $o $l && cp $HERE/clusters_reduce.cu $HERE/clusters_launches.cpp $SRC/common/gpu_time.cpp $o/ || return 1

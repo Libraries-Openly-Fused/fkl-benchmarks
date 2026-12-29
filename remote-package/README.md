@@ -64,10 +64,11 @@ In a start for the whole call the Python programs leave the columns `kernels`, `
 Nobody may divide two times of `every-row.csv`: that gives another number. Its last column says in how many starts the library ran another plan than
 in the start of the whole calls with the same number: some libraries choose again at every start. The log names such rows, and it is no error. `check` compares the plans by the GPU time too.
 
-If the GPU time of a row is longer than its whole call, it is no error, and nobody repeats anything for it. Two reasons are known.
-(1) CUPTI adds code to every thread block, and a kernel with very many small blocks takes longer (RTX 5050: 9 us for 16,384 blocks, 17 us for 32,768). This concerns two kinds of rows: `*_epilogue_separate` of FKL and `fp8dequant_flashattn4`.
-For these the whole call counts as the GPU time where it is shorter; this is done at home, the tables of the day keep the measured number.
-(2) The two times come from different starts, so in every other row a small difference is chance, and the measured GPU time stays. If another row is longer by more than 1 % and by more than its starts differ among themselves, the coordinator looks for the reason.
+If the GPU time of a row is longer than its whole call, it is no error. Nobody repeats anything for it, and nobody has to look for a reason on the day.
+CUPTI adds code to every kernel that it records, so a recorded kernel runs a little longer. How much cannot be calculated in advance: on an RTX 5050 it was up to about 4 us per call in attention rows with one kernel, and more in rows with
+several kernels or with a simple memory kernel. NVIDIA's documentation expects it above all in short kernels with many thread blocks, but in our test it did not simply grow with the number of blocks.
+The two times also come from different starts, so a small difference is chance.
+**Every row keeps its measured time**, on every GPU. A speedup of GPU times always has GPU times on both sides. For a call of a few microseconds look at both times.
 
 **If CUPTI gives no GPU time** for a program, only its GPU times are lost, and the others go on. `smoke` tries it with every program. The step ends NOT COMPLETE, the log names the program: **ask the coordinator.** A program that fails with CUPTI in `smoke` does not start with it in a later step, until `smoke` has run
 again. If cuDNN's Python program is one of them, `check` compares the plans by the whole call, and the log says so.
@@ -322,7 +323,7 @@ This was only tested with programs that sleep. If the driver does not free the G
 but at 1/320 to 1/1250 of the rate of the best load by every block alone: that GPU has no such instruction and the compiler calls a routine of the driver. So these rates say nothing about a data-center GPU.
 An older version ran there one more time with the full 262,144 tokens, in a work folder without input files. The files that the step wrote have the checksums of the RTX 4090 record, all outputs were right, and the two compare runs
 took 53 s (D 64) and 87 s (D 128), with a quarter of today's timed calls. That run ended NOT COMPLETE, because a compiler from other work ran beside both compare runs, so its times do not count. In `reduce` all rows were right for every N, and NVIDIA's `ncu` named the same clusters as `clusters_launches.csv` for all 224 kernels. On that GPU the clusters make `ReduceDPP` slower: 1.21, 1.36, 1.52 and 1.39 times
-the time of `reduce` (clusters of 2, 4, 8, and one for each crop), while their controls take 1.01 and 1.04 times. By the driver's count it can run 140 of these blocks at a time, but only 40 in clusters of 2 or 4 and 32 in clusters of 8. For sm_103 the programs are only compiled.
+the time of `reduce` (clusters of 2, 4, 8, and one for each crop), while their controls take 1.01 and 1.02 times. By the driver's count it can run 140 of these blocks at a time, but only 40 in clusters of 2 or 4 and 32 in clusters of 8. For sm_103 the programs are only compiled.
 
 `CLUSTERS="probes"`, `CLUSTERS="compare"` or `CLUSTERS="reduce"` runs one part, `CLUSTERS=build` only compiles.
 
@@ -339,9 +340,11 @@ the time of `reduce` (clusters of 2, 4, 8, and one for each crop), while their c
 With 4,096 elements 13 blocks would be rounded up to 14 or 16, and the added blocks would only hold their places. With 3,136 there are 16 full blocks from N = 50 on, on every GPU that we calculated (20, 144, 148 and 160 multiprocessors).
 At small N some clusters still have empty blocks, and the last table of `clusters.md` names them.
 
-Every row ran in turn with `reduce`, and the first tables have these ratios: **below 1 the row is faster.** The answer follows a rule that was fixed before anybody had a number: clusters help `ReduceDPP` on this GPU if one of the four cluster rows has a geometric
-mean over the 16 N of the whole call below 1, by more than its five starts differ (the largest minus the smallest of the five). The log gives this answer, and it names the N where a row is faster only there.
-The second tables compare each cluster row with its control: this is what the clusters alone do. If a control is faster than `reduce` too, the gain comes from the number of the blocks and not from the clusters, and the log says so.
+Every row ran in turn with `reduce`, and the first tables have these ratios: **below 1 the row is faster.** The answer follows a rule that was fixed before there was any number of a B300: clusters help `ReduceDPP` on this GPU if one of the four cluster rows has a geometric
+mean over the 16 N of the whole call below 1, by more than its five starts differ (the largest minus the smallest of the five), **and** if the same holds against its control. For this second condition every start gives one value: the geometric
+mean of row / `reduce`, divided by the one of control / `reduce`. A row that is faster than `reduce` but not than its control only gains by the number of its blocks, and the log says that the clusters do not help there.
+The log gives the answer with the numbers of both conditions, and it names the N where a row is faster only there. The second tables compare each cluster row with its control at every N: this is what the clusters alone do.
+If a control is faster than `reduce` too, a part of the gain comes from the number of the blocks. The rest can still come from the clusters, and the second tables show it.
 At N = 1 `cluster_per_crop` and `blocks_8` have 8 blocks where `reduce` has 98 (80 on an RTX 5050): they lose there because of the number of the blocks.
 The library asks the driver in every call with clusters how large a cluster can be. That is time of the CPU: it is in the whole call and not in the GPU time. So a row can win in the GPU time and lose in the whole call.
 Nothing of this part is for the paper.
