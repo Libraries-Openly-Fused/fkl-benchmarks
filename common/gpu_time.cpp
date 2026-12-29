@@ -32,22 +32,25 @@
 #include <cupti.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cxxabi.h>
 #include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
 namespace {
 
+constexpr int FLUSHES = 10;
 constexpr size_t BUFFER = size_t{1} << 20;   // bytes: some 4,000 records. CUPTI fills every buffer with zeros in the thread of the program before it uses it
 
 struct Operation {
     uint64_t start, end;   // ns
-    uint32_t context, stream;
+    uint32_t context, stream, correlation;   // correlation: grows from launch to launch
     const char* name;      // CUPTI keeps the names of the kernels
 };
 
@@ -60,7 +63,7 @@ CUpti_ActivityKind kernelKind = CUPTI_ACTIVITY_KIND_KERNEL;
 std::string message, names;
 uint32_t cupti = 0;                  // cuptiGetVersion
 double overlap = 0.0;
-int perCallOfRow = 0;
+int perCallOfRow = 0, flushesOfRow = 0;
 
 const char* said(std::string text) {
     message = std::move(text);
@@ -89,7 +92,7 @@ void CUPTIAPI bufferRequested(uint8_t** buffer, size_t* size, size_t* maxRecords
 template <typename Record>
 Operation operationOf(const CUpti_Activity* record, const char* name) {
     const Record* r = reinterpret_cast<const Record*>(record);
-    return {r->start, r->end, r->contextId, r->streamId, name};
+    return {r->start, r->end, r->contextId, r->streamId, r->correlationId, name};
 }
 
 void CUPTIAPI bufferCompleted(CUcontext context, uint32_t streamId, uint8_t* buffer, size_t, size_t validSize) {
@@ -143,12 +146,17 @@ std::string timesOfBlocks(const int calls, double* const ms) {
         }
         const size_t count = next - first;
         if (count == 0 || count % calls != 0 || (i > 0 && count / calls != perCall)) {
-            return "block " + std::to_string(i) + " has " + std::to_string(count) + " operations for " + std::to_string(calls) + " calls" + (i > 0 ? "; the block before it had " + std::to_string(perCall) + " per call" : "");
+            uint32_t earliest = UINT32_MAX;   // the first launch of the blocks: an operation that was launched after it, but has a start before the first block, has a wrong start
+            for (const Operation& o : all) { earliest = std::min(earliest, o.correlation); }
+            const size_t wrong = std::count_if(operations.begin(), operations.end(), [&](const Operation& o) { return o.start < begin && o.correlation > earliest; });
+            return "block " + std::to_string(i) + " has " + std::to_string(count) + " operations for " + std::to_string(calls) + " calls" + (i > 0 ? "; the block before it had " + std::to_string(perCall) + " per call" : "") + "; "
+                   + std::to_string(all.size()) + " records in " + std::to_string(blocks.size()) + " blocks; " + std::to_string(operations.size() - all.size()) + " before them; " + std::to_string(wrong) + " of these with a wrong start";
         }
         perCall = count / calls;
         ms[i] = static_cast<double>(covered - before) * 1e-6;
     }
     perCallOfRow = static_cast<int>(perCall);
+    names.clear();
     overlap = covered > 0 ? static_cast<double>(sum - covered) / static_cast<double>(covered) : 0.0;
     for (size_t i = all.size() - perCall; i < all.size(); ++i) { names += (names.empty() ? "" : "\n") + readable(all[i].name); }
     return "";
@@ -198,24 +206,30 @@ const char* e16_gpu_time_block() {
 
 // After the last block, with an idle GPU. calls: the calls in a block; ms: one element for every block, the GPU time of all its calls. The text says why the row has no GPU time
 const char* e16_gpu_time_off(const int calls, double* const ms) {
-    const char* p = problem("cuptiActivityFlushAll", cuptiActivityFlushAll(0));
-    for (const CUpti_ActivityKind kind : {kernelKind, CUPTI_ACTIVITY_KIND_MEMCPY, CUPTI_ACTIVITY_KIND_MEMSET}) {
-        if (p == nullptr) { p = problem("cuptiActivityDisable", cuptiActivityDisable(kind)); }
+    std::string why;
+    // The first flush brought all records in every row that was looked at. If some are missing, CUPTI gets half a second more; the last flush is a forced one, which also brings records that are not complete
+    for (int flush = 0; flush <= FLUSHES; ++flush) {
+        if (flush > 0) { std::this_thread::sleep_for(std::chrono::milliseconds(50)); }
+        flushesOfRow = flush + 1;
+        if (const char* p = problem("cuptiActivityFlushAll", cuptiActivityFlushAll(flush == FLUSHES ? CUPTI_ACTIVITY_FLAG_FLUSH_FORCED : 0))) { return p; }
+        size_t dropped = 0;
+        cuptiActivityGetNumDroppedRecords(nullptr, 0, &dropped);
+        const std::lock_guard<std::mutex> lock(guard);
+        lost += dropped;
+        why = timesOfBlocks(calls, ms);
+        if (why.empty()) { break; }
     }
-    if (p == nullptr) { p = problem("cuptiActivityFlushAll", cuptiActivityFlushAll(CUPTI_ACTIVITY_FLAG_FLUSH_FORCED)); }   // also a record that is not complete, which then has no time
-    if (p != nullptr) { return p; }
-    size_t dropped = 0;
-    cuptiActivityGetNumDroppedRecords(nullptr, 0, &dropped);
-    const std::lock_guard<std::mutex> lock(guard);
-    lost += dropped;
-    const std::string why = timesOfBlocks(calls, ms);
+    for (const CUpti_ActivityKind kind : {kernelKind, CUPTI_ACTIVITY_KIND_MEMCPY, CUPTI_ACTIVITY_KIND_MEMSET}) {
+        if (const char* p = problem("cuptiActivityDisable", cuptiActivityDisable(kind))) { return p; }
+    }
     return why.empty() ? nullptr : said(why);
 }
 
 // Of the row that ended with the last e16_gpu_time_off(): the number of operations of a call; those of its last call, one name per line in the order in which they started (Memcpy, Memset, or the name of the
-// kernel); and how much they overlap: the part of the GPU time in which another operation ran too (0: one operation after the other)
+// kernel); how much they overlap: the part of the GPU time in which another operation ran too (0: one operation after the other); and with which flush the last records came (1: the first)
 int e16_gpu_time_operations() { return perCallOfRow; }
 const char* e16_gpu_time_names() { return names.c_str(); }
 double e16_gpu_time_overlap() { return overlap; }
+int e16_gpu_time_flushes() { return flushesOfRow; }
 
 }  // extern "C"
