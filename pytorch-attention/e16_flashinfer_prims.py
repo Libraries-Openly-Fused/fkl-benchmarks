@@ -26,6 +26,8 @@ Inputs, scales, reference and the check input are those of e16_fp8_baselines.py;
 A TIMED OR PROFILED RUN NEVER COMPILES. It sets FLASHINFER_DISABLE_JIT, with which the library loads these kernels from its cache and refuses to compile. If one is missing, or made by other package
 versions, the program names it and stops before the CSV is opened. The CSV names every kernel with its checksum.
 """
+import e16_gpu_time   # before torch
+
 import argparse
 import csv
 import datetime
@@ -40,8 +42,8 @@ import torch
 import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
-from e16_baselines import COLUMNS, Repetitions, clean, errors, file_sha256, flops, measure
-from e16_flashinfer import header_lines, kernels_of, message_of
+from e16_baselines import COLUMNS, Repetitions, check_and_measure, clean, cpu_limit, errors, file_sha256, flops
+from e16_flashinfer import header_lines, message_of
 from e16_fp8_baselines import PEAKED, PEAKED_OUTPUT, name_of
 
 E4M3, BF16, FP16 = torch.float8_e4m3fn, torch.bfloat16, torch.float16
@@ -170,8 +172,9 @@ def main():
               f"# compiler of the kernels: the CuTe DSL of the package nvidia-cutlass-dsl {version('nvidia-cutlass-dsl')}, which brings its own; the nvcc of CUDA_HOME is not used",
               "# environment: " + "; ".join(f"{n}={v}" for n, v in sorted(os.environ.items()) if n.startswith(("FLASHINFER_", "CUTE_DSL_", "PRIMS_"))),
               "# kernels: compiled before this run (--compile-only); FLASHINFER_DISABLE_JIT, set by this program, forbids the library to compile during it", *(f"# {line}" for line in kernels),
-              "# input: the files e16_fp8_*.bin of e16_fp8_cu (e4m3 Q, K, V and one fp32 scale for each); every row reads views of (BH, S, D) contiguous tensors, no copy; time = per call from blocks of "
-              "back-to-back calls between two CUDA events, single = one synchronised call; warm-up before",
+              "# input: the files e16_fp8_*.bin of e16_fp8_cu (e4m3 Q, K, V and one fp32 scale for each); every row reads views of (BH, S, D) contiguous tensors, no copy; the times: "
+              "see the line WHOLE CALL or GPU TIME; warm-up before",
+              e16_gpu_time.LINE,
               "# preparation: outside the timed call and not in prep_us_per_call: workspace, wrapper and plan() (together in the column schedule) and the compilation; the output buffer exists before timing",
               "# ORDER: the rows are rotated by (configuration index + --rotate) mod the number of rows; the check input comes first and is not timed",
               *(f"# input file: {p} {os.path.getsize(p)} bytes sha256 {h}" for p, h in files)]
@@ -229,19 +232,9 @@ def main():
                             torch.cuda.synchronize()
                         row["note"] = "profile run: one call in an NVTX range, not timed"
                     else:
-                        ms, lo, hi, single, reps, start, end, per_call = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
-                        torch.cuda.synchronize()
-                        t0 = time.perf_counter()
-                        for _ in range(20):
-                            fn()
-                        host_us = (time.perf_counter() - t0) / 20 * 1e6   # the time of the CPU to start one call; the block time is a GPU time only while this is below it
-                        torch.cuda.synchronize()
-                        names = kernels_of(fn)
-                        row.update(blocks=a.iters, calls_per_block=reps, t_start_ms=start, t_end_ms=end, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}",
-                                   single_ms_median=f"{single:.5f}", tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", kernels=len(names), kernel_facts=clean(" ; ".join(names)),
-                                   prep_us_per_call="none")
-                        text += f"; CPU time to start a call {host_us:.0f} us"
-                        row["note"] = "THE CPU IS THE LIMIT: starting a call takes longer than 0.8 of its time" if host_us > 800 * ms else ""
+                        timing, mx, mean = check_and_measure(fn, o, lambda x: errors(x.view(1, bh, seq, d), ref, heads), a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                        row.update(max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", **timing.columns(flops(bh, seq, d, causal)))
+                        row["note"] = clean("; ".join(x for x in (row["note"], cpu_limit(timing)) if x))
                 except Exception as e:  # noqa: BLE001
                     row["note"] = clean("not run: " + message_of(e))
                     torch.cuda.empty_cache()
@@ -249,7 +242,7 @@ def main():
                 w.writerow([row.get(c, "") for c in COLUMNS])
                 f.flush()
                 if row["blocks"]:
-                    repetitions.write(name, d, seq, causal, per_call, reps)
+                    repetitions.write(name, d, seq, causal, timing)
                 print(" ".join(str(row.get(c, "")) for c in COLUMNS[:19] + ["note"]), flush=True)
             del q, k, v, o, ref, raw, wrapper, rows
             torch.cuda.empty_cache()
