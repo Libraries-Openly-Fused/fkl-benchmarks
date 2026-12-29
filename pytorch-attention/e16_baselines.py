@@ -29,8 +29,8 @@ PyTorch sees them as (1, BH, S, D), flash-attn as the view (1, S, BH, D)),
 BH = max(min_bh, tokens / S) heads so that BH x S is the same for every S (or --bh heads for every S), causal or not, fp32 accumulation inside every kernel. Per variant and configuration: the time per call from
 `--iters` blocks of back-to-back calls between two CUDA events (each block about `--block-ms` long: the GPU time of the call, with no gap for the host between calls) and the median of `--iters` single synchronised
 calls (the launch latency of the call is in it), TFLOP/s = 4 BH S^2 D (halved for causal) / time, the largest and mean absolute error of the output against an fp32 attention of the same inputs on the same GPU (the
-math backend in fp32, for the first and the last head, the heads the FKL program checks), and the kernels of one call (CUPTI, one extra untimed call under torch.profiler). Every
-block is also written on its own, to <name of --out>_repetitions.csv (class Repetitions). Variants:
+math backend in fp32, for the first and the last head, the heads the FKL program checks). Every block is also written on its own (class Repetitions). A second kind of start, with E16_GPU_TIME, times
+and counts the GPU operations of a call with CUPTI (e16_gpu_time.py); no profiler runs in the others. Variants:
   flash           torch.nn.functional.scaled_dot_product_attention with SDPBackend.FLASH_ATTENTION (FlashAttention-2)
   cudnn           the same with SDPBackend.CUDNN_ATTENTION
   efficient       the same with SDPBackend.EFFICIENT_ATTENTION
@@ -69,6 +69,8 @@ kernel such as the ones in serving systems, and not the best that could be writt
 A variant that cannot run a configuration (not supported on the GPU, out of memory) writes a row with its message in `note` and no time.
 Preparation: none (column prep_us_per_call = "none"). The tensors exist before timing, and torch.compile and Triton's autotuner run once before timing (the probe, the first call of every variant).
 """
+import e16_gpu_time   # before torch
+
 import argparse
 import contextlib
 import csv
@@ -96,83 +98,144 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "triton"))
 ROWS4 = ["flash_attn4", "cudnn_python", "epilogue_flashattn4", "fp8dequant_flashattn4", "fp8dequant_compiled_flashattn4"]
 
 COLUMNS = ["gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max", "single_ms_median", "tflops_median",
-           "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call"]
+           "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call", "start_us_per_call"]
 
 
 class Repetitions:
-    """<name of --out>_repetitions.csv, next to the CSV: every block of every timed row, in the order of measurement, in the columns of common/repetitions_csv.h. A repetition is one block of back-to-back
-    calls; time_ms is the time of the block divided by its calls, with all its digits; pair is empty, because every row is timed alone. As there, the file is made when its first values are written, and a
-    run that stops with an error ends it with an INCOMPLETE line."""
+    """The files with every block of every timed row, next to the CSV, in the order of measurement and in the columns of common/repetitions_csv.h, for the two kinds of starts (common/gpu_time.h):
+    <name of --out>_repetitions.csv (attention) and <name>_start_repetitions.csv (attention-start), or <name>_gpu_repetitions.csv (attention-gpu). time_ms is the time of the block divided by its calls, with
+    all its digits; pair is empty, because every row is timed alone. As there, a file is made when its first values are written, and a run that stops with an error ends it with an INCOMPLETE line."""
 
     def __init__(self, out):
-        self.out, self.f = out, None
+        self.out, self.files = out, {}
 
-    def write(self, variant, d, seq, causal, per_call, calls):
-        if self.f is None:
-            self.f = open(f"{os.path.splitext(self.out)[0]}_repetitions.csv", "w", newline="")
-            self.f.write("# experiment: attention: every single repetition\n"
-                         "# notes: a repetition = one block of `calls` calls enqueued back to back between two CUDA events, in the order of measurement, after the warm-up of its row; the rows and the facts about "
-                         f"the machine are in {os.path.basename(self.out)}\n"
-                         f"# gpu: {torch.cuda.get_device_name(0)}\n"
-                         "experiment,point,pair,version,repetition,time_ms,calls\n")
-        for i, ms in enumerate(per_call):
-            self.f.write(f"attention,d{d}_c{int(causal)}_s{seq},,{variant},{i},{ms!r},{calls}\n")
-        self.f.flush()
+    def _write(self, ending, experiment, what, version, point, values, calls):
+        if ending not in self.files:
+            self.files[ending] = f = open(f"{os.path.splitext(self.out)[0]}{ending}", "w", newline="")
+            f.write(f"# experiment: {experiment}: every single repetition\n"
+                    f"# notes: a repetition = {what} one block of `calls` calls enqueued back to back, in the order of measurement, after the warm-up of its row; the rows and the facts about the machine are in "
+                    f"{os.path.basename(self.out)}\n"
+                    f"# gpu: {torch.cuda.get_device_name(0)}\n"
+                    "experiment,point,pair,version,repetition,time_ms,calls\n")
+        for i, ms in enumerate(values):
+            self.files[ending].write(f"{experiment},{point},,{version},{i},{ms!r},{calls}\n")
+        self.files[ending].flush()
+
+    def write(self, variant, d, seq, causal, timing):
+        point = f"d{d}_c{int(causal)}_s{seq}"
+        if e16_gpu_time.USED:
+            if timing.per_call:
+                self._write("_gpu_repetitions.csv", "attention-gpu", "the GPU time (the time in which at least one kernel, copy or set runs) of", variant, point, timing.per_call, timing.reps)
+        else:
+            self._write("_repetitions.csv", "attention", "the time between two CUDA events around", variant, point, timing.per_call, timing.reps)
+            self._write("_start_repetitions.csv", "attention-start", "the CPU time to start one call, the mean over", variant, point, timing.starts, timing.reps)
 
     def __enter__(self):
         return self
 
     def __exit__(self, kind, *_):
-        if self.f is not None:
+        for f in self.files.values():
             if kind is not None:
-                self.f.write("# INCOMPLETE: the program stopped with an error; do not use this file\n")
-            self.f.close()
+                f.write("# INCOMPLETE: the program stopped with an error; do not use this file\n")
+            f.close()
 
 
 def flops(bh, seq, d, causal):
     return 4.0 * bh * seq * seq * d * (0.5 if causal else 1.0)
 
 
+@dataclasses.dataclass
+class Timing:
+    """What measure() found, times in ms."""
+    per_call: list   # of every block, in the order of measurement: its time divided by its calls; in a start for the GPU time nothing, if the row has none
+    starts: list     # of every block: the CPU time to start one call; empty in a start for the GPU time
+    singles: list    # single calls, each synchronised; empty in a start for the GPU time
+    names: list      # the GPU operations of one call (Memcpy, Memset, or the full name of the kernel); empty in a start for the whole call
+    reps: int        # calls per block
+    start: int       # wall clock of the start of the first block and of the end of the last one, ms since the epoch
+    end: int
+    note: str        # for the column note
+    output: object   # what the last timed call returned, in a start for the GPU time; otherwise None
+
+    def columns(self, work):
+        """The columns of the row that come from the timing. work: the floating-point operations of a call."""
+        out = {"blocks": len(self.per_call) or len(self.starts), "calls_per_block": self.reps, "t_start_ms": self.start, "t_end_ms": self.end, "prep_us_per_call": "none", "note": clean(self.note)}
+        if self.per_call:
+            median = statistics.median(self.per_call)
+            out.update(time_ms_median=f"{median:.5f}", time_ms_min=f"{min(self.per_call):.5f}", time_ms_max=f"{max(self.per_call):.5f}", tflops_median=f"{work / (median * 1e-3) / 1e12:.3f}")
+        if self.singles:
+            out["single_ms_median"] = f"{statistics.median(self.singles):.5f}"
+        if self.starts:
+            out["start_us_per_call"] = f"{1000 * statistics.median(self.starts):.1f}"
+        if self.names:
+            out.update(kernels=len(self.names), kernel_facts=clean(" ; ".join(self.names)))
+        return out
+
+
+def check_and_measure(fn, out, errors_of, *how):
+    """(the Timing of the row, its largest and its mean absolute error). out: what a call returned, errors_of(out): its two errors. In a start for the GPU time the output is cleared before the warm-up and the
+    one of the last traced call is checked too, because a kernel could be wrong only under CUPTI; the larger errors count."""
+    if not e16_gpu_time.USED:
+        timing = measure(fn, *how)
+        return timing, *errors_of(out)
+    first = errors_of(out)
+    out.zero_()
+    timing = measure(fn, *how)
+    return timing, *(math.nan if math.isnan(a) or math.isnan(b) else max(a, b) for a, b in zip(first, errors_of(timing.output)))
+
+
+def cpu_limit(timing):
+    """The mark of a row whose time is the one of the CPU (FlashInfer's programs), for the column note."""
+    slow = timing.starts and statistics.median(timing.starts) > 0.8 * statistics.median(timing.per_call)
+    return "THE CPU IS THE LIMIT: starting a call takes longer than 0.8 of its time" if slow else ""
+
+
 def measure(fn, warmup, blocks, block_ms, warmup_ms=300.0):
-    """(median, smallest, largest per call over the blocks, median of the single calls, calls per block, wall clock of the first block start and of the last block end in ms since the epoch, the time per
-    call of every block in the order of measurement), times in ms. The warm-up lasts at least `warmup` calls and at least warmup_ms of GPU time (the clock of the GPU must be
-    back at its boost before the first block)."""
+    """The Timing of a row: `blocks` blocks of back-to-back calls between two CUDA events, each about block_ms long, then as many single calls. The warm-up lasts at least `warmup` calls and at least warmup_ms
+    of GPU time (the clock of the GPU must be back at its boost before the first block). In a start for the GPU time (e16_gpu_time.py) the warm-up and the blocks are the same, CUPTI times the operations of
+    the blocks, and there are no single calls."""
+    start_ms, output = 0.0, None   # of the last block: CPU time to start one of its calls; what its last call returned
+
     def elapsed(calls):
+        nonlocal start_ms, output
+        output = None   # its memory is free again before the next call, as after every other call
         s, e = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
         s.record()
-        for _ in range(calls):
+        t = time.perf_counter()
+        for _ in range(calls - 1):
             fn()
+        output = fn()
+        start_ms = (time.perf_counter() - t) / calls * 1e3
         e.record()
         e.synchronize()
         return s.elapsed_time(e)
 
-    for _ in range(warmup):
-        fn()
-    torch.cuda.synchronize()
-    spent = 0.0
-    while spent < warmup_ms:
-        spent += elapsed(4)
-    first = max(elapsed(1), 1e-3)
-    reps = max(1, min(200, math.ceil(block_ms / first)))
-    t_start = int(time.time() * 1000)
-    per_call = [elapsed(reps) / reps for _ in range(blocks)]
-    t_end = int(time.time() * 1000)
-    singles = [elapsed(1) for _ in range(blocks)]
-    return statistics.median(per_call), min(per_call), max(per_call), statistics.median(singles), reps, t_start, t_end, per_call
-
-
-def kernels_of(fn):
-    """(number of kernels, names joined by ' ; ') of one call, from CUPTI through torch.profiler; (-1, message) when the profiler cannot run."""
-    try:
-        from torch.profiler import ProfilerActivity, profile
-        torch.cuda.synchronize()
-        with profile(activities=[ProfilerActivity.CUDA]) as prof:
+    failed = []   # why the attempts before had no GPU time
+    while True:   # a second attempt only in a start for the GPU time, see e16_gpu_time.off
+        if e16_gpu_time.USED:
+            torch.cuda.synchronize()   # the tracing starts with an idle GPU
+            e16_gpu_time.on()
+        for _ in range(warmup):
             fn()
-            torch.cuda.synchronize()
-        names = [e.name for e in prof.events() if e.device_type == torch.autograd.DeviceType.CUDA and not e.name.startswith(("Memcpy", "Memset"))]
-        return len(names), " ; ".join(n[:70] for n in names)
-    except Exception as e:  # noqa: BLE001
-        return -1, f"profiler failed: {type(e).__name__}"
+        torch.cuda.synchronize()
+        spent = 0.0
+        while spent < warmup_ms:
+            spent += elapsed(4)
+        first = max(elapsed(1), 1e-3)
+        reps = max(1, min(200, math.ceil(block_ms / first)))
+        t_start = int(time.time() * 1000)
+        per_call, starts = [], []
+        for _ in range(blocks):
+            if e16_gpu_time.USED:
+                e16_gpu_time.block()
+            per_call.append(elapsed(reps) / reps)
+            starts.append(start_ms)
+        t_end = int(time.time() * 1000)
+        if not e16_gpu_time.USED:
+            return Timing(per_call, starts, [elapsed(1) for _ in range(blocks)], [], reps, t_start, t_end, "", None)
+        gpu_ms, names, note = e16_gpu_time.off(reps, blocks, failed)
+        if gpu_ms or len(failed) == e16_gpu_time.ATTEMPTS:
+            return Timing([ms / reps for ms in gpu_ms], [], [], names, reps, t_start, t_end, note, output)
 
 
 @contextlib.contextmanager
@@ -305,7 +368,8 @@ def header_lines(probes, unavailable, inputs, rows4, plan_choices_file):
     lines.append("# note: dequant_flash, dequant_compiled_flash, epilogue_flash and the E16-COMPOSE rows (epilogue_flashattn, fp8dequant_*) are compositions of off-the-shelf PyTorch pieces that a user has today (elementwise kernels around the flash kernel); they are not a hand-fused "
                  "quantised-cache attention kernel such as the ones in serving systems, and not the best that could be written for these two cases")
     lines.append("# input: the files e16_input_d<D>_s<S>_bh<BH>.bin written by whichever FKL program runs first (the bytes of the FKL program: bf16 Q, K, V, int8 and e4m3 K and V with fp32 per-token scales); "
-                 "layout (BH, S, D) contiguous; time = per call from blocks of back-to-back calls between two CUDA events, single = one synchronised call; warm-up before; fp32 accumulation inside the kernels")
+                 "layout (BH, S, D) contiguous; the times: see the line WHOLE CALL or GPU TIME; warm-up before; fp32 accumulation inside the kernels")
+    lines.append(e16_gpu_time.LINE)
     lines.append("# preparation: none (prep_us_per_call = none): the tensors exist before timing, and torch.compile and Triton's autotuner run once before timing")
     lines.append("# fp8dequant_* (eager): .to(bfloat16), exact for e4m3, then torch.mul by the fp32 scales into bf16: two elementwise kernels per tensor (PyTorch refuses fp8 x fp32); the result is "
                  "bf16(float(e4m3) * scale), the arithmetic of the FKL program; the E16-COMPOSE rows run in their own invocation, never with the other rows; their ORDER: the groups {epilogue_flashattn}, "
@@ -522,13 +586,10 @@ def main():
                                     torch.cuda.synchronize()
                                 emit(name, position, blocks=0, schedule=clean(schedule), note="profile run: one call in an NVTX range, not timed")
                                 return
-                            ms, lo, hi, single, reps, t0, t1, per_call = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
-                            nk, names = kernels_of(fn)
-                            mx, mean = errors(out.reshape(1, bh, seq, d), ref if ref_for is None else ref_for, heads)
-                            emit(name, position, blocks=a.iters, calls_per_block=reps, t_start_ms=t0, t_end_ms=t1, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}", single_ms_median=f"{single:.5f}",
-                                 tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", kernels=nk, kernel_facts=clean(names),
-                                 schedule=clean(schedule), prep_us_per_call="none")
-                            repetitions.write(name, d, seq, causal, per_call, reps)
+                            timing, mx, mean = check_and_measure(fn, out, lambda o: errors(o.reshape(1, bh, seq, d), ref if ref_for is None else ref_for, heads), a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                            timing.names = [n[:70] for n in timing.names]
+                            emit(name, position, max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", schedule=clean(schedule), **timing.columns(flops(bh, seq, d, causal)))
+                            repetitions.write(name, d, seq, causal, timing)
                         except Exception as e:  # noqa: BLE001
                             emit(name, position, blocks=0, note=clean(first_line(e)))
                             torch.cuda.empty_cache()

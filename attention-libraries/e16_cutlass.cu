@@ -92,14 +92,14 @@ struct Runner {
                                   AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 128, false, false>>;
 
     fklb::CsvWriter& csv;
-    fklb::RepetitionsCsv& repetitions;
+    fklb::AttentionRepetitions& repetitions;
     cudaStream_t stream;
     const int warmup, iters;
     const double blockMs, warmupMs;
     const float epiA, epiB;
     std::string gpu;
 
-    Runner(fklb::CsvWriter& c, fklb::RepetitionsCsv& r, cudaStream_t s, const int w, const int i, const double block, const double warmMs, const float a, const float b, std::string g)
+    Runner(fklb::CsvWriter& c, fklb::AttentionRepetitions& r, cudaStream_t s, const int w, const int i, const double block, const double warmMs, const float a, const float b, std::string g)
         : csv(c), repetitions(r), stream(s), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), epiA(a), epiB(b), gpu(std::move(g)) {}
 
     void run(const Point& pt) {
@@ -253,7 +253,14 @@ struct Runner {
                 continue;
             }
             const KernelFacts facts = captureFacts(stream, variant->once);
+            if (fklb::gpuTime.used()) { FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, n * sizeof(__nv_bfloat16), stream)); }
             const Timing t = variant->timed();
+            if (fklb::gpuTime.used()) {   // the output of the last traced call: a kernel could be wrong only under CUPTI
+                double maxTraced = 0.0, meanTraced = 0.0;
+                errorAgainst(pt, o, ref.q, variant->kRefP, variant->vRefP, maxTraced, meanTraced, variant->a, variant->b);
+                maxErr = fklb::maxKeepNaN(maxErr, maxTraced);
+                meanErr = fklb::maxKeepNaN(meanErr, meanTraced);
+            }
             writeRow(csv, repetitions, gpu, pt, variant->name, position, iters, t, maxErr, meanErr, facts, variant->schedule, AK::kQueriesPerBlock, AK::kKeysPerBlock, AK::kNumWarpsPerBlock, "false", "");
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream));
@@ -265,7 +272,7 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, cudaStream_t stream, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh,
+void runDim(fklb::CsvWriter& csv, fklb::AttentionRepetitions& repetitions, cudaStream_t stream, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh,
             const std::string& gpu) {
     Runner<D> runner(csv, repetitions, stream, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), static_cast<float>(std::atof(envString("E16_EPI_A", "1.25").c_str())),
@@ -291,8 +298,8 @@ int launch() {
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkInputFiles(dims, seqs, tokens, minBh, fixedBh);
     {
-        fklb::RepetitionsCsv repetitions("e16_cutlass_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
-        fklb::CsvWriter csv("e16_cutlass.csv", "E16 with CUTLASS: the work of E16's plain, epilogue and fp8 rows composed from CUTLASS's fused attention kernel and vectorised hand CUDA kernels for the separate steps",
+        fklb::AttentionRepetitions repetitions("e16_cutlass");
+        fklb::CsvWriter csv("e16_cutlass.csv", fklb::gpuTime.title("E16 with CUTLASS: the work of E16's plain, epilogue and fp8 rows composed from CUTLASS's fused attention kernel and vectorised hand CUDA kernels for the separate steps"),
                             E16_LIBRARY_COLUMNS,
                             std::string(E16_LIBRARY_COMMON_NOTES) + "; " + versions.str() +
                                 "; the attention kernel: example 41's AttentionKernel in bf16 (the example instantiates half_t only), Sm80, aligned, no dropout, no bias, tiles by PyTorch's rule for "
