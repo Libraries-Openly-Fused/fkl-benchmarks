@@ -5,6 +5,12 @@
   python3 outputs.py --scalar <record of the step b4>  the variants of the _scalar rows that b4 has to run too, one name per line; the reason goes to stderr
   python3 outputs.py --passed <record of the step b4> <row> ...   the rows of FKL that passed, one name per line; why another one did not goes to stderr
   python3 outputs.py --right <folder of one run>       the rows of this run that are right for every D that they have, one name per line; the others go to stderr
+  python3 outputs.py --since <record of the step smoke> <folder>   the smoke programs ran again in <folder>: what was right in the step smoke and is not right now? It goes to stderr in one line. What was not right
+                                                       then either is no reason to stop, and is named on stdout. Without that record (an empty name) every failure is new. Exit code 0: nothing is new.
+                                                       3: the same, but no program that allocates tensor memory was compared. 1: something is new, or no program is right
+  python3 outputs.py --plans <new folder> <name of the CSV file> <folder of a pass> ...   before e16_plan_choices.py: copies of the CSV files of all complete passes, without the plans that must not be chosen: those
+                                                       with a wrong output in any pass, or without a time in one. If it is the library's own choice, the whole point goes out. They are named, all of them in
+                                                       <new folder>/left-out.txt. Exit code 0: nothing went out. 1: something did, or a pass does not count. 2: no complete pass, no copies
 
 An output is right if its mean error against the fp32 reference is below 0.005 (FKL's bf16 rows on tensor memory: below 0.001, and with the affine step below 0.0015), and for the check input if every element is within 0.02 of its exact value.
 A row passes the step b4 if its outputs are right in all 20 configurations of all its runs: of alone-<row> if it ran alone, else of the three rounds. The rules: AMD, 2026-12-28 (b4-day-tuning.md)."""
@@ -104,6 +110,80 @@ def right(folder):
             print(row)
 
 
+def stop(code):
+    return "was stopped by its time limit" if code in ("124", "137") else f"ended with exit code {code}"
+
+
+def programs(folder):   # {program: (exit code, wrong rows, rows with a right output)}
+    seen = {}
+    for code in sorted(glob.glob(os.path.join(folder, "*", "exit_code.txt"))) if folder else []:
+        said = [(x["variant"], *judge(x)[:2]) for x in rows(os.path.dirname(code))]
+        wrong = {v for v, bad, _ in said if bad}
+        seen[os.path.basename(os.path.dirname(code))] = open(code).read().strip(), wrong, {v for v, _, what in said if what == "timed"} - wrong
+    return seen
+
+
+def since(before, folder):
+    old, now, new, right = programs(before), programs(folder), [], []
+    for name, (code, wrong, good) in now.items():
+        was, before_wrong, before_good = old.get(name, ("0", set(), set()))
+        if was != "0":
+            print(f"  {name} does not count here: it {stop(was)} in the step smoke too")
+            continue
+        if before_wrong:
+            print(f"  {name}: already wrong in the step smoke: " + ", ".join(sorted(before_wrong)))
+        if code != "0":
+            new.append(f"{name} {stop(code)}")
+        elif wrong - before_wrong:
+            new.append(f"{name} has a wrong output: " + ", ".join(sorted(wrong - before_wrong)))
+        elif before_good - good:
+            new.append(f"{name} has no time any more: " + ", ".join(sorted(before_good - good)))
+        elif good:
+            right.append(name)
+    if new or not right:
+        print(("; ".join(new) + (f". In the step {os.path.basename(before)} that was right" if old else ". There is no step smoke to compare with")) if new else "no smoke program is right any more", file=sys.stderr)
+        return 1
+    return 0 if "cutlass77" in right else 3
+
+
+def plans(out, name, passes):
+    texts, problems = {}, []
+    for folder in passes:
+        code, path = os.path.join(folder, "exit_code.txt"), os.path.join(folder, name)
+        code = open(code).read().strip() if os.path.exists(code) else "none"
+        if code != "0" or not os.path.exists(path):
+            problems.append(f"  {os.path.basename(folder)} does not count for the choice of the plans: it " + (stop(code) if code != "0" else f"wrote no {name}"))
+        else:
+            texts[os.path.basename(folder)] = open(path).read().splitlines()
+    os.makedirs(out)
+    table, error, times, gone = {}, {}, {}, {}   # point: the row of the library and the configuration. gone[point, plan]: why it is not in the choice
+    for run, lines in texts.items():
+        head = next((i for i, x in enumerate(lines) if x and not x.startswith("#")), len(lines))
+        table[run] = lines[:head + 1], []
+        for line, x in zip((y for y in lines[head + 1:] if y and not y.startswith("#")), rows(next(p for p in passes if os.path.basename(p) == run))):
+            point = x["variant"].partition("@")[0], x["d"], x["seq"], x["causal"]
+            table[run][1].append((line, point, x["variant"]))
+            bad, what, text = judge(x)
+            if bad:
+                error.setdefault((point, x["variant"]) if what == "timed" else x["variant"], f"{text.split(', kernels')[0]} in {run}")
+            if what == "timed":
+                times.setdefault((point, x["variant"]), set()).add(run)
+    for (point, plan), had in times.items():
+        if why := error.get((point, plan)) or error.get(plan):
+            gone[point, plan] = "wrong output: " + why
+        elif len(had) != len(texts):
+            gone[point, plan] = f"a time in {len(had)} of {len(texts)} passes"
+    named = [f"  NOT IN THE CHOICE: {plan} D{point[1]} S{point[2]} {'causal' if point[3] in ('1', 'True') else 'dense'}: {why}" + ("" if "@" in plan else ". It is the library's own choice, so the whole point goes out")
+             for (point, plan), why in gone.items()]
+    for run, (head, body) in table.items():
+        with open(os.path.join(out, run + ".csv"), "w") as f:
+            f.write("\n".join(head + [line for line, point, plan in body if (point, plan) not in gone and (point, point[0]) not in gone]) + "\n")
+    with open(os.path.join(out, "left-out.txt"), "w") as f:
+        f.writelines(x + "\n" for x in problems + named)
+    print("\n".join(problems + named[:6]) + (f"\n  ... and {len(named) - 6} more (left-out.txt)" if len(named) > 6 else "") if problems or named else "", end="\n" if problems or named else "")
+    return 2 if not texts else 1 if problems or named else 0
+
+
 def scalar(record):
     for kind, variants in VARIANTS.items():
         plain, one, seen = f"fkl_tmem_{kind}", f"fkl_tmem_{kind}_scalar", {}
@@ -126,13 +206,22 @@ def scalar(record):
         print("\n".join(variants))
 
 
-if len(sys.argv) == 2 and not sys.argv[1].startswith("-"):
-    show(sys.argv[1])
-elif len(sys.argv) == 3 and sys.argv[1] == "--scalar":
-    scalar(sys.argv[2])
-elif len(sys.argv) == 3 and sys.argv[1] == "--right":
-    right(sys.argv[2])
-elif len(sys.argv) > 3 and sys.argv[1] == "--passed":
-    passed(sys.argv[2], sys.argv[3:])
-else:
-    sys.exit(__doc__)
+def main(a):
+    if len(a) == 1 and not a[0].startswith("-"):
+        show(a[0])
+    elif len(a) == 2 and a[0] == "--scalar":
+        scalar(a[1])
+    elif len(a) == 2 and a[0] == "--right":
+        right(a[1])
+    elif len(a) == 3 and a[0] == "--since":
+        return since(a[1], a[2])
+    elif len(a) > 3 and a[0] == "--plans":
+        return plans(a[1], a[2], a[3:])
+    elif len(a) > 2 and a[0] == "--passed":
+        passed(a[1], a[2:])
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":   # tables.py uses judge() and rows()
+    sys.exit(main(sys.argv[1:]))

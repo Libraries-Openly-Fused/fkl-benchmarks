@@ -195,4 +195,4 @@ done
   sha256sum "$HERE"/*.lock "$TK_LIST" | sed "s#$HERE/##"; } > "$W/versions.txt"
 for d in opencv opencv_contrib fkl-benchmarks-pipelines fkl-benchmarks-pipelines/external/{fkl,cvGPUSpeedup,FastNPP} fkl-clusters; do [ -e "$W/$d/.git" ] && echo "$d $(git -C "$W/$d" rev-parse HEAD)"; done >> "$W/versions.txt"
 [ -e "$W/cuda-13.4.3/npp-complete" ] && echo "NPP ${NPP##*/}" >> "$W/versions.txt"
-if [ $bad = 0 ]; then say "ALL READY after $(( ($(date +%s) - T0) / 60 )) min $(( ($(date +%s) - T0) % 60 )) s$without. Next: bash $HERE/run.sh $W"; else say "$bad item(s) not ready; start the script again to repeat only these"; exit 1; fi
+if [ $bad = 0 ]; then say "ALL READY after $(( ($(date +%s) - T0) / 60 )) min $(( ($(date +%s) - T0) % 60 )) s$without. Next: bash $HERE/run.sh $W machine build inputs smoke b4test"; else say "$bad item(s) not ready; start the script again to repeat only these"; exit 1; fi

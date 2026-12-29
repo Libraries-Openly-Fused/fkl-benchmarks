@@ -1,6 +1,6 @@
 # B4 on the day: FKL's attention on tensor memory
 
-Written by the AMD session, frozen on 2026-12-26. Changed on 2026-12-28 by NVIDIA's session after AMD's answer of that day and on the word of the coordinator: the two commits of fkl-benchmarks, which now write every repetition (the machine code is the same), the rows that run, and sections 1, 2, 4 and 5 with the last paragraph. AMD read the result on the same day, and its nine changes are in. Later on that day came the last section, with the affine step, and its commit in the table: 541e6591 and one more program. "Tell AMD" and "send AMD" mean: the complete output, through the coordinator. Nothing of this has run on tensor memory yet. All instruction numbers are counts from the sm_103a machine code, not measurements.
+Written by the AMD session, frozen on 2026-12-26. Changed on 2026-12-28 by NVIDIA's session after AMD's answer of that day and on the word of the coordinator: the two commits of fkl-benchmarks, which now write every repetition (the machine code is the same), the rows that run, and sections 1, 2, 4 and 5 with the last paragraph. AMD read the result on the same day, and its nine changes are in. Later on that day came the last section, with the affine step, and its commit in the table: 541e6591 and one more program. Changed again on 2026-12-29 in the same way, with AMD's words: what to do after a failed test (section 1), the minutes and the fallback (section 5), and the lists in double quotes. "Tell AMD" and "send AMD" mean: the complete output, through the coordinator. Nothing of this has run on tensor memory yet. All instruction numbers are counts from the sm_103a machine code, not measurements.
 
 | | FusedKernelLibrary, branch LTS-C++17-tmem-attention | fkl-benchmarks, branches e16-tmem and e16-tmem-fallback |
 |---|---|---|
@@ -52,13 +52,15 @@ Each should take less than a minute. Time limits: 15 minutes for the first, 5 mi
 | only the GPU test: it reaches the time limit, or a line with `tcgen05` has a large error against the exact result (FP8: largest above 0.0625 or mean above 0.004; bf16: above 0.003) | a mistake in the pattern | the fallback, after its own two tests (53 lines of the GPU, and 92) |
 | only the GPU test, but only lines with `emulated`, or only the difference to FlashAttentionMmaDPP is too large | no mistake in the pattern. It is the old pattern, whose FP8 products are emulated on the B300, or tensor cores that keep fewer bits | no reason for the fallback: tell AMD |
 
-**After one of these lines** the step `b4` waits for a word, and `timed`, `nsys` and `ncu` do not start. Let this first call of `run.sh` come to its end: its step `check` still runs, and without it `timed` has only the libraries' own choices. Then these are the complete commands. The part before the `|` are the main rows, the part after it the other rows (section 2). `B4_GO=1` says that a test failed and we go on, and a list has to be named again at every later start of `timed`, `nsys` and `ncu`.
+**After one of these lines** the step `b4` waits for a word, and `timed`, `nsys` and `ncu` do not start. The first call of `run.sh` ends with `b4test`, but the machine does not have to wait: `bash run.sh <work folder> check gate pipelines` needs none of FKL's tests (42 minutes, calculated; `pipelines` needs `pipebuild`). `check` and `gate` have to run before the commands below: without `check`, `timed` has only the libraries' own choices, and without `gate` nobody knows what the pause before a call changes on this card. When the word is there and that call has ended, these are the complete commands. The part before the `|` are the main rows, the part after it the other rows (section 2). `B4_GO=1` says that a test failed and we go on, and a list has to be named again at every later start of `timed`, `nsys` and `ncu`. If `gate` found a row slower and the word is to go on, `GATE_GO=1` stands in front too.
+
+If all lines passed and the log says OTHER MACHINE CODE, `b4` waits in the same way: send AMD `build/code/kernels.tsv` of the step `b4test` together with both outputs.
 
 After a failure only in lines 46 to 53: `B4_GO=1 bash run.sh <work folder> b4 timed nsys ncu pack`, without `B4_ROWS`. For the lists A, B and C:
 
-    A   B4_GO=1 B4_ROWS='fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128,fkl_tmem_fp8_scalar_kv64,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128' bash run.sh <work folder> b4 timed nsys ncu pack
-    B   B4_GO=1 B4_ROWS='fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_scalar_kv64,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128,fkl_tmem_fp8_scalar_pack4,fkl_tmem_fp8_scalar_kv64_pack4' bash run.sh <work folder> b4 timed nsys ncu pack
-    C   B4_GO=1 B4_ROWS='fkl_tmem_fp8_sum,fkl_tmem_bf16,fkl_tmem_fp8_scalar_sum,fkl_tmem_bf16_scalar|fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128,fkl_tmem_fp8_sum_pack4,fkl_tmem_fp8_scalar_sum_pack4,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128' bash run.sh <work folder> b4 timed nsys ncu pack
+    A   B4_GO=1 B4_ROWS="fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128,fkl_tmem_fp8_scalar_kv64,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128" bash run.sh <work folder> b4 timed nsys ncu pack
+    B   B4_GO=1 B4_ROWS="fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_scalar_kv64,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128,fkl_tmem_fp8_scalar_pack4,fkl_tmem_fp8_scalar_kv64_pack4" bash run.sh <work folder> b4 timed nsys ncu pack
+    C   B4_GO=1 B4_ROWS="fkl_tmem_fp8_sum,fkl_tmem_bf16,fkl_tmem_fp8_scalar_sum,fkl_tmem_bf16_scalar|fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128,fkl_tmem_fp8_sum_pack4,fkl_tmem_fp8_scalar_sum_pack4,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128" bash run.sh <work folder> b4 timed nsys ncu pack
 
 If "word of four e4m3" is not zero either, leave the two `_pack4` rows out of list B. If line 35 and line 54 both fail: ask AMD.
 
@@ -132,9 +134,9 @@ Not useful: with the third product, tiles of 64 keys do not let more blocks run 
 
 ## 5. The decision, from the step `timed`
 
-The complete run for the record is the step `timed`: all rows of FKL that passed `b4`, in turn with all rows of the libraries, five starts with 20 repetitions of every row, about an hour with nine rows of FKL. A second `timed` is only needed if rows count that the first one did not have. Then
+The complete run for the record is the step `timed`: all rows of FKL that passed `b4`, in turn with all rows of the libraries, five starts with 20 repetitions of every row, 77 minutes for the whole step with the nine rows of FKL that `run.sh` takes by itself (calculated). Every further row adds about 2 minutes. A second `timed` is only needed if rows count that the first one did not have. Then
 
-    B4_ROWS='<the plain and the _scalar rows>|<the variants of both>' bash run.sh <work folder> b4 timed nsys ncu pack
+    B4_ROWS="<the plain and the _scalar rows>|<the variants of both>" bash run.sh <work folder> b4 timed nsys ncu pack
 
 and this second one alone is the record and alone decides. No ratio mixes two runs.
 
@@ -154,7 +156,7 @@ The library chooses 64 keys for bf16 with D 128, else 128. The other tile can co
 
 For the proof after the merge, keep for every FKL program the folder that `cuda_code_record.py record` writes: the measured binary with its sha256, its machine code, and the compiler with its version and options. `cuda_code_record.py compare` then shows whether the merged version has the same machine code.
 
-If the day goes on with the fallback: its plain rows take one value at a time and always 128 keys, and it has no `_scalar`, `_kv128` and `_pack4` rows. Every step has to name it: `B4_VERSION=fallback bash run.sh <work folder> b4test b4 timed nsys ncu pack`. Its four rows, all main rows, are `fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64`, and nothing is added to them. Its plain rows count; (a) to (c), the lists A to C and the packing do not apply. The tile: for each type and each D, the median of the 10 ratios `_kv64` / plain row. Below 1, 64 keys count.
+If the day goes on with the fallback: its plain rows take one value at a time and always 128 keys, and it has no `_scalar`, `_kv128` and `_pack4` rows. Every step has to name it: `B4_VERSION=fallback bash run.sh <work folder> b4test b4 timed nsys ncu pack`. `check` and `gate` have to run before it, as in section 1. They do not depend on the version of FKL, so they do not run again. Its four rows, all main rows, are `fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64`, and nothing is added to them. Its plain rows count; (a) to (c), the lists A to C and the packing do not apply. The tile: for each type and each D, the median of the 10 ratios `_kv64` / plain row. Below 1, 64 keys count.
 
 ## The affine step on tensor memory (E16 with o * a + b, bf16)
 

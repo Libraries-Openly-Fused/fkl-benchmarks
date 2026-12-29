@@ -12,7 +12,8 @@
                        about half of the call can have it in some starts and not in others: then its repetitions are of both kinds
   against-rtx4090.csv  only the pipelines: the same ratio of the official RTX 4090 run beside it
 A program counts only if all its starts ended well and have the same rows with 20 repetitions each. Another one is left out completely, a line says why, and the script ends with 1. The other programs keep their
-tables. The script of fkl-benchmarks reads folders results/<gpu>/...: so the files are copied into such a folder for its run, and the copy is removed. It prints its own problems and then writes nothing."""
+tables. In the attention a program has rows of more than one library, so there only the row and point goes out that had a wrong output (outputs.py) or not its 20 repetitions in any start. It is out of all tables,
+a line names it, and the script ends with 1. The script of fkl-benchmarks reads folders results/<gpu>/...: so the files are copied into such a folder for its run, and the copy is removed. It prints its own problems and then writes nothing."""
 import collections
 import csv
 import glob
@@ -22,6 +23,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python -I leaves this folder out
+import outputs
 
 record, starts, gpu, benchmarks = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
 REPETITIONS, out = 20, os.path.join(record, "tables")
@@ -41,9 +45,16 @@ def files_of(folder):
     return sorted(os.path.relpath(os.path.join(d, f), folder) for d, _, names in os.walk(folder) for f in names if f.endswith("_repetitions.csv"))
 
 
+def outputs_of(folder):   # the rows and points of the attention in this start: {those with a wrong output}, {those with a right one}. A row that fails with the check input is wrong at every point
+    mine = [(x["variant"], f"d{x['d']}_c{int(x['causal'] in ('1', 'True'))}_s{x['seq']}", *outputs.judge(x)[:2]) for x in outputs.rows(folder) if "mean_abs_err" in x]
+    always = {row for row, _, bad, what in mine if bad and what == "check input"}
+    wrong = {(row, point) for row, point, bad, _ in mine if bad or row in always}
+    return wrong, {(row, point) for row, point, _, what in mine if what == "timed"} - wrong
+
+
 def program(name):
-    """The files of a program, below the folder of a start, and its rows: {(experiment, version): points}. A ValueError says why it does not count."""
-    seen = []
+    """The files of a program, below the folder of a start, and its rows: {(experiment, version): points}. A ValueError says why it does not count. left[name]: its rows and points that are not in the tables, and why."""
+    seen, out = [], collections.defaultdict(lambda: collections.defaultdict(list))   # out[row][point]: the reasons
     for r in range(1, starts + 1):
         folder = os.path.join(record, f"run{r}", name)
         code = read(os.path.join(folder, "exit_code.txt"))
@@ -59,10 +70,27 @@ def program(name):
                 raise ValueError(f"run{r}: {f} is not complete")
             for x in table(os.path.join(folder, f)):
                 count[x["experiment"], x["point"], x["pair"], x["version"]] += 1
+        try:
+            wrong, right = outputs_of(folder)
+        except Exception as e:   # whatever it is: without a check there is no table
+            raise ValueError(f"run{r}: its outputs could not be checked ({type(e).__name__}: {e})")
+        for row, point in sorted(wrong):
+            out[row][point].append(f"wrong output in run{r}")
+        for row, point in sorted({(k[3], k[1]) for k in count if k[0] == "attention"} - wrong - right):
+            out[row][point].append(f"output not checked in run{r}")
         for key, n in count.items():
-            if n != REPETITIONS:
+            if n != REPETITIONS and key[0] == "attention":
+                out[key[3]][key[1]].append(f"{n} repetitions in run{r}, not {REPETITIONS}")
+            elif n != REPETITIONS:
                 raise ValueError(f"run{r} has {n} repetitions of {key[3]} at point {key[1]}, not {REPETITIONS}")
         seen.append((files, set(count)))
+    everywhere = set.intersection(*(x[1] for x in seen))
+    for r, (_, mine) in enumerate(seen, 1):
+        for experiment, point, _, row in sorted(set.union(*(x[1] for x in seen)) - mine):
+            if experiment == "attention":
+                out[row][point].append(f"no time in run{r}")
+    left[name] = {(row, point): why for row, points in out.items() for point, why in points.items()}
+    seen = [(files, {k for k in mine if k[0] != "attention" or (k in everywhere and (k[3], k[1]) not in left[name])}) for files, mine in seen]
     for r, x in enumerate(seen, 1):
         if x != seen[0]:
             other = sorted(x[1] ^ seen[0][1]) or sorted(set(x[0]) ^ set(seen[0][0]))
@@ -103,7 +131,7 @@ def gated():   # how many rows and points had the pause. The fields are at the e
             for path in sorted(glob.glob(os.path.join(record, f"run{r}", name, "e16_*.csv"))):
                 for x in () if path.endswith("_repetitions.csv") else table(path):
                     known |= x.get("start_us_per_call") is not None
-                    if x.get("start_us_per_call") and float(x["time_ms_median"] or 0):
+                    if x.get("start_us_per_call") and float(x["time_ms_median"] or 0) and (x["variant"], f"d{x['d']}_c{int(x['causal'] in ('1', 'True'))}_s{x['seq']}") not in left[name]:
                         seen[name, x["variant"], int(x["d"]), int(x["causal"] in ("1", "True")), int(x["seq"])].append(x)
     if not known:
         return ""
@@ -139,7 +167,26 @@ def against_rtx4090():
 
 
 names = sorted({x.name for r in range(1, starts + 1) if os.path.isdir(os.path.join(record, f"run{r}")) for x in os.scandir(os.path.join(record, f"run{r}")) if x.is_dir()})
-bad, take, rows = 0, {}, collections.defaultdict(set)
+bad, take, rows, left = 0, {}, collections.defaultdict(set), {}
+
+
+def without(name, path, to):   # a copy of a file with repetitions, without the rows and points that are not in the tables. No copy of a file that has none left
+    if not left[name]:
+        shutil.copyfile(path, to)
+        return
+    keep, head, count = [], None, 0
+    for line in open(path, encoding="utf-8").read().splitlines():
+        cells = [] if line.startswith("#") else next(csv.reader([line]), [])
+        head = head or cells
+        x = dict(zip(head, cells))
+        if (x.get("version"), x.get("point")) not in left[name] or x["experiment"] != "attention":
+            keep.append(line)
+            count += bool(cells)
+    if count > 1:
+        with open(to, "w", encoding="utf-8") as f:
+            f.write("\n".join(keep) + "\n")
+
+
 for name in names:
     try:
         files, mine = program(name)
@@ -147,8 +194,15 @@ for name in names:
         print(f"  no tables for {name}: {problem}")
         bad = 1
         continue
-    if not files:
-        print(f"  {name} has no timed row")
+    if left[name]:
+        bad = 1
+        by_row = collections.defaultdict(list)
+        for (row, point), why in sorted(left[name].items()):
+            by_row[row].append((point, why))
+        for row, points in by_row.items():
+            print(f"  NOT IN THE TABLES: {row} at {len(points)} point{'s' * (len(points) > 1)} ({', '.join(p for p, _ in points[:3])}{', ...' * (len(points) > 3)}): " + ", ".join(points[0][1][:5]))
+    if not files or not mine:
+        print(f"  {name} has no timed row" + (" left" if files else ""))
         continue
     take[name] = files
     for (experiment, version), points in mine.items():
@@ -171,7 +225,7 @@ with tempfile.TemporaryDirectory() as t:
             for f in files:
                 to = os.path.join(copy, f"run{r}", name, f)
                 os.makedirs(os.path.dirname(to), exist_ok=True)
-                shutil.copyfile(os.path.join(record, f"run{r}", name, f), to)
+                without(name, os.path.join(record, f"run{r}", name, f), to)
     said = subprocess.run([sys.executable, "-I", "-B", os.path.join(benchmarks, "scripts/repetitions_tables.py"), "--out", out, "--list", os.path.join(out, "compared.csv"), "--starts", str(starts), copy],
                           capture_output=True, text=True)
 with open(os.path.join(out, "log.txt"), "w") as f:

@@ -52,6 +52,21 @@ def add(name, text):
     return lambda folder: open(os.path.join(folder, name), "a").write(text)
 
 
+def change(path, line, only=""):   # every line of a file that starts with only goes through a function. No line: it is left out
+    text = [line(x) if x.startswith(only) else x for x in open(path).read().splitlines()]
+    open(path, "w").write("\n".join(x for x in text if x is not None) + "\n")
+
+
+def error(path, row, d, seq, causal, value):   # another mean error for one row at one point
+    text = open(path).read().splitlines()
+    head = [x.strip() for x in next(x for x in text if not x.startswith("#")).split(",")]
+    for i, x in enumerate(text):
+        fields = x.split(",")
+        if fields[head.index("variant"):][:3] == [row, d, seq] and fields[head.index("causal")] == causal and float(fields[head.index("time_ms_median")]):
+            text[i] = ",".join(fields[:head.index("mean_abs_err")] + [value] + fields[head.index("mean_abs_err") + 1:])
+    open(path, "w").write("\n".join(text) + "\n")
+
+
 def check(kind, folder):
     r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "pipelines_check.py"), kind, folder], capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
@@ -98,6 +113,12 @@ with tempfile.TemporaryDirectory() as t:
         for mine, theirs in programs.items():
             for r in range(1, 6):
                 shutil.copytree(os.path.join(OFFICIAL, f"window/timed/{theirs}/run{r}"), os.path.join(record, f"run{r}", mine))
+        if name == "attention":   # the check input is 0.065 too low with the FP8 tensor cores of an RTX 4090 (e16_fp8_common.h): that row goes out. For the other tests the copy gets the value of an RTX 5050
+            code, said = tables(record)
+            got = speedups(os.path.join(record, "tables/speedups.csv"))
+            expect("attention as it is", code == 1 and "NOT IN THE TABLES: fkl_fp8 at 20 points" in said and got and not any("fkl_fp8" in k for k in got) and all(official[k] == got[k] for k in got if k in official), f"{len(got)} ratios. {said}")
+            for r in range(1, 6):
+                change(os.path.join(record, f"run{r}/fp8/e16_fp8.csv"), lambda x: x.replace("got 0.515625 to 0.515625", "got 0.578125 to 0.578125"))
         code, said = tables(record)
         got = speedups(os.path.join(record, "tables/speedups.csv")) if not code else {}
         same = [k for k in got if k in official]
@@ -122,5 +143,21 @@ with tempfile.TemporaryDirectory() as t:
     without("another program beside a start", lambda d: open(os.path.join(d, "run3/e20/monitor.txt"), "w").write("on the GPU: x\n"), "e20", "another program ran beside it")
     without("a start with a failed check", lambda d: open(os.path.join(d, "run5/e4/check.txt"), "w").write("a check failed\n"), "e4", "did not pass its checks")
     without("a start with 19 repetitions", lambda d: drop("e4_preprocessing_repetitions.csv")(os.path.join(d, "run1/e4")), "e4", "19 repetitions")
+
+    whole = speedups(os.path.join(records["attention"], "tables/speedups.csv"))
+
+    def out(name, damage, gone, reason):   # a damaged start of the attention: only these rows and points are left out, all other ratios keep their numbers
+        copy = os.path.join(t, "damaged")
+        shutil.copytree(records["attention"], copy)
+        damage(copy)
+        code, said = tables(copy)
+        got, want = speedups(os.path.join(copy, "tables/speedups.csv")), {k: v for k, v in whole.items() if not gone(k[2], k[1]) and not gone(k[3], k[1])}
+        expect(f"attention, {name}", code == 1 and reason in said and got == want and len(want) < len(whole), f"{len(whole) - len(got)} ratios fewer. {said}")
+        shutil.rmtree(copy)
+    out("a wrong output at one point of one start", lambda d: error(os.path.join(d, "run3/fp8/e16_fp8.csv"), "fkl_bf16", "64", "1024", "1", "0.02"), lambda row, point: (row, point) == ("fkl_bf16", "d64_c1_s1024"), "wrong output in run3")
+    out("an output that is not a number", lambda d: error(os.path.join(d, "run1/cudnn/e16_cudnn.csv"), "cudnn_sdpa", "128", "512", "0", "nan"), lambda row, point: (row, point) == ("cudnn_sdpa", "d128_c0_s512"), "wrong output in run1")
+    out("a row without a time in one start", lambda d: change(os.path.join(d, "run2/fp8/e16_fp8_repetitions.csv"), lambda x: None, "attention,d64_c0_s512,,fkl_bf16,"), lambda row, point: (row, point) == ("fkl_bf16", "d64_c0_s512"), "no time in run2")
+    out("a start whose outputs nobody checked", lambda d: os.remove(os.path.join(d, "run4/fp8/e16_fp8.csv")), lambda row, point: row in ("fkl_fp8", "fkl_fp16", "fkl_bf16"), "output not checked in run4")
+    out("outputs that cannot be read", lambda d: change(os.path.join(d, "run5/fp8/e16_fp8.csv"), lambda x: x.replace("mean_abs_err", "something")), lambda row, point: row in ("fkl_fp8", "fkl_fp16", "fkl_bf16"), "run5")
 print("ALL RIGHT" if not failed else f"{failed} WRONG")
 sys.exit(1 if failed else 0)
