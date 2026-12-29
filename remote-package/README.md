@@ -17,54 +17,61 @@ The sections "Over SSH" and "The first half hour" below have the calls for a mac
    the other items are ready all the same, and `FLASHINFER=0` leaves it out.
    A toolkit that is already on the machine can be used with `CUDA_READY=<folder>`, at every start; it is only read. Both scripts stop at a link in the work folder and at a folder that they did not make, so nothing outside is ever changed (`test-links.sh` tests this).
 3. **The day:** `bash run.sh <work folder> <steps>` runs these steps. Each one has its own folder with a log, the state of the GPU and checksums, so the day can be cut after any of them. Without names all of them run in this order. On the day we
-   make **two calls**, first `machine build inputs smoke b4test`, then `b4 check gate timed pack nsys ncu pipelines`, because AMD reads the output of `b4test` between them ("The order after the first steps" below).
+   make **two calls**, first `machine build inputs smoke b4test`, then `b4 check timed pack gputime ncu pipelines pack`, because AMD reads the output of `b4test` between them ("The order after the first steps" below).
 
 | step | what it gives |
 |---|---|
 | machine | what the machine has, without host names, addresses or serial numbers |
-| build | the programs, with every log (about 3 minutes with 16 jobs; the build in `b4test` about 2). `precision.py` proves from the machine code in which precision each FKL and CUTLASS row computes. If a kernel does not fit the name of its row, the script stops |
+| build | the programs and the library for the GPU times, with every log (about 3 minutes with 16 jobs; the build in `b4test` about 2). `precision.py` proves from the machine code in which precision each FKL and CUTLASS row computes. If a kernel does not fit the name of its row, the script stops |
 | inputs | the input files; the bf16 ones must have the checksums of the RTX 4090 record |
-| smoke | one small case of every program, with a check of its output. Before FlashInfer's, its modules are compiled, every row is called once, and its 16 kernels on tensor memory are compared with those that AMD compiled for this GPU before the day. Another kernel stops nothing: send what the log names to AMD. A program that fails here costs only its own rows |
+| smoke | one small case of every program, with a check of its output. Before FlashInfer's, its modules are compiled, every row is called once, and its 16 kernels on tensor memory are compared with those that AMD compiled for this GPU before the day. Another kernel stops nothing: send what the log names to AMD. A program that fails here costs only its own rows. Then every program runs once more, with the GPU time |
 | b4test | FKL's attention on tensor memory: the build must have the examined machine code, then its two tests, on the measured GPU or on the one that `B4_GPU` names (only a GPU that is ours). Last comes the build of FKL's second program, the one with the affine step for `printed`: if it fails or has another machine code, only its rows go out. **Send the output of both tests to AMD at once.** Then the smoke programs run again: if one that was right in `smoke` is not right now, the script stops before any timed run and names it ("If the script stops" below) |
-| b4 | FKL's attention on tensor memory: which of its rows are right? The four main rows in three rounds, then each variant alone, so that a bad row takes only itself away. None of its times is printed. `b4-day-tuning.md` has the rules. `B4_ROWS="row,row\|row,row"` names other rows (main rows, then the others; in the shell without the backslash). After a failed test the step waits for `B4_GO=1`. `B4_VERSION=fallback` runs `b4test`, `b4`, `timed`, `nsys`, `ncu` and `printed` with the fallback version (`printed` has no affine rows on tensor memory then), and each of these calls has to name it; we choose that, never the script. Then the smoke programs run again |
+| b4 | FKL's attention on tensor memory: which of its rows are right? The four main rows in three rounds, then each variant alone, so that a bad row takes only itself away. None of its times is printed. `b4-day-tuning.md` has the rules. `B4_ROWS="row,row\|row,row"` names other rows (main rows, then the others; in the shell without the backslash). After a failed test the step waits for `B4_GO=1`. `B4_VERSION=fallback` runs `b4test`, `b4`, `timed`, `gputime`, `ncu` and `printed` with the fallback version (`printed` has no affine rows on tensor memory then), and each of these calls has to name it; we choose that, never the script. Then the smoke programs run again |
 | check | is another plan of a library faster than its own choice? Three passes, no result by itself: its file of choices adds the rows `*_alt` to the later steps. A plan with a wrong output in any pass is not chosen: the log names it, and the step ends NOT COMPLETE |
-| gate | does a short pause before a call change this GPU? cuDNN and CUTLASS from C++, one start without the pause and one with it, after a heat-up. No result by itself. If the pause makes a row slower by more than 1 % in the mean of its points, `timed` and `printed` do not start, and the other steps of the call go on. The coordinator gives the word; then `GATE_GO=1` stands before this and every later call with `timed` or `printed`. If the step fails or did not run, they start all the same |
-| timed | the comparison, more than an hour (calculated): the rows of FKL that passed `b4` and all rows of the libraries, in turn, FlashInfer's own choice and its kernels on tensor memory too, five starts of every program, each one checked for wrong outputs. A missing row of FKL is named, and the step ends NOT COMPLETE. If FP8 or bf16 has no row, `timed`, `nsys` and `ncu` do not start; `B4_ROWS=none` runs the libraries alone. |
-| nsys | the same programs once: kernel times |
+| timed | the comparison, more than an hour (calculated): the rows of FKL that passed `b4` and all rows of the libraries, in turn, FlashInfer's own choice and its kernels on tensor memory too, five starts of every program, each one checked for wrong outputs. A missing row of FKL is named, and the step ends NOT COMPLETE. If FP8 or bf16 has no row, `timed`, `gputime` and `ncu` do not start; `B4_ROWS=none` runs the libraries alone. |
+| gputime | the same starts once more, with the time that the GPU alone needs for a call ("Two times for every row" below). Its table `every-row.csv` has both times, and the paper takes its numbers from it |
 | ncu | registers, occupancy and instruction types of every row, FKL's on tensor memory too |
 | pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder |
 
 **A program that fails costs only its own rows.** If a program is not there, crashes, reaches its time limit or computes wrong, the log names it, the step ends NOT COMPLETE, and the rows of all other programs are in the tables.
 - **Wrong outputs:** a row and point that was wrong in one of the five starts is in no table, and the log names it: NOT IN THE TABLES. A program without five complete starts is left out as a whole.
 - **Time limits:** every program has one of about four times what it needs, 20 minutes at most (`LIMITS` in `run.sh`). After a stop by its limit it does not start again in this step. After a stop
-  in `smoke`, `timed` or the five starts of `printed` it does not start in a later step either: `<work folder>/stopped/<program>` says where it was, and `rm` of this file lets it start again. **After the first stop of a program remove its file before the
+  in `smoke`, `timed` or the first five starts of `printed` it does not start in a later step either: `<work folder>/stopped/<program>` says where it was, and `rm` of this file lets it start again. **After the first stop of a program remove its file before the
   next call, so that it gets one more chance. After a second stop leave it.** In the other steps, and for FKL's programs on tensor memory, a stop counts only for the step itself. A program that the system kills (exit 137 before its limit) is not a stop but a crash.
-  A library that hangs only with the full configurations can cost more, because a stop in `check` or `gate` does not count for `timed`: cuDNN's and flash-attention's Python program 40 minutes, example 77 30, cuDNN from C++ 23.
+  A library that hangs only with the full configurations can cost more, because a stop in `check` does not count for `timed`: cuDNN's and flash-attention's Python program 40 minutes. Nor does a stop with the GPU time count for a later step.
   FKL's program on tensor memory has 21 minutes with nine rows.
 - **Two exceptions end more than a program:** without `e16_attention_cu` there are no input files, so the day ends at `inputs`. And if the machine code of a kernel does not fit the name of its row, the script stops.
 
-**If the script stops** after FKL's kernels (`STOP: after FKL's kernels on tensor memory ...`, in `b4test`, `b4` or `printed`), a program that was right in the newest step `smoke` is not right any more: perhaps FKL's kernels left the GPU in a bad state.
-Send the line to the coordinator. **After this STOP nobody repeats `smoke` before the word has come. If the word is to go on: repeat `smoke`, then make the next call.** The check compares with the newest `smoke`, so a repeated one makes the new failure a known one.
+**If the script stops** after FKL's kernels (`STOP: after FKL's kernels on tensor memory ...`, in `b4test`, `b4`, `gputime` or `printed`), a program that was right in the newest step `smoke` is not right any more: perhaps FKL's kernels left the GPU in a bad state.
+Send the line to the coordinator. **After this STOP nobody repeats `smoke` before the word has come. If the word is to go on: repeat `smoke`, then make the next call.** After a STOP in `gputime` the times of the whole call are at home already:
+then the next call is `smoke pipelines pack`, and `gputime` only if the coordinator says so. The check compares with the newest `smoke`, so a repeated one makes the new failure a known one.
 
 **If all FP8 rows of the libraries miss the check input by the same amount** (for example 0.515625, should be 0.57872), no library is at fault: the GPU loses small products, as the RTX 4090 does. The day goes on. For FKL's rows
 `b4-day-tuning.md` has list C. The tables of the day are without these rows of the libraries, but all times are in the record, and the tables are made again at home.
 
-**The pause before a call.** On a fast GPU a short call can end before the CPU has started the next one, and then the time is the one of the CPU. So a row of a library gets a short pause before its calls if starting one takes
-more than half of its time: in `check`, `timed` and `printed`, never in the programs of FKL. A marked row was measured after a short pause, because starting a call takes its library more than half of the time of the call. The pause is
-there for the benefit of this library. The step `gate` tests on this card that it makes no row slower by more than 1 %. The log names the marked rows after each start, and `tables/gated.csv` has all of them, with the number of
-starts in which they had it. A mark is no error, and nothing is repeated because of it. `nsys` and `ncu` run without the pause: with it a trace has more kernels than blocks times calls. "THE PAUSE did not work" is another thing: the time of such a row can still be the one of the CPU.
+**Two times for every row.** On a fast GPU a short call can end before the CPU has started the next one, and then the time of the call is the one of the CPU. So every row gets two times, each one the mean of 100 repetitions:
+- **the whole call**, in `timed` and in the first five starts of `printed`. No profiler is in these programs. They also say how long the CPU needs to start a call (`tables/start-times.csv`);
+- **the GPU time**, in `gputime` and in five more starts of `printed`: the same programs with the same rows and the same checks. It is the time in which at least one GPU operation of the call runs. If no two of them overlap, that is the sum of their durations.
+  The library `e16_gpu_time` gets the start and the end of every operation from CUPTI, which is part of the CUDA toolkit. If operations of a row overlap, its note in the CSV says how much.
 
-**FlashInfer** 0.7.8 has seven rows (`pytorch-attention/e16_flashinfer_b300.md` in fkl-benchmarks): its own choice, and its two kernels on tensor memory. Six run in `timed`, `nsys` and `ncu`, the one with the affine step in
+`gputime/tables/every-row.csv` has one line for every row and point: the whole call, the GPU time, the start of a call, and the GPU operations per call. **The paper takes its numbers from this table.** Its last column says in how many starts the library ran another plan than
+in the start of the whole calls with the same number: some libraries choose again at every start. The log names such rows, and it is no error. `check` compares the plans by the GPU time too.
+
+**If CUPTI gives no GPU time** for a program, only its GPU times are lost, and the others go on. `smoke` tries it with every program. The step ends NOT COMPLETE, the log names the program: **ask the coordinator.** A program that fails with CUPTI in `smoke` does not start with it in a later step, until `smoke` has run
+again. If cuDNN's Python program is one of them, `check` compares the plans by the whole call, and the log says so.
+Nobody could run FKL's kernels on tensor memory with CUPTI before the day. So they get no GPU time before `timed` is complete, and then one small case runs first. If it fails, their GPU times go out of the step, and the smoke programs run again before the others go on, as after `b4`.
+
+**FlashInfer** 0.7.8 has seven rows (`pytorch-attention/e16_flashinfer_b300.md` in fkl-benchmarks): its own choice, and its two kernels on tensor memory. Six run in `timed`, `gputime` and `ncu`, the one with the affine step in
 `printed`; its counterpart is `flashinfer_tmem_bf16` for D 64 and `flashinfer_tmem_bf16@modular` for D 128, both in `timed`. `flashinfer_fp8`, the library's own choice for FP8, is always refused by the library: it has a message and no time.
 Nothing else needs FlashInfer. `FLASHINFER=0` before `run.sh` leaves it out.
 
 **100 repetitions.** Every time that the paper could print is the mean of 100 repetitions: five starts of the program (`run1` to `run5`) with 20 repetitions of every row. The order of the programs changes from start
-to start, and one run before the first start warms the GPU (`heat-up`, not used). This holds for `timed`, `printed`, `pipelines` and the part `compare` of `clusters`. Every single repetition is in a file `*_repetitions.csv`.
+to start, and one run before the first start warms the GPU (`heat-up`, not used). This holds for `timed`, `gputime`, `printed`, `pipelines` and the part `compare` of `clusters`. Every single repetition is in a file `*_repetitions.csv`.
 A speedup is the mean of 100 ratios, each one of two values with the same start and the same number of the repetition. `tables.py` makes the tables at the end of a step, with the script that makes the
 printed ones (`scripts/repetitions_tables.py` of fkl-benchmarks): `tables/times.csv` and `tables/speedups.csv` in the record, where `tables/compared.csv` lists the comparisons. In the attention every row is compared
-with each row of FKL that does the same work; of two rows of FKL the variant is on top. `python3 tables.py <record> 5 "<name of the GPU>" <work folder>/fkl-benchmarks` makes them again.
+with each row of FKL that does the same work; of two rows of FKL the variant is on top. `python3 tables.py <record> 5 "<name of the GPU>" <work folder>/fkl-benchmarks` makes them again, with the record of the whole calls as a fifth argument for one with GPU times.
 
-One more step only runs when it is named, `printed` (about 110 minutes): the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
+One more step only runs when it is named, `printed` (about 155 minutes): the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
 example 77 and flash-attention 4, all products in bf16. For K and V stored in FP8 it also has cuDNN's own kernels, which convert them inside: `cudnn_fp8kv_python` is what cuDNN chooses by itself (only D = 128),
 `cudnn_fp8kv_bi_python` its kernel for both D, which a graph has to ask for with the note BATCH_INVARIANT. FKL's rows `mma_int8kv_separate` and `mma_fp8kv_separate`
 are the separate step made with the library itself: it converts K, then V, to bf16 and then runs the attention, three kernels per call.
@@ -78,7 +85,7 @@ library refuses says so in its CSV. `records/day.log` has every line of the day.
 ## The day in one table
 
 What each step gives, how long it takes, and what is lost without it. The minutes are for the B300 and **calculated**: nothing has run there yet. They come from the official runs on the RTX 4090, from tests
-on an RTX 5050, and for `check` from kernels that were compiled for the B300 without having one. A step that fails can cost more.
+on an RTX 5050, and for `check` from kernels that were compiled for the B300 without having one. A start with the GPU time is calculated as long as one without it. A step that fails can cost more.
 
 | step | minutes | what it gives | what it needs before it | what is lost without it | left out if time gets short |
 |---|---|---|---|---|---|
@@ -86,42 +93,41 @@ on an RTX 5050, and for `check` from kernels that were compiled for the B300 wit
 | `machine` | 1 | which GPU, driver and CPU it was | nothing | the description of the machine in the paper | never |
 | `build` | 3 | the programs of the attention comparison | `fetch.sh` | all attention steps | never |
 | `inputs` | 1 | the input data, the same as on the RTX 4090 | `build` | all attention steps | never |
-| `smoke` | 4 | one small case of every program: does everything run and compute right? | `inputs` | no result, but an error then shows up an hour later | never |
+| `smoke` | 5 | one small case of every program: does everything run and compute right, and does it get a GPU time? | `inputs` | no result, but an error then shows up an hour later | never |
 | `b4test` | 5 | the tests of FKL's new attention for this GPU. AMD reads the output at once | `build` | FKL's rows in the comparison: `b4` and `timed` do not start without them | never |
 | `b4` | 11 (16 if FKL needs its second variants) | which rows of FKL are right. No time of it is printed | `b4test`, `inputs` | the same: FKL's rows | never |
-| `check` | 16 | the fastest setting of each library | `inputs` | the libraries run only with their own choice, so we could not say that we compared with their best | never |
-| `gate` | 9 | is the pause before a call fair on this card? | `build`, `inputs` | nobody knows what the pause changes; `timed` runs all the same | never |
-| **`timed`** | **77** | **the comparison of the day: FKL against cuDNN, CUTLASS, flash-attention 4 and FlashInfer, with FP8 and with bf16** | `b4`, and `check` for the fastest settings | **the reason for the day** | never |
-| `nsys` | 11 | the time of each kernel on the GPU alone | `b4` | the explanation, if a time is a surprise | 4th |
-| `ncu` | 8 | registers, occupancy and instructions of each kernel | `b4` | the same, and the proof of the precision while it runs | 4th |
+| `check` | 9 | the fastest setting of each library | `inputs` | the libraries run only with their own choice, so we could not say that we compared with their best | never |
+| **`timed`** | **69** | **the comparison of the day: FKL against cuDNN, CUTLASS, flash-attention 4 and FlashInfer, with FP8 and with bf16. The time of the whole call** | `b4`, and `check` for the fastest settings | **the reason for the day** | never |
+| **`gputime`** | **70** | **the same comparison with the time of the GPU alone, and the table for the paper** | `timed` | **the numbers of the paper: for a short call the time of the whole call can be the one of the CPU** | never |
+| `ncu` | 8 | registers, occupancy and instructions of each kernel | `b4` | the explanation, if a time is a surprise, and the proof of the precision while it runs | 4th |
 | `pack` | 1 | everything so far in an archive that goes home | any step | nothing is lost, but the files have to be collected by hand | never |
-| **the normal day** | **147** | | | | |
+| **the normal day** | **183** | | | | |
 | `pipebuild` | 8 | the programs of the application pipelines. No GPU needed: it can run beside the steps from `machine` to `b4test` | `fetch.sh` | `pipelines` | 3rd, with `pipelines` |
 | `pipelines` | 17 | the paper's preprocessing and reduction programs on this GPU: FKL against OpenCV, NPP and Thrust | `pipebuild` | the B300 in that section of the paper | 3rd |
-| `printed` | 110 (130 if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8 | `build`, `inputs`, and `b4` for FKL's rows on tensor memory | the B300 in that section of the paper | 2nd |
+| `printed` | 155 (185 if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8. Both times | `build`, `inputs`, and `b4` and `timed` for FKL's rows on tensor memory | the B300 in that section of the paper | 2nd |
 | `clusters` | 24 | do thread block clusters make FKL's attention faster on this GPU? | `fetch.sh` | the answer to this question. No other step needs it | **1st** |
-| **the named steps** | **159** | | | | |
-| **all of it** | **306, and 15 for the downloads** | | | | |
+| **the named steps** | **204** | | | | |
+| **all of it** | **387, and 15 for the downloads** | | | | |
 
-**How many hours we need.** The complete list with the downloads is 5 hours and 20 minutes. The machine waits for people only in the first half hour and after `b4test`, together about 30 minutes: **6 hours**.
-With a second round it is **8 hours**, and then `clusters` goes out first, `printed` second. The shortest useful day ends after `timed` and `pack`, with the waiting: **3 hours**.
+**How many hours we need.** The complete list with the downloads is 6 hours and 45 minutes. The machine waits for people only in the first half hour and after `b4test`, together about 30 minutes: **7 hours and 15 minutes**.
+With a second round it is **10 hours**. If there are only 8, `clusters` goes out first, `printed` second, and then it is 7. The shortest useful day ends after `gputime` and a `pack`, with the waiting: **3 hours and 45 minutes**.
 
-**The second round.** If other rows of FKL have to count (`b4-day-tuning.md`, section 5), `b4`, `timed`, `nsys` and `ncu` run again: about 107 minutes.
+**The second round.** If other rows of FKL have to count (`b4-day-tuning.md`, section 5), `b4`, `timed`, `gputime` and `ncu` run again, with `pack` twice: 160 minutes.
 
 **The order after the first steps, and what runs while people read**
 
-1. `machine build inputs smoke b4test`, 14 minutes, with `pipebuild` beside them. AMD reads the output of `b4test`, and `b4` waits for the answer only if a test failed.
-   If a test failed, do not let the machine wait: `check gate pipelines` need none of FKL's tests (42 minutes). Then comes the command of `b4-day-tuning.md`, section 1, with AMD's word.
-2. `b4 check gate timed pack nsys ncu pipelines` in **one call**, 150 minutes, of which 114 up to `pack`. The archive of `pack` goes home while `nsys` and `ncu` run, not beside `pipelines`, which is timed. At home people decide with the scripts which rows of FKL count, and whether a second round is needed.
-3. **While people read the archive,** the same call goes on with `nsys`, `ncu` and `pipelines`, 36 minutes. They do not depend on the decision, so the machine does not wait. `nsys` and `ncu` are cheap, and nobody can repeat them later without the machine.
-4. The second round, only if it is needed: `b4 timed nsys ncu`, then `pack`.
-5. `printed`, 110 minutes. It comes after the second round, because it takes FKL's rows from the newest `b4`.
+1. `machine build inputs smoke b4test`, 15 minutes, with `pipebuild` beside them. AMD reads the output of `b4test`, and `b4` waits for the answer only if a test failed.
+   If a test failed, do not let the machine wait: `check pipelines` need none of FKL's tests (26 minutes). Then comes the command of `b4-day-tuning.md`, section 1, with AMD's word.
+2. `b4 check timed pack gputime ncu pipelines pack` in **one call**, 186 minutes: 90 up to the first `pack`, 160 up to the end of `gputime`. **Copy the archive of the first `pack` at once:** then the copy falls into the trial of FKL's kernels and the heat-up of `gputime`, whose times nobody uses. Nothing else runs beside a timed step. At home people decide with the scripts which rows of FKL count, and whether a second round is needed.
+3. **While people read the archive,** the same call goes on with `gputime`, `ncu` and `pipelines`, 96 minutes with the second `pack`. They do not depend on the decision, so the machine does not wait. `ncu` is cheap, and nobody can repeat it later without the machine.
+4. The second round, only if it is needed: `b4 timed pack gputime ncu pack`.
+5. `printed`, 155 minutes. It comes after the second round, because it takes FKL's rows from the newest `b4`.
 6. `clusters`, 24 minutes. It answers a question for later work.
 7. `pack` once more, 1 minute, after each of these steps if possible.
 
-**If time gets short,** `clusters` goes out first, then `printed`, then `pipelines`, then `nsys` and `ncu`, as in the last column of the table. The second round comes before all of them.
+**If time gets short,** `clusters` goes out first, then `printed`, then `pipelines`, then `ncu`, as in the last column of the table. `gputime` stays: it belongs to the result. The second round comes before all of them.
 
-If FKL's tests fail and AMD has no quick answer, the machine does not have to wait: `check`, `gate`, `pipelines` and `clusters` do not need them. `printed` runs too, but before `b4` it has no rows of FKL on tensor memory and ends NOT COMPLETE.
+If FKL's tests fail and AMD has no quick answer, the machine does not have to wait: `check`, `pipelines` and `clusters` do not need them. `printed` runs too, but before `b4` it has no rows of FKL on tensor memory and ends NOT COMPLETE.
 Start it before `b4` only if the day goes on without FKL's kernels (`B4_ROWS=none`) or with the fallback, which has no such rows (`B4_VERSION=fallback`).
 
 ## Over SSH
@@ -146,11 +152,11 @@ folder `day/w`. Every line below is one complete call, needs no terminal and sta
 **Start steps.** The call comes back at once, and the steps go on without the connection. Variables stand before `nohup`, lists in double quotes:
 
     ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w machine build inputs smoke b4test > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
-    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 check gate timed pack nsys ncu pipelines > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 check timed pack gputime ncu pipelines pack > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
 
-These are the two calls of the day. The next one is only an example for variables, after a failed test: `b4-day-tuning.md`, section 1, has the complete lists, and `check` and `gate` have to run before it:
+These are the two calls of the day. The next one is only an example for variables, after a failed test: `b4-day-tuning.md`, section 1, has the complete lists, and `check` has to run before it:
 
-    ssh b300 'cd day && { B4_GO=1 B4_ROWS="row,row|row" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed nsys ncu pack > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
+    ssh b300 'cd day && { B4_GO=1 B4_ROWS="row,row|row" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
 
 `pipebuild` can run beside them, with names of its own: `pipebuild > build.out ... echo $! > build.pid`. Never start `run.sh` plainly over SSH: it ends with the connection.
 
@@ -213,7 +219,7 @@ If the check says "MISSING: nothing", start `fetch.sh` at once, then the first c
 and the sources of the attention programs have no code that is only for x86. `fetch.sh` takes these downloads by itself. What can fail shows early in this order:
 
 1. `fetch.sh`. If `toolkit`, `uv` or `env` fails, nothing works, because CMake and Python come with them. If `cudnn929`, `rows`, `cutlass` or `frontend` fails, `build` fails. If `npp`, `opencv` or `pipelines` fails, only the application pipelines are lost.
-2. `machine build inputs smoke`, 6 minutes. It shows at once whether nvcc works with the C++ compiler, and whether FKL, cuDNN, CUTLASS, PyTorch and flash-attention 4 run and compute right. A program that fails here is left out of the
+2. `machine build inputs smoke`, 10 minutes. It shows at once whether nvcc works with the C++ compiler, and whether FKL, cuDNN, CUTLASS, PyTorch and flash-attention 4 run and compute right. A program that fails here is left out of the
    comparison, and the others go on.
 3. `pipebuild` beside `b4test`. OpenCV is the most likely one to fail: it is much code for the CPU, built from its sources, on an Arm without the libraries IPP and KleidiCV. They only make functions on the CPU faster, and the programs time functions on the GPU.
    If it fails, only `pipelines` is lost.
@@ -225,7 +231,7 @@ and the sources of the attention programs have no code that is only for x86. `fe
 It sets `ARCH` for this GPU and `TOKENS=65536` by itself. The programs of the day are built and checked as on the day, then their stand-ins run: FKL's attention without tensor memory, with the rows `fkl_tmem_fp8` and `fkl_tmem_bf16` only.
 The lists A, B and C of `b4-day-tuning.md` need other rows, so a practice day does not have them. Of FlashInfer only the library's own choice runs, its rows say TEST, and `printed` is without it.
 In `b4test` the tests cannot run completely there, so the step ends NOT COMPLETE and `b4` waits, as after a failed test on the day. On the day both outputs then go to AMD, the author of these kernels, and somebody waits for the answer. A practice day has nobody to ask, and
-the answer is always the same: go on, with `B4_GO=1` and without `B4_ROWS`: `REHEARSAL=1 B4_GO=1 bash run.sh <work folder> b4 check gate timed nsys ncu pack`. CUTLASS's example 77 does not exist for such a GPU: `build` and what follows say so. Every line of the
+the answer is always the same: go on, with `B4_GO=1` and without `B4_ROWS`: `REHEARSAL=1 B4_GO=1 bash run.sh <work folder> b4 check timed pack gputime ncu pack`. CUTLASS's example 77 does not exist for such a GPU: `build` and what follows say so. Every line of the
 logs, every step's folder, every table and the archives say REHEARSAL: **no number of it is a result**. On a GPU with tensor memory `run.sh` stops with this setting.
 
 ## The application pipelines of the paper

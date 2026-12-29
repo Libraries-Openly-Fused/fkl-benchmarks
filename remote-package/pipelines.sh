@@ -24,7 +24,7 @@ for p in $PIPELINES; do [[ " e4 npp e19 e20 " == *" $p "* ]] || { echo "PIPELINE
 
 # pipebuild may run in a second terminal while this machine does something that is not timed. It never runs at the same time as a timed step: the later one waits
 quiet() {
-  case $1 in check|gate|timed|nsys|ncu|b4|printed|pipebuild|pipelines|clusters) ;; *) return;; esac
+  case $1 in check|timed|gputime|ncu|b4|printed|pipebuild|pipelines|clusters) ;; *) return;; esac
   exec 7> $W/quiet.lock; flock -n 7 && return
   log "== $1 waits until $([ $1 = pipebuild ] && echo 'the timed step has' || echo 'pipebuild, a build in another terminal, has') ended"; flock 7
 }
@@ -115,8 +115,9 @@ pipe() {   # pipe <program> <folder> <start 0 to 4>: one start with the options 
     e20) one $2 900 e20 env E20_CROPS=$n E20_PAIRS_ONLY=1 $b;;
   esac
 }
-pipe_nsys() {   # pipe_nsys <program>: once under Nsight Systems, not a time: how much of a call is the GPU's part and how much the CPU's
-  local b=$PBLD/bin/${PROGRAM[$1]} d=$OUT/nsys/$1 bad=0 n; local N=($CUDA/bin/nsys profile --trace=cuda,nvtx --sample=none --cpuctxsw=none)
+pipe_nsys() {   # pipe_nsys <program>: once under Nsight Systems, not a time: how much of a call is the GPU's part and how much the CPU's.
+  # cuda-sw: with cuda it takes the hardware tracing on this GPU, and after that a B300 can give no more records until somebody resets it (a report in NVIDIA's forum)
+  local b=$PBLD/bin/${PROGRAM[$1]} d=$OUT/nsys/$1 bad=0 n; local N=($CUDA/bin/nsys profile --trace=cuda-sw,nvtx --sample=none --cpuctxsw=none)
   case $1 in
     e4) one $d 900 e4 env E4_EXPERIMENTS=E4a E4_BATCHES_ONLY=$CROPS E4_PAIRS_ONLY=1 ${N[@]} -o $d/e4 $b || bad=1;;
     npp) one $d 900 npp ${N[@]} -o $d/npp $b || bad=1;;

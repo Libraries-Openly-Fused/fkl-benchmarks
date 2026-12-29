@@ -79,8 +79,8 @@ def check(kind, folder):
     return r.returncode, r.stdout + r.stderr
 
 
-def tables(record, benchmarks=BENCHMARKS):
-    r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "tables.py"), record, "5", "NVIDIA GeForce RTX 4090", benchmarks], capture_output=True, text=True)
+def tables(record, benchmarks=BENCHMARKS, *calls):
+    r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "tables.py"), record, "5", "NVIDIA GeForce RTX 4090", benchmarks, *calls], capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -168,5 +168,22 @@ with tempfile.TemporaryDirectory() as t:
     out("a row without a time in one start", lambda d: change(os.path.join(d, "run2/fp8/e16_fp8_repetitions.csv"), lambda x: None, "attention,d64_c0_s512,,fkl_bf16,"), lambda row, point: (row, point) == ("fkl_bf16", "d64_c0_s512"), "no time in run2")
     out("a start whose outputs nobody checked", lambda d: os.remove(os.path.join(d, "run4/fp8/e16_fp8.csv")), lambda row, point: row in ("fkl_fp8", "fkl_fp16", "fkl_bf16"), "output not checked in run4")
     out("outputs that cannot be read", lambda d: change(os.path.join(d, "run5/fp8/e16_fp8.csv"), lambda x: x.replace("mean_abs_err", "something")), lambda row, point: row in ("fkl_fp8", "fkl_fp16", "fkl_bf16"), "run5")
+    # the same record as if CUPTI had measured it: every time times 0.9, and one row and point without a time in one start
+    gpu = os.path.join(t, "gpu")
+    shutil.copytree(records["attention"], gpu, ignore=shutil.ignore_patterns("tables"))
+    for r in range(1, 6):
+        for d, _, files in os.walk(os.path.join(gpu, f"run{r}")):
+            for f in (f for f in files if f.endswith("_repetitions.csv")):
+                change(os.path.join(d, f), lambda x: ",".join(("attention-gpu", *x.split(",")[1:5], repr(0.9 * float(x.split(",")[5])), *x.split(",")[6:])), "attention,")
+                os.rename(os.path.join(d, f), os.path.join(d, f.replace("_repetitions", "_gpu_repetitions")))
+    change(os.path.join(gpu, "run2/fp8/e16_fp8_gpu_repetitions.csv"), lambda x: None, "attention-gpu,d64_c0_s512,,fkl_bf16,")
+    code, said = tables(gpu, BENCHMARKS, records["attention"])
+    got = {("attention", *k[1:]): float(v) for k, v in speedups(os.path.join(gpu, "tables/gpu-speedups.csv")).items()}
+    want = {k: float(v) for k, v in whole.items() if ("fkl_bf16" not in k) or k[1] != "d64_c0_s512"}
+    expect("GPU times, the tables", code == 1 and "NOT IN THE GPU TIMES: fkl_bf16 at 1 point (d64_c0_s512): no time in run2" in said and got.keys() == want.keys() and all(abs(got[k] / want[k] - 1) < 1e-9 for k in want), f"{len(got)} ratios. {said}")
+    with open(os.path.join(gpu, "tables/every-row.csv")) as f:
+        rows = list(csv.DictReader(x for x in f if not x.startswith("#")))
+    empty = [(x["row"], x["point"]) for x in rows if not x["gpu_time_ms"]]
+    expect("GPU times, the table with every row", len(rows) == 380 and empty == [("fkl_bf16", "d64_c0_s512")] and all(abs(float(x["gpu_time_ms"]) / float(x["whole_call_ms"]) - 0.9) < 1e-9 for x in rows if x["gpu_time_ms"]), f"{len(rows)} rows and points, without a GPU time: {empty}")
 print("ALL RIGHT" if not failed else f"{failed} WRONG")
 sys.exit(1 if failed else 0)

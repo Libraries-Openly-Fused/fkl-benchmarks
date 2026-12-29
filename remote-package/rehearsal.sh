@@ -18,5 +18,5 @@ rehearsal_build() {   # rehearsal_build <record folder>: after the builds of the
 rehearsal_tests() { say "  this GPU has no tensor memory, so the tests could not run completely, and that counts as a failed test. Do now what you would do on the day. The word that you would then get is: go on, with B4_GO=1 and without B4_ROWS"; }
 rehearsal_mark() {   # rehearsal_mark <record folder of a step>: also a file that somebody finds alone says what it is
   local f; echo "REHEARSAL on $($SMI --query-gpu=name --format=csv,noheader), with $TOKENS tokens. No number in this folder is a result" > $1/REHEARSAL.txt
-  for f in $1/tables/*.csv; do [ ! -e $f ] || sed -i '1i # REHEARSAL: no number of this table is a result' $f; done
+  for f in $1/tables/*.csv $1/gputime/tables/*.csv; do [ ! -e $f ] || sed -i '1i # REHEARSAL: no number of this table is a result' $f; done
 }
