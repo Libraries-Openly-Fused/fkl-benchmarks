@@ -37,11 +37,17 @@ The sections "Over SSH" and "The first half hour" below have the calls for a mac
 **A program that fails costs only its own rows.** If a program is not there, crashes, reaches its time limit or computes wrong, the log names it, the step ends NOT COMPLETE, and the rows of all other programs are in the tables.
 - **Wrong outputs:** a row and point that was wrong in one of the five starts is in no table, and the log names it: NOT IN THE TABLES. A program without five complete starts is left out as a whole.
 - **Time limits:** every program has one of about four times what it needs, 20 minutes at most (`LIMITS` in `run.sh`). After a stop by its limit it does not start again in this step. After a stop
-  in `smoke`, `timed`, `nsys`, `ncu` or `printed` it does not start in a later step either: `<work folder>/stopped/<program>` says where it was, and `rm` of this file lets it start again. For FKL's programs on tensor memory a stop only counts in its step.
+  in `smoke`, `timed` or the five starts of `printed` it does not start in a later step either: `<work folder>/stopped/<program>` says where it was, and `rm` of this file lets it start again. **After the first stop of a program remove its file before the
+  next call, so that it gets one more chance. After a second stop leave it.** In the other steps, and for FKL's programs on tensor memory, a stop counts only for the step itself. A program that the system kills (exit 137 before its limit) is not a stop but a crash.
+  A library that hangs only with the full configurations can cost more, because a stop in `check` or `gate` does not count for `timed`: cuDNN's and flash-attention's Python program 40 minutes, example 77 30, cuDNN from C++ 23.
+  FKL's program on tensor memory has 21 minutes with nine rows.
 - **Two exceptions end more than a program:** without `e16_attention_cu` there are no input files, so the day ends at `inputs`. And if the machine code of a kernel does not fit the name of its row, the script stops.
 
 **If the script stops** after FKL's kernels (`STOP: after FKL's kernels on tensor memory ...`, in `b4test`, `b4` or `printed`), a program that was right in the newest step `smoke` is not right any more: perhaps FKL's kernels left the GPU in a bad state.
 Send the line to the coordinator. **After this STOP nobody repeats `smoke` before the word has come. If the word is to go on: repeat `smoke`, then make the next call.** The check compares with the newest `smoke`, so a repeated one makes the new failure a known one.
+
+**If all FP8 rows of the libraries miss the check input by the same amount** (for example 0.515625, should be 0.57872), no library is at fault: the GPU loses small products, as the RTX 4090 does. The day goes on. For FKL's rows
+`b4-day-tuning.md` has list C. The tables of the day are without these rows of the libraries, but all times are in the record, and the tables are made again at home.
 
 **The pause before a call.** On a fast GPU a short call can end before the CPU has started the next one, and then the time is the one of the CPU. So a row of a library gets a short pause before its calls if starting one takes
 more than half of its time: in `check`, `timed` and `printed`, never in the programs of FKL. A marked row was measured after a short pause, because starting a call takes its library more than half of the time of the call. The pause is

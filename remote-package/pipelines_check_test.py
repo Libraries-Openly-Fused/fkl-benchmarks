@@ -67,6 +67,13 @@ def error(path, row, d, seq, causal, value):   # another mean error for one row 
     open(path, "w").write("\n".join(text) + "\n")
 
 
+def missed(path, row):   # one more line: this row missed the check input, as with FP8 units that lose small products
+    text = open(path).read().splitlines()
+    x = dict.fromkeys(next(csv.reader(y for y in text if not y.startswith("#"))), "0") | {"variant": row, "d": "64", "seq": "4096", "note": "check input: every output element should be 0.57872; got 0.515625 to 0.515625"}
+    with open(path, "a", newline="") as f:
+        csv.writer(f, lineterminator="\n").writerow(x.values())
+
+
 def check(kind, folder):
     r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "pipelines_check.py"), kind, folder], capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
@@ -156,6 +163,8 @@ with tempfile.TemporaryDirectory() as t:
         shutil.rmtree(copy)
     out("a wrong output at one point of one start", lambda d: error(os.path.join(d, "run3/fp8/e16_fp8.csv"), "fkl_bf16", "64", "1024", "1", "0.02"), lambda row, point: (row, point) == ("fkl_bf16", "d64_c1_s1024"), "wrong output in run3")
     out("an output that is not a number", lambda d: error(os.path.join(d, "run1/cudnn/e16_cudnn.csv"), "cudnn_sdpa", "128", "512", "0", "nan"), lambda row, point: (row, point) == ("cudnn_sdpa", "d128_c0_s512"), "wrong output in run1")
+    out("a missed check input: also the row with another plan", lambda d: missed(os.path.join(d, "run2/cudnn/e16_cudnn.csv"), "cudnn_sdpa"), lambda row, point: row in ("cudnn_sdpa", "cudnn_sdpa_autotune"), "NOT IN THE TABLES: cudnn_sdpa_autotune at 20 points")
+    out("half a line", lambda d: open(os.path.join(d, "run3/fp8/e16_fp8.csv"), "a").write("NVIDIA GeForce RTX 4090,fkl_"), lambda row, point: row in ("fkl_fp8", "fkl_fp16", "fkl_bf16"), "half a line in e16_fp8.csv")
     out("a row without a time in one start", lambda d: change(os.path.join(d, "run2/fp8/e16_fp8_repetitions.csv"), lambda x: None, "attention,d64_c0_s512,,fkl_bf16,"), lambda row, point: (row, point) == ("fkl_bf16", "d64_c0_s512"), "no time in run2")
     out("a start whose outputs nobody checked", lambda d: os.remove(os.path.join(d, "run4/fp8/e16_fp8.csv")), lambda row, point: row in ("fkl_fp8", "fkl_fp16", "fkl_bf16"), "output not checked in run4")
     out("outputs that cannot be read", lambda d: change(os.path.join(d, "run5/fp8/e16_fp8.csv"), lambda x: x.replace("mean_abs_err", "something")), lambda row, point: row in ("fkl_fp8", "fkl_fp16", "fkl_bf16"), "run5")

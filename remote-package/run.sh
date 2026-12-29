@@ -55,8 +55,9 @@ declare -A GATE; for p in cudnn cutlass77 python rows4 flashinfer; do GATE[$p]=$
 # FLASHINFER 0.7.8, in the environment that fetch.sh made (venv-flashinfer): its own choice, and its kernels on tensor memory. FIEPI, with the affine step, runs in printed. fkl-benchmarks, pytorch-attention/e16_flashinfer_b300.md
 FIROWS=flashinfer_bf16,flashinfer_fp8,flashinfer_tmem_bf16,flashinfer_tmem_fp8,flashinfer_tmem_bf16@fmha,flashinfer_tmem_bf16@modular; FIEPI=flashinfer_tmem_bf16_epilogue_fused
 FI=0   # FI=1: it runs in this step
-# LIMITS: seconds for one start of a program, about four times what it needs on a B300 (calculated), 20 minutes at most. After a stop by its limit it does not start again in this step. After a stop in smoke, timed, nsys,
-# ncu or printed it does not start in a later step either: stopped/<program file> in the work folder says where it was, and rm of this file lets it start again. FKL's programs on tensor memory: see tmem and affine
+# LIMITS: seconds for one start of a program, about four times what it needs on a B300 (calculated), 20 minutes at most. After a stop by its limit it does not start again in this step. After a stop in smoke, timed or
+# the starts of printed it does not start in a later step either: stopped/<program file> in the work folder says where it was, and rm of this file lets it start again. In check another plan can be the reason, and in nsys and
+# ncu the profiler, so a stop there says nothing about the next step. FKL's programs on tensor memory: see tmem and affine
 declare -A LIMITS=([fkl]=300 [cudnn]=700 [cutlass77]=900 [python]=1200 [flashinfer]=1200 [printed/fkl]=900 [printed/cudnn]=900 [rows4]=1200); CHECKLIMIT=1200   # CHECKLIMIT: one pass over all plans
 ALL="machine build inputs smoke b4test b4 check gate timed nsys ncu pack"; STEPS=${*:-$ALL}
 REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PLAIN=${ARCH%a}; PY=$W/venv/bin/python; CMAKE=$W/venv/bin/cmake; I16=$W/inputs-$TOKENS; I8=$W/inputs-fp8-$TOKENS
@@ -81,14 +82,16 @@ SCORE=$(taskset -pc $$ | awk '{ print $NF }' | awk -v used=",$CORES," '{ n = spl
 JOBS=$(( $(nproc) < 16 ? $(nproc) : 16 ))
 say() { echo "$(date +%H:%M:%S)$R $*"; }
 gpu_state() { $SMI --query-gpu=name,driver_version,pstate,clocks.sm,clocks.mem,power.draw,power.limit,temperature.gpu,memory.used,utilization.gpu,pcie.link.gen.current,pcie.link.width.current,mig.mode.current --format=csv; echo "other programs on this GPU: $($SMI --query-compute-apps=pid --format=csv,noheader | grep -c .)"; }
-# go <folder> <timeout s> <command ...>: one program in its own folder and a clean environment, on the GPU's cores; stdout, stderr, exit code and time are kept
+# go <folder> <timeout s> <command ...>: one program in its own folder and a clean environment, on the GPU's cores; stdout, stderr, exit code and time are kept.
+# stopped.txt: it lasted as long as its limit, so the limit ended it. Whatever else ends with 124 or 137 (KILL, for example by the system when no memory is left) is a crash
 go() {
-  local d=$1 t=$2 s0=$(date +%s) rc; shift 2; mkdir -p $d/cache/{home,cuda,xdg}; gpu_state > $d/gpu-before.csv 2>&1
+  local d=$1 t=$2 s0=$(date +%s) s1 rc why=""; shift 2; mkdir -p $d/cache/{home,cuda,xdg}; gpu_state > $d/gpu-before.csv 2>&1; s1=$(date +%s)
   ( cd $d && exec env -i HOME=$d/cache/home PATH=$CUDA/bin:/usr/bin:/bin LANG=C.UTF-8 TMPDIR=$W/tmp CUDA_CACHE_PATH=$d/cache/cuda XDG_CACHE_HOME=$d/cache/xdg PYTHONDONTWRITEBYTECODE=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
     FLASH_ATTENTION_CUTE_DSL_CACHE_ENABLED=1 FLASH_ATTENTION_CUTE_DSL_CACHE_DIR=$W/fa4-cache \
     CUDA_VISIBLE_DEVICES=$GPU E16_TOKENS=$TOKENS E16_INPUT_DIR=$I16 E16_FP8_INPUT_DIR=$I8 ${GATED:+E16_GATE=$GATED} timeout -k 30 $t taskset -c $CORES "$@" > stdout.txt 2> stderr.txt 9>&- ) & CHILD=$!; wait $CHILD; rc=$?; CHILD=""
+  case $rc in 124|137) if [ $(( $(date +%s) - s1 )) -ge $t ]; then why=" (STOPPED BY ITS TIME LIMIT)"; echo "by its time limit, $t s" > $d/stopped.txt; elif [ $rc = 137 ]; then why=" (KILLED, not by its time limit: perhaps no memory was left)"; fi;; esac
   echo "${GATED:+E16_GATE=$GATED }$*" > $d/command.txt; echo $rc > $d/exit_code.txt; gpu_state > $d/gpu-after.csv 2>&1; rm -rf "$d/cache"
-  say "  ${d#$OUT/}: exit $rc$([ $rc = 124 ] || [ $rc = 137 ] && echo " (STOPPED BY ITS TIME LIMIT)"), $(( $(date +%s) - s0 )) s$(for c in $d/*.csv; do case $c in *gpu-*) ;; *) [ -e $c ] && echo -n ", $(basename $c): $(grep -vc '^#' $c | awk '{ print $1 - 1 }') rows";; esac; done)"
+  say "  ${d#$OUT/}: exit $rc$why, $(( $(date +%s) - s0 )) s$(for c in $d/*.csv; do case $c in *gpu-*) ;; *) [ -e $c ] && echo -n ", $(basename $c): $(grep -vc '^#' $c | awk '{ print $1 - 1 }') rows";; esac; done)"
   return $rc
 }
 declare -A FILE=([fkl]=$BLDP/bin/e16_fp8_cu [cudnn]=$BLDP/bin/e16_fp8_cudnn_cu [cutlass77]=$BLD/bin/e16_cutlass77_cu [python]=$SRC/pytorch-attention/e16_fp8_baselines.py [flashinfer]=$SRC/pytorch-attention/e16_flashinfer_b300.py
@@ -103,10 +106,10 @@ there() {   # there <program>: can it start in this step? If not, the log says w
   elif [ "${SOFT:-0}" = 1 ]; then say "  without ${f##*/}: it $why"
   else say "  NOT COMPLETE: without ${f##*/}: it $why"; OUTOF=1; fi; return 1
 }
-run() {   # run <program> <folder> <command ...>: one start, with the pause of this program and its time limit. Nothing happens if it is not there() in this step. ONCE=1 (check, gate, inputs): a stop counts only for this step
+run() {   # run <program> <folder> <command ...>: one start, with the pause of this program and its time limit. Nothing happens if it is not there() in this step. ONCE=1 (inputs, check, gate, nsys, ncu): a stop counts only for this step
   there $1 || return 0; local p=$1 d=$2 f=${FILE[$1]##*/} rm=""; shift 2; gated $p go $d ${LIMIT:-${LIMITS[$p]}} "$@" && return
-  case $(cat $d/exit_code.txt) in 124|137) GONE="$GONE $p"; [ "${ONCE:-0}" = 1 ] || { mkdir -p $W/stopped; echo "${d#$W/}" > $W/stopped/$f; rm=", and not in a later one (rm $W/stopped/$f lets it)"; }
-    say "  NOT COMPLETE: $f was stopped by its time limit in ${d#$OUT/}. It does not start again in this step$rm";; esac; return 1
+  [ ! -e $d/stopped.txt ] || { GONE="$GONE $p"; [ "${ONCE:-0}" = 1 ] || { mkdir -p $W/stopped; echo "${d#$W/}" > $W/stopped/$f; rm=", and not in a later one (rm $W/stopped/$f lets it)"; }
+    say "  $([ "${SOFT:-0}" = 1 ] || echo "NOT COMPLETE: ")$f was stopped by its time limit in ${d#$OUT/}. It does not start again in this step$rm"; }; return 1
 }
 need() { local p; for p in "$@"; do [ -e "$p" ] || { say "  needs $p: run the earlier steps first"; return 1; }; done; }
 CHOICES=$(ls -td $REC/check*/plan-choices.tsv 2> /dev/null | head -1)
@@ -220,6 +223,7 @@ choose() {   # choose <name of the CSV file> <folder of a pass ...>: plan-choice
 }
 do_check() {   # no time of this step is a result. cuDNN from C++ needs no check: its program calls cuDNN's own autotune() (rows *_autotune)
   need $PY $I8/e16_fp8_d64_s512_bh$(( TOKENS / 512 )).bin || return 1; local bad=0 r GATES=1
+  there python || return 1
   for r in 0 1 2; do LIMIT=$CHECKLIMIT ONCE=1 run python $OUT/python-$r $(native) --plans all --iters 7 --warmup-ms 100 --rotate $r || bad=1; done
   choose e16_native.csv $OUT/python-? || bad=1
   CHOICES=$OUT/plan-choices.tsv; [ -e $CHOICES ] || CHOICES=""; return $bad
@@ -234,9 +238,15 @@ gate_ok() {   # before timed and printed: a measured slowdown by the pause waits
   [ -n "$f" ] || { say "  the step gate has no result: nobody knows what the pause changes on this card. This step starts all the same"; return 0; }
   [ "$(cat $f)" = ok ] || [ "${GATE_GO:-0}" = 1 ] || { say "  NOT STARTED: THE PAUSE MAKES A ROW SLOWER on this card (${f%/*}/console.txt). Ask the coordinator. Then GATE_GO=1 before this call, or E16_GATE=0 and repeat check too"; return 1; }
 }
+heat_up() {   # heat_up <program=its rows, or nothing> ...: a cold GPU is faster (on the RTX 5050 the first rows by up to 3 %), so before the first start one program runs whose times are not used: the first one of these that ends well
+  local x p v d=$OUT/heat-up bad=0
+  for x in "$@"; do p=${x%%=*}; v=${x#*=}; there $p || continue; [ ! -e $d ] || d=$OUT/heat-up-${p#*/}
+    run $p $d env E16_ROTATE=0 ${v:+E16_VARIANTS=$v} E16_PROFILE=0 $E100 ${FILE[$p]} && return $bad; bad=1
+  done; say "  NOT COMPLETE: NO HEAT-UP: none of its programs ended well. The GPU can be cold at the first start"; return 1
+}
 do_gate() {   # what does a pause before every call change on this GPU? The library's own choice of cuDNN and of CUTLASS's example 77 from C++, all configurations, one start without the pause and one with it
   need $PY && built_e16 || return 1; local bad=0 g d ONCE=1 GATES=1; local -A GATE=(); sampler   # GATE: here in place of the list for the timed steps
-  run fkl $OUT/heat-up env E16_ROTATE=0 E16_VARIANTS=$ROWSFKL E16_PROFILE=0 $E100 ${FILE[fkl]} || bad=1   # a cold GPU is faster, and the start without the pause is the first one
+  heat_up fkl=$ROWSFKL cudnn= cutlass77=cutlass77_fp8,cutlass77_bf16 || bad=1   # the start without the pause is the first one: on a cold GPU the pause would look slower
   for g in none all; do
     d=$OUT/gate-$g; GATE=([cudnn]=${g/none/0} [cutlass77]=${g/none/0}); mkdir -p $d
     run cudnn $d/cudnn env E16_ROTATE=0 E16_PROFILE=0 $E100 ${FILE[cudnn]} || bad=1
@@ -247,13 +257,13 @@ do_gate() {   # what does a pause before every call change on this GPU? The libr
 }
 do_timed() {
   need $PY && built_e16 && tmem_rows && gate_ok || return 1; local GATES=1; [ -n "$CHOICES" ] && cp $CHOICES $OUT/ || say "  no check yet: only the libraries' own choices are timed"; local r bad=$LACK; fi_ready || bad=1; sampler
-  run fkl $OUT/heat-up env E16_ROTATE=0 E16_VARIANTS=$ROWSFKL E16_PROFILE=0 $E100 ${FILE[fkl]} || bad=1   # on a cold GPU the first rows were up to 3 % faster (RTX 5050)
+  heat_up fkl=$ROWSFKL cudnn= cutlass77=cutlass77_fp8,cutlass77_bf16 || bad=1
   for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  start $(( r + 1 ))"; programs $OUT/run$(( r + 1 )) $r $(( r % 2 )) "E16_PROFILE=0 $E100" "$P100" || bad=1; start_right $OUT/run$(( r + 1 )) || bad=1; done
   kill $SAMPLER; tables $OUT $SRC || bad=1; tmem_said; return $bad
 }
-do_nsys() { need $PY && built_e16 && tmem_rows || return 1; local bad=$LACK; fi_ready || bad=1; programs $OUT 0 0 "E16_PROFILE=0" "" "$CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o %D" || bad=1; tmem_said; return $bad; }
+do_nsys() { need $PY && built_e16 && tmem_rows || return 1; local bad=$LACK ONCE=1; fi_ready || bad=1; programs $OUT 0 0 "E16_PROFILE=0" "" "$CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o %D" || bad=1; tmem_said; return $bad; }
 do_ncu() {   # application-only, here and in do_printed: every program launches its kernels itself, and ncu can hang when it follows child processes (5 of 14 calls, against 0 of 22)
-  need $PY && built_e16 && tmem_rows || return 1; local m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only --export %D" n="--nvtx --nvtx-include regex:E16.*/" bad=$LACK; fi_ready || bad=1
+  need $PY && built_e16 && tmem_rows || return 1; local m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only --export %D" n="--nvtx --nvtx-include regex:E16.*/" bad=$LACK ONCE=1; fi_ready || bad=1
   run cudnn $OUT/cudnn env E16_PROFILE=1 ${m//%D/$OUT/cudnn/cudnn} $n ${FILE[cudnn]} || bad=1
   run fkl $OUT/fkl env E16_PROFILE=1 E16_VARIANTS=$ROWSFKL ${m//%D/$OUT/fkl/fkl} --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel" ${FILE[fkl]} || bad=1
   [ $TMEM = 0 ] || tmem $OUT/tmem 0 $TROWS "E16_PROFILE=1" "${m//%D/$OUT/tmem/tmem} --kernel-name-base demangled --kernel-name regex:launchDPP_Kernel" || bad=1
@@ -275,7 +285,7 @@ FORM='^[a-z0-9_]+(,[a-z0-9_]+)*([|][a-z0-9_]+(,[a-z0-9_]+)*)?$'; [[ ${B4_ROWS:-n
 TROWS=""; TMEM=0; NOTMEM=""; LACK=0
 tmem() {   # tmem <folder> <rotate> <row,row,...> <environment> <a profiler with its options, or nothing>: e16_tmem. Its time limit is about four times what it needs. After a stop it does not start again in this step
   go $1 $(( 180 + 120 * $(echo $3 | tr , '\n' | grep -c .) )) env E16_ROTATE=$2 E16_VARIANTS=$3 $4 $5 $B4BIN && return
-  case $(cat $1/exit_code.txt) in 124|137) TMEM=0; NOTMEM="e16_tmem was stopped by its time limit in ${1#$OUT/}, perhaps a kernel that never ends. It does not start again in this step";; esac; return 1
+  [ ! -e $1/stopped.txt ] || { TMEM=0; NOTMEM="e16_tmem was stopped by its time limit in ${1#$OUT/}, perhaps a kernel that never ends. It does not start again in this step"; }; return 1
 }
 b4_ran() { local f; for f in $(ls -t $REC/b4/rows-$B4_VERSION $REC/b4-*/rows-$B4_VERSION 2> /dev/null); do grep -qxF $1 $f && { echo ${f%/*}; return; }; done; return 1; }   # the newest run of the step b4 with this row
 b4_passed() { local d; d=$(b4_ran $1) && grep -qxF $1 $d/passed-$B4_VERSION; }
@@ -373,7 +383,7 @@ do_b4() {   # b4-day-tuning.md, section 2. No time of this step is printed. It s
 }
 affine() {   # affine <tmem_affine or tmem_affine_scalar> <folder> <command ...>: a run of e16_tmem_affine_cu in printed. After a stop by its time limit it does not start again
   local p=$1 d=$2; [[ " $GONE " != *" $p "* ]] || return 1; shift 2; AFFRAN=1; go $d 900 "$@" && return
-  case $(cat $d/exit_code.txt) in 124|137) GONE="$GONE $p"; say "  NOT COMPLETE: $p was stopped by its time limit in ${d#$OUT/}, perhaps a kernel that never ends. It does not start again in this step";; esac; return 1
+  [ ! -e $d/stopped.txt ] || { GONE="$GONE $p"; say "  NOT COMPLETE: $p was stopped by its time limit in ${d#$OUT/}, perhaps a kernel that never ends. It does not start again in this step"; }; return 1
 }
 printed_run() { case $1 in tmem_affine*) affine "$@";; flashinfer) fi_go "${@:2}";; fkl|cudnn) run printed/$1 "${@:2}";; *) run "$@";; esac; }   # printed_run <program> <folder> <command ...>: a start in printed, whose fkl and cudnn are other programs than in timed
 affine_heat_up() {   # affine_heat_up <tmem_affine or tmem_affine_scalar>: the first run of these rows on this GPU is also their check. A wrong row goes out; without a complete run all of them
@@ -387,14 +397,16 @@ affine_heat_up() {   # affine_heat_up <tmem_affine or tmem_affine_scalar>: the f
   return 1
 }
 do_printed() {   # the programs of E16's record, for sm_103, and FKL's rows with the affine step on tensor memory
-  need $PY $I16/e16_input_d64_s512_bh$(( TOKENS / 512 )).bin $I8/e16_fp8_d64_s512_bh$(( TOKENS / 512 )).bin && built_e16 && gate_ok || return 1; local bad=0 r p order prog c n m base GATES=1
+  need $PY $I16/e16_input_d64_s512_bh$(( TOKENS / 512 )).bin $I8/e16_fp8_d64_s512_bh$(( TOKENS / 512 )).bin && built_e16 && gate_ok || return 1; local bad=0 r p order prog c n m base gone GATES=1 ONCE=0
   if compiler_ok && make -C $BLDP -j$JOBS e16_cudnn_cu VERBOSE=1 > $OUT/build-e16_cudnn_cu.log 2>&1; then say "  built e16_cudnn_cu, sha256 $(sha256sum < $BLDP/bin/e16_cudnn_cu | cut -c1-16)"
   else say "  NOT BUILT: e16_cudnn_cu (build-e16_cudnn_cu.log). The step goes on without it"; rm -f $BLDP/bin/e16_cudnn_cu; bad=1; fi
   # K and V stored in e4m3 are converted to bf16 in the kernel: every product of this program is in bf16
   ! there printed/fkl || precision $BLDP/bin/e16_attention_cu dequantised=HMMA.16816.F32.BF16 bf16=HMMA.16816.F32.BF16 || return 1
   base="$PY -B $SRC/pytorch-attention/e16_baselines.py --tokens $TOKENS --input-dir $I16"
-  for r in 0 1 2; do LIMIT=$CHECKLIMIT ONCE=1 run rows4 $OUT/check-$r $base --out e16_check.csv --backends flash_attn4,cudnn_python,cudnn_fp8kv_python,cudnn_fp8kv_bi_python --plans all --iters 7 --warmup-ms 100 --rotate $r || bad=1; done
-  choose e16_check.csv $OUT/check-? || bad=1
+  if there rows4; then gone=$GONE   # after a stop in a pass there is no further one, but the program starts again after them, as after the step check
+    for r in 0 1 2; do LIMIT=$CHECKLIMIT ONCE=1 run rows4 $OUT/check-$r $base --out e16_check.csv --backends flash_attn4,cudnn_python,cudnn_fp8kv_python,cudnn_fp8kv_bi_python --plans all --iters 7 --warmup-ms 100 --rotate $r || bad=1; done
+    GONE=$gone; choose e16_check.csv $OUT/check-? || bad=1
+  fi
   declare -A CMD=([fkl]="$BLDP/bin/e16_attention_cu" [cudnn]="$BLDP/bin/e16_cudnn_cu" [cutlass77]="$BLD/bin/e16_cutlass77_cu"
     [rows4]="$base --out e16_rows4.csv --backends flash_attn4,cudnn_python,epilogue_flashattn4,fp8dequant_flashattn4,fp8dequant_compiled_flashattn4,cudnn_fp8kv_python,cudnn_fp8kv_bi_python$([ -e $OUT/plan-choices.tsv ] && echo " --plan-choices $OUT/plan-choices.tsv")")
   local all="" back x=fkl_tmem_bf16_scalar v77=cutlass77_bf16,cutlass77_bf16_persistent,cutlass77_epilogue,cutlass77_epilogue_persistent,cutlass77_fp8dequant,cutlass77_fp8dequant_persistent
@@ -404,13 +416,13 @@ do_printed() {   # the programs of E16's record, for sm_103, and FKL's rows with
     [tmem_affine_scalar]=E16_VARIANTS=${x}_epilogue_fused,${x}_epilogue_separate,${x}_kv64_epilogue_fused,${x}_kv64_epilogue_separate,${x}_kv128_epilogue_fused,${x}_kv128_epilogue_separate)
   FI=0; [ -z "$FIEPI" ] || fi_ready || bad=1; [ $FI = 0 ] || { all="$all flashinfer"; CMD[flashinfer]="$FICMD --rows $FIEPI $FIFILES"; }
   affine_rows || bad=1; CMD[tmem_affine]=$AFFBIN; CMD[tmem_affine_scalar]=$AFFBIN; all="$(there printed/fkl && echo fkl) $AFFINE $all"; back=$(echo $all | tr ' ' '\n' | tac | paste -sd' ')
-  sampler; run printed/fkl $OUT/heat-up env E16_ROTATE=0 $E100 ${ONLY[fkl]} ${CMD[fkl]} || bad=1
+  sampler; heat_up printed/fkl=${ONLY[fkl]#*=} printed/cudnn= cutlass77=cutlass77_bf16 || bad=1
   for p in $AFFINE; do affine_heat_up $p || bad=1; [ $ABORT = 0 ] || { kill $SAMPLER; return 1; }; done
   for r in $(seq 0 $(( ROUNDS - 1 ))); do
     say "  start $(( r + 1 ))"; order=$all; [ $(( r % 2 )) = 1 ] && order=$back
     for p in $order; do printed_run $p $OUT/run$(( r + 1 ))/$p env E16_ROTATE=$r $E100 ${ONLY[$p]:-} ${CMD[$p]} $([[ $p = rows4 || $p = flashinfer ]] && echo --rotate $r $P100) || bad=1; done; start_right $OUT/run$(( r + 1 )) || bad=1
   done
-  tables $OUT $SRC || bad=1; GATES=0   # nsys and ncu without the pause, like the steps of these names
+  tables $OUT $SRC || bad=1; GATES=0; ONCE=1   # nsys and ncu like the steps of these names: without the pause, and a stop there counts only here
   for p in $all; do printed_run $p $OUT/nsys/$p $([[ $p = cutlass77 || $p = tmem_affine* ]] && echo env ${ONLY[$p]:-}) $CUDA/bin/nsys profile --trace=cuda --sample=none --cpuctxsw=none -o $OUT/nsys/$p/$p ${CMD[$p]} || bad=1; done
   kill $SAMPLER; m="$CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only"; n="--nvtx --nvtx-include regex:E16.*/"
   run printed/fkl $OUT/ncu/fkl env E16_PROFILE=1 $m --export $OUT/ncu/fkl/fkl --kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel|affineBf16" ${CMD[fkl]} || bad=1

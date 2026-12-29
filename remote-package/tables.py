@@ -45,10 +45,11 @@ def files_of(folder):
     return sorted(os.path.relpath(os.path.join(d, f), folder) for d, _, names in os.walk(folder) for f in names if f.endswith("_repetitions.csv"))
 
 
-def outputs_of(folder):   # the rows and points of the attention in this start: {those with a wrong output}, {those with a right one}. A row that fails with the check input is wrong at every point
+def outputs_of(folder):   # the rows and points of the attention in this start: {those with a wrong output}, {those with a right one}. A row that fails with the check input is wrong at every point, and
+    # so are its rows with another plan: *_alt and *_autotune have no check input of their own
     mine = [(x["variant"], f"d{x['d']}_c{int(x['causal'] in ('1', 'True'))}_s{x['seq']}", *outputs.judge(x)[:2]) for x in outputs.rows(folder) if "mean_abs_err" in x]
     always = {row for row, _, bad, what in mine if bad and what == "check input"}
-    wrong = {(row, point) for row, point, bad, _ in mine if bad or row in always}
+    wrong = {(row, point) for row, point, bad, _ in mine if bad or re.sub("_(alt|autotune)$", "", row) in always}
     return wrong, {(row, point) for row, point, _, what in mine if what == "timed"} - wrong
 
 
@@ -59,7 +60,7 @@ def program(name):
         folder = os.path.join(record, f"run{r}", name)
         code = read(os.path.join(folder, "exit_code.txt"))
         if code != "0":
-            raise ValueError(f"run{r} " + ("is missing" if code is None else f"ended with exit code {code}"))
+            raise ValueError(f"run{r} " + ("is missing" if code is None else outputs.failure(folder)))
         if read(os.path.join(folder, "monitor.txt")):
             raise ValueError(f"run{r} does not count: another program ran beside it")
         if read(os.path.join(folder, "check.txt")):

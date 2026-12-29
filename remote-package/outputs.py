@@ -28,8 +28,22 @@ VARIANTS = {"fp8": ["fkl_tmem_fp8_scalar_kv64", "fkl_tmem_fp8_scalar_pack4", "fk
 def rows(folder):
     for path in sorted(glob.glob(os.path.join(folder, "e16_*.csv"))):
         if not path.endswith("_repetitions.csv"):
-            with open(path) as f:
-                yield from csv.DictReader((x for x in f if not x.startswith("#")), skipinitialspace=True)
+            with open(path, errors="replace") as f:
+                for x in csv.DictReader((x for x in f if not x.startswith("#")), skipinitialspace=True):
+                    if None in x or None in x.values():
+                        raise ValueError(f"half a line in {os.path.basename(path)}")
+                    yield x
+
+
+def read(folder):   # (the rows up to the first line that cannot be read, "" or what is wrong). A program that was stopped or killed can leave half a line
+    seen = []
+    try:
+        for x in rows(folder):
+            judge(x)
+            seen.append(x)
+    except (KeyError, ValueError, csv.Error) as e:
+        return seen, f"wrote a file that cannot be read ({type(e).__name__}: {e})"
+    return seen, ""
 
 
 def limit(row):   # the affine step moves the outputs to about 0.5, where the rounding to bf16 alone gives a mean error of 0.0007
@@ -53,9 +67,13 @@ def judge(x):   # (is it wrong, what it is: "timed", "check input" or "not run",
 
 
 def show(folder):
-    wrong, count, had, without, long = [], 0, [], [], []
+    wrong, count, had, without, long, broken = [], 0, [], [], [], []
     for program in sorted(glob.glob(os.path.join(folder, "*/"))):
-        for x in rows(program):
+        mine, why = read(program)
+        if why:
+            print(f"  WRONG {os.path.basename(program[:-1])} {why}")
+            broken.append(os.path.basename(program[:-1]))
+        for x in mine:
             bad, _, text = judge(x)
             count += 1
             wrong += [x["variant"]] * bad
@@ -67,7 +85,7 @@ def show(folder):
                         (long, "THE PAUSE was 100 ms or longer: the clock of the GPU can drop in it, to the disadvantage of these rows")):
         if names:
             print(f"  {what}: " + ", ".join(f"{v} ({names.count(v)})" for v in dict.fromkeys(names)))
-    print("OUTPUTS WRONG: " + ", ".join(f"{v} ({wrong.count(v)})" for v in dict.fromkeys(wrong)) if wrong else "outputs right" if count else "NO ROWS: no program wrote one, so no output was checked")
+    print("OUTPUTS WRONG: " + ", ".join([f"{v} ({wrong.count(v)})" for v in dict.fromkeys(wrong)] + [f"the file of {p} cannot be read" for p in broken]) if wrong or broken else "outputs right" if count else "NO ROWS: no program wrote one, so no output was checked")
 
 
 def problem(folder, row):   # why a run of a row does not count
@@ -76,7 +94,10 @@ def problem(folder, row):   # why a run of a row does not count
         return "it did not run"
     if open(code).read().strip() != "0":
         return f"ended with exit code {open(code).read().strip()}"
-    mine = [(judge(x), x) for x in rows(folder) if x["variant"] == row]
+    mine, why = read(folder)
+    if why:
+        return why
+    mine = [(judge(x), x) for x in mine if x["variant"] == row]
     bad = [x for (wrong, _, _), x in mine if wrong]
     if bad:
         return f"{len(bad)} wrong outputs, the first one with D {bad[0]['d']}, S {bad[0]['seq']}"
@@ -110,38 +131,45 @@ def right(folder):
             print(row)
 
 
-def stop(code):
-    return "was stopped by its time limit" if code in ("124", "137") else f"ended with exit code {code}"
+def failure(folder):   # why a program did not end well, or "". run.sh writes stopped.txt if the time limit ended it
+    if os.path.exists(os.path.join(folder, "stopped.txt")):
+        return "was stopped by its time limit"
+    code = os.path.join(folder, "exit_code.txt")
+    code = open(code).read().strip() if os.path.exists(code) else "none"
+    return "" if code == "0" else "did not run" if code == "none" else f"ended with exit code {code}"
 
 
-def programs(folder):   # {program: (exit code, wrong rows, rows with a right output)}
+def programs(folder):   # {program: (why it failed or "", wrong rows, rows with a right output)}
     seen = {}
     for code in sorted(glob.glob(os.path.join(folder, "*", "exit_code.txt"))) if folder else []:
-        said = [(x["variant"], *judge(x)[:2]) for x in rows(os.path.dirname(code))]
+        here = os.path.dirname(code)
+        mine, why = read(here)
+        said = [(x["variant"], *judge(x)[:2]) for x in mine]
         wrong = {v for v, bad, _ in said if bad}
-        seen[os.path.basename(os.path.dirname(code))] = open(code).read().strip(), wrong, {v for v, _, what in said if what == "timed"} - wrong
+        seen[os.path.basename(here)] = failure(here) or why, wrong, {v for v, _, what in said if what == "timed"} - wrong
     return seen
 
 
 def since(before, folder):
     old, now, new, right = programs(before), programs(folder), [], []
-    for name, (code, wrong, good) in now.items():
-        was, before_wrong, before_good = old.get(name, ("0", set(), set()))
-        if was != "0":
-            print(f"  {name} does not count here: it {stop(was)} in the step smoke too")
+    for name, (why, wrong, good) in now.items():
+        was, before_wrong, before_good = old.get(name, ("", set(), set()))
+        if was:
+            print(f"  {name} does not count here: in the step smoke it {was}")
             continue
+        lost = {v for v in before_good - good if not v.endswith(("_alt", "_autotune"))}   # the choice of another plan can change from one time to the next
         if before_wrong:
             print(f"  {name}: already wrong in the step smoke: " + ", ".join(sorted(before_wrong)))
-        if code != "0":
-            new.append(f"{name} {stop(code)}")
+        if why:
+            new.append(f"{name} {why}")
         elif wrong - before_wrong:
             new.append(f"{name} has a wrong output: " + ", ".join(sorted(wrong - before_wrong)))
-        elif before_good - good:
-            new.append(f"{name} has no time any more: " + ", ".join(sorted(before_good - good)))
+        elif lost:
+            new.append(f"{name} has no time any more: " + ", ".join(sorted(lost)))
         elif good:
             right.append(name)
     if new or not right:
-        print(("; ".join(new) + (f". In the step {os.path.basename(before)} that was right" if old else ". There is no step smoke to compare with")) if new else "no smoke program is right any more", file=sys.stderr)
+        print(("; ".join(new) + (f". In the step {os.path.basename(before)} that was not so" if old else ". There is no step smoke to compare with")) if new else "no smoke program is right any more", file=sys.stderr)
         return 1
     return 0 if "cutlass77" in right else 3
 
@@ -149,10 +177,10 @@ def since(before, folder):
 def plans(out, name, passes):
     texts, problems = {}, []
     for folder in passes:
-        code, path = os.path.join(folder, "exit_code.txt"), os.path.join(folder, name)
-        code = open(code).read().strip() if os.path.exists(code) else "none"
-        if code != "0" or not os.path.exists(path):
-            problems.append(f"  {os.path.basename(folder)} does not count for the choice of the plans: it " + (stop(code) if code != "0" else f"wrote no {name}"))
+        path = os.path.join(folder, name)
+        why = failure(folder) or ("" if os.path.exists(path) else f"wrote no {name}") or read(folder)[1]
+        if why:
+            problems.append(f"  {os.path.basename(folder)} does not count for the choice of the plans: it " + why)
         else:
             texts[os.path.basename(folder)] = open(path).read().splitlines()
     os.makedirs(out)
@@ -188,7 +216,7 @@ def scalar(record):
     for kind, variants in VARIANTS.items():
         plain, one, seen = f"fkl_tmem_{kind}", f"fkl_tmem_{kind}_scalar", {}
         for r in range(3):
-            for x in rows(os.path.join(record, f"round{r}")):
+            for x in read(os.path.join(record, f"round{r}"))[0]:
                 if x["variant"] in (plain, one) and judge(x)[1] == "timed":
                     seen[x["variant"], r, x["d"], x["seq"], x["causal"]] = x
         pairs = [(x, seen[one, *k[1:]]) for k, x in seen.items() if k[0] == plain and (one, *k[1:]) in seen]
