@@ -460,29 +460,33 @@ Timing timeCall(fk::Stream& stream, const Prepare& prepare, const Launch& launch
         return static_cast<double>(f);
     };
     const bool gpuTime = fklb::gpuTime.used();
-    if (gpuTime) {
-        FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));   // the tracing starts with an idle GPU
-        fklb::gpuTime.on();
-    }
-    for (int i = 0; i < warmup; ++i) { launch(prepare()); }
-    FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));
-    for (double spent = 0.0; spent < warmupMs;) { spent += elapsed(4); }
-    const double first = std::max(elapsed(1), 1e-3);
-    const int reps = std::max(1, std::min(MAX_REPS, static_cast<int>(std::ceil(blockMs / first))));
-    prepNs = 0.0;   // the preparation is reported for the measured blocks and single calls
-    prepCalls = 0;
     Timing t;
     std::vector<double> blocks, singles;
-    t.reps = reps;
-    t.tStartMs = nowMs();
-    for (int i = 0; i < iters; ++i) {
-        if (gpuTime) { fklb::gpuTime.block(); }
-        t.intervals.push_back(elapsed(reps));
-        t.starts.push_back(startMs);
+    std::string failed;
+    for (int attempt = 1;; ++attempt) {   // a second attempt only in a start for the GPU time, see fklb::GpuTime::off
+        if (gpuTime) {
+            FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));   // the tracing starts with an idle GPU
+            fklb::gpuTime.on();
+        }
+        for (int i = 0; i < warmup; ++i) { launch(prepare()); }
+        FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));
+        for (double spent = 0.0; spent < warmupMs;) { spent += elapsed(4); }
+        const double first = std::max(elapsed(1), 1e-3);
+        t.reps = std::max(1, std::min(MAX_REPS, static_cast<int>(std::ceil(blockMs / first))));
+        prepNs = 0.0;   // the preparation is reported for the measured blocks and single calls
+        prepCalls = 0;
+        t.intervals.clear();
+        t.starts.clear();
+        t.tStartMs = nowMs();
+        for (int i = 0; i < iters; ++i) {
+            if (gpuTime) { fklb::gpuTime.block(); }
+            t.intervals.push_back(elapsed(t.reps));
+            t.starts.push_back(startMs);
+        }
+        t.tEndMs = nowMs();
+        if (!gpuTime || fklb::gpuTime.off(t.reps, attempt, t.intervals, failed, t.note)) { break; }
     }
-    t.tEndMs = nowMs();
     if (gpuTime) {
-        t.note = fklb::gpuTime.off(reps, t.intervals.size(), t.intervals);
         t.operations = fklb::gpuTime.operations();
         t.starts.clear();
     } else {
@@ -493,7 +497,7 @@ Timing timeCall(fk::Stream& stream, const Prepare& prepare, const Launch& launch
     FKLB_CUDA_CHECK(cudaEventDestroy(b));
     t.prepUs = prepNs / static_cast<double>(prepCalls) / 1000.0;
     t.single = medianOf(singles);
-    for (const double interval : t.intervals) { blocks.push_back(interval / reps); }
+    for (const double interval : t.intervals) { blocks.push_back(interval / t.reps); }
     if (!blocks.empty()) {
         t.median = medianOf(blocks);
         t.min = *std::min_element(blocks.begin(), blocks.end());

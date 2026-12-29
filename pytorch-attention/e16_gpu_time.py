@@ -22,6 +22,7 @@ import os
 import sys
 
 USED = bool(os.environ.get("E16_GPU_TIME"))
+ATTEMPTS = 3   # GpuTime::ATTEMPTS
 MODE = os.environ.get("E16_GPU_TIME_MODE", "concurrent")
 LINE = ("# WHOLE CALL: time_ms_* = the time per call of blocks of back-to-back calls between two CUDA events; if the CPU needs longer to start a call than the GPU to run it, this is the time of the CPU; "
         "single_ms_median = one synchronised call; start_us_per_call = CPU time to start one call (the median of the blocks; every block is in the file "
@@ -60,12 +61,18 @@ def block():
     _check(_library.e16_gpu_time_block())
 
 
-def off(calls, blocks):
+def off(calls, blocks, failed):
     """After the last block, with an idle GPU: (the GPU time of every block of `calls` calls in ms, or nothing; the names of the operations of one call: Memcpy, Memset, or the full name of the kernel;
-    the text for the column note)."""
+    the text for the column note). Nothing: the records of CUPTI are not complete, and the reason is appended to `failed`, the list of the attempts before. Then the row is measured again at once, warm-up and
+    blocks, ATTEMPTS times at most (GpuTime::off of common/gpu_time.h)."""
     ms = (ctypes.c_double * blocks)()
     why = _library.e16_gpu_time_off(calls, ms)
     if why:
-        return [], [], "NO GPU TIME: " + why.decode()
+        failed.append(f"attempt {len(failed) + 1}: {why.decode()}")
+        return [], [], f"NO GPU TIME in {len(failed)} attempts ({'; '.join(failed)})"
     overlap = _library.e16_gpu_time_overlap()
-    return list(ms), _library.e16_gpu_time_names().decode().split("\n"), f"the GPU operations overlap: in {100 * overlap:.3g} % of the GPU time another one ran too" if overlap >= 0.001 else ""
+    note = [f"GPU time from attempt {len(failed) + 1} ({'; '.join(failed)})"] if failed else []
+    flushes = _library.e16_gpu_time_flushes()
+    note += [f"the last records came with flush {flushes}"] if flushes > 1 else []
+    note += [f"the GPU operations overlap: in {100 * overlap:.3g} % of the GPU time another one ran too"] if overlap >= 0.001 else []
+    return list(ms), _library.e16_gpu_time_names().decode().split("\n"), "; ".join(note)

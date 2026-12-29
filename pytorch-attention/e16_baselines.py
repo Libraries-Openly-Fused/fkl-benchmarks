@@ -215,29 +215,32 @@ def measure(fn, warmup, blocks, block_ms, warmup_ms=300.0):
         e.synchronize()
         return s.elapsed_time(e)
 
-    if e16_gpu_time.USED:
-        torch.cuda.synchronize()   # the tracing starts with an idle GPU
-        e16_gpu_time.on()
-    for _ in range(warmup):
-        fn()
-    torch.cuda.synchronize()
-    spent = 0.0
-    while spent < warmup_ms:
-        spent += elapsed(4)
-    first = max(elapsed(1), 1e-3)
-    reps = max(1, min(200, math.ceil(block_ms / first)))
-    t_start = int(time.time() * 1000)
-    per_call, starts = [], []
-    for _ in range(blocks):
+    failed = []   # why the attempts before had no GPU time
+    while True:   # a second attempt only in a start for the GPU time, see e16_gpu_time.off
         if e16_gpu_time.USED:
-            e16_gpu_time.block()
-        per_call.append(elapsed(reps) / reps)
-        starts.append(start_ms)
-    t_end = int(time.time() * 1000)
-    if e16_gpu_time.USED:
-        gpu_ms, names, note = e16_gpu_time.off(reps, blocks)
-        return Timing([ms / reps for ms in gpu_ms], [], [], names, reps, t_start, t_end, note, output)
-    return Timing(per_call, starts, [elapsed(1) for _ in range(blocks)], [], reps, t_start, t_end, "", None)
+            torch.cuda.synchronize()   # the tracing starts with an idle GPU
+            e16_gpu_time.on()
+        for _ in range(warmup):
+            fn()
+        torch.cuda.synchronize()
+        spent = 0.0
+        while spent < warmup_ms:
+            spent += elapsed(4)
+        first = max(elapsed(1), 1e-3)
+        reps = max(1, min(200, math.ceil(block_ms / first)))
+        t_start = int(time.time() * 1000)
+        per_call, starts = [], []
+        for _ in range(blocks):
+            if e16_gpu_time.USED:
+                e16_gpu_time.block()
+            per_call.append(elapsed(reps) / reps)
+            starts.append(start_ms)
+        t_end = int(time.time() * 1000)
+        if not e16_gpu_time.USED:
+            return Timing(per_call, starts, [elapsed(1) for _ in range(blocks)], [], reps, t_start, t_end, "", None)
+        gpu_ms, names, note = e16_gpu_time.off(reps, blocks, failed)
+        if gpu_ms or len(failed) == e16_gpu_time.ATTEMPTS:
+            return Timing([ms / reps for ms in gpu_ms], [], [], names, reps, t_start, t_end, note, output)
 
 
 @contextlib.contextmanager
