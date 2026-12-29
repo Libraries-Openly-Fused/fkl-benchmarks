@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The tables of a record of the step clusters, and whether the record is complete.
 
-  python3 clusters_table.py <record> <starts> [probes] [compare]      (default: both parts)
+  python3 clusters_table.py <record> <starts> [probes] [compare] [reduce]      (default: all three parts)
 
 compare: from compare/run<r>/d<D>/clusters_d<D>.csv and clusters_d<D>_repetitions.csv, the files clusters.csv (one line per row and configuration) and clusters.md. Every row has 20 repetitions in each start.
 A ratio is repetition i of a row / repetition i of another row in the same start, and the tables show the mean of all these ratios, 100 with five starts: below 1 is faster. ms is the mean of the 100 times.
@@ -9,6 +9,11 @@ _min and _max are the smallest and the largest mean of one start. There are two 
   /library   against FKL's own kernel
   /like      against the same kernel without this question ("library without the mask question"): what the clusters alone do
 probes: from probes/multicast/clusters_multicast.csv, the rate of a multicast against the best way by which every block loads alone.
+reduce: ReduceDPP, from reduce/whole<r> (the whole call), reduce/gpu<r> (the GPU time) and reduce/check (what the driver launched). clusters_reduce.csv and a part of clusters.md:
+  /reduce    the mean of the ratios with the row reduce, which ran in turn with every row, and the geometric mean over the 16 N. Clusters help if one cluster row has a geometric mean of the whole call below 1 by
+             more than its starts differ (the largest minus the smallest geometric mean of one start). This rule was fixed before any number was known
+  /control   the mean time of a cluster row / the mean time of the row with the same blocks without clusters: what the clusters alone do. The two rows did not run in turn
+  A row with a wrong value at any N, in any start, or without the clusters that its name says, is in no table.
 Exit 1 if a run is missing or does not count, a time is missing, or an output was wrong. The line of the problem says which one."""
 import collections
 import csv
@@ -16,7 +21,7 @@ import os
 import statistics
 import sys
 
-record, starts, parts = sys.argv[1], int(sys.argv[2]), sys.argv[3:] or ["probes", "compare"]
+record, starts, parts = sys.argv[1], int(sys.argv[2]), sys.argv[3:] or ["probes", "compare", "reduce"]
 SEQS, CONFIGS = (512, 1024, 2048, 4096, 8192), [(c, s) for c in (0, 1) for s in (512, 1024, 2048, 4096, 8192)]
 LIBRARY, LIKE, ROWS, REPETITIONS = "library", "library without the mask question", 17, 20
 problems, text = [], []
@@ -142,10 +147,186 @@ def probes():
             print(f"  multicast / the best way alone, {mib} MiB, tiles of {tile} B: " + "; ".join(f"{s} on the way: " + " ".join(gain.get((mib, tile, s, n), "-") for n in (2, 4, 8)) for s in (1, 2)) + " (clusters of 2, 4, 8)")
 
 
+# row: the blocks of its clusters, its control
+REDUCE = {"reduce": (1, ""), "clusters_2": (2, "blocks_3136"), "clusters_4": (4, "blocks_3136"), "clusters_8": (8, "blocks_3136"), "blocks_3136": (1, ""), "cluster_per_crop": (8, "blocks_8"), "blocks_8": (1, "")}
+CROPS, FRAMES, STATISTICS = [1, *range(10, 151, 10)], ("probe", "frame"), 5
+CANDIDATES, CONTROLS = [n for n in REDUCE if REDUCE[n][0] > 1], [n for n in REDUCE if n != "reduce" and REDUCE[n][0] == 1]
+
+
+def launched(plan):   # {(row, crops): record of the driver}, and the rows whose record is not what the row must be
+    path, bad = os.path.join(record, "reduce/check/clusters_launches.csv"), set()
+    if not os.path.exists(path):
+        problems.append("reduce/check/clusters_launches.csv is missing: no proof of the clusters")
+        return {}, bad
+    last, out = open(path).read().rstrip().split("\n")[-1], collections.defaultdict(list)
+    if not last.startswith("# ") or not last.endswith(" 0 lost"):
+        problems.append(f"reduce/check/clusters_launches.csv is not complete: {last[:100]}")
+    for x in csv.DictReader(y for y in open(path) if not y.startswith("#")):
+        k, grid = x["kernel"] or "", int(x["grid_x"] or 0)
+        row = next((n for n, text in (("clusters_2", "InClusters<2"), ("clusters_4", "InClusters<4"), ("clusters_8", "InClusters<8"), ("blocks_3136", "Blocks3136"), ("cluster_per_crop", "ClusterPerCrop")) if text in k), None)
+        row = row or ("blocks_8" if grid == 8 else "reduce") if "ReduceDPP" in k else None   # these two are the same kernel
+        if row:
+            out[row, int(x["grid_z"])].append(x)
+    for n in REDUCE:
+        for c in CROPS:
+            seen, want = out.get((n, c), []), plan.get((n, c))
+            facts = {(max(1, int(x["cluster_x"])), int(x["cluster_y"]) <= 1 and int(x["cluster_z"]) <= 1, int(x["grid_x"]), int(x["block_x"])) for x in seen}
+            if len(seen) != len(FRAMES) or not want or facts != {(REDUCE[n][0], True, int(want["blocks"]), 128)}:
+                problems.append(f"reduce, N {c}, {n}: the driver launched {', '.join(f'{f[2]} blocks of {f[3]} threads per crop in clusters of {f[0]}' for f in sorted(facts)) or 'nothing'} in {len(seen)} calls"
+                                f", not {want['blocks'] if want else '?'} blocks in clusters of {REDUCE[n][0]} in {len(FRAMES)} calls")
+                bad.add(n)
+    return {k: v[0] for k, v in out.items()}, bad
+
+
+def reduce():
+    if not os.path.isdir(os.path.join(record, "reduce")):
+        problems.append("the part reduce did not run (the log of the step says why)")
+        return
+    folders = ["check"] + [f"{kind}{r}" for r in range(1, starts + 1) for kind in ("whole", "gpu")]
+    out, notes = set(), []   # out: rows that are in no table
+    for f in folders:
+        checks, seen = rows(os.path.join(record, "reduce", f, "clusters_reduce_checks.csv")), collections.Counter()
+        for x in checks:
+            if x["ok"] not in ("yes", "no"):   # the program was stopped while it wrote this line
+                continue
+            seen[x["version"], x["crops"], x["frame"]] += 1
+            if x["ok"] == "no":
+                problems.append(f"reduce/{f}, N {x['crops']}, {x['frame']}, {x['version']}: WRONG: {x['statistic']}, {x['differing_values']} of {x['values']} values")
+                out.add(x["version"])
+        if checks and any(seen[n, str(c), w] != STATISTICS for n in REDUCE if n not in out for c in CROPS for w in FRAMES):
+            problems.append(f"reduce/{f}: the checks are not complete")
+    plan = {(x["version"], int(x["crops"])): x for x in rows(os.path.join(record, "reduce/check/clusters_reduce_plan.csv"))}
+    driver, bad = launched(plan)
+    out |= bad
+    if out:
+        notes.append("In no table: " + ", ".join(n for n in REDUCE if n in out) + " (see the problems above)")
+    ms = {}   # {(kind, row, crops): {start: (times of the row, times of reduce)}}
+    for kind in ("whole", "gpu"):
+        for r in range(1, starts + 1):
+            f, each = f"reduce/{kind}{r}", collections.defaultdict(list)
+            for x in rows(os.path.join(record, f, f"clusters_reduce{'_gpu' if kind == 'gpu' else ''}_repetitions.csv")):
+                each[x["pair"], x["version"], int(x["point"])].append(float(x["time_ms"]))
+            if not each and not any(x.startswith(f + "/") for x in problems):   # the file is there, without a time
+                problems.append(f"{f}: no times (stdout.txt says why)")
+            monitor = os.path.join(record, f, "monitor.txt")
+            if each and os.path.exists(monitor) and os.path.getsize(monitor):
+                problems.append(f"{f} does not count: another program ran beside it")
+                each = {}
+            for n in REDUCE:
+                missing = []
+                for c in CROPS if n != "reduce" and n not in out and each else []:
+                    a, b = each.get((f"{n}|reduce", n, c), []), each.get((f"{n}|reduce", "reduce", c), [])
+                    if len(a) == len(b) == REPETITIONS and min(a + b) > 0:
+                        ms.setdefault((kind, n, c), {})[r] = (a, b)
+                    else:
+                        missing.append(str(c))
+                if missing:
+                    problems.append(f"{f}, {n}: not {REPETITIONS} times at N {', '.join(missing)} (stdout.txt says why)")
+    if "reduce" in out:
+        ms = {}
+
+    def ratios(kind, n, c):   # one list for each start
+        return [[x / y for x, y in zip(*v)] for _, v in sorted(ms.get((kind, n, c), {}).items())]
+
+    def mean(kind, n, c, which=0):
+        return statistics.fmean(x for v in ms[kind, n, c].values() for x in v[which])
+
+    def means(kind, n):   # the mean ratio at every N, and the geometric mean over all N of each start. None if one is missing
+        if any(len(ms.get((kind, n, c), {})) != starts for c in CROPS):
+            return None
+        at = [[statistics.fmean(v) for v in ratios(kind, n, c)] for c in CROPS]
+        return [statistics.fmean(v) for v in at], [statistics.geometric_mean(v[r] for v in at) for r in range(starts)], [max(v) - min(v) for v in at]
+
+    def control(kind, n, c):
+        k = REDUCE[n][1]
+        return mean(kind, n, c) / mean(kind, k, c) if k and len(ms.get((kind, n, c), {})) == len(ms.get((kind, k, c), {})) == starts else None   # two means: only with all starts of both
+
+    lines = []
+    for c in CROPS:
+        for n in REDUCE:
+            p, d = plan.get((n, c)), driver.get((n, c))
+            if n in out or not p:
+                continue
+            line = [c, n, REDUCE[n][1], p["block_elements"], p["blocks"], p["empty_blocks"], REDUCE[n][0], p["clusters"], d["clusters_at_a_time"] if d and REDUCE[n][0] > 1 else "", p["blocks_at_a_time_without_clusters"]]
+            for kind in ("whole", "gpu"):
+                v = ratios(kind, n, c)
+                if n == "reduce":   # the mean over all its pairs
+                    all_ = [mean(kind, m, c, 1) for m in REDUCE if (kind, m, c) in ms]
+                    line += ["", "", f"{statistics.fmean(all_):.6f}" if all_ else "", "", "", "", ""]
+                elif v:
+                    s, k = [statistics.fmean(x) for x in v], control(kind, n, c)
+                    line += [len(v), sum(map(len, v)), f"{mean(kind, n, c):.6f}", f"{statistics.fmean(x for y in v for x in y):.4f}", f"{min(s):.4f}", f"{max(s):.4f}", f"{k:.4f}" if k else ""]
+                else:
+                    line += [""] * 7
+            lines.append(line)
+    with open(os.path.join(record, "clusters_reduce.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow("crops,row,control,block_elements,blocks,empty_blocks,cluster,clusters,clusters_at_a_time,blocks_at_a_time_without_clusters".split(",")
+                   + [f"{k}_{x}" for k in ("whole", "gpu") for x in ("starts", "repetitions", "ms", "over_reduce", "over_reduce_min", "over_reduce_max", "over_control")])
+        w.writerows(lines)
+
+    names, head = {"whole": "the whole call", "gpu": "the GPU time"}, "| row | " + " | ".join(f"N {c}" for c in CROPS)
+    text.extend(["", "## ReduceDPP (E20: N crops, resized and reduced) with thread block clusters", "", *notes])
+    for kind in ("whole", "gpu"):
+        text.extend(["", f"### {names[kind]}: time / time of `reduce`", "", head + " | geometric mean | of one start |", "|" + "---|" * (len(CROPS) + 3)])
+        base = [[mean(kind, m, c, 1) for m in REDUCE if (kind, m, c) in ms] for c in CROPS]
+        text.append("| *reduce, us* | " + " | ".join(f"{1000 * statistics.fmean(v):.1f}" if v else "-" for v in base) + " | | |")
+        for n in REDUCE:
+            if n != "reduce" and n not in out:
+                g = means(kind, n)
+                text.append(f"| {n} | " + " | ".join(f"{statistics.fmean(x for y in v for x in y):.3f}" if (v := ratios(kind, n, c)) else "-" for c in CROPS)
+                            + (f" | {statistics.geometric_mean(g[0]):.3f} | {min(g[1]):.3f} to {max(g[1]):.3f} |" if g else " | - | - |"))
+        text.extend(["", f"### {names[kind]}: time / time of the same blocks without clusters", "", head + " | geometric mean |", "|" + "---|" * (len(CROPS) + 2)])
+        for n in CANDIDATES:
+            v = [control(kind, n, c) for c in CROPS]
+            text.append(f"| {n} / {REDUCE[n][1]} | " + " | ".join(f"{x:.3f}" if x else "-" for x in v) + (f" | {statistics.geometric_mean(v):.3f} |" if all(v) else " | - |"))
+    text.extend(["", "### What ran: blocks of a crop x elements of a block; the clusters of a crop; how many of these clusters (or blocks, without clusters) the GPU can run at a time", "", head + " |", "|" + "---|" * (len(CROPS) + 1)])
+    for n in REDUCE:
+        cells = []
+        for c in CROPS:
+            p, d = plan.get((n, c)), driver.get((n, c))
+            empty = f" ({p['empty_blocks']} empty)" if p and p["empty_blocks"] != "0" else ""
+            cells.append("-" if not p else f"{p['blocks']} x {p['block_elements']}{empty}; " + (f"{p['clusters']} of {REDUCE[n][0]}; {d['clusters_at_a_time'] if d else '?'} clusters" if REDUCE[n][0] > 1 else f"{p['blocks_at_a_time_without_clusters']} blocks"))
+        text.append(f"| {n} | " + " | ".join(cells) + " |")
+    text.extend(["", "The library asks the driver in every call with clusters how large a cluster can be. This time of the CPU is in the whole call, and not in the GPU time.", ""])
+
+    def say(line):
+        print("  " + line)
+        text.append(line + "  ")
+
+    def faster(kind, n):   # (the geometric mean, whether it is below 1 by more than the starts differ, the N where the row is faster in this sense)
+        g = means(kind, n)
+        if not g:
+            return None
+        m = statistics.geometric_mean(g[0])
+        return m, 1 - m > max(g[1]) - min(g[1]), [c for c, x, d in zip(CROPS, g[0], g[2]) if 1 - x > d]
+    for kind in ("whole", "gpu"):
+        say(f"ReduceDPP, {names[kind]}, row / reduce, geometric mean over the 16 N: " + ", ".join(f"{n} {faster(kind, n)[0]:.3f}" if faster(kind, n) else f"{n} -" for n in REDUCE if n != "reduce"))
+        both = {n: [control(kind, n, c) for c in CROPS] for n in CANDIDATES}
+        say(f"ReduceDPP, {names[kind]}, row / the same blocks without clusters: " + ", ".join(f"{n} {statistics.geometric_mean(v):.3f}" if all(v) else f"{n} -" for n, v in both.items()))
+    if starts < 2:
+        say("ReduceDPP: with one start there is no answer: nobody knows how much the starts differ")
+        return
+    f = {n: faster("whole", n) for n in REDUCE if n != "reduce"}
+    if any(f[n] is None for n in CANDIDATES):
+        say("ReduceDPP: times are missing for " + ", ".join(n for n in CANDIDATES if f[n] is None) + ": the answer is only for the other rows")
+    yes = [n for n in CANDIDATES if f[n] and f[n][1]]
+    say("ReduceDPP, the answer: " + ("CLUSTERS HELP on this GPU: " + ", ".join(yes) if yes else "no cluster row is faster than reduce over all N by more than its starts differ" if any(f[n] for n in CANDIDATES) else "none, there are no times"))
+    for n in CANDIDATES:
+        if f[n] and f[n][2] and n not in yes:
+            say(f"ReduceDPP: {n} is faster than reduce only at N {', '.join(map(str, f[n][2]))}")
+    for n in CONTROLS:
+        if f[n] and f[n][1]:
+            say(f"ReduceDPP: {n}, which has no clusters, is faster than reduce too ({f[n][0]:.3f}): that is the number of the blocks, not the clusters")
+
+
 if "compare" in parts:
     compare()
 if "probes" in parts:
     probes()
+if "reduce" in parts:
+    reduce()
+problems = list(dict.fromkeys(problems))   # a run that was stopped is named once
 with open(os.path.join(record, "clusters.md"), "w") as f:
     f.write("# Thread block clusters: the record's tables (clusters_table.py)\n\n" + ("COMPLETE\n" if not problems else "NOT COMPLETE:\n" + "".join(f"- {p}\n" for p in problems)) + "\n".join(text) + "\n")
 for p in problems[:20]:

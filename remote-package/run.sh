@@ -26,7 +26,7 @@
 #                 Its own check of the plans, five starts, five more with the GPU time, and ncu, about 157 minutes. Then the smoke programs again, as after b4
 #        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
 #        pipelines  the runs of these programs, about 17 minutes. pipelines.sh has both steps and their options
-#        clusters   do thread block clusters make FKL's attention with K and V in FP8 faster on this GPU? Needs no other step. clusters.sh has its parts and options
+#        clusters   do thread block clusters make FKL's attention with K and V in FP8 faster on this GPU, and its ReduceDPP? Needs no other step. clusters.sh has its parts and options
 # records/day.log has every line of all steps. A step that fails does not stop the others, but the exit code is 1 then; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=5 (the starts of every program in timed, printed, pipelines and clusters: the paper's numbers need 5)
 #   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16), at every start: each compiler has build folders of its own, and a step runs only the programs of the named one

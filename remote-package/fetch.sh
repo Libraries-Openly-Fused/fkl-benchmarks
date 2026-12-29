@@ -7,7 +7,7 @@
 # As soon as an item is there it is installed, while the others still download. The last lines say what is ready. Options (environment):
 #   CUDA_READY=<folder>   use a CUDA 13.4 toolkit that is already on the machine: no download of it. It is only read, through a link. Give it again at every start in this work folder
 #   FLASHINFER=0          without the item flashinfer. Nothing else needs it: if it fails, the others are ready all the same, and run.sh leaves its rows out
-#   ONLY="uv env"         only these items (toolkit uv env flashinfer cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines clusters; the application pipelines need toolkit uv env npp opencv pipelines, the step clusters only toolkit uv clusters)
+#   ONLY="uv env"         only these items (toolkit uv env flashinfer cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines clusters; the application pipelines need toolkit uv env npp opencv pipelines, the step clusters only toolkit uv clusters, and rows for its part reduce)
 # What was there before is never changed: the script stops at a link in the work folder, and at a folder that it did not make itself (its own ones have the file made-by-fetch.sh).
 set -u
 W=${1:?usage: bash fetch.sh <work folder> [MB/s]}; RATE=${2:-8}; HERE=$(cd "$(dirname "$0")" && pwd)

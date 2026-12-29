@@ -78,7 +78,7 @@ Nobody could run FKL's kernels on tensor memory with CUPTI before the day. So th
 Nothing else needs FlashInfer. `FLASHINFER=0` before `run.sh` leaves it out.
 
 **100 repetitions.** Every time that the paper could print is the mean of 100 repetitions: five starts of the program (`run1` to `run5`) with 20 repetitions of every row. The order of the programs changes from start
-to start, and one run before the first start warms the GPU (`heat-up`, not used). This holds for `timed`, `gputime`, `printed`, `pipelines` and the part `compare` of `clusters`. Every single repetition is in a file `*_repetitions.csv`.
+to start, and one run before the first start warms the GPU (`heat-up`, not used). This holds for `timed`, `gputime`, `printed`, `pipelines` and the parts `compare` and `reduce` of `clusters`. Every single repetition is in a file `*_repetitions.csv`.
 A speedup is the mean of 100 ratios, each one of two values with the same start and the same number of the repetition. `tables.py` makes the tables at the end of a step, with the script that makes the
 printed ones (`scripts/repetitions_tables.py` of fkl-benchmarks): `tables/times.csv` and `tables/speedups.csv` in the record, where `tables/compared.csv` lists the comparisons. In the attention every row is compared
 with each row of FKL that does the same work; of two rows of FKL the variant is on top. `python3 tables.py <record> 5 "<name of the GPU>" <work folder>/fkl-benchmarks` makes them again, with the record of the whole calls as a fifth argument for one with GPU times.
@@ -117,11 +117,11 @@ on an RTX 5050, and for `check` from kernels that were compiled for the B300 wit
 | `pipebuild` | 8 | the programs of the application pipelines. No GPU needed: it can run beside the steps from `machine` to `b4test` | `fetch.sh` | `pipelines` | 3rd, with `pipelines` |
 | `pipelines` | 17 | the paper's preprocessing and reduction programs on this GPU: FKL against OpenCV, NPP and Thrust | `pipebuild` | the B300 in that section of the paper | 3rd |
 | `printed` | 157 (187 if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8. Both times | `build`, `inputs`, and `b4` and `timed` for FKL's rows on tensor memory | the B300 in that section of the paper | 2nd |
-| `clusters` | 24 | do thread block clusters make FKL's attention faster on this GPU? | `fetch.sh` | the answer to this question. No other step needs it | **1st** |
-| **the named steps** | **206** | | | | |
-| **all of it** | **389, and 15 for the downloads** | | | | |
+| `clusters` | 34 | do thread block clusters make FKL's attention faster on this GPU, and its ReduceDPP? | `fetch.sh` | the answer to these two questions. No other step needs it | **1st** |
+| **the named steps** | **216** | | | | |
+| **all of it** | **399, and 15 for the downloads** | | | | |
 
-**How many hours we need.** The complete list with the downloads is 6 hours and 45 minutes. The machine waits for people only in the first half hour and after `b4test`, together about 30 minutes: **7 hours and 15 minutes**.
+**How many hours we need.** The complete list with the downloads is 6 hours and 55 minutes. The machine waits for people only in the first half hour and after `b4test`, together about 30 minutes: **7 hours and 25 minutes**.
 With a second round it is **10 hours**. If there are only 8, `clusters` goes out first, `printed` second, and then it is 7. The shortest useful day ends after `gputime` and a `pack`, with the waiting: **3 hours and 45 minutes**.
 
 **The second round.** If other rows of FKL have to count (`b4-day-tuning.md`, section 5), `b4`, `timed`, `gputime` and `ncu` run again, with `pack` twice: 160 minutes.
@@ -134,7 +134,7 @@ With a second round it is **10 hours**. If there are only 8, `clusters` goes out
 3. **While people read the archive,** the same call goes on with `gputime`, `ncu` and `pipelines`, 96 minutes with the second `pack`. They do not depend on the decision, so the machine does not wait. `ncu` is cheap, and nobody can repeat it later without the machine.
 4. The second round, only if it is needed: `b4 timed pack gputime ncu pack`.
 5. `printed`, 157 minutes. It comes after the second round, because it takes FKL's rows from the newest `b4`.
-6. `clusters`, 24 minutes. It answers a question for later work.
+6. `clusters`, 34 minutes. It answers two questions for later work.
 7. `pack` once more, 1 minute, after each of these steps if possible.
 
 **If time gets short,** `clusters` goes out first, then `printed`, then `pipelines`, then `ncu`, as in the last column of the table. `gputime` stays: it belongs to the result. The second round comes before all of them.
@@ -289,17 +289,22 @@ One more step only runs when it is named: `bash run.sh <work folder> clusters`. 
 can share the conversion of K and V. A data-center GPU can also load a tile once for all blocks of a cluster (multicast); no attention kernel of this package does that yet, and the step measures whether it
 would be worth writing one.
 
-It needs no other step, and three items of `fetch.sh`: `ONLY="toolkit uv clusters" bash fetch.sh <work folder>`. The library comes at the two commits of `clusters-library.env`, which is the only place for them.
+Its last part asks the same about `ReduceDPP`, the reduction of the paper (E20 of the application pipelines): there a block of a cluster can read the result of another one from its shared memory, without device memory. It is independent of the
+attention.
+
+The step needs no other step, and four items of `fetch.sh`: `ONLY="toolkit uv rows clusters" bash fetch.sh <work folder>`. `rows` is only for the part `reduce`: without it that part is not built, the log says so, and the others run. The library comes at the two commits of `clusters-library.env`, which is the only place for them.
 
 | part | what it does |
 |---|---|
-| build | makes the kernels from the sources of the library (`clusters_bodies.py`) and compiles four programs, every time, into the record folder. It checks that the library has exactly the named commits, that the machine code has the multicast instruction, and in which precision the kernels compute |
+| build | makes the kernels from the sources of the library (`clusters_bodies.py`) and compiles four programs for the attention and one for `ReduceDPP`, every time, into the record folder. It checks that the library has exactly the named commits, that the machine code has the multicast instruction, and in which precision the kernels compute |
 | probes | first `clusters_multicast.cu`: one load of a K and a V tile for 2, 4 and 8 blocks, against the same load by every block alone. Then `clusters_probe.cu`: which clusters form, how many blocks work at a time, the cost of a cluster barrier, the rate from block to block |
 | compare | `clusters_compare.cu`: 17 rows with D 64 and 128, dense and causal, S 512 to 8192, five starts with 20 repetitions of every row: the library, the version before it, seven cluster kernels, five limits, and K and V in bf16 |
+| reduce | `clusters_reduce.cu`: seven rows of `ReduceDPP` with N = 1 to 150 crops, five starts with the whole call and five with the GPU time, 20 repetitions each. Before them one start without times, in which the record of the driver shows the clusters that really ran |
 
 **Checks before times.** The multicast probe compares every byte in every block before it times a row. In `compare` every real row must give the bits of the library, and the library must agree with bf16 K and V; a
 row with a wrong output is not timed. The rows named `limit` leave out a part of the work, so their output is wrong on purpose: they show how much clusters could gain at most. The input files must have the
-checksums of the RTX 4090 record; the step writes them if they are not there.
+checksums of the RTX 4090 record; the step writes them if they are not there. In `reduce` every row gives five statistics for every channel of every crop, for all N and on two frames, and all of them must be equal to those of
+the CPU before anything is timed. After the times of every pair the outputs of its last calls are compared once more. A row with one wrong value at any N is in no table.
 
 **How to read it.** `clusters.md` in the record has the tables, `clusters.csv` the same numbers with the smallest and largest mean of one start. A ratio is time / time of the same repetition in the same process, and the tables show the mean of all 100:
 below 1 is faster. Compare the cluster kernels with "library without the mask question", because they do not ask either whether a block-sparse mask skips a tile. Look first at the row "library without the mask question launched as
@@ -307,18 +312,43 @@ clusters" and at its column "blocks at a time": a GPU can run fewer blocks at a 
 takes 1.05 to 1.28 times as long. The last line of the step says
 COMPLETE or NOT COMPLETE, and the lines before it why.
 
-**A run that does not end.** The kernels wait for each other, so a fault can make one wait for ever. A probe is stopped after 120 s and a compare run after 600 s, and after a stopped run the same program does not
+**A run that does not end.** The kernels wait for each other, so a fault can make one wait for ever. A probe is stopped after 120 s, a compare run after 600 s and a run of `clusters_reduce` after 240 s, and after a stopped run the same program does not
 start again. The step goes on with the other programs, ends NOT COMPLETE and names the run.
 Slow or hanging? `stdout.txt` gets a line for every finished measurement: if the last one came shortly before the stop (compare the times of `stdout.txt` and `stopped.txt`), the run was only slow.
-Then start the step again with more time, in seconds: `PROBE_LIMIT=600 COMPARE_LIMIT=1500 bash run.sh <work folder> clusters`.
+Then start the step again with more time, in seconds: `PROBE_LIMIT=600 COMPARE_LIMIT=1500 REDUCE_LIMIT=900 bash run.sh <work folder> clusters`.
 This was only tested with programs that sleep. If the driver does not free the GPU from a kernel that never ends, the stopped program stays there: then somebody must look (`nvidia-smi`).
 
-**What was tested.** The whole step ran on an RTX 5050 with `TOKENS=65536 ARCH=120` and ended COMPLETE in 12 minutes, still with blocks of 10 ms in `compare`; today's 20 ms make it about 18 minutes (94 s and 101 s for one compare run). Every byte of the multicast arrived there too,
+**What was tested.** The whole step ran on an RTX 5050 with `TOKENS=65536 ARCH=120` and ended COMPLETE in 31 minutes: 94 s and 101 s for one compare run, 51 s for one timed run of `clusters_reduce`, and 10 minutes for the whole part `reduce`. Every byte of the multicast arrived there too,
 but at 1/320 to 1/1250 of the rate of the best load by every block alone: that GPU has no such instruction and the compiler calls a routine of the driver. So these rates say nothing about a data-center GPU.
 An older version ran there one more time with the full 262,144 tokens, in a work folder without input files. The files that the step wrote have the checksums of the RTX 4090 record, all outputs were right, and the two compare runs
-took 53 s (D 64) and 87 s (D 128), with a quarter of today's timed calls. That run ended NOT COMPLETE, because a compiler from other work ran beside both compare runs, so its times do not count. For sm_103 the programs are only compiled.
+took 53 s (D 64) and 87 s (D 128), with a quarter of today's timed calls. That run ended NOT COMPLETE, because a compiler from other work ran beside both compare runs, so its times do not count. In `reduce` all rows were right for every N, and NVIDIA's `ncu` named the same clusters as `clusters_launches.csv` for all 224 kernels. On that GPU the clusters make `ReduceDPP` slower: 1.21, 1.36, 1.52 and 1.39 times
+the time of `reduce` (clusters of 2, 4, 8, and one for each crop), while their controls take 1.01 and 1.04 times. By the driver's count it can run 140 of these blocks at a time, but only 40 in clusters of 2 or 4 and 32 in clusters of 8. For sm_103 the programs are only compiled.
 
-`CLUSTERS="probes"` or `CLUSTERS="compare"` runs one part, `CLUSTERS=build` only compiles.
+`CLUSTERS="probes"`, `CLUSTERS="compare"` or `CLUSTERS="reduce"` runs one part, `CLUSTERS=build` only compiles.
+
+**The part `reduce`.** It is the row `fkl` of E20: N crops of 280 x 280 of one frame, each resized to 224 x 224 and reduced to five statistics, in one kernel. The library is not changed. A row is another policy, which is a template parameter of `ReduceDPP`:
+
+| row | blocks of a crop | how they meet |
+|---|---|---|
+| `reduce` | by the library's rule, 13 or more, with at most 4,096 elements each | in device memory. This is the printed row, without clusters |
+| `clusters_2`, `clusters_4`, `clusters_8` | by the same rule with at most 3,136 elements, so 16 or more | clusters of 2, 4 or 8 blocks: first in shared memory, then the clusters in device memory |
+| `blocks_3136` | the same as these three | in device memory: their control, without clusters |
+| `cluster_per_crop` | 8, with 6,272 elements each | one cluster for each crop, only in shared memory |
+| `blocks_8` | the same 8 | in device memory: its control, without clusters |
+
+With 4,096 elements 13 blocks would be rounded up to 14 or 16, and the added blocks would only hold their places. With 3,136 there are 16 full blocks from N = 50 on, on every GPU that we calculated (20, 144, 148 and 160 multiprocessors).
+At small N some clusters still have empty blocks, and the last table of `clusters.md` names them.
+
+Every row ran in turn with `reduce`, and the first tables have these ratios: **below 1 the row is faster.** The answer follows a rule that was fixed before anybody had a number: clusters help `ReduceDPP` on this GPU if one of the four cluster rows has a geometric
+mean over the 16 N of the whole call below 1, by more than its five starts differ (the largest minus the smallest of the five). The log gives this answer, and it names the N where a row is faster only there.
+The second tables compare each cluster row with its control: this is what the clusters alone do. If a control is faster than `reduce` too, the gain comes from the number of the blocks and not from the clusters, and the log says so.
+At N = 1 `cluster_per_crop` and `blocks_8` have 8 blocks where `reduce` has 98 (80 on an RTX 5050): they lose there because of the number of the blocks.
+The library asks the driver in every call with clusters how large a cluster can be. That is time of the CPU: it is in the whole call and not in the GPU time. So a row can win in the GPU time and lose in the whole call.
+Nothing of this part is for the paper.
+
+**The proof of the clusters** does not come from the program: CUDA loads `clusters_launches.cpp` into the start `reduce/check`, which times nothing, and it writes the driver's record of every kernel into `clusters_launches.csv`.
+`clusters_table.py` compares this record with what each row must have. A row that ran in other clusters than its name says is in no table.
+The GPU time is the one of all other steps: the same library, compiled from the folder of `rows`.
 
 ## Notes on the rows and on publishing
 
