@@ -53,6 +53,9 @@ then the next call is `smoke pipelines pack`, and `gputime` only if the coordina
 - **the whole call**, in `timed` and in the first five starts of `printed`. No profiler is in these programs. They also say how long the CPU needs to start a call (`tables/start-times.csv`);
 - **the GPU time**, in `gputime` and in five more starts of `printed`: the same programs with the same rows and the same checks. It is the time in which at least one GPU operation of the call runs. If no two of them overlap, that is the sum of their durations.
   The library `e16_gpu_time` gets the start and the end of every operation from CUPTI, which is part of the CUDA toolkit. If operations of a row overlap, its note in the CSV says how much.
+  Now and then CUPTI loses a record. Then the program measures the row again at once, up to three attempts in all. Its note has the reason, the row counts like any other, and the log says how many such rows there were. A row that has no GPU time after that in one of the five starts is not in the tables of the GPU times.
+
+In a start for the whole call the Python programs leave the columns `kernels`, `kernel_facts`, `block_q`, `block_kv` and `num_warps` of their CSV files empty, because no profiler runs there. The starts for the GPU time fill them, and `gpu_operations_per_call` in the table below comes from there.
 
 `gputime/tables/every-row.csv` has one line for every row and point: the whole call, the GPU time, the start of a call, and the GPU operations per call. **The paper takes its times from this table, and its speedups from `timed/tables/speedups.csv` (whole call) and `gputime/tables/gpu-speedups.csv` (GPU time).** There each speedup is the mean of 100 ratios.
 Nobody may divide two times of `every-row.csv`: that gives another number. Its last column says in how many starts the library ran another plan than
@@ -86,7 +89,7 @@ library refuses says so in its CSV. `records/day.log` has every line of the day.
 ## The day in one table
 
 What each step gives, how long it takes, and what is lost without it. The minutes are for the B300 and **calculated**: nothing has run there yet. They come from the official runs on the RTX 4090, from tests
-on an RTX 5050, and for `check` from kernels that were compiled for the B300 without having one. A start with the GPU time is calculated as long as one without it. A step that fails can cost more.
+on an RTX 5050, and for `check` from kernels that were compiled for the B300 without having one. A start with the GPU time is calculated as long as one without it (measured: 0.97 of it, on an RTX 4090 and on an RTX 5050). A step that fails can cost more.
 
 | step | minutes | what it gives | what it needs before it | what is lost without it | left out if time gets short |
 |---|---|---|---|---|---|

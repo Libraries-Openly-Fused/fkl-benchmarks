@@ -55,7 +55,7 @@ def judge(x):   # (is it wrong, what it is: "timed", "check input" or "not run",
     said = re.search(r"should be ([0-9.]+); got (\S+) to (\S+)", x["note"].replace(",", ";"))
     if time:
         error = float(x["mean_abs_err"] or "nan")
-        return not error < limit(x["variant"]), "timed", f"{time:8.4f} ms, mean error {error:.2e}, kernels {x['kernels']}"
+        return not error < limit(x["variant"]), "timed", f"{time:8.4f} ms, mean error {error:.2e}" + f", kernels {x['kernels']}" * bool(x["kernels"])   # Python counts them only in the starts with the GPU time
     if said:
         want, low, high = map(float, said.groups())
         return not (abs(low - want) < 0.02 and abs(high - want) < 0.02), "check input", f"check input: {low} to {high}, should be {want}"
@@ -63,7 +63,7 @@ def judge(x):   # (is it wrong, what it is: "timed", "check input" or "not run",
 
 
 def show(folder):
-    wrong, count, without, broken = [], 0, [], []
+    wrong, count, again, without, broken = [], 0, 0, [], []
     for program in sorted(glob.glob(os.path.join(folder, "*/"))):
         mine, why = read(program)
         if why:
@@ -73,10 +73,11 @@ def show(folder):
             bad, _, text = judge(x)
             count += 1
             wrong += [x["variant"]] * bad
-            without += [x["variant"]] * ("NO GPU TIME" in (x["note"] or ""))   # what the program says if CUPTI lost a record or gave a time stamp of zero
+            again += "GPU time from attempt" in x["note"]   # the records of CUPTI were not complete, and the program measured the row again: its time counts
+            without += [x["variant"]] * ("NO GPU TIME" in x["note"])   # after the last attempt
             print(f"  {'WRONG ' if bad else ''}{x['variant']:28s} D{x['d']} S{x['seq']} {'causal' if x['causal'] in ('1', 'True') else 'dense'} {text}")
-    if without:
-        print("  NO GPU TIME: " + ", ".join(f"{v} ({without.count(v)})" for v in dict.fromkeys(without)))
+    if again or without:
+        print(f"  GPU TIMES: {again} row{'s' * (again != 1)} measured again, with a GPU time now, {len(without)} {'has' if len(without) == 1 else 'have'} no GPU time" + ": " * bool(without) + ", ".join(f"{v} ({without.count(v)})" for v in dict.fromkeys(without)))
     print("OUTPUTS WRONG: " + ", ".join([f"{v} ({wrong.count(v)})" for v in dict.fromkeys(wrong)] + [f"the file of {p} cannot be read" for p in broken]) if wrong or broken else "outputs right" if count else "NO ROWS: no program wrote one, so no output was checked")
 
 

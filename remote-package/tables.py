@@ -231,13 +231,17 @@ def every_row():
         path = os.path.join(folder, "tables", name)
         return {(x["version"], x["point"]): (x["mean_ms"], x["sd_ms"]) for x in table(path) if x["experiment"].startswith("attention")} if folder and os.path.exists(path) else {}
 
-    def starts_of(folder):   # {(row, point): {start: (its plan, its GPU operations per call)}}. The text of a plan also has times, of other things than the call: they are no difference
+    def plan(text):   # the column schedule without what is no other plan: times of other things than the call, and what FlashInfer's program adds in one kind of start only
+        text = re.sub(r"; \d+ kernels compiled in the first call[;,] before the warm-up|(; kernel \w+)?; \d+ copies per call", "", text)
+        return re.sub(r"\d+(\.\d+)?(?= (ms|us|s)\b)", "#", text)
+
+    def starts_of(folder):   # {(row, point): {start: (its plan, its GPU operations per call)}}. Only the starts with the GPU time count the operations of every program
         seen = collections.defaultdict(dict)
         for r in range(1, starts + 1) if folder else ():
             for path in glob.glob(os.path.join(folder, f"run{r}", "*/")):
                 for x in outputs.read(path)[0]:
                     if float(x["time_ms_median"] or 0):
-                        seen[x["variant"], point_of(x)][r] = re.sub(r"\d+(\.\d+)?(?= (ms|us|s)\b)", "#", x["schedule"]), x["kernels"]
+                        seen[x["variant"], point_of(x)][r] = plan(x["schedule"]), x["kernels"]
         return seen
     whole, begin, alone, before, now = means(calls, "times.csv"), means(calls, "start-times.csv"), means(record, "gpu-times.csv"), starts_of(calls), starts_of(record)
     lines, plans, none, only, longer = [], [], [], [], []

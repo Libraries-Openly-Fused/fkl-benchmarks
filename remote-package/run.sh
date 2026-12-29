@@ -46,7 +46,7 @@ TOKENS=${TOKENS:-262144}; ARCH=${ARCH:-103a}; ROUNDS=${ROUNDS:-5}
 # HUNDRED: every time that the paper could print is the mean of 100 repetitions: five starts of the program (run1 to run5) with 20 blocks each, after a heat-up whose times are not used. The settings are those of
 # the official runs of the RTX 4090 and the RTX 5050 (fkl-benchmarks, results/*/repetitions-100). Every block is in <program>_repetitions.csv. The other steps keep the defaults of the programs
 E100="E16_ITERS=20 E16_BLOCK_MS=20 E16_WARMUP=10 E16_WARMUP_MS=500"; P100="--iters 20 --block-ms 20 --warmup 10 --warmup-ms 500"
-E100GPU=$E100; P100GPU=$P100   # the same settings for the starts with the GPU time: the five of gputime, and five of printed
+E100GPU=$E100; P100GPU=$P100   # the same settings for the starts with the GPU time, the five of gputime and five of printed: with 100 and 5 ms the means were up to 4 % off (RTX 4090)
 # GPU TIME: every row gets two times. timed and the first half of printed time the whole call, and nothing of CUPTI is in these processes. gputime and the second half of printed start the same programs again with the
 # library e16_gpu_time (CUPTI): their time is the one in which at least one GPU operation of the call runs. check compares the plans by it, because the whole call of a short row can be the time of the CPU. A step sets GT with
 # gpu_time, and go() puts it into the environment. How the library uses CUPTI is its own default, the same for all programs
@@ -215,8 +215,8 @@ smoke() {   # smoke <folder>: one small case of every program that needs no step
   outputs $1; cat $1/summary.txt; grep -q '^outputs right' $1/summary.txt || rc=1; return $rc
 }
 outputs() { $PY -I -B $HERE/outputs.py $1 > $1/summary.txt 2>&1; }   # outputs <folder>: are the outputs of the programs in <folder>/* right? One line per row in summary.txt, the last one says it
-start_right() {   # start_right <folder>: after a start in timed, gputime and printed. The log names a wrong row, and one without a GPU time
-  outputs $1; grep '^  NO GPU TIME' $1/summary.txt; grep -q '^outputs right' $1/summary.txt || { say "  ${1#$OUT/}: $(tail -1 $1/summary.txt) (${1#$OUT/}/summary.txt)"; return 1; }
+start_right() {   # start_right <folder>: after a start in timed, gputime and printed. The log names a wrong row and one without a GPU time, and counts the rows that were measured again
+  outputs $1; grep '^  GPU TIMES' $1/summary.txt; grep -q '^outputs right' $1/summary.txt || { say "  ${1#$OUT/}: $(tail -1 $1/summary.txt) (${1#$OUT/}/summary.txt)"; return 1; }
 }
 do_smoke() { need $PY $I8/e16_fp8_d64_s512_bh$(( TOKENS / 512 )).bin || return 1; local rc=0; smoke $OUT || rc=1
   fi_ready || rc=1   # not in the smoke programs that run again after FKL's kernels: whether the GPU still works must not depend on FlashInfer
