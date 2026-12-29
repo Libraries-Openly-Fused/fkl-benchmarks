@@ -56,9 +56,9 @@ The variables of `e16_flashinfer.md`, section "Commands". Both input folders are
   The program counts them after every row and stops if a new one appears.
 - A row that is refused in this first call is not tried again. It gets the library's message, and the run goes on.
 - For "fmha" the library asks NVIDIA's server for a ready kernel, in every call, unless `FLASHINFER_DSL_FMHA_LOCAL_DIR` names a folder. The program sets it to an empty one, so the library compiles its own source. The
-  search in the empty folder repeats in every call; its cost is in the column `start_us_per_call`. With
-  `E16_GATE=auto` a row whose call needs more than half of its time on the CPU waits behind a gate (see `measure()` in `e16_baselines.py`), and its note says GATE OF ITS OWN. Without a gate the note says THE CPU IS THE
-  LIMIT if the start takes more than 0.8 of the time of a call.
+  search in the empty folder repeats in every call; its cost is in the column `start_us_per_call`. If the start takes more
+  than 0.8 of the time of a call, the note says THE CPU IS THE LIMIT.
+- The name of the kernel that ran, its tiles and the copies per call are only in the CSV of a start for the GPU time (`E16_GPU_TIME`, see `e16_gpu_time.py`): no profiler runs in the starts for the whole call.
 
 ## Lines that the user writes
 

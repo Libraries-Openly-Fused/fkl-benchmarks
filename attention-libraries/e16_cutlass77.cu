@@ -89,7 +89,7 @@ struct StepBuffers {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
-    fklb::RepetitionsCsv& repetitions;
+    fklb::AttentionRepetitions& repetitions;
     cudaStream_t stream;
     const int warmup, iters;
     const double blockMs, warmupMs;
@@ -146,7 +146,14 @@ struct Runner {
             writeRow(csv, repetitions, gpu, pt, name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, text.str(), 256, 128, 0, "false", peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
         } else {
             const KernelFacts facts = captureFacts(stream, [&] { launch(prepare()); });
-            const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs, true);
+            if (fklb::gpuTime.used()) { FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, static_cast<size_t>(pt.bh) * pt.seq * D * sizeof(__nv_bfloat16), stream)); }
+            const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs);
+            if (fklb::gpuTime.used()) {   // the output of the last traced call: a kernel could be wrong only under CUPTI
+                double maxTraced = 0.0, meanTraced = 0.0;
+                e16ErrorAgainst(o, ref, D, pt.seq, pt.bh, pt.causal, maxTraced, meanTraced, step == Step::EPILOGUE ? epiA : 1.f, step == Step::EPILOGUE ? epiB : 0.f);
+                maxErr = fklb::maxKeepNaN(maxErr, maxTraced);
+                meanErr = fklb::maxKeepNaN(meanErr, meanTraced);
+            }
             writeRow(csv, repetitions, gpu, pt, name, position, iters, t, maxErr, meanErr, facts, text.str(), 256, 128, 0, "false", "");
         }
         if (workspace) { FKLB_CUDA_CHECK(cudaFree(workspace)); }
@@ -238,7 +245,7 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, cudaStream_t stream, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
+void runDim(fklb::CsvWriter& csv, fklb::AttentionRepetitions& repetitions, cudaStream_t stream, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
     Runner<D> runner{csv, repetitions, stream, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), gpu};
     if (D == PEAKED_D) { runner.run(Point{PEAKED_D, PEAKED_SEQ, PEAKED_BH, false}, true); }
@@ -257,8 +264,8 @@ int launch() {
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkFp8InputFiles(dims, seqs, tokens, minBh, fixedBh);
     {
-        fklb::RepetitionsCsv repetitions("e16_cutlass77_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
-        fklb::CsvWriter csv("e16_cutlass77.csv", "E16 with CUTLASS's example 77 (attention for GPUs with tensor memory), in fp8 and in bf16", E16_LIBRARY_COLUMNS,
+        fklb::AttentionRepetitions repetitions("e16_cutlass77");
+        fklb::CsvWriter csv("e16_cutlass77.csv", fklb::gpuTime.title("E16 with CUTLASS's example 77 (attention for GPUs with tensor memory), in fp8 and in bf16"), E16_LIBRARY_COLUMNS,
                             std::string(E16_FP8_COMMON_NOTES) + "; cutlass77_fp8 = both products in fp8; cutlass77_bf16 = both products in bf16, on E16's bf16 inputs, its error against their fp32 attention; "
                             "the kernel, tiles (256 x 128) and default scheduler of the example; output bf16; compiled with the example's --use_fast_math, the reference and the separate kernels without it; "
                             "cutlass77_epilogue = cutlass77_bf16, then o * a + b in a separate kernel; cutlass77_fp8dequant = K and V from e4m3 with one scale per token to bf16 in a separate kernel, then "

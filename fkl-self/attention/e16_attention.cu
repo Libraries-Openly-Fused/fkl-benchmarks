@@ -39,15 +39,15 @@
 // every call launching its own argument set, built before the events (see timeCall; its host time is prep_us_per_call), TFLOP/s = 4 BH S^2 D (halved for causal) / time, the
 // largest and mean absolute error of the output against an fp32 attention of the same (dequantised) inputs for two heads (the first and the last), the kernels of one call and, for each,
 // registers, local memory per thread, static and dynamic shared memory and the blocks per SM, from capturing the call into a CUDA graph and reading its kernel nodes. Every block is
-// also written on its own, to e16_attention_repetitions.csv (common/repetitions_csv.h).
+// also written on its own, to e16_attention_repetitions.csv. The two kinds of starts, whole call and GPU time: common/gpu_time.h.
 // Environment: E16_INPUT_DIR (the folder of the input files, default the working directory), E16_DIMS (64,128), E16_SEQS (512,1024,2048,4096,8192), E16_TOKENS (262144; BH = max(E16_MIN_BH, tokens / S)), E16_BH (fixed BH for every S, default 0 = off), E16_MIN_BH (4), E16_CAUSAL (0,1),
 // E16_VARIANTS (prefixes, default all), E16_ITERS (15 blocks), E16_BLOCK_MS (20), E16_WARMUP (10 calls) and E16_WARMUP_MS (300: and at least this much GPU time, so that the clock is back at its boost), E16_SIMT_MAX_SEQ (2048),
 // E16_ROTATE (0: the offset of the order of the variants, see ORDER in Runner::run; the long runs use 0, 1, 2), E16_PROFILE (1: one call per variant, no timing, for Nsight Compute), E16_EPI_A (1.25), E16_EPI_B (0.5).
 #include <common/main.h>
 #include <common/csv_writer.h>
 #include <common/cuda_timing.h>
+#include <common/gpu_time.h>
 #include <common/nan_safe.h>
-#include <common/repetitions_csv.h>
 #include <common/sha256.h>
 #include <common/status_check.h>
 
@@ -408,20 +408,28 @@ KernelFacts captureFacts(fk::Stream& stream, const std::function<void()>& run) {
 
 struct Timing {
     double median{0}, min{0}, max{0};   // per call, from blocks of back-to-back calls
-    double single{0};                    // median of single calls, each synchronised (the launch latency of the call is in it)
+    double single{0};                    // median of single calls, each synchronised (the launch latency of the call is in it); not in a start for the GPU time
     int reps{0};                         // calls per block
     long long tStartMs{0}, tEndMs{0};    // wall clock (ms since the epoch) at the start of the first block and at the end of the last block: joined with the SM clock sampler by scripts/e16_join_clock.py
     double prepUs{0};                    // host time of building the argument set of one call (and releasing the one it replaces), mean over the calls of the blocks and of the single calls
-    std::vector<double> intervals;       // ms of every block (all its calls), in the order of measurement: the repetitions of <program>_repetitions.csv
+    std::vector<double> intervals;       // ms of every block (all its calls), in the order of measurement; in a start for the GPU time the GPU time of the block, or nothing if the row has none
+    std::vector<double> starts;          // ms, CPU time of every block to start all its calls; empty in a start for the GPU time
+    int operations{-1};                  // GPU operations per call, counted in a start for the GPU time
+    std::string note;                    // for the column note
 };
 int& configIndex() { static int index = 0; return index; }
 int rotateOffset() { static const int offset = std::atoi(std::getenv("E16_ROTATE") ? std::getenv("E16_ROTATE") : "0"); return offset; }
 long long nowMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); }
+double medianOf(std::vector<double> values) {
+    std::sort(values.begin(), values.end());
+    return values.empty() ? 0.0 : values[values.size() / 2];
+}
 // iters blocks of `reps` calls enqueued back to back between two events (reps chosen from a first call so that a block lasts about blockMs): the time per call is the GPU time of the call, with no gap
 // for the host between calls; then iters single calls, each between two events and synchronised.
 // Every call launches its own argument set (prepare(): the operations of the call), built before the events. The sets of a block are the elements of a container made once, before timing; before every
 // block (and every single call) each element it uses is rebuilt by assignment, and the host time of that, building the new set and releasing the one it replaces, is prepUs (steady_clock, per call).
 // The warm-up lasts at least `warmup` calls and at least warmupMs of GPU time: the clock of the GPU must be back at its boost, after a light kernel (the SIMT variant) or the start of the process, before the first block.
+// In a start for the GPU time (common/gpu_time.h) the warm-up and the blocks are the same, CUPTI times the operations of the blocks, and there are no single calls.
 template <typename Prepare, typename Launch>
 Timing timeCall(fk::Stream& stream, const Prepare& prepare, const Launch& launch, const int warmup, const int iters, const double blockMs, const double warmupMs) {
     using Clock = std::chrono::steady_clock;
@@ -432,6 +440,7 @@ Timing timeCall(fk::Stream& stream, const Prepare& prepare, const Launch& launch
     std::vector<decltype(prepare())> sets(MAX_REPS, prepare());
     double prepNs = 0.0;
     long prepCalls = 0;
+    double startMs = 0.0;   // of the last block: CPU time to start its calls
     const auto elapsed = [&](const int calls) {
         const auto h0 = Clock::now();
         std::atomic_signal_fence(std::memory_order_seq_cst);
@@ -441,13 +450,20 @@ Timing timeCall(fk::Stream& stream, const Prepare& prepare, const Launch& launch
         prepNs += std::chrono::duration<double, std::nano>(Clock::now() - h0).count();
         prepCalls += calls;
         FKLB_CUDA_CHECK(cudaEventRecord(a, stream.getCUDAStream()));
+        const auto c0 = Clock::now();
         for (int i = 0; i < calls; ++i) { launch(sets[i]); }
+        startMs = std::chrono::duration<double, std::milli>(Clock::now() - c0).count();
         FKLB_CUDA_CHECK(cudaEventRecord(b, stream.getCUDAStream()));
         FKLB_CUDA_CHECK(cudaEventSynchronize(b));
         float f = 0.f;
         FKLB_CUDA_CHECK(cudaEventElapsedTime(&f, a, b));
         return static_cast<double>(f);
     };
+    const bool gpuTime = fklb::gpuTime.used();
+    if (gpuTime) {
+        FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));   // the tracing starts with an idle GPU
+        fklb::gpuTime.on();
+    }
     for (int i = 0; i < warmup; ++i) { launch(prepare()); }
     FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));
     for (double spent = 0.0; spent < warmupMs;) { spent += elapsed(4); }
@@ -455,18 +471,35 @@ Timing timeCall(fk::Stream& stream, const Prepare& prepare, const Launch& launch
     const int reps = std::max(1, std::min(MAX_REPS, static_cast<int>(std::ceil(blockMs / first))));
     prepNs = 0.0;   // the preparation is reported for the measured blocks and single calls
     prepCalls = 0;
-    std::vector<double> intervals, blocks, singles;
-    const long long tStart = nowMs();
-    for (int i = 0; i < iters; ++i) { intervals.push_back(elapsed(reps)); }
-    const long long tEnd = nowMs();
-    for (int i = 0; i < iters; ++i) { singles.push_back(elapsed(1)); }
+    Timing t;
+    std::vector<double> blocks, singles;
+    t.reps = reps;
+    t.tStartMs = nowMs();
+    for (int i = 0; i < iters; ++i) {
+        if (gpuTime) { fklb::gpuTime.block(); }
+        t.intervals.push_back(elapsed(reps));
+        t.starts.push_back(startMs);
+    }
+    t.tEndMs = nowMs();
+    if (gpuTime) {
+        t.note = fklb::gpuTime.off(reps, t.intervals.size(), t.intervals);
+        t.operations = fklb::gpuTime.operations();
+        t.starts.clear();
+    } else {
+        for (int i = 0; i < iters; ++i) { singles.push_back(elapsed(1)); }
+    }
     FKLB_CUDA_CHECK(cudaGetLastError());
     FKLB_CUDA_CHECK(cudaEventDestroy(a));
     FKLB_CUDA_CHECK(cudaEventDestroy(b));
-    for (const double interval : intervals) { blocks.push_back(interval / reps); }
-    std::sort(blocks.begin(), blocks.end());
-    std::sort(singles.begin(), singles.end());
-    return {blocks[blocks.size() / 2], blocks.front(), blocks.back(), singles[singles.size() / 2], reps, tStart, tEnd, prepNs / static_cast<double>(prepCalls) / 1000.0, intervals};
+    t.prepUs = prepNs / static_cast<double>(prepCalls) / 1000.0;
+    t.single = medianOf(singles);
+    for (const double interval : t.intervals) { blocks.push_back(interval / reps); }
+    if (!blocks.empty()) {
+        t.median = medianOf(blocks);
+        t.min = *std::min_element(blocks.begin(), blocks.end());
+        t.max = *std::max_element(blocks.begin(), blocks.end());
+    }
+    return t;
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------------ one (D, S) point
@@ -478,14 +511,14 @@ struct Point {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
-    fklb::RepetitionsCsv& repetitions;
+    fklb::AttentionRepetitions& repetitions;
     fk::Stream stream;
     const int warmup, iters, simtMaxSeq;
     const double blockMs, warmupMs;
     const float epiA, epiB;
     std::string gpu;
 
-    Runner(fklb::CsvWriter& c, fklb::RepetitionsCsv& r, const int w, const int i, const int simt, const double block, const double warmMs, const float a, const float b, std::string g)
+    Runner(fklb::CsvWriter& c, fklb::AttentionRepetitions& r, const int w, const int i, const int simt, const double block, const double warmMs, const float a, const float b, std::string g)
         : csv(c), repetitions(r), warmup(w), iters(i), simtMaxSeq(simt), blockMs(block), warmupMs(warmMs), epiA(a), epiB(b), gpu(std::move(g)) {}
 
     // error of the output o (bf16, BH x S x D) against the reference of two heads
@@ -523,13 +556,20 @@ struct Runner {
     void row(const Point& pt, const std::string& variant, const int position, const int iters_, const Timing& t, const double maxErr, const double meanErr, const KernelFacts& kf, const std::string& note) {
         const double flops = 4.0 * pt.bh * static_cast<double>(pt.seq) * pt.seq * pt.d * (pt.causal ? 0.5 : 1.0);
         const double tflops = t.median > 0 ? flops / (t.median * 1e-3) / 1e12 : 0.0;
-        std::ostringstream prep;   // empty in profile mode (reps = 0), where nothing is timed
-        if (t.reps > 0) prep << std::setprecision(9) << t.prepUs;
-        csv.row(gpu, variant, pt.d, pt.seq, pt.bh, pt.causal ? 1 : 0, position, iters_, t.reps, t.tStartMs, t.tEndMs, t.median, t.min, t.max, t.single, tflops, maxErr, meanErr, kf.kernels, kf.schedule, kf.blockQ, kf.blockKV, kf.numWarps, kf.splitKV, clean(kf.text), clean(note), prep.str());
+        const auto cell = [](const double value, const bool there, const int digits = 9) {   // empty where the row does not have this value
+            std::ostringstream text;
+            if (there) { text << std::setprecision(digits) << value; }
+            return text.str();
+        };
+        const bool timed = t.reps > 0, time = !timed || !t.intervals.empty(), single = !timed || (time && !fklb::gpuTime.used());   // a row that is not timed (reps = 0) has zeros
+        csv.row(gpu, variant, pt.d, pt.seq, pt.bh, pt.causal ? 1 : 0, position, time ? iters_ : 0, t.reps, t.tStartMs, t.tEndMs, cell(t.median, time), cell(t.min, time), cell(t.max, time), cell(t.single, single), cell(tflops, time),
+                maxErr, meanErr, t.operations >= 0 ? t.operations : kf.kernels, kf.schedule, kf.blockQ, kf.blockKV, kf.numWarps, kf.splitKV, clean(kf.text), clean(t.note + (t.note.empty() || note.empty() ? "" : "; ") + note),
+                cell(t.prepUs, timed), cell(1000.0 * medianOf(t.starts) / std::max(t.reps, 1), !t.starts.empty(), 4));
         csv.flush();
-        if (t.reps > 0) { repetitions.alone("d" + std::to_string(pt.d) + "_c" + (pt.causal ? "1" : "0") + "_s" + std::to_string(pt.seq), variant, t.intervals, t.reps); }
-        std::cout << variant << " D=" << pt.d << " S=" << pt.seq << " BH=" << pt.bh << " causal=" << pt.causal << ": " << t.median << " ms (" << t.reps << " calls per block), single " << t.single << " ms, " << tflops
-                  << " TFLOP/s, preparation " << t.prepUs << " us per call, max err " << maxErr << ", kernels " << kf.kernels << (note.empty() ? "" : " | " + note) << std::endl;
+        if (timed) { repetitions.row("d" + std::to_string(pt.d) + "_c" + (pt.causal ? "1" : "0") + "_s" + std::to_string(pt.seq), variant, t.intervals, t.starts, t.reps); }
+        std::cout << variant << " D=" << pt.d << " S=" << pt.seq << " BH=" << pt.bh << " causal=" << pt.causal << ": " << (fklb::gpuTime.used() ? "GPU time " : "") << t.median << " ms (" << t.reps << " calls per block), single "
+                  << t.single << " ms, " << tflops << " TFLOP/s, preparation " << t.prepUs << " us per call, max err " << maxErr << ", kernels " << kf.kernels << (note.empty() ? "" : " | " + note)
+                  << (t.note.empty() ? "" : " | " + t.note) << std::endl;
     }
 
     void run(const Point& pt) {
@@ -772,7 +812,14 @@ struct Runner {
                 continue;
             }
             const KernelFacts facts = captureFacts(stream, variant.once);
+            if (fklb::gpuTime.used()) { FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, n * sizeof(__nv_bfloat16), stream.getCUDAStream())); }
             const Timing t = variant.timed();
+            if (fklb::gpuTime.used()) {   // the output of the last traced call: a kernel could be wrong only under CUPTI
+                double maxTraced = 0.0, meanTraced = 0.0;
+                errorAgainst(pt, o, qRef, variant.kRefP, variant.vRefP, maxTraced, meanTraced, variant.a, variant.b);
+                maxErr = fklb::maxKeepNaN(maxErr, maxTraced);
+                meanErr = fklb::maxKeepNaN(meanErr, meanTraced);
+            }
             row(pt, variant.name, position, variant.iters, t, maxErr, meanErr, facts, "");
         }
         for (void* p : {static_cast<void*>(q), static_cast<void*>(k), static_cast<void*>(v), static_cast<void*>(o), static_cast<void*>(kd), static_cast<void*>(vd),
@@ -785,7 +832,7 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
+void runDim(fklb::CsvWriter& csv, fklb::AttentionRepetitions& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
     Runner<D> runner(csv, repetitions, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atoi(envString("E16_SIMT_MAX_SEQ", "2048").c_str()),
                      std::atof(envString("E16_BLOCK_MS", "20").c_str()), std::atof(envString("E16_WARMUP_MS", "300").c_str()), static_cast<float>(std::atof(envString("E16_EPI_A", "1.25").c_str())), static_cast<float>(std::atof(envString("E16_EPI_B", "0.5").c_str())), gpu);
     for (const int seq : seqs) {
@@ -802,14 +849,12 @@ int launch() {
     const std::vector<int> dims = envList("E16_DIMS", "64,128"), seqs = envList("E16_SEQS", "512,1024,2048,4096,8192"), causals = envList("E16_CAUSAL", "0,1");
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = prepareInputFiles(dims, seqs, tokens, minBh, fixedBh);
-    fklb::RepetitionsCsv repetitions("e16_attention_repetitions.csv", "attention",
-                                     "a repetition = one block of `calls` calls enqueued back to back between two CUDA events, in the order of measurement, after the warm-up of its row; the rows are in e16_attention.csv");
-    fklb::CsvWriter csv("e16_attention.csv", "E16 forward attention with FKL: the tensor-core DPP and the SIMT DPP against their unfused alternatives",
-                        {"gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max", "single_ms_median", "tflops_median", "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call"},
-                        "bf16 Q, K, V (BH, S, D) contiguous, normal(0, 1), fp32 accumulation, bf16 output; inputs: the file e16_input_d<D>_s<S>_bh<BH>.bin of E16_INPUT_DIR, generated on the host (written by whichever FKL program runs first, read by pytorch-attention/e16_baselines.py; the size and SHA-256 of every file are at the end of these notes); "
-                        "time_ms_* = per call, from `blocks` blocks of `calls_per_block` calls enqueued back to back between two CUDA events "
-                        "(the GPU time of the call, no host gap between calls; the block lasts about E16_BLOCK_MS), after a warm-up of at least E16_WARMUP_MS of GPU time; every call launches its own argument set (the operations of the call), rebuilt before the events; "
-                        "prep_us_per_call = host time (steady_clock) of building that set and releasing the one it replaces, per call; position = place of the variant in the order of its configuration (ORDER: groups rotated by configuration + E16_ROTATE, pair members swapped on odd shifts, SIMT last); t_start_ms and t_end_ms = wall clock of the blocks, for the join with the SM clock sampler; single_ms_median = median of `blocks` single calls, each between two events and synchronised (launch latency included); "
+    fklb::AttentionRepetitions repetitions("e16_attention");
+    fklb::CsvWriter csv("e16_attention.csv", fklb::gpuTime.title("E16 forward attention with FKL: the tensor-core DPP and the SIMT DPP against their unfused alternatives"),
+                        {"gpu", "variant", "d", "seq", "bh", "causal", "position", "blocks", "calls_per_block", "t_start_ms", "t_end_ms", "time_ms_median", "time_ms_min", "time_ms_max", "single_ms_median", "tflops_median", "max_abs_err", "mean_abs_err", "kernels", "schedule", "block_q", "block_kv", "num_warps", "split_kv", "kernel_facts", "note", "prep_us_per_call", "start_us_per_call"},
+                        "bf16 Q, K, V (BH, S, D) contiguous, normal(0, 1), fp32 accumulation, bf16 output; inputs: the file e16_input_d<D>_s<S>_bh<BH>.bin of E16_INPUT_DIR, generated on the host (written by whichever FKL program runs first, read by pytorch-attention/e16_baselines.py; the size and SHA-256 of every file are at the end of these notes); " +
+                        fklb::timeNotes() + "; every call launches its own argument set (the operations of the call), rebuilt before the events; "
+                        "prep_us_per_call = host time (steady_clock) of building that set and releasing the one it replaces, per call; position = place of the variant in the order of its configuration (ORDER: groups rotated by configuration + E16_ROTATE, pair members swapped on odd shifts, SIMT last); t_start_ms and t_end_ms = wall clock of the blocks, for the join with the SM clock sampler; "
                         "TFLOP/s = 4 BH S^2 D (halved for causal) / time_ms_median; error against an fp32 attention of the same (dequantised) inputs for the first and the last head; kernels and per-kernel facts from capturing one call "
                         "into a CUDA graph; the library chooses the tiles (no tuning: the short fk::FlashAttentionMmaDPP takes fk::flashAttentionMmaTiles' choice, no split of the KV range, and FlashAttentionDPP's default <32, 4>); mma_epilogue_*: o * " + envString("E16_EPI_A", "1.25") + " + " + envString("E16_EPI_B", "0.5") + "; SCHEDULES (columns schedule, block_q, block_kv, num_warps, split_kv: from the template arguments of the attention kernel; the LDGSTS count of every instantiation is in e16_sass_counts.csv): mma_raw, mma_epilogue_* and the bf16 buffers "
                         "of the *_separate variants run the library's bf16 cp.async schedule (16-byte cp.async copies of K and V tiles); the fused int8 and fp8 variants run the library's quantised schedule: the raw quantised bytes are copied with cp.async (8 bytes) into a "

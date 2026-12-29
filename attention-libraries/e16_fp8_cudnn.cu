@@ -88,7 +88,7 @@ std::string loadedLibraries() {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
-    fklb::RepetitionsCsv& repetitions;
+    fklb::AttentionRepetitions& repetitions;
     cudaStream_t stream;
     cudnnHandle_t handle;
     const int warmup, iters;
@@ -189,7 +189,14 @@ struct Runner {
             writeRow(csv, repetitions, gpu, pt, name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, schedule, 0, 0, 0, "", peaked ? peakedNote(o) : std::string("profile run: one call, not timed"));
         } else {
             const KernelFacts facts = captureFacts(stream, [&] { launch(prepare()); });
-            const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs, true);
+            if (fklb::gpuTime.used()) { FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, static_cast<size_t>(pt.bh) * pt.seq * D * sizeof(__nv_bfloat16), stream)); }
+            const Timing t = timeCall(stream, prepare, launch, warmup, iters, blockMs, warmupMs);
+            if (fklb::gpuTime.used()) {   // the output of the last traced call: a kernel could be wrong only under CUPTI
+                double maxTraced = 0.0, meanTraced = 0.0;
+                errorAgainst(pt, o, ref[0], ref[1], ref[2], maxTraced, meanTraced, 1.f, 0.f);
+                maxErr = fklb::maxKeepNaN(maxErr, maxTraced);
+                meanErr = fklb::maxKeepNaN(meanErr, meanTraced);
+            }
             writeRow(csv, repetitions, gpu, pt, name, position, iters, t, maxErr, meanErr, facts, schedule, 0, 0, 0, "", "");
         }
         FKLB_CUDA_CHECK(cudaFree(workspace));
@@ -239,7 +246,7 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, cudaStream_t stream, cudnnHandle_t handle, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh,
+void runDim(fklb::CsvWriter& csv, fklb::AttentionRepetitions& repetitions, cudaStream_t stream, cudnnHandle_t handle, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh,
             const std::string& gpu) {
     Runner<D> runner{csv, repetitions, stream, handle, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), gpu};
@@ -285,8 +292,8 @@ int launch() {
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkFp8InputFiles(dims, seqs, tokens, minBh, fixedBh);
     {
-        fklb::RepetitionsCsv repetitions("e16_fp8_cudnn_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
-        fklb::CsvWriter csv("e16_fp8_cudnn.csv", "E16 with cuDNN from C++: its fused attention node in fp8 (sdpa_fp8) and in bf16 (sdpa)", E16_LIBRARY_COLUMNS,
+        fklb::AttentionRepetitions repetitions("e16_fp8_cudnn");
+        fklb::CsvWriter csv("e16_fp8_cudnn.csv", fklb::gpuTime.title("E16 with cuDNN from C++: its fused attention node in fp8 (sdpa_fp8) and in bf16 (sdpa)"), E16_LIBRARY_COLUMNS,
                             std::string(E16_FP8_COMMON_NOTES) + "; " + versions.str() + "; cudnn_fp8 = the FP8 attention node on e4m3 Q, K, V with one descale each, both products in fp8, bf16 output; "
                             "cudnn_bf16 = the attention node on E16's bf16 inputs, both products in bf16, its error against their fp32 attention; BHSD dims (BH, 1, S, D), scale 1/sqrt(D), causal = "
                             "top-left diagonal, no statistics; plans: heuristics A, the first plan that builds; the rows *_autotune: the same calls with the plan that cuDNN's autotune() kept, before the timing "

@@ -64,13 +64,13 @@ struct Fp16Inputs {
 template <int D>
 struct Runner {
     fklb::CsvWriter& csv;
-    fklb::RepetitionsCsv& repetitions;
+    fklb::AttentionRepetitions& repetitions;
     fk::Stream stream;
     const int warmup, iters;
     const double blockMs, warmupMs;
     std::string gpu;
 
-    Runner(fklb::CsvWriter& c, fklb::RepetitionsCsv& r, const int w, const int i, const double block, const double warmMs, std::string g) : csv(c), repetitions(r), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), gpu(std::move(g)) {}
+    Runner(fklb::CsvWriter& c, fklb::AttentionRepetitions& r, const int w, const int i, const double block, const double warmMs, std::string g) : csv(c), repetitions(r), warmup(w), iters(i), blockMs(block), warmupMs(warmMs), gpu(std::move(g)) {}
 
     // one configuration; peaked: the check input, fkl_fp8 only and not timed
     void run(const Point& pt, const bool peaked = false) {
@@ -195,7 +195,18 @@ struct Runner {
                 continue;
             }
             const KernelFacts facts = captureFacts(stream.getCUDAStream(), variant.once);
+            if (fklb::gpuTime.used()) {
+                FKLB_CUDA_CHECK(cudaMemsetAsync(o, 0, n * sizeof(__nv_bfloat16), stream.getCUDAStream()));
+                if (variant.o16 != nullptr) { FKLB_CUDA_CHECK(cudaMemsetAsync(in16.o, 0, n * sizeof(__half), stream.getCUDAStream())); }
+            }
             const Timing t = variant.timed();
+            if (fklb::gpuTime.used()) {   // the output of the last traced call: a kernel could be wrong only under CUPTI
+                double maxTraced = 0.0, meanTraced = 0.0;
+                if (variant.o16 != nullptr) { errorAgainst(pt, variant.o16, variant.qRefP, variant.kRefP, variant.vRefP, maxTraced, meanTraced, 1.f, 0.f); }
+                else { errorAgainst(pt, o, variant.qRefP, variant.kRefP, variant.vRefP, maxTraced, meanTraced, 1.f, 0.f); }
+                maxErr = fklb::maxKeepNaN(maxErr, maxTraced);
+                meanErr = fklb::maxKeepNaN(meanErr, meanTraced);
+            }
             writeRow(csv, repetitions, gpu, pt, variant.name, position, iters, t, maxErr, meanErr, facts, variant.schedule, 0, 0, 0, "", "");
         }
         FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));
@@ -207,7 +218,7 @@ struct Runner {
 };
 
 template <int D>
-void runDim(fklb::CsvWriter& csv, fklb::RepetitionsCsv& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
+void runDim(fklb::CsvWriter& csv, fklb::AttentionRepetitions& repetitions, const std::vector<int>& seqs, const std::vector<int>& causals, const int tokens, const int minBh, const int fixedBh, const std::string& gpu) {
     Runner<D> runner(csv, repetitions, std::atoi(envString("E16_WARMUP", "10").c_str()), std::atoi(envString("E16_ITERS", "15").c_str()), std::atof(envString("E16_BLOCK_MS", "20").c_str()),
                      std::atof(envString("E16_WARMUP_MS", "300").c_str()), gpu);
     if (D == PEAKED_D) { runner.run(Point{PEAKED_D, PEAKED_SEQ, PEAKED_BH, false}, true); }
@@ -223,8 +234,8 @@ int launch() {
     const std::vector<int> dims = envList("E16_DIMS", "64,128"), seqs = envList("E16_SEQS", "512,1024,2048,4096,8192"), causals = envList("E16_CAUSAL", "0,1");
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str()), minBh = std::atoi(envString("E16_MIN_BH", "4").c_str()), fixedBh = std::atoi(envString("E16_BH", "0").c_str());
     const std::string inputNotes = checkFp8InputFiles(dims, seqs, tokens, minBh, fixedBh);
-    fklb::RepetitionsCsv repetitions("e16_fp8_repetitions.csv", "attention", E16_REPETITIONS_NOTES);
-    fklb::CsvWriter csv("e16_fp8.csv", "E16 with FP8 inputs, FKL: both products on FP8 tensor cores (fkl_fp8), next to the plain bf16 row (fkl_bf16) and the same in fp16 (fkl_fp16)", E16_LIBRARY_COLUMNS,
+    fklb::AttentionRepetitions repetitions("e16_fp8");
+    fklb::CsvWriter csv("e16_fp8.csv", fklb::gpuTime.title("E16 with FP8 inputs, FKL: both products on FP8 tensor cores (fkl_fp8), next to the plain bf16 row (fkl_bf16) and the same in fp16 (fkl_fp16)"), E16_LIBRARY_COLUMNS,
                         std::string(E16_FP8_COMMON_NOTES) + "; fkl_bf16 = E16's plain row (mma_raw) on E16's bf16 inputs, its error against their fp32 attention; fkl_fp16 = the same attention with both products in fp16 on these inputs rounded to fp16, fp16 output, its error against the fp32 attention of the fp16 values; "
                         "ORDER: the first row moves on by one place from one "
                         "configuration to the next and with E16_ROTATE; the columns block_q, block_kv, num_warps and split_kv are not used (0, empty): the tiles are in the grid and the kernel name" + inputNotes);

@@ -55,6 +55,8 @@ THE LIBRARY'S OPTIONS, and what this program uses (read in the sources of tag v0
                           the chunks: see the columns split_kv and kernels
   return_lse              left at False
 """
+import e16_gpu_time   # before torch
+
 import argparse
 import csv
 import datetime
@@ -77,7 +79,7 @@ import torch
 import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
-from e16_baselines import COLUMNS, GATE_LINE, Repetitions, clean, errors, file_sha256, first_line, flops, measure, os_kernel_lines, reference
+from e16_baselines import COLUMNS, Repetitions, check_and_measure, clean, errors, file_sha256, first_line, flops, os_kernel_lines, reference
 
 ROWS = ["flashinfer", "flashinfer_epilogue_fused", "flashinfer_fp8kv"]   # the official rows: the default of --rows
 MORE_ROWS = ["flashinfer_fp16", "flashinfer_fmha_v2", "flashinfer_fmha_v2_direct"]   # only if --rows names them
@@ -111,7 +113,7 @@ struct AffineAttention : AttentionVariantBase {
 
 
 def kernels_of(fn):
-    """The full names of the kernels of one call, from CUPTI through torch.profiler (e16_baselines.py cuts them to 70 characters; here the template arguments say which tile and types ran)."""
+    """The full names of the kernels of one call, from CUPTI through torch.profiler: only for --probe-fp8, which times nothing."""
     from torch.profiler import ProfilerActivity, profile
     torch.cuda.synchronize()
     with profile(activities=[ProfilerActivity.CUDA]) as prof:
@@ -322,8 +324,8 @@ def header_lines(inputs, options, facts, probe):
                      "flashinfer_fp8q_control_bf16q is the paged call with a bf16 query, which must run everywhere")
         return lines
     lines.append("# input: the files e16_input_d<D>_s<S>_bh<BH>.bin of the FKL program (bf16 Q, K, V; e4m3 K and V with fp32 per-token scales); every row reads views of (BH, S, D) contiguous tensors, no copy "
-                 "unless a line below says so; time = per call from blocks of back-to-back calls between two CUDA events, single = one synchronised call; warm-up before; fp32 accumulation inside the kernels")
-    lines.append(GATE_LINE)
+                 "unless a line below says so; the times: see the line WHOLE CALL or GPU TIME; warm-up before; fp32 accumulation inside the kernels")
+    lines.append(e16_gpu_time.LINE)
     lines.append("# preparation: outside the timed call and not in prep_us_per_call: workspace, wrapper, plan() (its time is in the column schedule, 'plan() <ms> ms') and the compilation of the kernels; the output "
                  "buffer exists before timing")
     names = {name for name, _ in facts}
@@ -364,6 +366,8 @@ def main():
     a = ap.parse_args()
     if not a.compile_only and not (a.out and (a.input_dir or a.probe_fp8)):
         ap.error("--out and --input-dir are required (--compile-only goes without them, --probe-fp8 without --input-dir)")
+    if a.probe_fp8 and e16_gpu_time.USED:
+        ap.error("--probe-fp8 times nothing, and its torch.profiler cannot run next to E16_GPU_TIME: unset it")
     selected = a.rows.split(",")
     if not set(selected) <= set(ROWS + MORE_ROWS):
         raise SystemExit(f"--rows: {', '.join(sorted(set(selected) - set(ROWS + MORE_ROWS)))} is not one of {', '.join(ROWS + MORE_ROWS)}")
@@ -503,19 +507,11 @@ def main():
                                     torch.cuda.synchronize()
                                 emit(name, position, blocks=0, schedule=clean(schedule), split_kv=split, note="profile run: one call in an NVTX range, not timed")
                                 return
-                            ms, lo, hi, single, reps, t0, t1, per_call, gate = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
-                            gate["note"] = clean(gate["note"])
-                            mx, mean = errors(out.reshape(1, bh, seq, d), ref_for, heads)
-                            try:
-                                names = kernels_of(fn)
-                                kernels, facts = len(names), " ; ".join(names)
-                            except Exception as e:  # noqa: BLE001
-                                names, kernels, facts = [], -1, f"profiler failed: {type(e).__name__}"
-                            block_q, block_kv, warps = tile_of(names)
-                            emit(name, position, blocks=a.iters, calls_per_block=reps, t_start_ms=t0, t_end_ms=t1, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}",
-                                 single_ms_median=f"{single:.5f}", tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", kernels=kernels,
-                                 kernel_facts=clean(facts), schedule=clean(schedule), block_q=block_q, block_kv=block_kv, num_warps=warps, split_kv=split, prep_us_per_call="none", **gate)
-                            repetitions.write(name, d, seq, causal, per_call, reps)
+                            timing, mx, mean = check_and_measure(fn, out, lambda o: errors(o.reshape(1, bh, seq, d), ref_for, heads), a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                            block_q, block_kv, warps = tile_of(timing.names)   # the template arguments in the names say which tile and types ran: only in a start for the GPU time
+                            emit(name, position, max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", schedule=clean(schedule), block_q=block_q, block_kv=block_kv, num_warps=warps, split_kv=split,
+                                 **timing.columns(flops(bh, seq, d, causal)))
+                            repetitions.write(name, d, seq, causal, timing)
                         except Exception as e:  # noqa: BLE001
                             emit(name, position, blocks=0, note=clean(first_line(e)))
                             torch.cuda.empty_cache()

@@ -32,6 +32,8 @@ With --rows native, for GPUs with tensor memory (sm_100, sm_103), where both pac
 Configurations, timing, order rule, checks and columns are those of e16_baselines.py, whose functions this program uses. The error is against an fp32 attention (math backend) of the dequantised inputs, first
 and last head. One more row per variant, with blocks = 0, is the check input (one key far above 4095 equal ones; attention-libraries/e16_fp8_common.h): its note has the output range.
 """
+import e16_gpu_time   # before torch
+
 import argparse
 import csv
 import dataclasses
@@ -48,7 +50,7 @@ import torch.nn.functional as F
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from e16_baselines import (COLUMNS, GATE_LINE, Repetitions, clean, errors, file_sha256, first_line, flash_attn4_choices, flash_attn4_name, flash_attn4_others, flops, kernels_of, measure,  # noqa: E402
+from e16_baselines import (COLUMNS, Repetitions, check_and_measure, clean, errors, file_sha256, first_line, flash_attn4_choices, flash_attn4_name, flash_attn4_others, flops,  # noqa: E402
                            os_kernel_lines, read_plan_choices)
 
 PEAKED = (64, 4096, 4)   # D, S, BH of the check input
@@ -125,9 +127,9 @@ def main():
                      "# compute precision: the rows *_fp8* compute both matrix products in fp8 on the e4m3 inputs, the rows *_bf16* in bf16 on E16's bf16 inputs, each with its error against their fp32 attention"
                      if native else
                      "# compute precision: cudnn_fp8_python computes both matrix products in fp8; every other row CONVERTS Q, K and V from e4m3 to bf16 and computes both products in bf16",
-                     "# rows, inputs, scales, reference and the check input: see the docstring of pytorch-attention/e16_fp8_baselines.py; timing as in e16_baselines.py (blocks of back-to-back calls between two CUDA "
-                     "events, after a warm-up); compiled kernels are built before the timed calls",
-                     GATE_LINE,
+                     "# rows, inputs, scales, reference and the check input: see the docstring of pytorch-attention/e16_fp8_baselines.py; timing as in e16_baselines.py, see the line WHOLE CALL "
+                     "or GPU TIME; compiled kernels are built before the timed calls",
+                     e16_gpu_time.LINE,
                      "# ORDER: the groups {cudnn_*_python*}, {flashattn4_fp8*, flashattn4_bf16*} rotated by (configuration index + --rotate) mod 2, the members of a group reversed when that shift is odd"
                      if native else
                      "# ORDER: the groups {cudnn_fp8_python*}, {flashattn_fp8in*}, {flashattn4_fp8in*} rotated by (configuration index + --rotate) mod the number of groups that run, the members of a group reversed when that shift is odd",
@@ -173,13 +175,10 @@ def main():
                             torch.cuda.synchronize()
                         emit(name, position, blocks=0, max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", schedule=clean(schedule), note="profile run: one call in an NVTX range, not timed")
                         return
-                    ms, lo, hi, single, reps, t0, t1, per_call, gate = measure(fn, a.warmup, a.iters, a.block_ms, a.warmup_ms)
-                    gate["note"] = clean(gate["note"])
-                    nk, names = kernels_of(fn)
-                    emit(name, position, blocks=a.iters, calls_per_block=reps, t_start_ms=t0, t_end_ms=t1, time_ms_median=f"{ms:.5f}", time_ms_min=f"{lo:.5f}", time_ms_max=f"{hi:.5f}", single_ms_median=f"{single:.5f}",
-                         tflops_median=f"{flops(bh, seq, d, causal) / (ms * 1e-3) / 1e12:.3f}", max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", kernels=nk, kernel_facts=clean(names),
-                         schedule=clean(schedule), prep_us_per_call="none", **gate)
-                    repetitions.write(name, d, seq, causal, per_call, reps)
+                    timing, mx, mean = check_and_measure(fn, out, lambda o: errors(o.reshape(1, bh, seq, d), ref, heads), a.warmup, a.iters, a.block_ms, a.warmup_ms)
+                    timing.names = [n[:70] for n in timing.names]
+                    emit(name, position, max_abs_err=f"{mx:.6g}", mean_abs_err=f"{mean:.6g}", schedule=clean(schedule), **timing.columns(flops(bh, seq, d, causal)))
+                    repetitions.write(name, d, seq, causal, timing)
                 except Exception as e:  # noqa: BLE001
                     emit(name, position, blocks=0, note=clean(first_line(e)))
                     torch.cuda.empty_cache()
