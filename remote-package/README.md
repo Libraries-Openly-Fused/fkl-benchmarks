@@ -53,7 +53,8 @@ then the next call is `smoke pipelines pack`, and `gputime` only if the coordina
 - **the whole call**, in `timed` and in the first five starts of `printed`. No profiler is in these programs. They also say how long the CPU needs to start a call (`tables/start-times.csv`);
 - **the GPU time**, in `gputime` and in five more starts of `printed`: the same programs with the same rows and the same checks. It is the time in which at least one GPU operation of the call runs. If no two of them overlap, that is the sum of their durations.
   The library `e16_gpu_time` gets the start and the end of every operation from CUPTI, which is part of the CUDA toolkit. If operations of a row overlap, its note in the CSV says how much.
-  Now and then CUPTI loses a record. Then the program measures the row again at once, up to three attempts in all. Its note has the reason, the row counts like any other, and the log says how many such rows there were. A row that has no GPU time after that in one of the five starts is not in the tables of the GPU times.
+  **A few rows that were measured again are normal, and nobody stops the day for them.** Now and then CUPTI loses a record without saying so (seen on an RTX 5050, the cause is not known, and it cannot be switched off). Then the program measures the row again at once, up to three attempts in all.
+  The note of the row has the reason, the row counts like any other, and the log says how many there were (`GPU TIMES: 2 rows measured again`). A row that still has no GPU time after that in one of the five starts is not in the tables of the GPU times, and the log names it.
 
 In a start for the whole call the Python programs leave the columns `kernels`, `kernel_facts`, `block_q`, `block_kv` and `num_warps` of their CSV files empty, because no profiler runs there. The starts for the GPU time fill them, and `gpu_operations_per_call` in the table below comes from there.
 

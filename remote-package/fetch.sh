@@ -34,9 +34,9 @@ else
 fi
 UV_V=0.11.23; PY_V=3.12.13; TK_LIST=$HERE/cuda-13.4.3-$ARCH.txt; TK_MB=$(awk '!/^#/ { s += $3 } END { printf "%d", s / 1e6 }' "$TK_LIST")
 BENCH=https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git
-ROWS=a0a1f7cfbdabde6c2afb12f96e673179cec0ae33   # the programs of the libraries, FlashInfer's and the pause before short calls in them, and of FKL's attention without tensor memory (FKL 413df91)
-B4=ce803c9ce72e0103d0bde75157a7d48e0acd160d   # FKL's attention on tensor memory (FKL 0e17c76), in a clone of its own: 541e6591 and the program with the affine step
-B4_OLD=a2604008a43c444c0451e2ccd52843fba14c21b0   # its fallback (FKL d93064a), see b4-day-tuning.md
+ROWS=5a0cffabc202bb56e42d35b9bfefb29021429226   # the programs of the libraries, FlashInfer's too, and of FKL's attention without tensor memory (FKL 413df91), and the library that takes the GPU time from CUPTI
+B4=5dfd88f92995499c305ee646a02dda706adc2489   # FKL's attention on tensor memory (FKL 0e17c76), in a clone of its own: 541e6591, the program with the affine step, and the GPU time
+B4_OLD=c57b35b508c7ee76d1512f0439a81de36016b00f   # its fallback (FKL d93064a), see b4-day-tuning.md
 CUTLASS=0383f97e16189dd5872503395e2f9be7dcf26c3f    # v4.9.0
 FRONTEND=9fcfa0e86cff618778fcfb9eb0e96b541dcf2cef   # cudnn-frontend v1.35.1
 OPENCV=0654a42e19215ef25b1d367d822f3c630447e7c7     # 4.14.0

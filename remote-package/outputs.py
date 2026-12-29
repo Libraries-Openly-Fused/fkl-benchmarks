@@ -63,7 +63,7 @@ def judge(x):   # (is it wrong, what it is: "timed", "check input" or "not run",
 
 
 def show(folder):
-    wrong, count, again, without, broken = [], 0, 0, [], []
+    wrong, count, again, late, without, broken = [], 0, 0, 0, [], []
     for program in sorted(glob.glob(os.path.join(folder, "*/"))):
         mine, why = read(program)
         if why:
@@ -74,8 +74,11 @@ def show(folder):
             count += 1
             wrong += [x["variant"]] * bad
             again += "GPU time from attempt" in x["note"]   # the records of CUPTI were not complete, and the program measured the row again: its time counts
+            late += "the last records came with flush" in x["note"]   # they came late and are complete: its time counts too
             without += [x["variant"]] * ("NO GPU TIME" in x["note"])   # after the last attempt
             print(f"  {'WRONG ' if bad else ''}{x['variant']:28s} D{x['d']} S{x['seq']} {'causal' if x['causal'] in ('1', 'True') else 'dense'} {text}")
+    if late:
+        print(f"  GPU TIMES: {late} row{'s' * (late != 1)} with late records of CUPTI, which count like the others")
     if again or without:
         print(f"  GPU TIMES: {again} row{'s' * (again != 1)} measured again, with a GPU time now, {len(without)} {'has' if len(without) == 1 else 'have'} no GPU time" + ": " * bool(without) + ", ".join(f"{v} ({without.count(v)})" for v in dict.fromkeys(without)))
     print("OUTPUTS WRONG: " + ", ".join([f"{v} ({wrong.count(v)})" for v in dict.fromkeys(wrong)] + [f"the file of {p} cannot be read" for p in broken]) if wrong or broken else "outputs right" if count else "NO ROWS: no program wrote one, so no output was checked")

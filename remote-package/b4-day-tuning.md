@@ -1,11 +1,11 @@
 # B4 on the day: FKL's attention on tensor memory
 
-Written by the AMD session, frozen on 2026-12-26. Changed on 2026-12-28 by NVIDIA's session after AMD's answer of that day and on the word of the coordinator: the two commits of fkl-benchmarks, which now write every repetition (the machine code is the same), the rows that run, and sections 1, 2, 4 and 5 with the last paragraph. AMD read the result on the same day, and its nine changes are in. Later on that day came the last section, with the affine step, and its commit in the table: 541e6591 and one more program. Changed again on 2026-12-29 in the same way, with AMD's words: what to do after a failed test (section 1), the minutes and the fallback (section 5), and the lists in double quotes. "Tell AMD" and "send AMD" mean: the complete output, through the coordinator. Nothing of this has run on tensor memory yet. All instruction numbers are counts from the sm_103a machine code, not measurements.
+Written by the AMD session, frozen on 2026-12-26. Changed on 2026-12-28 by NVIDIA's session after AMD's answer of that day and on the word of the coordinator: the two commits of fkl-benchmarks, which now write every repetition (the machine code is the same), the rows that run, and sections 1, 2, 4 and 5 with the last paragraph. AMD read the result on the same day, and its nine changes are in. Later on that day came the last section, with the affine step, and its commit in the table: 541e6591 and one more program. Changed again on 2026-12-29 in the same way, with AMD's words: what to do after a failed test (section 1), the minutes and the fallback (section 5), and the lists in double quotes. Changed on 2026-12-29: the two commits, which now have NVIDIA's code for the GPU time. "Tell AMD" and "send AMD" mean: the complete output, through the coordinator. Nothing of this has run on tensor memory yet. All instruction numbers are counts from the sm_103a machine code, not measurements.
 
 | | FusedKernelLibrary, branch LTS-C++17-tmem-attention | fkl-benchmarks, branches e16-tmem and e16-tmem-fallback |
 |---|---|---|
-| for the day | 0e17c760ba7360263fa71d098d934a240b4fb97e | ce803c9ce72e0103d0bde75157a7d48e0acd160d (branch e16-tmem-affine) |
-| fallback | d93064aaef0fcf3aca87595b66c11ce216238d12 | a2604008a43c444c0451e2ccd52843fba14c21b0 |
+| for the day | 0e17c760ba7360263fa71d098d934a240b4fb97e | 5dfd88f92995499c305ee646a02dda706adc2489 (branch e16-tmem-affine) |
+| fallback | d93064aaef0fcf3aca87595b66c11ce216238d12 | c57b35b508c7ee76d1512f0439a81de36016b00f |
 
 ## 0. Before the day: build
 
@@ -162,7 +162,7 @@ If the day goes on with the fallback: its plain rows take one value at a time an
 
 Written by the AMD session on 2026-12-28, before there is any number. Changed on the same day by NVIDIA's session on the word of the coordinator, with AMD's yes: a wrong row takes only itself away, and the script decides which rows run. Nothing of this has run on tensor memory yet.
 
-fkl-benchmarks, branch e16-tmem-affine, commit ce803c9ce72e0103d0bde75157a7d48e0acd160d. It is commit 541e6591 plus one new program, `e16_tmem_affine_cu`. FusedKernelLibrary stays at 0e17c760. This commit takes the place of 541e6591 in the clone of the final version: the preset `b300-tmem` now builds both programs, and `e16_tmem_cu` still has the machine code of 0b806ce9.
+fkl-benchmarks, branch e16-tmem-affine, commit 5dfd88f92995499c305ee646a02dda706adc2489. It is commit 541e6591 plus one new program, `e16_tmem_affine_cu`, and NVIDIA's code for the GPU time. FusedKernelLibrary stays at 0e17c760. This commit takes the place of 541e6591 in the clone of the final version: the preset `b300-tmem` now builds both programs, and `e16_tmem_cu` still has the machine code of 0b806ce9.
 
     python3 scripts/cuda_code_record.py record build/b300-tmem/bin/e16_tmem_affine_cu <another new folder> build.log
     sha256sum <another new folder>/kernels.tsv

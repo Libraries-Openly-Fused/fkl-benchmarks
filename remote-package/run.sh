@@ -157,6 +157,7 @@ precision() {   # precision <program> <type=instruction ...>: a program whose ke
 }
 do_build() {   # FKL's mma attention and the programs without tensor memory for sm_103: their kernels must not depend on what the library does with tensor memory
   need $CMAKE $SRC $W/cudnn929 $W/cutlass-v4.9.0 $W/cudnn-frontend-v1.35.1 || return 1
+  rm -f $GTLIB   # programs of another commit cannot use an old one: whatever fails below, none stays
   compiler_ok || return 1; local bad=0 t b; mkdir -p $OUT/bin; own $BLDP build && own $BLD build || return 1; configure $PLAIN $BLDP && { [ $ARCH = $PLAIN ] || configure $ARCH $BLD; } || return 1
   for t in e16_attention_cu e16_fp8_cu e16_fp8_cudnn_cu e16_cutlass77_cu; do   # each on its own: one that does not build does not take the others with it
     b=$BLDP; [ $t = e16_cutlass77_cu ] && b=$BLD
