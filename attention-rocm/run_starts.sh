@@ -73,7 +73,7 @@ start() {   # <call|gpu> <run>
     grep -q '^# INCOMPLETE' "$dir"/*.csv && why="$why; an INCOMPLETE CSV"
     local bad; bad=$(awk -F, -v a="$t0" -v b="$t1" 'NR > 1 && $1 >= a && $1 <= b && ($8 == 1 || $9 > 1)' "$OUT/window/gpu_clocks.csv" | wc -l)
     [ "$bad" = 0 ] || why="$why; $bad samples saw another job"
-    echo "# $(date -Iseconds) $1/run$2: $(((t1 - t0) / 1000000000)) s after $waited s of waiting, $(grep -c '^attention' "$dir"/e16_attention_rocm*_repetitions.csv | tr '\n' ' ') repetitions, ${why:-ok}"
+    echo "# $(date -Iseconds) $1/run$2: $(((t1 - t0) / 1000000000)) s after $waited s of waiting, $(grep -h -c '^attention' "$dir"/e16_attention_rocm*_repetitions.csv | tr '\n' ' ')repetitions, ${why:-ok}"
     [ -z "$why" ] || { tail -n 5 "$dir/stderr.txt"; echo "# stopped"; exit 1; }
 }
 loaded | tr '\n' '\0' | xargs -0 sha256sum > "$OUT/window/files.sha256"

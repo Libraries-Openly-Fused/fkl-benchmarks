@@ -77,6 +77,8 @@ and the runs 2 and 4 go through the rows backwards, so a row does not always hav
 E16_PLAN_CHOICES=plans.tsv attention-rocm/run_starts.sh build starts
 ```
 
+`python3 attention-rocm/check_clocks.py starts` then shows every row that did not run at the clock that the GPU keeps under load.
+
 ## Limits
 
 - **CK's tiles.** The pass that made `ck_tiles.txt` timed 501 tiles, all at S = 1024. Only the best seven per number format, head dimension and mask ran at the other lengths. A tile that is fast only at another length was
