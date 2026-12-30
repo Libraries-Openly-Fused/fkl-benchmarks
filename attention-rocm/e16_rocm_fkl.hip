@@ -47,7 +47,8 @@ void addRows(const Buffers& x, std::vector<Row>& rows) {
     const uint kvWidth = static_cast<uint>(pt.seq) * D / 8;   // the separate conversions: a row is a head, a thread writes 8 values
     static fk::Stream_<fk::ParArch::GPU_AMD> stream(x.stream);
     // The scale 1/sqrt(D) times log2(e), because the operations of the softmax work in base 2; for fkl_fp8 also times the scales of Q and K. The scale of V goes into the factor of a row
-    const float scale2 = 1.f / std::sqrt(static_cast<float>(D)) * 1.4426950408889634f;
+    const float scale = 1.f / std::sqrt(static_cast<float>(D));
+    const float scale2 = scale * 1.4426950408889634f;
     const float scale8 = scale2 * x.scales[0] * x.scales[1], scaleV = x.scales[2];
 
     rows.push_back(makeRow(x.stream, "mma_raw", Inputs::BF16, "both products in bf16 (MmaBf16)",
