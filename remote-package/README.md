@@ -15,9 +15,10 @@ In this order. Every line is one complete call from our computer: it needs no te
     ssh b300 'nohup setsid sleep 600 > /dev/null 2>&1 < /dev/null &'
     ssh b300 'pgrep -fxc "sleep 600"'
 
-**3. Get the package** (1 minute):
+**3. Get the package** (1 minute). The second line shows its commit. It has to be the one that the coordinator named before the day:
 
     ssh b300 'cd day && git clone --depth 1 -b remote-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git'
+    ssh b300 'git -C day/fkl-benchmarks rev-parse HEAD'
 
 **4. The downloads** (15 minutes at 8 MB/s). The second line says how far they are. They are ready when it shows ALL READY. If it says ENDED without that, make the first call again: finished items are kept.
 
@@ -32,12 +33,13 @@ In this order. Every line is one complete call from our computer: it needs no te
 
     ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w pipebuild >> build.out 2>&1 < /dev/null & }'
 
-**7. The status,** at any time. The first line shows the end of the log and says whether the steps still run, the second one the same for `pipebuild`. The third one shows every call with its variables, and every step with its result. The last one
+**7. The status.** After a start wait ten seconds before you ask for it. If the new call does not appear in `day.log` then, `ssh b300 'tail day/run.out'` says why.
+The first line shows the end of the log and says whether the steps still run, the second one the same for `pipebuild`. The third one shows every call with its variables, every step with its result, and the reasons if something failed or is missing. The last one
 only comes back when the steps have ended (if the connection is lost, make the call again), and shows one line for each step:
 
     ssh b300 'tail -n 5 day/w/records/day.log; kill -0 $(cat day/w/run.pid) 2> /dev/null && echo RUNS || echo ENDED'
     ssh b300 'tail -n 5 day/build.out; kill -0 $(cat day/w/pipebuild.pid) 2> /dev/null && echo RUNS || echo ENDED'
-    ssh b300 'grep "== " day/w/records/day.log'
+    ssh b300 'grep -E "== |NOT |STOP|WRONG|FAIL|exit [1-9]" day/w/records/day.log'
     ssh b300 'tail --pid=$(cat day/w/run.pid) -f /dev/null; tail -n 15 day/run.out'
 
 **8. The output of the two tests for AMD,** as soon as `b4test` has ended. One file with everything (after a repeated step the folder is `b4test-1`):
@@ -46,23 +48,65 @@ only comes back when the steps have ended (if the connection is lost, make the c
 
 Lines such as `Success!! (... 17408 of 18432 values are wrong ...)` are right: these tests imitate a wrong machine and must find its wrong values.
 
-**9. The second call** (186 minutes: 90 up to the first `pack`, 160 up to the end of `gputime`), when the first one has ended. If a test of `b4test` failed, other calls come first ("The order after the first steps" below):
+**9. The second call** (186 minutes: 90 up to the first `pack`, 160 up to the end of `gputime`), when the first one has ended. If a test of `b4test` failed, the calls after this one come in its place ("After a failed test").
+Before the next call, whichever it is, look whether a program was stopped by its time limit. The first line shows its name and where it was, or `none`. The second one, with the name in place of `PROGRAM`, gives it one more chance: only after its first stop, never after a second one. Then it starts again in every later step, and `smoke` is not repeated for it:
+
+    ssh b300 'grep -rs . day/w/stopped || echo none'
+    ssh b300 'rm day/w/stopped/PROGRAM'
+
+Then the call:
 
     ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 check timed pack gputime ncu pipelines pack >> run.out 2>&1 < /dev/null & }'
 
-**10. Copy the archive of the first `pack`** while `gputime` runs. The last line has to say OK for every archive:
+**After a failed test** of `b4test` these calls come in place of call 9. The first one starts at once, while AMD reads (26 minutes). `check` has to run before the others:
 
-    rsync -a --partial b300:day/w/records-* .
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w check pipelines >> run.out 2>&1 < /dev/null & }'
+
+When it has ended and AMD's word is there, comes one of the others (each about 160 minutes, calculated). `b4-day-tuning.md`, section 1, says what each failure means. **AMD's word is enough, and it comes through the coordinator.** It names one of these calls. Then go on with call 10.
+
+Only lines 46 to 53 of the first test failed:
+
+    ssh b300 'cd day && { B4_GO=1 nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack >> run.out 2>&1 < /dev/null & }'
+
+List A:
+
+    ssh b300 'cd day && { B4_GO=1 B4_ROWS="fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_kv64,fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128,fkl_tmem_fp8_scalar_kv64,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack >> run.out 2>&1 < /dev/null & }'
+
+List B:
+
+    ssh b300 'cd day && { B4_GO=1 B4_ROWS="fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_scalar_kv64,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128,fkl_tmem_fp8_scalar_pack4,fkl_tmem_fp8_scalar_kv64_pack4" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack >> run.out 2>&1 < /dev/null & }'
+
+List B without the two `_pack4` rows:
+
+    ssh b300 'cd day && { B4_GO=1 B4_ROWS="fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_scalar_kv64,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack >> run.out 2>&1 < /dev/null & }'
+
+List C:
+
+    ssh b300 'cd day && { B4_GO=1 B4_ROWS="fkl_tmem_fp8_sum,fkl_tmem_bf16,fkl_tmem_fp8_scalar_sum,fkl_tmem_bf16_scalar|fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128,fkl_tmem_fp8_sum_pack4,fkl_tmem_fp8_scalar_sum_pack4,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack >> run.out 2>&1 < /dev/null & }'
+
+The fallback, whose own two tests run first. If one of them fails, `b4` waits again, and AMD gets the output (call 8):
+
+    ssh b300 'cd day && { B4_VERSION=fallback nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4test b4 timed pack gputime ncu pack >> run.out 2>&1 < /dev/null & }'
+
+**10. Copy the archive of the first `pack`** while `gputime` runs, without the large one, which comes home in 12 and 15. The last line has to say OK for every archive:
+
+    rsync -a --partial b300:day/w/records-* . --exclude='*-large*'
     sha256sum -c records-*.sha256
 
 **An archive may be copied while `gputime` or `ncu` runs,** because the GPU time does not depend on the CPU, **or when no call runs. Never during `timed`, `pipelines`, `printed` or `clusters`.** If a copy is not ready before `pipelines` begins, stop it: the same line goes on later where it was,
 also after a lost connection. `scp` in place of `rsync -a --partial` does it too, but starts again.
 
-**11. The second round** (160 minutes), only on the word of the coordinator. Put the rows of that word in place of `ROWS`, in the form `row,row|row`, and `B4_GO=1` before them if a test of `b4test` failed:
+Tell the coordinator that this archive is at home. **Call 12 waits for the answer whether there is a second round.** If there is no answer ten minutes after the end of the second call, start call 12.
+**This does not hold after a STOP:** then "If the script stops" below says what comes next.
 
-    ssh b300 'cd day && { B4_ROWS="ROWS" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack >> run.out 2>&1 < /dev/null & }'
+**11. The second round** (186 minutes), only on the word of the coordinator, which is yes or no. Nobody chooses rows: these are the nine of call 9 and the five that `b4` can add. If only lines 46 to 53 of the first test failed, `B4_GO=1` stands before this list.
+After a call with list A, B or C, or with the fallback, its variables stand here instead, because these have all their variants already:
 
-**12. `printed`** (157 minutes, perhaps up to 175), with a `pack`. It takes FKL's rows from the newest `b4`, so it comes after the second round:
+    ssh b300 'cd day && { B4_ROWS="fkl_tmem_fp8,fkl_tmem_bf16,fkl_tmem_fp8_scalar,fkl_tmem_bf16_scalar|fkl_tmem_fp8_kv64,fkl_tmem_fp8_pack4,fkl_tmem_fp8_kv64_pack4,fkl_tmem_fp8_scalar_kv64,fkl_tmem_fp8_scalar_pack4,fkl_tmem_fp8_scalar_kv64_pack4,fkl_tmem_bf16_kv64,fkl_tmem_bf16_kv128,fkl_tmem_bf16_scalar_kv64,fkl_tmem_bf16_scalar_kv128" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack >> run.out 2>&1 < /dev/null & }'
+
+Its archives come home as in 10. The word can also be to repeat steps that something disturbed. Then the variables are those of the call that is repeated.
+
+**12. `printed`** (157 minutes, perhaps up to 175, and 30 more after a second round), with a `pack`. For every row of FKL the newest `b4` that had this row counts, so it comes after the second round. Copy its archive (as in 15) before `clusters` starts: the kernels of `clusters` wait for each other, and if one hangs the GPU or the machine, `printed` is at home already:
 
     ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w printed pack >> run.out 2>&1 < /dev/null & }'
 
@@ -74,11 +118,15 @@ also after a lost connection. `scp` in place of `rsync -a --partial` does it too
 
     ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w pack >> run.out 2>&1 < /dev/null & }'
 
-**15. Copy the newest pair of archives.** Every `pack` holds everything so far, so at the end only the newest pair is needed, and the large archive goes home once. Put the time of the last `pack`, which the first line shows, in place of `TIME`:
+**15. Copy the newest pair of archives.** Every `pack` holds everything so far, so at the end only the newest pair is needed. In place of `TIME` put the time in the first name that the first line shows (without a large archive the two names can have different times):
 
     ssh b300 'cd day/w && ls -t records-*.tar.gz | head -n 2'
     rsync -a --partial b300:day/w/records-TIME* .
     sha256sum -c records-TIME*.sha256
+
+After the last `pack` one more line. It brings home what is complete in no archive: the outputs of the calls, and `day.log` with its end:
+
+    rsync -a --partial b300:day/*.out b300:day/w/records/day.log .
 
 **16. The end of the day.** The machine is given back only when all of this is true:
 
@@ -88,15 +136,16 @@ also after a lost connection. `scp` in place of `rsync -a --partial` does it too
       mkdir day-TIME && for a in records-TIME*.tar.gz; do tar -xzf $a -C day-TIME; done
       cd day-TIME && for d in records/*/; do ( cd $d && sha256sum -c --quiet SHA256SUMS && echo "$d OK" ); done; sha256sum -c large-files.txt; grep "== " records/day.log
 
-- `day.log` names every step;
+- `day.log` names every step, except those that the coordinator's word left out;
 - the coordinator has written that the record is complete.
 
-Nothing is deleted on the machine before that word. Then ask the owner whether our folder has to go.
+Nothing is deleted on the machine before that word. Then ask the owner whether our folder has to go. Without an answer it stays. Questions to the owner go through the coordinator.
 
 ## If you take over from somebody
 
 The status (7) says whether steps still run, and **nothing is started while it says RUNS.** The newest line `== call` in `day.log` has the steps and the variables of the last call, and the line `== end of the call` its exit code; if that line is missing and nothing runs, the machine was perhaps started again.
-A step is finished if it has a line `== <step>: ok`. After NOT COMPLETE the lines before it say what is missing. Then go on in the list above with the first step that has no result, with the same variables as in the last call.
+A step is finished if it has a line `== <step>: ok`. After NOT COMPLETE the lines before it say what is missing. Then go on with the first step that has no result.
+Variables belong to the call in whose line they stand, so the next call does not take them from the last one: it stands in the list above, or in the words of the coordinator. If neither says it, ask the coordinator. `HOSTCXX` and `GPU` stay the same in all calls of the day, and so does `B4_VERSION=fallback` from the call on that names it first.
 
 ## What the package has
 
@@ -129,7 +178,7 @@ of its own, and a step runs only the programs of the named one and says so in it
 | timed | the comparison, more than an hour (calculated): the rows of FKL that passed `b4` and all rows of the libraries, in turn, FlashInfer's own choice and its kernels on tensor memory too, five starts of every program, each one checked for wrong outputs. A missing row of FKL is named, and the step ends NOT COMPLETE. If FP8 or bf16 has no row, `timed`, `gputime` and `ncu` do not start; `B4_ROWS=none` runs the libraries alone. |
 | gputime | the same starts once more, with the time that the GPU alone needs for a call ("Two times for every row" below). Its table `every-row.csv` has both times of every row |
 | ncu | registers, occupancy and instruction types of every row, FKL's on tensor memory too |
-| pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder. Every `pack` holds everything so far: at the end only the newest pair is needed, and the large archive goes home once, after the last `pack` |
+| pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder. Every `pack` holds everything so far: at the end only the newest pair is needed. The large archive comes home before `clusters` and after the last `pack` |
 
 **A program that fails costs only its own rows.** If a program is not there, crashes, reaches its time limit or computes wrong, the log names it, the step ends NOT COMPLETE, and the rows of all other programs are in the tables.
 - **Wrong outputs:** a row and point that was wrong in one of the five starts of the whole calls is in no table, not in those of the GPU times either, and the log names it: NOT IN THE TABLES, NOT IN THE GPU TIMES. If it was wrong only with the GPU time, it is not in the tables of `gputime`, and those of `timed` stay as they are.
@@ -138,16 +187,40 @@ of its own, and a step runs only the programs of the named one and says so in it
   in `smoke`, `timed` or the first five starts of `printed` it does not start in a later step either: `<work folder>/stopped/<program>` says where it was, and `rm` of this file lets it start again. **After the first stop of a program remove its file before the
   next call, so that it gets one more chance. After a second stop leave it.** In the other steps, and for FKL's programs on tensor memory, a stop counts only for the step itself. A program that the system kills (exit 137 before its limit) is not a stop but a crash.
   A library that hangs only with the full configurations can cost more, because a stop in `check` does not count for `timed`: cuDNN's and flash-attention's Python program 40 minutes. Nor does a stop with the GPU time count for a later step.
-  FKL's program on tensor memory has 21 minutes with nine rows.
+  FKL's program on tensor memory has 21 minutes with nine rows, and 31 with the 14 of the second round.
 - **Two exceptions end more than a program:** without `e16_attention_cu` there are no input files, so the day ends at `inputs`. And if the machine code of a kernel does not fit the name of its row, the script stops.
 
 **If the script stops** after FKL's kernels (`STOP: after FKL's kernels on tensor memory ...`, in `b4test`, `b4`, `gputime` or `printed`), a program that was right in the newest step `smoke` is not right any more: perhaps FKL's kernels left the GPU in a bad state.
-Send the line to the coordinator. **After this STOP nobody repeats `smoke` before the word has come. If the word is to go on: repeat `smoke`, then make the next call.** After a STOP in `gputime` the times of the whole call are at home already:
-then the next call is `smoke pipelines pack`, and `gputime` and `ncu` only if the coordinator says so. The check compares with the newest `smoke`, so a repeated one makes the new failure a known one.
-While you wait: `bash run.sh <work folder> pack`. It starts nothing on the GPU. Bring that archive home, AMD needs `gputime/first-tmem` from it.
+1. Send the line to the coordinator.
+2. Start `pack` (call 14). It starts nothing on the GPU. Bring that archive home (call 10). After a STOP in `gputime` AMD needs `gputime/first-tmem` from it.
+3. Nothing else starts, and above all not `smoke`: the check compares with the newest `smoke`, so a repeated one makes the new failure a known one.
+
+After a STOP in `b4test`, `b4` or `printed` nothing more starts without the word of the coordinator, which has the next calls in full.
+
+**After a STOP in `gputime`** come these five calls, each one when the one before it has ended. The word of the coordinator is normally yes. If there is no answer ten minutes after the archive is at home, start with the first one.
+
+The first (5 minutes). Go on after it only if every program is right that was right in the first `smoke` of the day: the third line of call 7 shows what failed in each of the two. If not, nothing more starts without the word:
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w smoke >> run.out 2>&1 < /dev/null & }'
+
+The second (88 minutes), without `pipelines` if it has run already. If the stopped call had `B4_GO` and `B4_ROWS`, they stand before `nohup` here and in the fifth call too:
+
+    ssh b300 'cd day && { TMEM_GPU_TIME=0 nohup setsid bash fkl-benchmarks/remote-package/run.sh w gputime pipelines pack >> run.out 2>&1 < /dev/null & }'
+
+The third. Copy its archive before the fourth, as in call 12:
+
+    ssh b300 'cd day && { TMEM_GPU_TIME=0 nohup setsid bash fkl-benchmarks/remote-package/run.sh w printed pack >> run.out 2>&1 < /dev/null & }'
+
+The fourth:
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w clusters >> run.out 2>&1 < /dev/null & }'
+
+The fifth, with the last `pack`. Then go on with call 15:
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w ncu pack >> run.out 2>&1 < /dev/null & }'
 
 **If all FP8 rows of the libraries miss the check input by the same amount** (for example 0.515625, should be 0.57872), no library is at fault: the GPU loses small products, as the RTX 4090 does. The day goes on. For FKL's rows
-`b4-day-tuning.md` has list C. The tables of the day are without these rows of the libraries, but all times are in the record, and the tables are made again at home, in a copy of the record.
+there is list C (after call 9). The tables of the day are without these rows of the libraries, but all times are in the record, and the tables are made again at home, in a copy of the record.
 
 **Two times for every row.** On a fast GPU a short call can end before the CPU has started the next one, and then the time of the call is the one of the CPU. So every row gets two times, each one the mean of 100 repetitions:
 - **the whole call**, in `timed` and in the first five starts of `printed`. No profiler is in these programs. They also say how long the CPU needs to start a call (`tables/start-times.csv`);
@@ -171,6 +244,7 @@ The two times also come from different starts, so a small difference is chance.
 **If CUPTI gives no GPU time** for a program, only its GPU times are lost, and the others go on. `smoke` tries it with every program. The step ends NOT COMPLETE, the log names the program: **ask the coordinator.** A program that fails with CUPTI in `smoke` does not start with it in a later step, until `smoke` has run
 again. If cuDNN's Python program is one of them, `check` compares the plans by the whole call, and the log says so.
 Nobody could run FKL's kernels on tensor memory with CUPTI before the day. So they get no GPU time before `timed` is complete, and then one small case runs first. If it fails, their GPU times go out of the step, and the smoke programs run again before the others go on, as after `b4`.
+`TMEM_GPU_TIME=0`, only in the calls after a STOP or on the word of the coordinator, leaves them out from the start: `gputime` and `printed` then end NOT COMPLETE, as wanted, and NO GPU TIME names these rows.
 
 **FlashInfer** 0.7.8 has seven rows (`pytorch-attention/e16_flashinfer_b300.md` in fkl-benchmarks): its own choice, and its two kernels on tensor memory. Six run in `timed`, `gputime` and `ncu`, the one with the affine step in
 `printed`; its counterpart is `flashinfer_tmem_bf16` for D 64 and `flashinfer_tmem_bf16@modular` for D 128, both in `timed`. `flashinfer_fp8`, the library's own choice for FP8, is always refused by the library: it has a message and no time.
@@ -223,18 +297,18 @@ on an RTX 5050, and for `check` from kernels that were compiled for the B300 wit
 | **all of it** | **399, and 15 for the downloads** | | | | |
 
 **How many hours we need.** The complete list with the downloads is 6 hours and 55 minutes. The machine waits for people only in the first half hour and after `b4test`, together about 30 minutes: **7 hours and 25 minutes**.
-With a second round it is **10 hours**. If there are only 8, `clusters` goes out first, `printed` second, and then it is 7. The shortest useful day ends after `gputime` and a `pack`, with the waiting: **3 hours and 45 minutes**.
+With a second round it is **11 hours**. If there are only 8, `clusters` goes out first, `printed` second, and then it is 7 hours and 20 minutes. The shortest useful day ends after `gputime` and a `pack`, with the waiting: **3 hours and 45 minutes**.
 
-**The second round.** If other rows of FKL have to count (`b4-day-tuning.md`, section 5), `b4`, `timed`, `gputime` and `ncu` run again, with `pack` twice: 160 minutes.
+**The second round.** If other rows of FKL have to count (`b4-day-tuning.md`, section 5), `b4`, `timed`, `gputime` and `ncu` run again with all 14 rows that can count, and `pack` twice (call 11): 186 minutes. `printed` then takes 30 more.
 
 **The order after the first steps, and what runs while people read**
 
 1. `machine build inputs smoke b4test`, 15 minutes, with `pipebuild` beside them. AMD reads the output of `b4test`, and `b4` waits for the answer only if a test failed.
-   If a test failed, do not let the machine wait: `check pipelines` need none of FKL's tests (26 minutes). Then comes the command of `b4-day-tuning.md`, section 1, with AMD's word.
+   If a test failed, do not let the machine wait: `check pipelines` need none of FKL's tests (26 minutes). Then comes one of the calls after call 9. AMD's word is enough, and it comes through the coordinator.
 2. `b4 check timed pack gputime ncu pipelines pack` in **one call**, 186 minutes: 90 up to the first `pack`, 160 up to the end of `gputime`. Copy the archive of the first `pack` while `gputime` runs (call 10). Nothing else runs beside a timed step. At home people decide with the scripts which rows of FKL count, and whether a second round is needed.
 3. **While people read the archive,** the same call goes on with `gputime`, `ncu` and `pipelines`, 96 minutes with the second `pack`. They do not depend on the decision, so the machine does not wait. `ncu` is cheap, and nobody can repeat it later without the machine.
-4. The second round, only if it is needed: `b4 timed pack gputime ncu pack`.
-5. `printed`, 157 minutes. It comes after the second round, because it takes FKL's rows from the newest `b4`.
+4. The second round, only if it is needed: `b4 timed pack gputime ncu pack`, 186 minutes (call 11).
+5. `printed`, 157 minutes, and 30 more after a second round. It comes after the second round, because for every row of FKL the newest `b4` that had this row counts.
 6. `clusters`, 34 minutes. It answers two questions for later work.
 7. `pack` once more, 1 minute, after each of these steps if possible.
 
@@ -249,7 +323,7 @@ Start it before `b4` only if the day goes on without FKL's kernels (`B4_ROWS=non
 folder `day/w`. Pipes and `&&` belong inside the quotation marks, and the name comes directly after `ssh`. If the home folder is small, put the full path of another folder in place of `day`. Do the same if the login name is the name of a person: every record holds the path of the work folder.
 
 **Start steps.** Variables stand before `nohup`, lists in double quotes, as in call 11. Never start `run.sh` plainly over SSH: it ends with the connection. Where this README, `b4-day-tuning.md` or a log says `bash run.sh <work folder> ...`,
-write it in this form. After a failed test `b4-day-tuning.md`, section 1, has the complete lists, and `check` has to run before them. While steps run, a second start changes nothing: `run.out` then says that `run.sh` already runs. If it says so although the status says ENDED, a program was left over: the second line below ends it.
+write it in this form. After a failed test the complete calls stand after call 9. While steps run, a second start changes nothing: `run.out` then says that `run.sh` already runs. If it says so although the status says ENDED, a program was left over: the second line below ends it.
 
 **Stop them on purpose.** The first line ends the script and the program on the GPU, and `day.log` says `stopped`. In `build`, `b4test` and `pipebuild` it can wait for a compiler: if the steps still run after ten seconds, the
 second line (with the minus before the number) ends the compiler too. The step that was running has to be repeated, and gets a new folder. Look whether the GPU is free after it. For `pipebuild` the file is `pipebuild.pid`:
@@ -281,6 +355,7 @@ The table has what `machine-check.sh` can say, and what we do then. The download
 | glibc older than 2.28, or musl | **stop, ask the owner**: PyTorch, cuDNN and flash-attention 4 do not run there. Perhaps the machine offers another system image |
 | the CPU is an Arm | go on with everything, in the order below the table |
 | less than 32 GB of memory | go on. If the system ends a build, repeat the step |
+| few usable cores | go on. The builds take longer |
 | no answer from a server | if the check says that a proxy is set, only try `fetch.sh`. If not, ask the owner whether the machine has a proxy. Without internet nothing of the package can start: **stop** |
 | a slow connection (`download speed`) | below 3 MB/s the downloads take more than 40 minutes. Go on, but fetch the attention part first (the list above), then the rest with a second plain call |
 | inside a job, or a job scheduler exists | go on if the check runs where the GPU is and says "inside a job: no". Else ask the owner how long the job may be: it needs the hours of the table above. With a shorter one, only the steps that fit, in the proposed order, and `pack` as the last one |
@@ -305,7 +380,7 @@ and the sources of the attention programs have no code that is only for x86. `fe
 
 `REHEARSAL=1` before every `run.sh` makes a practice day on a GPU without tensor memory (compute capability 8.9 or 12.x, for example an RTX 5050), with the same steps and calls. The first one: `REHEARSAL=1 bash run.sh <work folder> machine build inputs smoke b4test`.
 It sets `ARCH` for this GPU and `TOKENS=65536` by itself. The programs of the day are built and checked as on the day, then their stand-ins run: FKL's attention without tensor memory, with the rows `fkl_tmem_fp8` and `fkl_tmem_bf16` only.
-The lists A, B and C of `b4-day-tuning.md` need other rows, so a practice day does not have them. Of FlashInfer only the library's own choice runs, its rows say TEST, and `printed` is without it.
+The lists A, B and C need other rows, so a practice day does not have them. Of FlashInfer only the library's own choice runs, its rows say TEST, and `printed` is without it.
 In `b4test` the tests cannot run completely there, so the step ends NOT COMPLETE and `b4` waits, as after a failed test on the day. On the day both outputs then go to AMD, the author of these kernels, and somebody waits for the answer. A practice day has nobody to ask, and
 the answer is always the same: go on, with `B4_GO=1` and without `B4_ROWS`: `REHEARSAL=1 B4_GO=1 bash run.sh <work folder> b4 check timed pack gputime ncu pipelines pack`. CUTLASS's example 77 does not exist for such a GPU: `build` and what follows say so. Every line of the
 logs, every step's folder, every table and the archives say REHEARSAL: **no number of it is a result**. On a GPU with tensor memory `run.sh` stops with this setting.

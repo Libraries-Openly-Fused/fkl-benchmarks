@@ -211,7 +211,7 @@ def reduce():
             seen[x["version"], x["crops"], x["frame"]] += 1
             if x["ok"] == "no":
                 problems.append(f"reduce/{f}, N {x['crops']}, {x['frame']}, {x['version']}: WRONG: {x['statistic']}, {x['differing_values']} of {x['values']} values")
-                out.setdefault(x["version"], f"a wrong value in {f}")
+                out.setdefault(x["version"], f"wrong or not run in {f}")
         gone = [n for n in REDUCE if n not in out and any(seen[n, str(c), w] != STATISTICS for c in CROPS for w in FRAMES)]
         unchecked.update((f, n) for n in gone)
         if checks and gone:
