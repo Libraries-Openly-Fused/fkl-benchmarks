@@ -19,7 +19,7 @@
 # The guards are those of results/rx9060/repetitions-100/window.sh. Before every start the machine is idle: no Runner.Worker, a load average below 0.8 (1 minute), no process on the GPU (/sys/class/kfd/kfd/proc); if
 # it is not idle within IDLE_MAX seconds, the script stops. Every start has a clean environment (env -i): only the variables above and E16_DIMS, E16_SEQS, E16_CAUSAL, E16_VARIANTS, E16_ITERS and E16_WARMUP_MS,
 # which are for a rehearsal; without REHEARSAL=1 the program must come from a clean commit. A start that does not exit 0, whose CSV holds "# INCOMPLETE", or during which the sampler saw a Runner.Worker or a second GPU process, stops the script. The sampler reads the
-# clocks, the power and the temperatures of the GPU every 100 ms into window/gpu_clocks.csv. window/files.sha256 has every file that the program loads and that is not in this repository; it is checked at the end.
+# clocks, the power and the temperatures of the GPU about every 145 ms into window/gpu_clocks.csv. window/files.sha256 has every file that the program loads and that is not in this repository; it is checked at the end.
 set -u
 : "${E16_INPUT_DIR:?}" "${E16_FP8_INPUT_DIR:?}" "${E16_KERNEL_DIR:?}" "${E16_PLAN_CHOICES:?}" "${LD_LIBRARY_PATH:?}"
 BIN=$(realpath "$1")/bin; OUT=${2:?}; IDLE_MAX=${IDLE_MAX:-600}; KFD=/sys/class/kfd/kfd/proc

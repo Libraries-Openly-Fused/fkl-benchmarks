@@ -27,7 +27,8 @@ Inputs (byte for byte the files of the NVIDIA programs, the SHA-256 are in the n
 - **The kernels of Triton, aiter and PyTorch are started from C++**, on NVIDIA GPUs from Python. This takes Python's part out of their whole call and can only make them faster. The output of `flash` and `flash_fp16` is that of
   PyTorch's own call bit for bit, and the code of the 288 Triton kernels is the code that Triton's own launcher makes.
 - **The warm-up.** The clock of this GPU follows its power, and after a pause it needs more than a second of the same work until it stays. Every row runs for at least 2 s of GPU time and until two windows of 0.25 s agree
-  within 2 percent (10 s at most, the note says so).
+  within 2 percent (10 s at most, the note says so). After a pause the GPU sometimes stays at 1.9 GHz and 90 W for 0.3 to 0.9 s, and two windows can agree in that state too. In a rehearsal of four starts (3,412 timed rows) this
+  happened at the beginning of two warm-ups, was over 0.7 s after their start, and never reached a timed block.
 
 ## Build
 
@@ -71,13 +72,14 @@ python3 attention-rocm/choose_plans.py -o plans.tsv pass?/e16_attention_rocm.csv
 ```
 
 Then the ten timed starts, `starts/call/run1` to `run5` for the whole call and `starts/gpu/run1` to `run5` for the GPU time. 5 starts x 20 blocks are the 100 repetitions of a result. The first row moves from start to start,
-and the runs 2 and 4 go through the rows backwards, so a row does not always have the same one before it.
+and the runs 2 and 4 go through the rows backwards, so a row does not always have the same one before it. The ten starts take 6 hours and 45 minutes.
 
 ```bash
 E16_PLAN_CHOICES=plans.tsv attention-rocm/run_starts.sh build starts
 ```
 
-`python3 attention-rocm/check_clocks.py starts` then shows every row that did not run at the clock that the GPU keeps under load.
+`python3 attention-rocm/check_clocks.py starts` then shows every row that did not run at the clock that the GPU keeps under load, and every row whose memory clock was not
+that of most starts. It changes no result.
 
 ## Limits
 
@@ -86,5 +88,6 @@ E16_PLAN_CHOICES=plans.tsv attention-rocm/run_starts.sh build starts
 - **fp16, D = 64.** CK's template with a tile that CK does not ship (M 128, N 64) was a little faster than FKL in most of these configurations. The cause is not known.
 - **fp8 with one key far above the others.** Every fp8 row also runs once with such an input (S = 4096, one key above 4095 equal ones; every output should be 0.57872). These check rows have no time; the column `note` has what each library gives.
 - **aiter's FlyDSL kernel** is not here: its wrapper refuses this GPU (`flydsl_flash_attn_func requires gfx1201`).
+- **MIGraphX's tuning in fp16.** MIGraphX chooses the kernel with its own timing. In fp16 its choice was slower than its default in 6 of 20 configurations of the rehearsal. Both rows stay in the record.
 - **MIGraphX, fp8, S = 8192.** No time: its graph for fp8 products keeps the fp32 scores of all heads, 8.59 GB.
 - **Tokens of K and V in one byte.** The conversion in FKL's attention kernel runs again for every tile of Q, the one in a kernel of its own runs once. The fused row is not the faster one in every configuration; whether this is the reason was not tested.
