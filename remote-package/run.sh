@@ -20,14 +20,14 @@
 #                 speedups from speedups.csv of timed and gpu-speedups.csv of gputime: each one is the mean of 100 ratios, which is not the ratio of two means
 #        ncu      once under Nsight Compute: registers, occupancy, instruction types
 #        pack     all records so far in one archive, and the files above 100 MB in a second one, each with its checksum. The first one goes home first and names what is in the second
-# More steps, which only run when they are named (nobody starts them before the list of experiments is agreed):
+# More steps, which only run when they are named (README, "The calls of the day"):
 #        printed  the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8), products in bf16: e16_attention_cu, e16_cudnn_cu, example 77 of
 #                 CUTLASS with its two compositions, rows4 of e16_baselines.py and cuDNN's own kernels for K and V in FP8. FKL also has o * a + b on tensor memory (e16_tmem_affine_cu), with the rows that follow b4.
 #                 Its own check of the plans, five starts, five more with the GPU time, and ncu, about 157 minutes. Then the smoke programs again, as after b4
 #        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
 #        pipelines  the runs of these programs, about 17 minutes. pipelines.sh has both steps and their options
 #        clusters   do thread block clusters make FKL's attention with K and V in FP8 faster on this GPU, and its ReduceDPP? Needs no other step. clusters.sh has its parts and options
-# records/day.log has every line of all steps. A step that fails does not stop the others, but the exit code is 1 then; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
+# records/day.log has every line of all steps, and what each call was given. A step that fails does not stop the others, but the exit code is 1 then; a row that a library refuses says so in its CSV and the run goes on. No root, nothing outside the work folder.
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144, ARCH=103a, ROUNDS=5 (the starts of every program in timed, printed, pipelines and clusters: the paper's numbers need 5)
 #   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16), at every start: each compiler has build folders of its own, and a step runs only the programs of the named one
 #   B4_VERSION=fallback   the steps b4test, b4, timed, gputime, ncu and printed use the fallback version of B4, with its own tests and rows (default: final); printed has no affine rows on tensor memory then. We choose it, the script never does
@@ -38,6 +38,7 @@
 #   B4_GO=1   run b4 although a test of b4test failed, on AMD's word
 set -u; ulimit -c 0   # no core files: they are large and can hold anything
 unset LIMIT SOFT ONCE GT   # only the steps set them
+GIVEN=""; for v in REHEARSAL GPU HOSTCXX B4_GO B4_ROWS B4_VERSION B4_GPU FLASHINFER FKL_ROWS PIPELINES CLUSTERS ROUNDS TOKENS ARCH CAP PROBE_LIMIT COMPARE_LIMIT REDUCE_LIMIT; do [ -z "${!v+x}" ] || GIVEN="$GIVEN$v=\"${!v}\" "; done   # for day.log
 W=$(cd "${1:?usage: bash run.sh <work folder> [step ...]}" && pwd) || exit 1; shift
 GPU=${GPU:-0}; HERE=$(cd "$(dirname "$0")" && pwd); R=""; case ${REHEARSAL:-0} in 0) ;; 1) . "$HERE/rehearsal.sh";; *) echo "REHEARSAL is 1 or 0, not '$REHEARSAL'"; exit 1;; esac
 TOKENS=${TOKENS:-262144}; ARCH=${ARCH:-103a}; ROUNDS=${ROUNDS:-5}
@@ -69,7 +70,10 @@ FORM="^(,($ROWSOK))+\$"; [[ ,$ROWSFKL =~ $FORM ]] || { echo "FKL_ROWS=$ROWSFKL: 
 [ -x $CUDA/bin/nvcc ] || { echo "no toolkit in $CUDA: run fetch.sh first"; exit 1; }
 for p in $W/*; do [ ! -L "$p" ] || [ "$p" = $CUDA ] || { echo "STOP: $p is a link to $(readlink "$p"). The steps write into the work folder, and must not change files outside it"; exit 1; }; done
 mkdir -p $REC $W/tmp $I16 $I8; unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME; mkdir -p $W/home; export HOME=$W/home TMPDIR=$W/tmp CUOBJDUMP=$CUDA/bin/cuobjdump   # CUOBJDUMP: for cuda_code_record.py
-exec 9> $W/$([ "$STEPS" = pipebuild ] && echo pipebuild || echo run).lock; flock -n 9 || { echo "run.sh already runs on $W"; exit 1; }
+LOCK=$W/$([ "$STEPS" = pipebuild ] && echo pipebuild || echo run); exec 9> $LOCK.lock; flock -n 9 || { echo "run.sh already runs on $W"; exit 1; }
+echo $$ > $LOCK.pid   # run.pid or pipebuild.pid: the status and the stop lines of the README read it. A second call never gets here, so it always names the one that has the lock
+call() { echo "$(date +%H:%M:%S)$R == $*"; }   # for day.log: what this call was given, and its end. If the end is missing and nothing runs, the machine was perhaps started again
+call "call $$ on $(date +%F): ${GIVEN}run.sh $STEPS" | tee -a $REC/day.log; trap 'call "end of the call $$: exit code $?" >> $REC/day.log' EXIT
 command -v nvidia-smi > /dev/null || nvidia-smi() { return 1; }   # a machine without a driver, for a build
 SMI="nvidia-smi -i $GPU"; $SMI --query-gpu=name --format=csv,noheader > /dev/null 2>&1 || [ "$STEPS${CAP:+ named}" = "pipebuild named" ] || { echo "nvidia-smi finds no GPU $GPU"; exit 1; }
 # the CPU cores next to this GPU (first 8), and build jobs
@@ -265,7 +269,7 @@ five_starts() {   # five_starts [record of the whole calls, or none]: timed, and
   local r e=$E100 p=$P100 bad=$LACK; [ -n "$CHOICES" ] && cp $CHOICES $OUT/ || say "  no check yet: only the libraries' own choices are timed"; fi_ready || bad=1; sampler
   heat_up $OUT fkl=$ROWSFKL cudnn= cutlass77=cutlass77_fp8,cutlass77_bf16 || bad=1
   [ -z "${GT:-}" ] || { e=$E100GPU; p=$P100GPU; }
-  for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  start $(( r + 1 ))"; programs $OUT/run$(( r + 1 )) $r $(( r % 2 )) "E16_PROFILE=0 $e" "$p" || bad=1; start_right $OUT/run$(( r + 1 )) || bad=1; done
+  for r in $(seq 0 $(( ROUNDS - 1 ))); do say "  start $(( r + 1 )) of $ROUNDS"; programs $OUT/run$(( r + 1 )) $r $(( r % 2 )) "E16_PROFILE=0 $e" "$p" || bad=1; start_right $OUT/run$(( r + 1 )) || bad=1; done
   kill $SAMPLER; tables $OUT $SRC ${1:-} || bad=1; tmem_said; return $bad
 }
 do_timed() { echo $B4_VERSION > $OUT/version.txt; need $PY && built_e16 && tmem_rows && five_starts; }
@@ -418,7 +422,7 @@ affine_heat_up() {   # affine_heat_up <tmem_affine or tmem_affine_scalar>: the f
 printed_starts() {   # printed_starts <folder>: five starts of all programs of printed, in turn
   local r p order e=$E100 o=$P100 bad=0; [ -z "$GT" ] || { e=$E100GPU; o=$P100GPU; }
   for r in $(seq 0 $(( ROUNDS - 1 ))); do
-    say "  start $(( r + 1 ))${GT:+ with the GPU time}"; order=$all; [ $(( r % 2 )) = 1 ] && order=$back
+    say "  start $(( r + 1 )) of $ROUNDS${GT:+ with the GPU time}"; order=$all; [ $(( r % 2 )) = 1 ] && order=$back
     for p in $order; do printed_run $p $1/run$(( r + 1 ))/$p env E16_ROTATE=$r $e ${ONLY[$p]:-} ${CMD[$p]} $([[ $p = rows4 || $p = flashinfer ]] && echo --rotate $r $o) || bad=1; done; start_right $1/run$(( r + 1 )) || bad=1
   done; return $bad
 }
@@ -479,7 +483,7 @@ log() { say "$@" | tee -a $REC/day.log; }
 . $HERE/pipelines.sh   # the steps pipebuild and pipelines
 . $HERE/clusters.sh    # the step clusters
 main() {
-declare -A RESULT; local failed=0; trap 'kill ${CHILD:-} ${SAMPLER:-} 2> /dev/null; echo; log "stopped"; exit 1' INT TERM HUP
+local RESULT=() failed=0 r; trap 'kill ${CHILD:-} ${SAMPLER:-} 2> /dev/null; echo; log "stopped"; exit 1' INT TERM HUP
 for s in $STEPS; do
   quiet $s   # pipelines.sh: a timed step and pipebuild wait for each other
   k=""; while [ -e $REC/$s$k ]; do k=-$(( ${k#-} + 1 )); done; OUT=$REC/$s$k; mkdir -p $OUT; t=$(date +%s); log "== $s (records/$s$k)"
@@ -487,8 +491,8 @@ for s in $STEPS; do
   ABORT=0; AFFRAN=0; GONE=""; OUTOF=0; do_$s > >(tee -a $OUT/console.txt $REC/day.log) 2>&1; rc=$?; [ $OUTOF = 0 ] || rc=1; sleep 0.2
   [[ $s = b4test || $s = b4 || $s$AFFRAN = printed1 ]] && [ $ABORT = 0 ] && { after_tmem > >(tee -a $OUT/console.txt $REC/day.log) 2>&1 || rc=1; sleep 0.2; }
   flock -u 7 2> /dev/null; [ $rc = 0 ] || failed=1; [ -z "$R" ] || rehearsal_mark $OUT
-  ( cd $OUT && find . -type f ! -name SHA256SUMS | sort | xargs -d '\n' sha256sum > SHA256SUMS ); RESULT[$s]="$([ $rc = 0 ] && echo ok || echo "NOT COMPLETE"), $(( ($(date +%s) - t + 30) / 60 )) min"; log "== $s: ${RESULT[$s]}"; [ $ABORT = 0 ] || exit 1
+  ( cd $OUT && find . -type f ! -name SHA256SUMS | sort | xargs -d '\n' sha256sum > SHA256SUMS ); r="$([ $rc = 0 ] && echo ok || echo "NOT COMPLETE"), $(( ($(date +%s) - t + 30) / 60 )) min"; RESULT+=("$(printf '%-9s %s' $s "$r")"); log "== $s: $r"; [ $ABORT = 0 ] || exit 1
 done
-echo; for s in $STEPS; do printf '%-9s %s\n' $s "${RESULT[$s]}"; done; return $failed
+echo; printf '%s\n' "${RESULT[@]}"; return $failed
 }
 main; exit $?

@@ -2,11 +2,109 @@
 
 Everything runs in one work folder, without root, without a password and without a credential. The programs get a home folder of their own in it. All repositories are public.
 
-The package comes with `git clone --depth 1 -b remote-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git`, in the folder `remote-package`; the whole clone takes 554 MB on the disk, 90 MB of them in `.git`. The machine needs git, curl, tar, xz, make
+## The calls of the day
+
+In this order. Every line is one complete call from our computer: it needs no terminal on the machine and starts from nothing. "Over SSH" below says what `b300` and `day` stand for: choose the folder `day` before the first call. The minutes are for the B300 and calculated ("The day in one table").
+
+**1. Look** (1 minute). This leaves nothing on the machine but the empty folder. "The first half hour" below says what to do with the result:
+
+    ssh b300 'mkdir -p day && cd day && sh -s' < remote-package/machine-check.sh
+
+**2. Does a program go on without the connection?** (2 minutes) Some machines end everything of a user after the last logout. Start a small one, close all connections, wait a minute, look again. It has to say 1:
+
+    ssh b300 'nohup setsid sleep 600 > /dev/null 2>&1 < /dev/null &'
+    ssh b300 'pgrep -fxc "sleep 600"'
+
+**3. Get the package** (1 minute):
+
+    ssh b300 'cd day && git clone --depth 1 -b remote-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git'
+
+**4. The downloads** (15 minutes at 8 MB/s). The second line says how far they are. They are ready when it shows ALL READY. If it says ENDED without that, make the first call again: finished items are kept.
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/fetch.sh w >> fetch.out 2>&1 < /dev/null & }'
+    ssh b300 'tail -n 5 day/fetch.out; flock -n day/w/state/fetch.lock true && echo ENDED || echo RUNS'
+
+**5. The first call** (15 minutes). It comes back at once, and the steps go on without the connection, as in every call below that starts steps:
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w machine build inputs smoke b4test >> run.out 2>&1 < /dev/null & }'
+
+**6. `pipebuild` beside it** (8 minutes):
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w pipebuild >> build.out 2>&1 < /dev/null & }'
+
+**7. The status,** at any time. The first line shows the end of the log and says whether the steps still run, the second one the same for `pipebuild`. The third one shows every call with its variables, and every step with its result. The last one
+only comes back when the steps have ended (if the connection is lost, make the call again), and shows one line for each step:
+
+    ssh b300 'tail -n 5 day/w/records/day.log; kill -0 $(cat day/w/run.pid) 2> /dev/null && echo RUNS || echo ENDED'
+    ssh b300 'tail -n 5 day/build.out; kill -0 $(cat day/w/pipebuild.pid) 2> /dev/null && echo RUNS || echo ENDED'
+    ssh b300 'grep "== " day/w/records/day.log'
+    ssh b300 'tail --pid=$(cat day/w/run.pid) -f /dev/null; tail -n 15 day/run.out'
+
+**8. The output of the two tests for AMD,** as soon as `b4test` has ended. One file with everything (after a repeated step the folder is `b4test-1`):
+
+    ssh b300 'cd day/w/records/b4test && tail -n +1 console.txt test-*/stdout.txt test-*/stderr.txt' > b4test.txt
+
+Lines such as `Success!! (... 17408 of 18432 values are wrong ...)` are right: these tests imitate a wrong machine and must find its wrong values.
+
+**9. The second call** (186 minutes: 90 up to the first `pack`, 160 up to the end of `gputime`), when the first one has ended. If a test of `b4test` failed, other calls come first ("The order after the first steps" below):
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 check timed pack gputime ncu pipelines pack >> run.out 2>&1 < /dev/null & }'
+
+**10. Copy the archive of the first `pack`** while `gputime` runs. The last line has to say OK for every archive:
+
+    rsync -a --partial b300:day/w/records-* .
+    sha256sum -c records-*.sha256
+
+**An archive may be copied while `gputime` or `ncu` runs,** because the GPU time does not depend on the CPU, **or when no call runs. Never during `timed`, `pipelines`, `printed` or `clusters`.** If a copy is not ready before `pipelines` begins, stop it: the same line goes on later where it was,
+also after a lost connection. `scp` in place of `rsync -a --partial` does it too, but starts again.
+
+**11. The second round** (160 minutes), only on the word of the coordinator. Put the rows of that word in place of `ROWS`, in the form `row,row|row`, and `B4_GO=1` before them if a test of `b4test` failed:
+
+    ssh b300 'cd day && { B4_ROWS="ROWS" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack >> run.out 2>&1 < /dev/null & }'
+
+**12. `printed`** (157 minutes, perhaps up to 175), with a `pack`. It takes FKL's rows from the newest `b4`, so it comes after the second round:
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w printed pack >> run.out 2>&1 < /dev/null & }'
+
+**13. `clusters`** (34 minutes):
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w clusters >> run.out 2>&1 < /dev/null & }'
+
+**14. The last `pack`** (1 minute):
+
+    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w pack >> run.out 2>&1 < /dev/null & }'
+
+**15. Copy the newest pair of archives.** Every `pack` holds everything so far, so at the end only the newest pair is needed, and the large archive goes home once. Put the time of the last `pack`, which the first line shows, in place of `TIME`:
+
+    ssh b300 'cd day/w && ls -t records-*.tar.gz | head -n 2'
+    rsync -a --partial b300:day/w/records-TIME* .
+    sha256sum -c records-TIME*.sha256
+
+**16. The end of the day.** The machine is given back only when all of this is true:
+
+- the last `pack` is ok, its pair of archives is at home, and `sha256sum -c` says OK for both;
+- both are unpacked at home, and `SHA256SUMS` is right in every step folder (a step that was stopped has none). This says it for every folder, then for the large files, and then shows the calls and steps:
+
+      mkdir day-TIME && for a in records-TIME*.tar.gz; do tar -xzf $a -C day-TIME; done
+      cd day-TIME && for d in records/*/; do ( cd $d && sha256sum -c --quiet SHA256SUMS && echo "$d OK" ); done; sha256sum -c large-files.txt; grep "== " records/day.log
+
+- `day.log` names every step;
+- the coordinator has written that the record is complete.
+
+Nothing is deleted on the machine before that word. Then ask the owner whether our folder has to go.
+
+## If you take over from somebody
+
+The status (7) says whether steps still run, and **nothing is started while it says RUNS.** The newest line `== call` in `day.log` has the steps and the variables of the last call, and the line `== end of the call` its exit code; if that line is missing and nothing runs, the machine was perhaps started again.
+A step is finished if it has a line `== <step>: ok`. After NOT COMPLETE the lines before it say what is missing. Then go on in the list above with the first step that has no result, with the same variables as in the last call.
+
+## What the package has
+
+The package is the folder `remote-package` on the branch of the same name of fkl-benchmarks (call 3); the whole clone takes 554 MB on the disk, 90 MB of them in `.git`. The machine needs git, curl, tar, xz, make
 and a g++ of version 11 to 16 with its gcc. If the default g++ is another one, `HOSTCXX=g++-14` names one, at every start of `run.sh`: each compiler has build folders
 of its own, and a step runs only the programs of the named one and says so in its log. **The path of the work folder must not contain a space**: both scripts stop then.
 
-The sections "Over SSH" and "The first half hour" below have the calls for a machine that we only reach over SSH, and what to do if the check finds something.
+"The first half hour" below says what to do if the check of the machine finds something.
 
 1. **Machine:** `sh machine-check.sh` says whether the machine fits (GPU, driver, free disk, cores, other users of the GPU, whether we could reset a GPU ourselves). It changes nothing and tries nothing.
 2. **Downloads, first and in parallel:** `bash fetch.sh <work folder> [MB/s]` prints the size and the expected time of every item, then fetches all of them side by side. Every item has a fixed version, and
@@ -31,7 +129,7 @@ The sections "Over SSH" and "The first half hour" below have the calls for a mac
 | timed | the comparison, more than an hour (calculated): the rows of FKL that passed `b4` and all rows of the libraries, in turn, FlashInfer's own choice and its kernels on tensor memory too, five starts of every program, each one checked for wrong outputs. A missing row of FKL is named, and the step ends NOT COMPLETE. If FP8 or bf16 has no row, `timed`, `gputime` and `ncu` do not start; `B4_ROWS=none` runs the libraries alone. |
 | gputime | the same starts once more, with the time that the GPU alone needs for a call ("Two times for every row" below). Its table `every-row.csv` has both times of every row |
 | ncu | registers, occupancy and instruction types of every row, FKL's on tensor memory too |
-| pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder |
+| pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder. Every `pack` holds everything so far: at the end only the newest pair is needed, and the large archive goes home once, after the last `pack` |
 
 **A program that fails costs only its own rows.** If a program is not there, crashes, reaches its time limit or computes wrong, the log names it, the step ends NOT COMPLETE, and the rows of all other programs are in the tables.
 - **Wrong outputs:** a row and point that was wrong in one of the five starts of the whole calls is in no table, not in those of the GPU times either, and the log names it: NOT IN THE TABLES, NOT IN THE GPU TIMES. If it was wrong only with the GPU time, it is not in the tables of `gputime`, and those of `timed` stay as they are.
@@ -49,7 +147,7 @@ then the next call is `smoke pipelines pack`, and `gputime` and `ncu` only if th
 While you wait: `bash run.sh <work folder> pack`. It starts nothing on the GPU. Bring that archive home, AMD needs `gputime/first-tmem` from it.
 
 **If all FP8 rows of the libraries miss the check input by the same amount** (for example 0.515625, should be 0.57872), no library is at fault: the GPU loses small products, as the RTX 4090 does. The day goes on. For FKL's rows
-`b4-day-tuning.md` has list C. The tables of the day are without these rows of the libraries, but all times are in the record, and the tables are made again at home.
+`b4-day-tuning.md` has list C. The tables of the day are without these rows of the libraries, but all times are in the record, and the tables are made again at home, in a copy of the record.
 
 **Two times for every row.** On a fast GPU a short call can end before the CPU has started the next one, and then the time of the call is the one of the CPU. So every row gets two times, each one the mean of 100 repetitions:
 - **the whole call**, in `timed` and in the first five starts of `printed`. No profiler is in these programs. They also say how long the CPU needs to start a call (`tables/start-times.csv`);
@@ -79,10 +177,12 @@ Nobody could run FKL's kernels on tensor memory with CUPTI before the day. So th
 Nothing else needs FlashInfer. `FLASHINFER=0` before `run.sh` leaves it out.
 
 **100 repetitions.** Every time that the paper could print is the mean of 100 repetitions: five starts of the program (`run1` to `run5`) with 20 repetitions of every row. The order of the programs changes from start
-to start, and one run before the first start warms the GPU (`heat-up`, not used). This holds for `timed`, `gputime`, `printed`, `pipelines` and the parts `compare` and `reduce` of `clusters`. Every single repetition is in a file `*_repetitions.csv`.
+to start, and one run before the first start warms the GPU (`heat-up`, not used). This holds for `timed`, `gputime`, `printed` and `pipelines`.
+The parts `compare` and `reduce` of `clusters` have the same 100 repetitions, but no such run before the first start: each start warms the GPU itself, with 500 ms of calls before the first times of every configuration (`compare`) or of every pair
+of rows (`reduce`). Every single repetition is in a file `*_repetitions.csv`.
 A speedup is the mean of 100 ratios, each one of two values with the same start and the same number of the repetition. `tables.py` makes the tables at the end of a step, with the script that makes the
 printed ones (`scripts/repetitions_tables.py` of fkl-benchmarks): `tables/times.csv` and `tables/speedups.csv` in the record, where `tables/compared.csv` lists the comparisons. In the attention every row is compared
-with each row of FKL that does the same work; of two rows of FKL the variant is on top. `python3 tables.py <record> 5 "<name of the GPU>" <work folder>/fkl-benchmarks` makes them again, with the record of the whole calls as a fifth argument for one with GPU times.
+with each row of FKL that does the same work; of two rows of FKL the variant is on top. `python3 tables.py <record> 5 "<name of the GPU>" <work folder>/fkl-benchmarks` makes them again, with the record of the whole calls as a fifth argument for one with GPU times. **Do this only in a copy of the record:** it writes over the tables, and then the checksums of the step no longer fit.
 
 One more step only runs when it is named, `printed` (about 157 minutes): the three cases of the paper's E16 (attention alone, then o * a + b, K and V stored in FP8) with FKL, cuDNN, CUTLASS's
 example 77 and flash-attention 4, all products in bf16. For K and V stored in FP8 it also has cuDNN's own kernels, which convert them inside: `cudnn_fp8kv_python` is what cuDNN chooses by itself (only D = 128),
@@ -90,10 +190,10 @@ example 77 and flash-attention 4, all products in bf16. For K and V stored in FP
 are the separate step made with the library itself: it converts K, then V, to bf16 and then runs the attention, three kernels per call.
 On tensor memory FKL has the case o * a + b in bf16 (`e16_tmem_affine_cu`, folder `tmem_affine`): once with the step inside the last operation of the attention, and once as a second kernel. These rows follow
 the bf16 rows that passed `b4`, so nobody has to choose them on the day; `B4_ROWS=none` leaves them out. Their heat-up is their check: a wrong row takes only itself away, and a program that hangs or crashes only its own rows.
-The last section of `b4-day-tuning.md` has the rules. After the step the smoke programs run again. The step waits until the list of experiments is agreed.
+The last section of `b4-day-tuning.md` has the rules. After the step the smoke programs run again. `printed` and `clusters` run, unless the coordinator has said before the day that one of them stays out.
 
 `bash run.sh <work folder> check timed` runs only these two steps. A repeated step gets a new folder, nothing is overwritten. A failed step does not stop the others, except where the table says so, but `run.sh` ends with exit code 1, and a row that a
-library refuses says so in its CSV. `records/day.log` has every line of the day.
+library refuses says so in its CSV. `records/day.log` has every line of the day, and what every call was given.
 
 ## The day in one table
 
@@ -117,7 +217,7 @@ on an RTX 5050, and for `check` from kernels that were compiled for the B300 wit
 | **the normal day** | **183** | | | | |
 | `pipebuild` | 8 | the programs of the application pipelines. No GPU needed: it can run beside the steps from `machine` to `b4test` | `fetch.sh` | `pipelines` | 3rd, with `pipelines` |
 | `pipelines` | 17 | the paper's preprocessing and reduction programs on this GPU: FKL against OpenCV, NPP and Thrust | `pipebuild` | the B300 in that section of the paper | 3rd |
-| `printed` | 157 (187 if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8. Both times | `build`, `inputs`, and `b4` and `timed` for FKL's rows on tensor memory | the B300 in that section of the paper | 2nd |
+| `printed` | 157, perhaps up to 175 (30 more if FKL's `_scalar` rows run too) | the three cases of the paper's attention section on this GPU: attention alone, with a step after it (FKL also on tensor memory), and with K and V stored in FP8. Both times | `build`, `inputs`, and `b4` and `timed` for FKL's rows on tensor memory | the B300 in that section of the paper | 2nd |
 | `clusters` | 34 | do thread block clusters make FKL's attention faster on this GPU, and its ReduceDPP? | `fetch.sh` | the answer to these two questions. No other step needs it | **1st** |
 | **the named steps** | **216** | | | | |
 | **all of it** | **399, and 15 for the downloads** | | | | |
@@ -131,7 +231,7 @@ With a second round it is **10 hours**. If there are only 8, `clusters` goes out
 
 1. `machine build inputs smoke b4test`, 15 minutes, with `pipebuild` beside them. AMD reads the output of `b4test`, and `b4` waits for the answer only if a test failed.
    If a test failed, do not let the machine wait: `check pipelines` need none of FKL's tests (26 minutes). Then comes the command of `b4-day-tuning.md`, section 1, with AMD's word.
-2. `b4 check timed pack gputime ncu pipelines pack` in **one call**, 186 minutes: 90 up to the first `pack`, 160 up to the end of `gputime`. **Copy the archive of the first `pack` at once:** then the copy falls into the trial of FKL's kernels and the heat-up of `gputime`, whose times nobody uses. Nothing else runs beside a timed step. At home people decide with the scripts which rows of FKL count, and whether a second round is needed.
+2. `b4 check timed pack gputime ncu pipelines pack` in **one call**, 186 minutes: 90 up to the first `pack`, 160 up to the end of `gputime`. Copy the archive of the first `pack` while `gputime` runs (call 10). Nothing else runs beside a timed step. At home people decide with the scripts which rows of FKL count, and whether a second round is needed.
 3. **While people read the archive,** the same call goes on with `gputime`, `ncu` and `pipelines`, 96 minutes with the second `pack`. They do not depend on the decision, so the machine does not wait. `ncu` is cheap, and nobody can repeat it later without the machine.
 4. The second round, only if it is needed: `b4 timed pack gputime ncu pack`.
 5. `printed`, 157 minutes. It comes after the second round, because it takes FKL's rows from the newest `b4`.
@@ -146,54 +246,17 @@ Start it before `b4` only if the day goes on without FKL's kernels (`B4_ROWS=non
 ## Over SSH
 
 `b300` is the name of the machine in `~/.ssh/config` on our computer. On the machine everything is in one folder of the home folder, here `day`: the package in `day/fkl-benchmarks/remote-package`, the work
-folder `day/w`. Every line below is one complete call, needs no terminal and starts from nothing. Pipes and `&&` belong inside the quotation marks, and the name comes directly after `ssh`. If the home folder is small, put the full path of another folder in place of `day`.
+folder `day/w`. Pipes and `&&` belong inside the quotation marks, and the name comes directly after `ssh`. If the home folder is small, put the full path of another folder in place of `day`. Do the same if the login name is the name of a person: every record holds the path of the work folder.
 
-**Look first.** This leaves nothing on the machine but the empty folder:
-
-    ssh b300 'mkdir -p day && cd day && sh -s' < remote-package/machine-check.sh
-
-**Does a program go on without the connection?** Some machines end everything of a user after the last logout. Start a small one, close all connections, wait a minute, look again. It has to say 1:
-
-    ssh b300 'nohup setsid sleep 600 > /dev/null 2>&1 < /dev/null &'
-    ssh b300 'pgrep -fxc "sleep 600"'
-
-**Get the package, then the downloads:**
-
-    ssh b300 'cd day && git clone --depth 1 -b remote-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git'
-    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/fetch.sh w > fetch.out 2>&1 < /dev/null & echo $! > fetch.pid; }'
-
-**Start steps.** The call comes back at once, and the steps go on without the connection. Variables stand before `nohup`, lists in double quotes:
-
-    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w machine build inputs smoke b4test > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
-    ssh b300 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 check timed pack gputime ncu pipelines pack > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
-
-These are the two calls of the day. The next one is only an example for variables, after a failed test: `b4-day-tuning.md`, section 1, has the complete lists, and `check` has to run before it:
-
-    ssh b300 'cd day && { B4_GO=1 B4_ROWS="row,row|row" nohup setsid bash fkl-benchmarks/remote-package/run.sh w b4 timed pack gputime ncu pack > run.out 2>&1 < /dev/null & echo $! > run.pid; }'
-
-`pipebuild` can run beside them, with names of its own: `pipebuild > build.out ... echo $! > build.pid`. Never start `run.sh` plainly over SSH: it ends with the connection.
-
-**Follow them.** The first call shows the last lines and says whether the steps still run. The second one only comes back when they have ended (if the connection is lost, make the call again). `run.out` ends with one line for each step:
-
-    ssh b300 'tail -n 5 day/w/records/day.log; kill -0 $(cat day/run.pid) 2> /dev/null && echo RUNS || echo ENDED'
-    ssh b300 'tail --pid=$(cat day/run.pid) -f /dev/null; tail -n 15 day/run.out'
-
-**Bring the output of the two tests home**, as soon as `b4test` has ended, for AMD. One file with everything (after a repeated step the folder is `b4test-1`):
-
-    ssh b300 'cd day/w/records/b4test && tail -n +1 console.txt test-*/stdout.txt test-*/stderr.txt' > b4test.txt
+**Start steps.** Variables stand before `nohup`, lists in double quotes, as in call 11. Never start `run.sh` plainly over SSH: it ends with the connection. Where this README, `b4-day-tuning.md` or a log says `bash run.sh <work folder> ...`,
+write it in this form. After a failed test `b4-day-tuning.md`, section 1, has the complete lists, and `check` has to run before them. While steps run, a second start changes nothing: `run.out` then says that `run.sh` already runs. If it says so although the status says ENDED, a program was left over: the second line below ends it.
 
 **Stop them on purpose.** The first line ends the script and the program on the GPU, and `day.log` says `stopped`. In `build`, `b4test` and `pipebuild` it can wait for a compiler: if the steps still run after ten seconds, the
-second line (with the minus before the number) ends the compiler too. The step that was running has to be repeated, and gets a new folder. Look whether the GPU is free after it:
+second line (with the minus before the number) ends the compiler too. The step that was running has to be repeated, and gets a new folder. Look whether the GPU is free after it. For `pipebuild` the file is `pipebuild.pid`:
 
-    ssh b300 'kill -TERM $(cat day/run.pid)'
-    ssh b300 'kill -TERM -$(cat day/run.pid)'
+    ssh b300 'kill -TERM $(cat day/w/run.pid)'
+    ssh b300 'kill -TERM -$(cat day/w/run.pid)'
     ssh b300 'nvidia-smi --query-compute-apps=pid,name --format=csv'
-
-**Bring the archives home**, after every `pack`. `rsync` goes on where it was if the connection breaks; `scp` does it too, but starts again. The last line has to say OK for every archive:
-
-    rsync -a --partial b300:day/w/records-* .
-    scp b300:day/w/records-* .
-    sha256sum -c records-*.sha256
 
 ## The first half hour
 
@@ -211,7 +274,7 @@ The table has what `machine-check.sh` can say, and what we do then. The download
 | more than one GPU | go on. `GPU=<number>` before every `run.sh` names a free one, by its number in `nvidia-smi`, and always the same one. If `CUDA_VISIBLE_DEVICES` is set, somebody has chosen: take that number. The machine is only for us, so a second free GPU can take the tests of FKL: `B4_GPU=<number>` for `b4test` |
 | another program uses the GPU | a surprise, because the machine is only for us: ask the owner whose program it is, and take another free GPU until then. We never stop it. Nothing is timed beside it |
 | GPU counters only for administrators, or not known | go on **without `ncu`**, and ask the owner whether we may open them (the option `NVreg_RestrictProfilingToAdminUsers=0` of the NVIDIA kernel module, and the driver has to be loaded again: so before the first run, or after the last one). In `printed` only the part `ncu` at the end is then missing, and the step says NOT COMPLETE. No time depends on them |
-| less than 30 GB free | first another folder: the check shows the space of three others. With 25 to 30 GB go on **without `pipelines` and `clusters`**: `ONLY="toolkit uv env flashinfer cudnn929 rows b4 b4old cutlass frontend"` before `fetch.sh` (about 24 GB, calculated). With less: ask the owner |
+| less than 30 GB free | (after the downloads the step `machine` can say this again: then 11 GB are enough) first another folder: the check shows the space of three others. With 25 to 30 GB go on **without `pipelines` and `clusters`**: `ONLY="toolkit uv env flashinfer cudnn929 rows b4 b4old cutlass frontend"` before `fetch.sh` (about 24 GB, calculated). With less: ask the owner |
 | the folder cannot be written, or programs may not run in it (noexec) | another folder. If there is none: ask the owner |
 | no g++ 11 to 16 | if the check names another one, go on with `HOSTCXX=g++-14` (its name) before every `run.sh`. If there is none: ask the owner whether we may install one, with its gcc (for example the package `g++-14`). The downloads go on, `build` does not |
 | `make`, `git`, `curl`, `tar`, `xz` or `flock` is missing (`fetch.sh` says it for the last one) | ask the owner whether we may install it |
@@ -223,8 +286,8 @@ The table has what `machine-check.sh` can say, and what we do then. The download
 | inside a job, or a job scheduler exists | go on if the check runs where the GPU is and says "inside a job: no". Else ask the owner how long the job may be: it needs the hours of the table above. With a shorter one, only the steps that fit, in the proposed order, and `pack` as the last one |
 | the CPU time of a program is limited | ask the owner: long steps would be ended in the middle |
 | none of tmux, screen, nohup | no problem: one of `nohup` and `setsid` is enough. Without both: `(trap "" HUP; exec bash ...)` in place of `nohup setsid bash ...` |
-| the small program of "Over SSH" is gone after a logout | keep one connection open for the whole day (`ssh -N b300` in a terminal), and ask the owner whether the machine can let programs go on |
-| inside a container | go on. Ask the owner whether the folder is still there after a restart of the container, and bring every archive home at once |
+| the small program of call 2 is gone after a logout | keep one connection open for the whole day (`ssh -N b300` in a terminal), and ask the owner whether the machine can let programs go on |
+| inside a container | go on. Ask the owner whether the folder is still there after a restart of the container, and bring every archive home as soon as it may be copied (call 10) |
 
 If the check says "MISSING: nothing", start `fetch.sh` at once, then the first call, `machine build inputs smoke b4test`.
 
@@ -244,8 +307,11 @@ and the sources of the attention programs have no code that is only for x86. `fe
 It sets `ARCH` for this GPU and `TOKENS=65536` by itself. The programs of the day are built and checked as on the day, then their stand-ins run: FKL's attention without tensor memory, with the rows `fkl_tmem_fp8` and `fkl_tmem_bf16` only.
 The lists A, B and C of `b4-day-tuning.md` need other rows, so a practice day does not have them. Of FlashInfer only the library's own choice runs, its rows say TEST, and `printed` is without it.
 In `b4test` the tests cannot run completely there, so the step ends NOT COMPLETE and `b4` waits, as after a failed test on the day. On the day both outputs then go to AMD, the author of these kernels, and somebody waits for the answer. A practice day has nobody to ask, and
-the answer is always the same: go on, with `B4_GO=1` and without `B4_ROWS`: `REHEARSAL=1 B4_GO=1 bash run.sh <work folder> b4 check timed pack gputime ncu pack`. CUTLASS's example 77 does not exist for such a GPU: `build` and what follows say so. Every line of the
+the answer is always the same: go on, with `B4_GO=1` and without `B4_ROWS`: `REHEARSAL=1 B4_GO=1 bash run.sh <work folder> b4 check timed pack gputime ncu pipelines pack`. CUTLASS's example 77 does not exist for such a GPU: `build` and what follows say so. Every line of the
 logs, every step's folder, every table and the archives say REHEARSAL: **no number of it is a result**. On a GPU with tensor memory `run.sh` stops with this setting.
+
+All steps belong to a practice day, in the order of "The calls of the day", with `REHEARSAL=1` before every `nohup`. "Stop, ask the owner" does not count there for the other kind of GPU, nor for a program of the desktop that does nothing.
+Measured on an RTX 5050 (2026-12-30): 3 hours and 59 minutes in all: first call 9 minutes, second one 63 without `pipelines`, `pipelines` 19, `printed` 111, `clusters` 31.
 
 ## The application pipelines of the paper
 
@@ -276,7 +342,7 @@ another program on the GPU or a compiler shows up during it (looked at every 2 s
 repetition is missing, that program does not start again and the others go on (`check.txt` says why).
 
 **Tables.** `tables/against-rtx4090.csv` has the ratios of this GPU beside the official ones of the RTX 4090. `python3 pipelines_check_test.py <work folder>/fkl-benchmarks-pipelines` tests `pipelines_check.py` and
-`tables.py` with the official record and damaged copies of it: 140 ratios of the pipelines and 82 of the attention must come out as they are in the official table.
+`tables.py` with the official record and damaged copies of it: 140 ratios of the pipelines and 82 of the attention must come out as they are in the official table. It is a test of the package and not a part of the day.
 
 **OpenCV** is built with the options of the printed records, except: only the eight modules that the programs need, no cuBLAS and cuFFT (only for `gemm` and `dft`), no image formats, and nothing that would be taken
 from the machine if it is there (zlib, LAPACK, Eigen, video).
@@ -342,15 +408,23 @@ At small N some clusters still have empty blocks, and the last table of `cluster
 
 Every row ran in turn with `reduce`, and the first tables have these ratios: **below 1 the row is faster.** The answer follows a rule that was fixed before there was any number of a B300: clusters help `ReduceDPP` on this GPU if one of the four cluster rows has a geometric
 mean over the 16 N of the whole call below 1, by more than its five starts differ (the largest minus the smallest of the five), **and** if the same holds against its control. For this second condition every start gives one value: the geometric
-mean of row / `reduce`, divided by the one of control / `reduce`. A row that is faster than `reduce` but not than its control only gains by the number of its blocks, and the log says that the clusters do not help there.
-The log gives the answer with the numbers of both conditions, and it names the N where a row is faster only there. The second tables compare each cluster row with its control at every N: this is what the clusters alone do.
+mean of row / `reduce`, divided by the one of control / `reduce`. The gain of a row that is faster than `reduce` but not than its control can come from the number of its blocks, so it does not count, and the log says so.
+The log gives the numbers of both conditions and the answer, which has three forms:
+
+- **CLUSTERS HELP on this GPU**, with the rows. If other rows could not be judged, the same line names them.
+- **no**, only if all four cluster rows were judged.
+- **OPEN**, in every other case, with the reason for each row. Then the record does not answer the question.
+
+A row is judged if the driver's record proves its clusters, and if the row, its control and `reduce` have no wrong value in any start and all times of the whole call in all five starts at all 16 N.
+The log also names the N where a judged row is faster only there. The second tables compare each cluster row with its control at every N: this is what the clusters alone do.
 If a control is faster than `reduce` too, a part of the gain comes from the number of the blocks. The rest can still come from the clusters, and the second tables show it.
 At N = 1 `cluster_per_crop` and `blocks_8` have 8 blocks where `reduce` has 98 (80 on an RTX 5050): they lose there because of the number of the blocks.
 The library asks the driver in every call with clusters how large a cluster can be. That is time of the CPU: it is in the whole call and not in the GPU time. So a row can win in the GPU time and lose in the whole call.
 Nothing of this part is for the paper.
 
 **The proof of the clusters** does not come from the program: CUDA loads `clusters_launches.cpp` into the start `reduce/check`, which times nothing, and it writes the driver's record of every kernel into `clusters_launches.csv`.
-`clusters_table.py` compares this record with what each row must have. A row that ran in other clusters than its name says is in no table.
+`clusters_table.py` compares this record with what each row must have. A row that ran in other clusters than its name says is in no table. Without this record the four cluster rows are in no table and nobody can judge them; the three rows without clusters stay.
+Another program beside `reduce/check` does no harm, because this start times nothing.
 The GPU time is the one of all other steps: the same library, compiled from the folder of `rows`.
 
 ## Notes on the rows and on publishing
@@ -362,4 +436,4 @@ choice of the check (`*_alt`), where another plan was faster. CUTLASS's example 
 adds the same attention with products in fp16. `fkl_fp8` is refused on these GPUs, because it would compute in fp16 under an FP8 name.
 
 **Before anything is published:** the profiler reports hold the machine's name. The CSV files and the logs of `run.sh` do not, but they hold
-the path of the work folder. So give that folder a neutral path.
+the path of the work folder. So give that folder a neutral path ("Over SSH" above).

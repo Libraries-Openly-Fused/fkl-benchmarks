@@ -14,8 +14,12 @@ reduce: ReduceDPP, from reduce/whole<r> (the whole call), reduce/gpu<r> (the GPU
   /control   the mean time of a cluster row / the mean time of the row with the same blocks without clusters: what the clusters alone do. The two rows did not run in turn
   The answer. Clusters help if one cluster row fulfils two conditions for the whole call: (1) its geometric mean against reduce is below 1 by more than its starts differ (the largest minus the smallest geometric
   mean of one start), and (2) the same holds against its control. For (2) every start gives one value, the geometric mean of row / reduce divided by the one of control / reduce, and their mean counts.
-  With (1) alone the row is faster because of the number of its blocks, not because of the clusters. The rule was fixed before there was any number of a B300
-  A row with a wrong value at any N, in any start, or without the clusters that its name says, is in no table.
+  With (1) alone the gain can come from the number of its blocks. The rule was fixed before there was any number of a B300. The answer has three forms:
+    CLUSTERS HELP   a judged row fulfils both conditions
+    no              all four cluster rows were judged, and none does
+    OPEN            every other case, with the reason for each row that could not be judged
+  Judged: the driver's record proves the clusters of the row, and the row, its control and reduce have no wrong value in any start, and all times of the whole call in five starts at all 16 N.
+  A row with a wrong value at any N, in any start, is in no table. A cluster row without the proof, or with other clusters than its name says, is in none either.
 Exit 1 if a run is missing or does not count, a time is missing, or an output was wrong. The line of the problem says which one."""
 import collections
 import csv
@@ -35,13 +39,13 @@ def stopped(folder):   # clusters.sh writes this file when it stops a run
         problems.append(f"{folder} {open(path).read().strip()}")
 
 
-def rows(path):
+def rows(path, alone=True):   # alone=False: a run without times, to which another program does no harm
     name = os.path.relpath(path, record)
     stopped(os.path.dirname(name))
     if not os.path.exists(path):
         problems.append(f"{name} is missing")
         return []
-    if os.path.exists(os.path.join(os.path.dirname(path), "does-not-count")):
+    if alone and os.path.exists(os.path.join(os.path.dirname(path), "does-not-count")):
         problems.append(f"{name} does not count: another program ran beside it")
         return []
     table = list(csv.DictReader(x for x in open(path) if not x.startswith("#")))
@@ -153,55 +157,70 @@ def probes():
 REDUCE = {"reduce": (1, ""), "clusters_2": (2, "blocks_3136"), "clusters_4": (4, "blocks_3136"), "clusters_8": (8, "blocks_3136"), "blocks_3136": (1, ""), "cluster_per_crop": (8, "blocks_8"), "blocks_8": (1, "")}
 POLICIES = {"reduce": "fk::ReduceDPPPolicy>", "clusters_2": "::InClusters<2", "clusters_4": "::InClusters<4", "clusters_8": "::InClusters<8", "blocks_3136": "::Blocks3136>", "cluster_per_crop": "::ClusterPerCrop>",
             "blocks_8": "::Blocks8>"}   # in the name of the kernel
-CROPS, FRAMES, STATISTICS = [1, *range(10, 151, 10)], ("probe", "frame"), 5
+CROPS, FRAMES, STATISTICS, STARTS = [1, *range(10, 151, 10)], ("probe", "frame"), 5, 5
 CANDIDATES, CONTROLS = [n for n in REDUCE if REDUCE[n][0] > 1], [n for n in REDUCE if n != "reduce" and REDUCE[n][0] == 1]
 
 
-def launched(plan):   # {(row, crops): record of the driver}, and the rows whose record is not what the row must be
-    path, bad = os.path.join(record, "reduce/check/clusters_launches.csv"), set()
-    if not os.path.exists(path):
-        problems.append("reduce/check/clusters_launches.csv is missing: no proof of the clusters")
-        return {}, bad
-    last, out = open(path).read().rstrip().split("\n")[-1], collections.defaultdict(list)
-    if not last.startswith("# ") or not last.endswith(" 0 lost"):
-        problems.append(f"reduce/check/clusters_launches.csv is not complete: {last[:100]}")
-    for x in csv.DictReader(y for y in open(path) if not y.startswith("#")):
-        row = next((n for n, policy in POLICIES.items() if policy in (x["kernel"] or "")), None)
-        if row:
-            out[row, int(x["grid_z"])].append(x)
+def launched(plan):   # {(row, crops): record of the driver}, and {row: reason} for the rows that go out. The rows without clusters need no proof, but a record that contradicts them takes them out too
+    path, bad, out = os.path.join(record, "reduce/check/clusters_launches.csv"), {}, collections.defaultdict(list)
+    if os.path.exists(path):
+        last = open(path).read().rstrip().split("\n")[-1]
+        if not last.startswith("# ") or not last.endswith(" 0 lost"):
+            problems.append(f"reduce/check/clusters_launches.csv is not complete: {last[:100]}")
+        for x in csv.DictReader(y for y in open(path) if not y.startswith("#")):
+            row = next((n for n, policy in POLICIES.items() if policy in (x["kernel"] or "")), None)
+            if row:
+                out[row, int(x["grid_z"])].append(x)
+    if not out:
+        problems.append(f"reduce/check/clusters_launches.csv {'has no kernel of ReduceDPP' if os.path.exists(path) else 'is missing'}: no proof of the clusters")
+        return {}, {n: "no proof of its clusters" for n in CANDIDATES}
     for n in REDUCE:
+        gone = []
         for c in CROPS:
             seen, want = out.get((n, c), []), plan.get((n, c))
             facts = {(max(1, int(x["cluster_x"])), int(x["cluster_y"]) <= 1 and int(x["cluster_z"]) <= 1, int(x["grid_x"]), int(x["block_x"])) for x in seen}
-            if len(seen) != len(FRAMES) or not want or facts != {(REDUCE[n][0], True, int(want["blocks"]), 128)}:
-                problems.append(f"reduce, N {c}, {n}: the driver launched {', '.join(f'{f[2]} blocks of {f[3]} threads per crop in clusters of {f[0]}' for f in sorted(facts)) or 'nothing'} in {len(seen)} calls"
-                                f", not {want['blocks'] if want else '?'} blocks in clusters of {REDUCE[n][0]} in {len(FRAMES)} calls")
-                bad.add(n)
+            if want and facts - {(REDUCE[n][0], True, int(want["blocks"]), 128)}:
+                problems.append(f"reduce, N {c}, {n}: the driver launched {', '.join(f'{f[2]} blocks of {f[3]} threads per crop in clusters of {f[0]}' for f in sorted(facts))} in {len(seen)} calls"
+                                f", not {want['blocks']} blocks in clusters of {REDUCE[n][0]} in {len(FRAMES)} calls")
+                bad[n] = "the driver launched something else"
+            elif not want or len(seen) < len(FRAMES):
+                gone.append(str(c))
+        if gone:
+            problems.append(f"reduce, {n}: the plan or the record of the launches is not complete at N {', '.join(gone)}")
+            if n in CANDIDATES:
+                bad.setdefault(n, "no proof of its clusters")
     return {k: v[0] for k, v in out.items()}, bad
 
 
 def reduce():
+    def say(line):
+        print("  " + line)
+        text.append(line + "  ")
+
     if not os.path.isdir(os.path.join(record, "reduce")):
         problems.append("the part reduce did not run (the log of the step says why)")
+        say("ReduceDPP, the answer: OPEN: the part reduce did not run")
         return
     folders = ["check"] + [f"{kind}{r}" for r in range(1, starts + 1) for kind in ("whole", "gpu")]
-    out, notes = set(), []   # out: rows that are in no table
+    out, unchecked, notes = {}, set(), []   # out: {row: reason} for the rows that are in no table. unchecked: (start, row) without all checks before the times
     for f in folders:
-        checks, seen = rows(os.path.join(record, "reduce", f, "clusters_reduce_checks.csv")), collections.Counter()
+        checks, seen = rows(os.path.join(record, "reduce", f, "clusters_reduce_checks.csv"), f != "check"), collections.Counter()   # check times nothing
         for x in checks:
             if x["ok"] not in ("yes", "no"):   # the program was stopped while it wrote this line
                 continue
             seen[x["version"], x["crops"], x["frame"]] += 1
             if x["ok"] == "no":
                 problems.append(f"reduce/{f}, N {x['crops']}, {x['frame']}, {x['version']}: WRONG: {x['statistic']}, {x['differing_values']} of {x['values']} values")
-                out.add(x["version"])
-        if checks and any(seen[n, str(c), w] != STATISTICS for n in REDUCE if n not in out for c in CROPS for w in FRAMES):
-            problems.append(f"reduce/{f}: the checks are not complete")
-    plan = {(x["version"], int(x["crops"])): x for x in rows(os.path.join(record, "reduce/check/clusters_reduce_plan.csv"))}
+                out.setdefault(x["version"], f"a wrong value in {f}")
+        gone = [n for n in REDUCE if n not in out and any(seen[n, str(c), w] != STATISTICS for c in CROPS for w in FRAMES)]
+        unchecked.update((f, n) for n in gone)
+        if checks and gone:
+            problems.append(f"reduce/{f}: the checks are not complete for {', '.join(gone)}")
+    plan = {(x["version"], int(x["crops"])): x for x in rows(os.path.join(record, "reduce/check/clusters_reduce_plan.csv"), False)}
     driver, bad = launched(plan)
-    out |= bad
+    out = bad | out
     if out:
-        notes.append("In no table: " + ", ".join(n for n in REDUCE if n in out) + " (see the problems above)")
+        notes.append("In no table: " + ", ".join(f"{n} ({out[n]})" for n in REDUCE if n in out) + ". The problems above have the details")
     ms = {}   # {(kind, row, crops): {start: (times of the row, times of reduce)}}
     for kind in ("whole", "gpu"):
         for r in range(1, starts + 1):
@@ -283,7 +302,7 @@ def reduce():
             v = [control(kind, n, c) for c in CROPS]
             text.append(f"| {n} / {REDUCE[n][1]} | " + " | ".join(f"{x:.3f}" if x else "-" for x in v) + (f" | {statistics.geometric_mean(v):.3f} |" if all(v) else " | - |"))
     text.extend(["", "### What ran: blocks of a crop x elements of a block; the clusters of a crop; how many of these clusters (or blocks, without clusters) the GPU can run at a time", "", head + " |", "|" + "---|" * (len(CROPS) + 1)])
-    for n in REDUCE:
+    for n in [m for m in REDUCE if m not in out]:
         cells = []
         for c in CROPS:
             p, d = plan.get((n, c)), driver.get((n, c))
@@ -291,10 +310,6 @@ def reduce():
             cells.append("-" if not p else f"{p['blocks']} x {p['block_elements']}{empty}; " + (f"{p['clusters']} of {REDUCE[n][0]}; {d['clusters_at_a_time'] if d else '?'} clusters" if REDUCE[n][0] > 1 else f"{p['blocks_at_a_time_without_clusters']} blocks"))
         text.append(f"| {n} | " + " | ".join(cells) + " |")
     text.extend(["", "The library asks the driver in every call with clusters how large a cluster can be. This time of the CPU is in the whole call, and not in the GPU time.", ""])
-
-    def say(line):
-        print("  " + line)
-        text.append(line + "  ")
 
     def faster(kind, n):   # (the geometric mean, whether it is below 1 by more than the starts differ, the N where the row is faster in this sense)
         g = means(kind, n)
@@ -306,29 +321,40 @@ def reduce():
         say(f"ReduceDPP, {names[kind]}, row / reduce, geometric mean over the 16 N: " + ", ".join(f"{n} {faster(kind, n)[0]:.3f}" if faster(kind, n) else f"{n} -" for n in REDUCE if n != "reduce"))
         both = {n: [control(kind, n, c) for c in CROPS] for n in CANDIDATES}
         say(f"ReduceDPP, {names[kind]}, row / the same blocks without clusters: " + ", ".join(f"{n} {statistics.geometric_mean(v):.3f}" if all(v) else f"{n} -" for n, v in both.items()))
-    if starts < 2:
-        say("ReduceDPP: with one start there is no answer: nobody knows how much the starts differ")
-        return
+
+    def unjudged(n):   # why this cluster row cannot be judged, or ""
+        three = (n, ""), (REDUCE[n][1], f"its control {REDUCE[n][1]}: "), ("reduce", "reduce: ")
+        if starts < STARTS:
+            return f"only {starts} of {STARTS} starts"
+        for m, name in three:
+            if m in out:
+                return name + out[m]
+        for m, name in three[:2]:   # the times of reduce stand beside the ones of every row
+            gone = [f"whole{r}" for r in range(1, starts + 1) if any(r not in ms.get(("whole", m, c), {}) for c in CROPS)]
+            if gone:
+                return name + "not all times in " + " and ".join(gone)
+        for m, name in three:
+            gone = [f"whole{r}" for r in range(1, starts + 1) if (f"whole{r}", m) in unchecked]
+            if gone:
+                return name + "not all checks in " + " and ".join(gone)
+        return ""
+    why = {n: unjudged(n) for n in CANDIDATES}
+    judged, open_ = [n for n in CANDIDATES if not why[n]], ", ".join(f"{n}: {why[n]}" for n in CANDIDATES if why[n])
     f, against = {n: faster("whole", n) for n in REDUCE if n != "reduce"}, {}   # condition (1), and the five values of condition (2)
-    for n in CANDIDATES:
-        if f[n] and f[REDUCE[n][1]]:
-            against[n] = [a / b for a, b in zip(means("whole", n)[1], means("whole", REDUCE[n][1])[1])]
-            s = means("whole", n)[1]
-            say(f"ReduceDPP, the whole call over all N, {n}: / reduce {f[n][0]:.3f} (starts {min(s):.3f} to {max(s):.3f}), / {REDUCE[n][1]} {statistics.fmean(against[n]):.3f} (starts {min(against[n]):.3f} to {max(against[n]):.3f})")
-    if len(against) < len(CANDIDATES):
-        say("ReduceDPP: times of the row or of its control are missing for " + ", ".join(n for n in CANDIDATES if n not in against) + ": the answer is only for the other rows")
+    for n in judged:
+        against[n], s = [a / b for a, b in zip(means("whole", n)[1], means("whole", REDUCE[n][1])[1])], means("whole", n)[1]
+        say(f"ReduceDPP, the whole call over all N, {n}: / reduce {f[n][0]:.3f} (starts {min(s):.3f} to {max(s):.3f}), / {REDUCE[n][1]} {statistics.fmean(against[n]):.3f} (starts {min(against[n]):.3f} to {max(against[n]):.3f})")
     second = {n: 1 - statistics.fmean(v) > max(v) - min(v) for n, v in against.items()}
-    yes = [n for n in against if f[n][1] and second[n]]
-    say("ReduceDPP, the answer: " + ("CLUSTERS HELP on this GPU: " + ", ".join(yes) if yes else "no, over all N no cluster row is faster than reduce and than the same blocks without clusters by more than the starts differ" if against else "none, there are no times"))
-    for n in CANDIDATES:
-        if f[n] and f[n][1] and n in against and not second[n]:
-            say(f"ReduceDPP: {n} is faster than reduce, but the same blocks without clusters ({REDUCE[n][1]}) are as fast or faster. So the clusters do not help there")
-        elif f[n] and f[n][1] and n not in against:
-            say(f"ReduceDPP: {n} is faster than reduce, but without the times of {REDUCE[n][1]} nobody knows whether the clusters do it")
-        elif f[n] and not f[n][1] and f[n][2]:
+    yes = [n for n in judged if f[n][1] and second[n]]
+    say("ReduceDPP, the answer: " + (f"CLUSTERS HELP on this GPU: {', '.join(yes)}" + (f". Not judged: {open_}" if open_ else "") if yes else f"OPEN: {open_}" if open_
+                                     else "no, over all N no cluster row is faster than reduce and than the same blocks without clusters by more than the starts differ"))
+    for n in judged:
+        if f[n][1] and not second[n]:
+            say(f"ReduceDPP: {n} is faster than reduce, but it is not faster than the same blocks without clusters ({REDUCE[n][1]}) by more than the starts differ")
+        elif not f[n][1] and f[n][2]:
             say(f"ReduceDPP: {n} is faster than reduce only at N {', '.join(map(str, f[n][2]))}")
     for n in CONTROLS:
-        if f[n] and f[n][1]:
+        if starts >= STARTS and f[n] and f[n][1]:
             say(f"ReduceDPP: {n}, which has no clusters, is faster than reduce too ({f[n][0]:.3f}): this part of a gain comes from the number of the blocks")
 
 

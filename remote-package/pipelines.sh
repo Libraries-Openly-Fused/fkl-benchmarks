@@ -139,7 +139,7 @@ do_pipelines() {
   done
   [ -z "$todo" ] || { p=$(turn 0 $todo | head -1); pipe $p $OUT/heat-up/$p 0 || bad=1; }
   for r in $(seq 0 $(( ROUNDS - 1 ))); do
-    t=$(date +%s); say "  start $(( r + 1 )):" $(turn $r $todo)
+    t=$(date +%s); say "  start $(( r + 1 )) of $ROUNDS:" $(turn $r $todo)
     for p in $(turn $r $todo); do [[ " $out " == *" $p "* ]] && continue; pipe $p $OUT/run$(( r + 1 ))/$p $r || { say "  $p: NOT COMPLETE, it does not start again"; out="$out $p"; bad=1; }; done
     say "  start $(( r + 1 )) took $(( $(date +%s) - t )) s"
   done

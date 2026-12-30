@@ -82,7 +82,8 @@ cluster_run() {   # cluster_run <folder> <time limit in s> <last line of its out
   fi
   [ $rc = 0 ] && [ "$(tail -1 $d/stdout.txt)" = "$last" ] || { say "  ${d#$OUT/}: NOT RIGHT: $(grep -m1 -E 'WRONG|FAILED|\.(cu|h):[0-9]+ ' $d/stdout.txt | cut -c1-200)"; return 1; }
   for k in 1 2 3 4 5; do [ $(others) = 0 ] && break; sleep 1; done
-  [ $(others) = 0 ] && [ ! -s $d/monitor.txt ] || { say "  ${d#$OUT/}: another program ran beside it, so this run does not count: $(head -1 $d/monitor.txt | cut -c1-150)"; : > $d/does-not-count; return 1; }
+  [ $(others) = 0 ] && [ ! -s $d/monitor.txt ] || { [ $d != $OUT/reduce/check ] || { say "  reduce/check: another program ran beside it. That does no harm, this start times nothing"; return 0; }
+    say "  ${d#$OUT/}: another program ran beside it, so this run does not count: $(head -1 $d/monitor.txt | cut -c1-150)"; : > $d/does-not-count; return 1; }
 }
 cluster_inputs() {   # cluster_inputs <D>: the input files of this D, written if they are not there, and their checksums
   local d=$1; [ -x $PBLD/bin/clusters_compare_d$d ] || { say "  D $d: NOT RUN: clusters_compare_d$d was not built"; return 1; }
