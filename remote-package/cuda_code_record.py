@@ -16,7 +16,7 @@
 
   cuda_code_record.py record <program> <new folder> [<other file to keep, such as the build log>...]
       copies the program and the other files to the folder and writes next to them
-        *.cubin       the code objects in the program, one per source file and architecture (cuobjdump -xelf)
+        *.cubin       the code objects in the program, one per source file and architecture (cuobjdump -xelf); with a number before the name if two have the same one
         code.sass     their disassembly (cuobjdump -sass)
         kernels.tsv   one line per kernel: architecture, bytes of machine code, SHA-256 of it, name
         record.txt    SHA-256 of every file, and the compiler, its version and its options as the code objects name them
@@ -42,6 +42,7 @@ import tempfile
 
 CUOBJDUMP = os.environ.get("CUOBJDUMP", "cuobjdump")
 EM_CUDA = 190
+CONTAINER = rb"\x50\xed\x55\xba\x01\x00\x10\x00"   # the first 8 bytes of a container of code objects (fatbin); its size is in the next 8
 FILE_HASH = re.compile(r"(_GLOBAL__N__|_INTERNAL_)[0-9a-f]{8}(_\d+_\w+?_(?:cu|cpp|cc|cxx)_)([0-9a-f]{8})?")
 
 
@@ -104,6 +105,18 @@ def extract(program, folder):
     res = subprocess.run([CUOBJDUMP, "-xelf", "all", os.path.abspath(program)], cwd=folder, capture_output=True, text=True)
     files = sorted(glob.glob(os.path.join(folder, "*.cubin")))
     listed = res.stdout.count("Extracting ELF file")
+    if res.returncode == 0 and len(files) < listed:   # objects of one source file have one name, and cuobjdump writes them over each other: container by container, with its number before the name
+        for f in files:
+            os.remove(f)
+        data = read(program)
+        for i, start in enumerate(m.start() for m in re.finditer(CONTAINER, data)):
+            with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as part:
+                with open(os.path.join(part, "x.fatbin"), "wb") as f:
+                    f.write(data[start:start + 16 + struct.unpack_from("<Q", data, start + 8)[0]])
+                subprocess.run([CUOBJDUMP, "-xelf", "all", "x.fatbin"], cwd=part, capture_output=True)
+                for f in glob.glob(os.path.join(part, "*.cubin")):
+                    shutil.move(f, os.path.join(folder, f"{i}-{os.path.basename(f)}"))
+        files = sorted(glob.glob(os.path.join(folder, "*.cubin")))
     if res.returncode != 0 or not files or len(files) != listed:
         sys.exit(f"cuobjdump -xelf on {program}: exit code {res.returncode}, {listed} code objects listed, {len(files)} written\n{res.stderr}")
     return files
