@@ -69,3 +69,16 @@ if(FKLB_CUDA_ARCH MATCHES "^10[03]a$")
         target_link_libraries(e16_cutlass77_cu PRIVATE CUDA::cuda_driver)
     endif()
 endif()
+
+# E16 with CUTLASS's example 88, the attention for Hopper: only for sm_90a. --use_fast_math and the fp32 reference as for example 77
+if(FKLB_CUDA_ARCH MATCHES "^90a$")
+    fklb_add_benchmark(e16_cutlass88
+        BACKENDS cu
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/e16_cutlass88.cu" "${CMAKE_CURRENT_SOURCE_DIR}/e16_cutlass77_reference.cu"
+        INCLUDE_DIRS "${FKLB_CUTLASS_DIR}/include" "${FKLB_CUTLASS_DIR}/examples/88_hopper_fmha")
+    if(TARGET e16_cutlass88_cu)
+        target_compile_options(e16_cutlass88_cu PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>)
+        set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/e16_cutlass88.cu" PROPERTIES COMPILE_OPTIONS "--use_fast_math")
+        target_link_libraries(e16_cutlass88_cu PRIVATE CUDA::cuda_driver)
+    endif()
+endif()
