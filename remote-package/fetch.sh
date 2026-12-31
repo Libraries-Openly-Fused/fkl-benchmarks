@@ -1,5 +1,5 @@
 #!/bin/bash
-# The attention part of a day on a GPU with tensor memory (B300, sm_103a): fetches and prepares everything at fixed versions, in one folder, side by side.
+# A day on a rented H200 (compute capability 9.0): fetches and prepares everything at fixed versions, in one folder, side by side.
 #   bash fetch.sh <work folder> [expected download speed in MB/s, default 8]
 # No root, no password, no credentials: everything is public. Nothing is written outside the work folder: also the home folder of all programs that it starts is <work folder>/home.
 # A second start goes on where the first one stopped. Every download is checked: the CUDA archives and uv by SHA-256, every Python package by the hashes of its lock file, every
@@ -7,7 +7,7 @@
 # As soon as an item is there it is installed, while the others still download. The last lines say what is ready. Options (environment):
 #   CUDA_READY=<folder>   use a CUDA 13.4 toolkit that is already on the machine: no download of it. It is only read, through a link. Give it again at every start in this work folder
 #   FLASHINFER=0          without the item flashinfer. Nothing else needs it: if it fails, the others are ready all the same, and run.sh leaves its rows out
-#   ONLY="uv env"         only these items (toolkit uv env flashinfer cudnn929 rows b4 b4old cutlass frontend npp opencv pipelines clusters; the application pipelines need toolkit uv env npp opencv pipelines, the step clusters only toolkit uv clusters, and rows for its part reduce)
+#   ONLY="uv env"         only these items (toolkit uv env flashinfer cudnn929 rows cutlass frontend npp opencv pipelines clusters; the application pipelines need toolkit uv env npp opencv pipelines, the step clusters only toolkit uv clusters, and rows for its part reduce)
 # What was there before is never changed: the script stops at a link in the work folder, and at a folder that it did not make itself (its own ones have the file made-by-fetch.sh).
 set -u
 W=${1:?usage: bash fetch.sh <work folder> [MB/s]}; RATE=${2:-8}; HERE=$(cd "$(dirname "$0")" && pwd)
@@ -34,9 +34,7 @@ else
 fi
 UV_V=0.11.23; PY_V=3.12.13; TK_LIST=$HERE/cuda-13.4.3-$ARCH.txt; TK_MB=$(awk '!/^#/ { s += $3 } END { printf "%d", s / 1e6 }' "$TK_LIST")
 BENCH=https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git
-ROWS=5a0cffabc202bb56e42d35b9bfefb29021429226   # the programs of the libraries, FlashInfer's too, and of FKL's attention without tensor memory (FKL 413df91), and the library that takes the GPU time from CUPTI
-B4=5dfd88f92995499c305ee646a02dda706adc2489   # FKL's attention on tensor memory (FKL 0e17c76), in a clone of its own: 541e6591, the program with the affine step, and the GPU time
-B4_OLD=c57b35b508c7ee76d1512f0439a81de36016b00f   # its fallback (FKL d93064a), see b4-day-tuning.md
+ROWS=5a0cffabc202bb56e42d35b9bfefb29021429226   # the programs of the attention: FKL's (FKL 413df91) and those of the libraries, and the library that takes the GPU time from CUPTI
 CUTLASS=0383f97e16189dd5872503395e2f9be7dcf26c3f    # v4.9.0
 FRONTEND=9fcfa0e86cff618778fcfb9eb0e96b541dcf2cef   # cudnn-frontend v1.35.1
 OPENCV=0654a42e19215ef25b1d367d822f3c630447e7c7     # 4.14.0
@@ -51,8 +49,6 @@ env|Python packages (PyTorch 2.14.1, flash-attention 4, cuDNN 9.24 with its Pyth
 flashinfer|FlashInfer 0.7.8, an environment of its own (after env: the large packages are the same)|$FI_MB
 cudnn929|cuDNN 9.29 and its NVRTC, for the C++ program|$DNN_MB
 rows|fkl-benchmarks with FKL|102
-b4|fkl-benchmarks with FKL, tensor-memory version|95
-b4old|the same, fallback version|95
 cutlass|CUTLASS 4.9.0|48
 frontend|cudnn-frontend 1.35.1|47
 npp|NPP 13.2.0.58, NVIDIA's archive, into the toolkit|$NPP_MB
@@ -150,8 +146,6 @@ do_cudnn929() {
   [ -e "$W/cudnn929/nvidia/cudnn/lib/libcudnn.so.9" ] && [ -e "$W/cudnn929/nvidia/cu13/lib/libnvrtc.so.13" ]
 }
 do_rows() { repo $BENCH $ROWS "$W/fkl-benchmarks" external/fkl external/cvGPUSpeedup external/FastNPP; }
-do_b4() { repo $BENCH $B4 "$W/fkl-benchmarks-b4" external/fkl; }
-do_b4old() { repo $BENCH $B4_OLD "$W/fkl-benchmarks-b4-fallback" external/fkl; }
 do_cutlass() { repo https://github.com/NVIDIA/cutlass.git $CUTLASS "$W/cutlass-v4.9.0"; }
 do_frontend() { repo https://github.com/NVIDIA/cudnn-frontend.git $FRONTEND "$W/cudnn-frontend-v1.35.1"; }
 do_npp() {   # the toolkit comes without it. It goes only into a toolkit that this script made; npp-complete is written last, and pipebuild asks for it
@@ -191,8 +185,8 @@ for i in $NAMES; do
   if [ $i = flashinfer ] && [ -z "${ONLY:-}" ]; then without=", without FlashInfer: run.sh leaves its rows out (with FLASHINFER=0 before it the steps do not end NOT COMPLETE for that). To try it again: ONLY=\"uv flashinfer\""; else bad=$((bad + 1)); fi
 done
 { echo "fetched on $(date +%F) for $ARCH"; echo "toolkit $("$W/cuda-13.4.3/bin/nvcc" --version 2> /dev/null | grep -oE 'V[0-9.]+')"; echo "uv $UV_V, Python $PY_V"
-  for d in fkl-benchmarks fkl-benchmarks/external/fkl fkl-benchmarks-b4 fkl-benchmarks-b4/external/fkl fkl-benchmarks-b4-fallback fkl-benchmarks-b4-fallback/external/fkl cutlass-v4.9.0 cudnn-frontend-v1.35.1; do echo "$d $(git -C "$W/$d" rev-parse HEAD 2> /dev/null)"; done
+  for d in fkl-benchmarks fkl-benchmarks/external/fkl cutlass-v4.9.0 cudnn-frontend-v1.35.1; do echo "$d $(git -C "$W/$d" rev-parse HEAD 2> /dev/null)"; done
   sha256sum "$HERE"/*.lock "$TK_LIST" | sed "s#$HERE/##"; } > "$W/versions.txt"
 for d in opencv opencv_contrib fkl-benchmarks-pipelines fkl-benchmarks-pipelines/external/{fkl,cvGPUSpeedup,FastNPP} fkl-clusters; do [ -e "$W/$d/.git" ] && echo "$d $(git -C "$W/$d" rev-parse HEAD)"; done >> "$W/versions.txt"
 [ -e "$W/cuda-13.4.3/npp-complete" ] && echo "NPP ${NPP##*/}" >> "$W/versions.txt"
-if [ $bad = 0 ]; then say "ALL READY after $(( ($(date +%s) - T0) / 60 )) min $(( ($(date +%s) - T0) % 60 )) s$without. Next: the first call, number 5 of \"The calls of the day\" in README.md"; else say "$bad item(s) not ready; start the script again to repeat only these"; exit 1; fi
+if [ $bad = 0 ]; then say "ALL READY after $(( ($(date +%s) - T0) / 60 )) min $(( ($(date +%s) - T0) % 60 )) s$without. Next: call 5 of \"The calls of the day\" in README.md"; else say "$bad item(s) not ready; start the script again to repeat only these"; exit 1; fi

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The tables of a timed step: times.csv and speedups.csv, made by scripts/repetitions_tables.py of fkl-benchmarks, which is not changed.
 
-  python3 tables.py <record> <starts> <name of the GPU> <fkl-benchmarks>                               the whole calls: timed, printed, pipelines
-  python3 tables.py <record> <starts> <name of the GPU> <fkl-benchmarks> <record of the whole calls>   the starts with the GPU time: gputime, printed/gputime. Without such a record: none
+  python3 tables.py <record> <starts> <name of the GPU> <fkl-benchmarks>                               the whole calls: attention, pipelines
+  python3 tables.py <record> <starts> <name of the GPU> <fkl-benchmarks> <record of the whole calls>   the starts with the GPU time: attention/gputime
 
 <record> has the folders run1 to run<starts>, one for each start, and in each of them a folder for each program, with its exit_code.txt and its files *_repetitions.csv (monitor.txt and check.txt, where a step writes them, have to be empty). The result goes to <record>/tables:
   times.csv            for every row and point: the mean of all its repetitions, their standard deviation, the smallest, the largest, and the mean of each start
@@ -65,9 +65,9 @@ def outputs_of(rows):   # the rows and points of the attention in these rows of 
     return wrong, {(row, point) for row, point, _, what in mine if what == "timed"} - wrong
 
 
-def wrong_in(folder):   # {program: {(row, point): the starts with a wrong output}}, also for a program that did not end well later. first-*: the first run of FKL's kernels on tensor memory with CUPTI
+def wrong_in(folder):   # {program: {(row, point): the starts with a wrong output}}, also for a program that did not end well later
     found = collections.defaultdict(lambda: collections.defaultdict(list))
-    for path in sorted(p for x in ("run*", "first-*") for p in glob.glob(os.path.join(folder, x, "*/"))) if folder else ():
+    for path in sorted(glob.glob(os.path.join(folder, "run*", "*/"))) if folder else ():
         run, name = path.split(os.sep)[-3:-1]
         for key in outputs_of(outputs.read(path)[0])[0]:
             found[name][key].append(run)
@@ -134,9 +134,7 @@ def work(row):   # what a row of the attention computes, from its name. A row th
     return "Q, K and V in bf16"
 
 
-def on_top(a, b):   # two rows of FKL: is it a / b? The variant is on top: the longer name (same length: the first one of the alphabet). But a row over the same row with _scalar, as in b4-day-tuning.md
-    if a.replace("_scalar", "") == b.replace("_scalar", ""):
-        return "_scalar" in b
+def on_top(a, b):   # two rows of FKL: is it a / b? The variant is on top: the longer name (same length: the first one of the alphabet)
     return (len(a), b) > (len(b), a)
 
 

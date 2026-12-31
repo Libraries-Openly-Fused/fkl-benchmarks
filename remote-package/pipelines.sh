@@ -1,4 +1,4 @@
-# The application pipelines of the paper: the steps pipebuild and pipelines of run.sh, which reads this file. They only run when they are named; README.md says what they give.
+# The application pipelines of the paper: the steps pipebuild and pipelines of run.sh, which reads this file. README.md says what they give.
 # Four programs of fkl-benchmarks d118b425 (FKL 413df91a), unchanged, each with the protocol of the official RTX 4090 record (results/rtx4090/repetitions-100, window/window-script.sh): only the pairs that the paper
 # compares, and the two programs of a pair are timed in turn, one block of each after the other
 #   e4    e4_preprocessing_cu, 10 to 150 crops: OpenCV against cvGPUSpeedup, and the hand-written version against FKL
@@ -12,19 +12,19 @@
 # Environment:
 #   PIPELINES="e19 e20"   only these programs (default: e4 npp e19 e20)
 #   HOSTCXX=g++-14        another C++ compiler, for both steps: pipelines runs the programs that pipebuild made with it
-#   CAP=10.3              pipebuild for this compute capability, also on a machine without a GPU (default: that of the measured GPU)
+#   CAP=9.0               pipebuild for this compute capability, also on a machine without a GPU (default: that of the measured GPU)
 CAP=${CAP:-$($SMI --query-gpu=compute_cap --format=csv,noheader 2> /dev/null)}
 PSRC=$W/fkl-benchmarks-pipelines; PCOMMIT=d118b425516ada590b3628b13f7c583d6b783c48; PFKL=413df91ae3d67e7adf07848c7888f46b28bacb28
 BTAG=$CAP-$CXXTAG   # the C++ compiler and its version, see run.sh
 OCV=$W/opencv-4.14.0-$BTAG; PBLD=$W/build-pipelines-$BTAG; PIPELINES=${PIPELINES:-e4 npp e19 e20}
 PTARGETS="e4_preprocessing_cu benchmark_npp_batchresize_x_split3D_cu e19_crop_sweep_cu e20_reductions_cu"
 declare -A PROGRAM=([e4]=e4_preprocessing_cu [npp]=benchmark_npp_batchresize_x_split3D_cu [e19]=e19_crop_sweep_cu [e20]=e20_reductions_cu)
-[[ $CAP =~ ^[0-9]+\.[0-9]$ ]] || [[ " $STEPS " != *" pip"* ]] || { echo "the compute capability of GPU $GPU is not known ($CAP): name it, for example CAP=10.3"; exit 1; }
+[[ $CAP =~ ^[0-9]+\.[0-9]$ ]] || [[ " $STEPS " != *" pip"* ]] || { echo "the compute capability of GPU $GPU is not known ($CAP): name it, for example CAP=9.0"; exit 1; }
 for p in $PIPELINES; do [[ " e4 npp e19 e20 " == *" $p "* ]] || { echo "PIPELINES: unknown program $p (e4 npp e19 e20)"; exit 1; }; done
 
 # pipebuild may run in a second terminal while this machine does something that is not timed. It never runs at the same time as a timed step: the later one waits
 quiet() {
-  case $1 in check|timed|gputime|ncu|b4|printed|pipebuild|pipelines|clusters) ;; *) return;; esac
+  case $1 in pipebuild|pipelines|attention|clusters) ;; *) return;; esac
   exec 7> $W/quiet.lock; flock -n 7 && return
   log "== $1 waits until $([ $1 = pipebuild ] && echo 'the timed step has' || echo 'pipebuild, a build in another terminal, has') ended"; flock 7
 }
@@ -116,7 +116,7 @@ pipe() {   # pipe <program> <folder> <start 0 to 4>: one start with the options 
   esac
 }
 pipe_nsys() {   # pipe_nsys <program>: once under Nsight Systems, not a time: how much of a call is the GPU's part and how much the CPU's.
-  # cuda-sw: with cuda it takes the hardware tracing on this GPU, and after that a B300 can give no more records until somebody resets it (a report in NVIDIA's forum)
+  # cuda-sw: the tracing by software, which is the only one before Blackwell. With cuda a newer GPU takes the one by hardware, so the name keeps the profiles of all GPUs of the same kind
   local b=$PBLD/bin/${PROGRAM[$1]} d=$OUT/nsys/$1 bad=0 n; local N=($CUDA/bin/nsys profile --trace=cuda-sw,nvtx --sample=none --cpuctxsw=none)
   case $1 in
     e4) one $d 900 e4 env E4_EXPERIMENTS=E4a E4_BATCHES_ONLY=$CROPS E4_PAIRS_ONLY=1 ${N[@]} -o $d/e4 $b || bad=1;;

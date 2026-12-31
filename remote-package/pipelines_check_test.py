@@ -69,7 +69,7 @@ def error(path, row, d, seq, causal, value):   # another mean error for one row 
 
 def missed(path, row):   # one more line: this row missed the check input, as with FP8 units that lose small products
     text = open(path).read().splitlines()
-    x = dict.fromkeys(next(csv.reader(y for y in text if not y.startswith("#"))), "0") | {"variant": row, "d": "64", "seq": "4096", "note": "check input: every output element should be 0.57872; got 0.515625 to 0.515625"}
+    x = dict.fromkeys(next(csv.reader(y for y in text if not y.startswith("#"))), "0") | {"variant": row, "d": "64", "seq": "4096", "note": "check input: every output element should be 0.57872; got 0.47 to 0.515625"}
     with open(path, "a", newline="") as f:
         csv.writer(f, lineterminator="\n").writerow(x.values())
 
@@ -120,12 +120,14 @@ with tempfile.TemporaryDirectory() as t:
         for mine, theirs in programs.items():
             for r in range(1, 6):
                 shutil.copytree(os.path.join(OFFICIAL, f"window/timed/{theirs}/run{r}"), os.path.join(record, f"run{r}", mine))
-        if name == "attention":   # the check input is 0.065 too low with the FP8 tensor cores of an RTX 4090 (e16_fp8_common.h): that row goes out. For the other tests the copy gets the value of an RTX 5050
-            code, said = tables(record)
-            got = speedups(os.path.join(record, "tables/speedups.csv"))
-            expect("attention as it is", code == 1 and "NOT IN THE TABLES: fkl_fp8 at 20 points" in said and got and not any("fkl_fp8" in k for k in got) and all(official[k] == got[k] for k in got if k in official), f"{len(got)} ratios. {said}")
+        if name == "attention":   # the check input of fkl_fp8 is 0.515625 there, which outputs.py accepts (0.4956 to 0.5987). A copy with a value outside of that: the row goes out
+            copy = os.path.join(t, "low")
+            shutil.copytree(record, copy)
             for r in range(1, 6):
-                change(os.path.join(record, f"run{r}/fp8/e16_fp8.csv"), lambda x: x.replace("got 0.515625 to 0.515625", "got 0.578125 to 0.578125"))
+                change(os.path.join(copy, f"run{r}/fp8/e16_fp8.csv"), lambda x: x.replace("got 0.515625 to 0.515625", "got 0.47 to 0.515625"))
+            code, said = tables(copy)
+            got = speedups(os.path.join(copy, "tables/speedups.csv"))
+            expect("attention, a check input that is too low", code == 1 and "NOT IN THE TABLES: fkl_fp8 at 20 points" in said and got and not any("fkl_fp8" in k for k in got) and all(official[k] == got[k] for k in got if k in official), f"{len(got)} ratios. {said}")
         code, said = tables(record)
         got = speedups(os.path.join(record, "tables/speedups.csv")) if not code else {}
         same = [k for k in got if k in official]

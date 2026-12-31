@@ -14,7 +14,7 @@ reduce: ReduceDPP, from reduce/whole<r> (the whole call), reduce/gpu<r> (the GPU
   /control   the mean time of a cluster row / the mean time of the row with the same blocks without clusters: what the clusters alone do. The two rows did not run in turn
   The answer. Clusters help if one cluster row fulfils two conditions for the whole call: (1) its geometric mean against reduce is below 1 by more than its starts differ (the largest minus the smallest geometric
   mean of one start), and (2) the same holds against its control. For (2) every start gives one value, the geometric mean of row / reduce divided by the one of control / reduce, and their mean counts.
-  With (1) alone the gain can come from the number of its blocks. The rule was fixed before there was any number of a B300. The answer has three forms:
+  With (1) alone the gain can come from the number of its blocks. The rule was fixed before there was any number of a data-center GPU. The answer has three forms:
     CLUSTERS HELP   a judged row fulfils both conditions
     no              all four cluster rows were judged, and none does
     OPEN            every other case, with the reason for each row that could not be judged

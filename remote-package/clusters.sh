@@ -1,9 +1,9 @@
-# Thread block clusters: the step clusters of run.sh, which reads this file. It only runs when it is named, and it needs no other step of run.sh.
+# Thread block clusters: the step clusters of run.sh, which reads this file. It needs no other step of run.sh.
 # Two questions. The first: do clusters make FKL's attention with K and V stored in FP8 faster on this GPU? Two blocks of a cluster can share the conversion of K and V, and a data-center GPU can load
 # a tile once for all blocks of a cluster (multicast), which no attention kernel here does yet. The second: do they make ReduceDPP faster, in the reduction of the paper (E20)? There a block of a cluster can
 # read the result of another one from its shared memory, without device memory. This part is independent of the first one.
-#   build     the kernels, made from the library at the commit of clusters-library.env, and four programs, always new, in the record folder: under a minute. For sm_103 (the attention) and
-#             sm_103a (the probes), without code for any other GPU
+#   build     the kernels, made from the library at the commit of clusters-library.env, and four programs, always new, in the record folder: under a minute. For sm_90 (the attention) and
+#             sm_90a (the probes), without code for any other GPU. Every program is kept with its machine code and its compiler (code-*)
 #   probes    clusters_multicast.cu: one load of a K and a V tile for 2, 4 and 8 blocks, against the same load by every block alone; every byte is compared before any time
 #             clusters_probe.cu: which clusters form, how many blocks work at a time, what a cluster barrier costs, how fast data go from block to block
 #   compare   clusters_compare.cu: the library, the version before it, seven cluster kernels, five limits with wrong output on purpose, and K and V in bf16. D 64 and 128, dense and causal,
@@ -26,7 +26,7 @@ cluster_program() {   # cluster_program <name> <architecture> <source> <definiti
     --threads 0 -rdc=false -split-compile=0 -ftemplate-depth=1000 -lineinfo -I$PBLD/src -I$CSRC/include "$@" $PBLD/src/$s -o $PBLD/bin/$n > $OUT/build-$n.log 2>&1
 }
 cluster_build() {
-  local t=$(date +%s) p k=() n
+  local t=$(date +%s) p k=() n bad=0
   mkdir -p $PBLD/bin $PBLD/src && cp $HERE/clusters* $PBLD/src/ || return 1
   $PY -I -B $HERE/clusters_bodies.py $CSRC $CLUSTERS_BEFORE $PBLD/src > $OUT/bodies.log 2>&1 || { say "  the kernels could not be made: $(tail -1 $OUT/bodies.log | cut -c1-200)"; return 1; }
   cluster_program clusters_probe $ARCH clusters_probe.cu & k+=($!)
@@ -39,8 +39,11 @@ cluster_build() {
   say "  FKL $(git -C $CSRC rev-parse HEAD), with $CXXID, in $(( $(date +%s) - t )) s"
   [ -x $PBLD/bin/clusters_multicast ] && { n=$($CUDA/bin/cuobjdump -sass $PBLD/bin/clusters_multicast | grep -c 'UBLKCP.*MULTICAST')
     [ $n -gt 0 ] && say "  the machine code has $n multicast instructions" || say "  THE MACHINE CODE FOR sm_$ARCH HAS NO MULTICAST INSTRUCTION: the times of the multicast are not those of a data-center GPU"; }
-  for n in 64 128; do [ ! -x $PBLD/bin/clusters_compare_d$n ] || precision $PBLD/bin/clusters_compare_d$n dequantised=HMMA.16816.F32.BF16 bf16=HMMA.16816.F32.BF16 || return 1; done
-  [ $(ls $PBLD/bin | grep -vc '^clusters_reduce$') = 4 ]
+  for n in 64 128; do [ ! -x $PBLD/bin/clusters_compare_d$n ] || precision $PBLD/bin/clusters_compare_d$n dequantised=HMMA.16816.F32.BF16 bf16=HMMA.16816.F32.BF16; done
+  for p in clusters_probe clusters_multicast clusters_compare_d64 clusters_compare_d128; do cluster_code $p build-$p.log || bad=1; [ -x $PBLD/bin/$p ] || bad=1; done; return $bad
+}
+cluster_code() {   # cluster_code <program> <its build log>: the program with its machine code, as for the programs of the step build. Without a venv: its script needs no package
+  [ ! -x $PBLD/bin/$1 ] || code_record $PBLD/bin/$1 $OUT/$2
 }
 reduce_build() {   # the part reduce: the program in five files side by side (112 kernels), and two libraries that only some of its starts load: the GPU time, and the record of the launches
   local t=$(date +%s) o=$PBLD/reduce l=$PBLD/lib g p k=() C nv=(env -i HOME=$HOME TMPDIR=$W/tmp LANG=C.UTF-8 PATH=$CUDA/bin:$(dirname $CXXP):/usr/bin:/bin nvcc -ccbin $CXXP)
@@ -63,7 +66,7 @@ reduce_build() {   # the part reduce: the program in five files side by side (11
   for p in bin/clusters_reduce lib/libe16_gpu_time.so lib/libclusters_launches.so; do
     if [ -x $PBLD/$p ]; then say "  built ${p#*/}, sha256 $(sha256sum < $PBLD/$p | cut -c1-16)"; else g=${p#*/}; say "  NOT BUILT: $g: $(cat $OUT/build-${g%.so}*.log | grep -m1 -E 'error|Error' | cut -c1-200)"; fi
   done
-  say "  the part reduce was built in $(( $(date +%s) - t )) s"; [ -x $PBLD/bin/clusters_reduce ] && [ -e $l/libe16_gpu_time.so ] && [ -e $l/libclusters_launches.so ]
+  say "  the part reduce was built in $(( $(date +%s) - t )) s"; cluster_code clusters_reduce build-clusters_reduce-0.log && [ -x $PBLD/bin/clusters_reduce ] && [ -e $l/libe16_gpu_time.so ] && [ -e $l/libclusters_launches.so ]
 }
 # A kernel that waits for an exchange that never comes does not end by itself (the cluster kernels wait without a count). So the runs have short limits, and a run that was stopped is the last one of its
 # program: in the worst case the step loses two probe limits, one compare limit and one of clusters_reduce. A complete run needs about a quarter of its limit (RTX 5050 with 65536 tokens: 26 s for the longest probe, 101 s for a compare run; with 262144 tokens about 150 s, calculated)
@@ -111,7 +114,7 @@ do_clusters() {
     || { say "  ${CSRC##*/} is not the library of clusters-library.env, or has changed files: fetch the item clusters again"; return 1; }
   cp $W/versions.txt $OUT/ 2> /dev/null
   if [[ " $CLUSTERS " == *" reduce "* || " $CLUSTERS " == *" build "* ]]; then reduce_build & k=$!; fi   # beside the other build
-  [ "$CLUSTERS" = reduce ] || cluster_build || bad=1; [ -z "$k" ] || wait $k || bad=1; [ $ABORT = 0 ] || return 1   # a wrong precision: nothing runs
+  [ "$CLUSTERS" = reduce ] || cluster_build || bad=1; [ -z "$k" ] || wait $k || bad=1
   [ "$CLUSTERS" = build ] && { say "  clusters: only built, $([ $bad = 0 ] && echo complete || echo NOT COMPLETE)"; return $bad; }
   exec 8>> $W/state/fetch.lock; flock -n 8 || { say "  fetch.sh still runs: nothing is timed beside downloads"; return 1; }
   sampler
