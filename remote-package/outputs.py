@@ -6,6 +6,7 @@
                                                        with a wrong output in any pass, or without a time in one. If it is the library's own choice, the whole point goes out. They are named, all of them in
                                                        <new folder>/left-out.txt. Exit code 0: nothing went out. 1: something did, or a pass does not count. 2: no complete pass, no copies
   python3 outputs.py --passed <folder> ...             the new rows that may be timed, one per line: their program ended well and every output was right, in each of these folders. The check input decides nothing here
+  python3 outputs.py --refused <folder of a program>   exit code 0 if the libraries refused every row of it: then it has nothing to time, and a missing GPU time is no failure
   python3 outputs.py --errors <folder>                 a table with the mean and the largest error of every row in every configuration, as the program wrote them, for the text file of hopper
 
 An output is right if its mean error against the fp32 reference is below 0.005. FKL's new rows with wgmma have a smaller limit where the products are in bf16, 0.001, and 0.0015 with o * a + b: an output without one tile of 64 keys has an
@@ -146,6 +147,11 @@ def passed(folders):
     print("\n".join(sorted(set.intersection(*good))), end="\n" if set.intersection(*good) else "")
 
 
+def refused(folder):   # every row has a message in place of a time, and none ran
+    seen, why = read(folder)
+    return bool(seen) and not why and all(judge(x)[1] == "not run" and x["note"].strip() for x in seen)
+
+
 def errors(folder):
     print("\t".join(("program", "row", "D", "S", "causal", "mean error", "largest error", "limit of the mean", "")))
     for program in sorted(glob.glob(os.path.join(folder, "*/"))):
@@ -161,6 +167,8 @@ def errors(folder):
 def main(a):
     if len(a) == 1 and not a[0].startswith("-"):
         show(a[0])
+    elif len(a) == 2 and a[0] == "--refused":
+        return 0 if refused(a[1]) else 1
     elif len(a) == 2 and a[0] == "--errors":
         errors(a[1])
     elif len(a) > 1 and a[0] == "--passed":

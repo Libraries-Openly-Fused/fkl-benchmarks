@@ -81,7 +81,7 @@ JOBS=$(( $(nproc) < 16 ? $(nproc) : 16 ))
 say() { echo "$(date +%H:%M:%S) $*"; }
 gpu_state() { $SMI --query-gpu=name,driver_version,pstate,clocks.sm,clocks.mem,power.draw,power.limit,temperature.gpu,memory.used,utilization.gpu,pcie.link.gen.current,pcie.link.width.current,mig.mode.current --format=csv; echo "other programs on this GPU: $($SMI --query-compute-apps=pid --format=csv,noheader | grep -c .)"; }
 # go <folder> <timeout s> <command ...>: one program in its own folder and a clean environment, on the GPU's cores; stdout, stderr, exit code and time are kept.
-# stopped.txt: why it does not start again in this step: it lasted as long as its limit, or it should give GPU times (GT) and gave none. Whatever else ends with 124 or 137 (KILL, for example by the system when no memory is left)
+# stopped.txt: why it does not start again in this step: it lasted as long as its limit, or it should give GPU times (GT) and gave none, although a row of it ran. Whatever else ends with 124 or 137 (KILL, for example by the system when no memory is left)
 # is a crash
 go() {
   local d=$1 t=$2 s0=$(date +%s) s1 rc why=""; shift 2; mkdir -p $d/cache/{home,cuda,xdg}; gpu_state > $d/gpu-before.csv 2>&1; s1=$(date +%s)
@@ -89,7 +89,7 @@ go() {
     FLASH_ATTENTION_CUTE_DSL_CACHE_ENABLED=1 FLASH_ATTENTION_CUTE_DSL_CACHE_DIR=$W/fa4-cache \
     CUDA_VISIBLE_DEVICES=$GPU E16_TOKENS=$TOKENS E16_INPUT_DIR=$I16 E16_FP8_INPUT_DIR=$I8 ${GT:-} timeout -k 30 $t taskset -c $CORES "$@" > stdout.txt 2> stderr.txt 9>&- ) & CHILD=$!; wait $CHILD; rc=$?; CHILD=""
   case $rc in 124|137) if [ $(( $(date +%s) - s1 )) -ge $t ]; then why=" (STOPPED BY ITS TIME LIMIT)"; echo "was stopped by its time limit" > $d/stopped.txt; elif [ $rc = 137 ]; then why=" (KILLED, not by its time limit: perhaps no memory was left)"; fi;;
-    0) [ -z "${GT:-}" ] || grep -qs '^attention-gpu,' $d/*_gpu_repetitions.csv || { why=" (NO GPU TIME)"; echo "gave no GPU time" > $d/stopped.txt; };; esac
+    0) [ -z "${GT:-}" ] || grep -qs '^attention-gpu,' $d/*_gpu_repetitions.csv || $PY -I -B $HERE/outputs.py --refused $d || { why=" (NO GPU TIME)"; echo "gave no GPU time" > $d/stopped.txt; };; esac
   echo "${GT:+$GT }$*" > $d/command.txt; echo $rc > $d/exit_code.txt; gpu_state > $d/gpu-after.csv 2>&1; rm -rf "$d/cache"
   say "  ${d#$OUT/}: exit $rc$why, $(( $(date +%s) - s0 )) s$(for c in $d/*.csv; do case $c in *gpu-*) ;; *) [ -e $c ] && echo -n ", $(basename $c): $(grep -vc '^#' $c | awk '{ print ($1 ? $1 - 1 : 0) }') rows";; esac; done)"
   [ ! -e $d/stopped.txt ] || return 124; return $rc
