@@ -7,10 +7,11 @@
 #   probes    clusters_multicast.cu: one load of a K and a V tile for 2, 4 and 8 blocks, against the same load by every block alone; every byte is compared before any time
 #             clusters_probe.cu: which clusters form, how many blocks work at a time, what a cluster barrier costs, how fast data go from block to block
 #   compare   clusters_compare.cu: the library, the version before it, seven cluster kernels, five limits with wrong output on purpose, and K and V in bf16. D 64 and 128, dense and causal,
-#             S 512 to 8192. Every time is the mean of 100 repetitions: five starts (compare/run1 to run5) with 20 repetitions each. The bits of every real row are compared with the library's before it is timed
+#             S 512 to 8192. Every time is the mean of 100 repetitions: five starts for the whole call (compare/whole1 to whole5) and five for the GPU time (compare/gpu1 to gpu5), with 20 repetitions each.
+#             The bits of every real row are compared with the library's before it is timed, and once more after its GPU time
 #   reduce    clusters_reduce.cu: E20's fkl row (N = 1 to 150 crops) with clusters of 2, 4 and 8, with one cluster per crop, and with the same blocks without clusters. Every row is timed in turn with the plain
 #             one: five starts with the whole call and five with the GPU time, 20 repetitions each. All rows are checked for all N before any time. The first start (reduce/check) times nothing: there
-#             clusters_launches.cpp writes what the driver launched. This part takes the headers of E20 and the library with the GPU time from the folder of the item rows of fetch.sh, and compiles them itself
+#             clusters_launches.cpp writes what the driver launched. This part takes the headers of E20 from the folder of the item rows of fetch.sh. The library with the GPU time, for compare and reduce, comes from there too
 # At the end clusters_table.py writes clusters.csv, clusters_reduce.csv and clusters.md, and says whether the record is complete.
 # Environment:
 #   CLUSTERS="probes"   only these parts (default: probes compare reduce; "build" alone runs no program on the GPU)
@@ -23,7 +24,18 @@ for p in $CLUSTERS; do [[ " build probes compare reduce " == *" $p "* ]] || { ec
 cluster_program() {   # cluster_program <name> <architecture> <source> <definitions ...>
   local n=$1 a=$2 s=$3; shift 3
   env -i HOME=$HOME TMPDIR=$W/tmp LANG=C.UTF-8 PATH=$CUDA/bin:$(dirname $CXXP):/usr/bin:/bin nvcc -ccbin $CXXP -O3 -DNDEBUG -std=c++17 -gencode arch=compute_$a,code=sm_$a \
-    --threads 0 -rdc=false -split-compile=0 -ftemplate-depth=1000 -lineinfo -I$PBLD/src -I$CSRC/include "$@" $PBLD/src/$s -o $PBLD/bin/$n > $OUT/build-$n.log 2>&1
+    --threads 0 -rdc=false -split-compile=0 -ftemplate-depth=1000 -lineinfo -I$PBLD/src -I$PBLD/info -I$SRC -I$CSRC/include "$@" $PBLD/src/$s -ldl -o $PBLD/bin/$n > $OUT/build-$n.log 2>&1
+}
+gpu_time_build() {   # for compare and reduce: the library with the GPU time, and what the headers of fkl-benchmarks want to know for the first lines of the CSV files
+  local l=$PBLD/lib/libe16_gpu_time.so C=$(ls $CUDA/lib64/libcupti.so.13 $CUDA/extras/CUPTI/lib64/libcupti.so.13 2> /dev/null | head -1)
+  [ -e $SRC/common/gpu_time.cpp ] || { say "  ${SRC##*/} is not there. The parts compare and reduce need the item rows: ONLY=rows bash $HERE/fetch.sh $W"; return 1; }
+  mkdir -p $PBLD/info $PBLD/lib && cp $SRC/common/gpu_time.cpp $PBLD/info/ || return 1
+  { echo "// written by clusters.sh for the headers of fkl-benchmarks"
+    printf '#define FKLB_%s "%s"\n' COMMIT_REPO $(git -C $SRC rev-parse HEAD) COMMIT_FKL $CLUSTERS_FKL COMMIT_CVGS "not used" COMMIT_FASTNPP "not used" NVCC_VERSION "$($CUDA/bin/nvcc --version | grep -oE 'V[0-9.]+')" NVCC_PATH $CUDA/bin/nvcc \
+      CUDA_ARCH $PLAIN HIP_VERSION "not used" HIP_PATH "not used" HIP_ARCH "not used" CXX_COMPILER "$CXXID" BUILD_TYPE Release CPU_ARCH "the compiler's default" FMAD "the compiler's default" LINEINFO ON TEMPLATE_DEPTH 1000 OPENCV_VERSION "not used"
+  } > $PBLD/info/fklb_build_info.h
+  $CXXP -O2 -std=c++17 -shared -fPIC -I$CUDA/include -I$CUDA/extras/CUPTI/include $PBLD/info/gpu_time.cpp -o $l $C -Wl,-rpath,$(dirname "$C") > $OUT/build-libe16_gpu_time.log 2>&1
+  if [ -e $l ]; then say "  built ${l##*/}, sha256 $(sha256sum < $l | cut -c1-16)"; else say "  NOT BUILT: ${l##*/}, so there are no GPU times: $(grep -m1 -E 'error|Error' $OUT/build-libe16_gpu_time.log | cut -c1-200)"; return 1; fi
 }
 cluster_build() {
   local t=$(date +%s) p k=() n bad=0
@@ -45,28 +57,22 @@ cluster_build() {
 cluster_code() {   # cluster_code <program> <its build log>: the program with its machine code, as for the programs of the step build. Without a venv: its script needs no package
   [ ! -x $PBLD/bin/$1 ] || code_record $PBLD/bin/$1 $OUT/$2
 }
-reduce_build() {   # the part reduce: the program in five files side by side (112 kernels), and two libraries that only some of its starts load: the GPU time, and the record of the launches
+reduce_build() {   # the part reduce: the program in five files side by side (112 kernels), and the library with the record of the launches, which only one of its starts loads
   local t=$(date +%s) o=$PBLD/reduce l=$PBLD/lib g p k=() C nv=(env -i HOME=$HOME TMPDIR=$W/tmp LANG=C.UTF-8 PATH=$CUDA/bin:$(dirname $CXXP):/usr/bin:/bin nvcc -ccbin $CXXP)
-  [ -e $SRC/common/gpu_time.cpp ] || { say "  NOT BUILT: clusters_reduce: ${SRC##*/} is not there. The part reduce needs the item rows: ONLY=rows bash $HERE/fetch.sh $W"; return 1; }
-  mkdir -p $PBLD/bin $o $l && cp $HERE/clusters_reduce.cu $HERE/clusters_launches.cpp $SRC/common/gpu_time.cpp $o/ || return 1
-  { echo "// written by clusters.sh for the headers of fkl-benchmarks"   # what the first lines of the CSV files say
-    printf '#define FKLB_%s "%s"\n' COMMIT_REPO $(git -C $SRC rev-parse HEAD) COMMIT_FKL $CLUSTERS_FKL COMMIT_CVGS "not used" COMMIT_FASTNPP "not used" NVCC_VERSION "$($CUDA/bin/nvcc --version | grep -oE 'V[0-9.]+')" NVCC_PATH $CUDA/bin/nvcc \
-      CUDA_ARCH $PLAIN HIP_VERSION "not used" HIP_PATH "not used" HIP_ARCH "not used" CXX_COMPILER "$CXXID" BUILD_TYPE Release CPU_ARCH "the compiler's default" FMAD "the compiler's default" LINEINFO ON TEMPLATE_DEPTH 1000 OPENCV_VERSION "not used"
-  } > $o/fklb_build_info.h
+  [ -e $SRC/common/gpu_time.cpp ] || { say "  NOT BUILT: clusters_reduce: ${SRC##*/} is not there"; return 1; }
+  mkdir -p $PBLD/bin $o $l && cp $HERE/clusters_reduce.cu $HERE/clusters_launches.cpp $o/ || return 1
   for g in 0 1 2 3 4; do
-    "${nv[@]}" -c -O3 -DNDEBUG -std=c++17 -gencode arch=compute_$PLAIN,code=sm_$PLAIN --threads 0 -rdc=false -split-compile=0 -ftemplate-depth=1000 -lineinfo -DCLUSTERS_GROUP=$g -I$o -I$SRC -I$CSRC/include \
+    "${nv[@]}" -c -O3 -DNDEBUG -std=c++17 -gencode arch=compute_$PLAIN,code=sm_$PLAIN --threads 0 -rdc=false -split-compile=0 -ftemplate-depth=1000 -lineinfo -DCLUSTERS_GROUP=$g -I$PBLD/info -I$SRC -I$CSRC/include \
       $o/clusters_reduce.cu -o $o/$g.o > $OUT/build-clusters_reduce-$g.log 2>&1 & k+=($!)
   done
   C=$(ls $CUDA/lib64/libcupti.so.13 $CUDA/extras/CUPTI/lib64/libcupti.so.13 2> /dev/null | head -1)
-  for p in gpu_time:libe16_gpu_time clusters_launches:libclusters_launches; do
-    $CXXP -O2 -std=c++17 -shared -fPIC -I$CUDA/include -I$CUDA/extras/CUPTI/include $o/${p%:*}.cpp -o $l/${p#*:}.so $C -Wl,-rpath,$(dirname "$C") > $OUT/build-${p#*:}.log 2>&1 & k+=($!)
-  done
+  $CXXP -O2 -std=c++17 -shared -fPIC -I$CUDA/include -I$CUDA/extras/CUPTI/include $o/clusters_launches.cpp -o $l/libclusters_launches.so $C -Wl,-rpath,$(dirname "$C") > $OUT/build-libclusters_launches.log 2>&1 & k+=($!)
   for p in "${k[@]}"; do wait $p; done
   "${nv[@]}" $o/[0-4].o -ldl -o $PBLD/bin/clusters_reduce > $OUT/build-clusters_reduce.log 2>&1
-  for p in bin/clusters_reduce lib/libe16_gpu_time.so lib/libclusters_launches.so; do
+  for p in bin/clusters_reduce lib/libclusters_launches.so; do
     if [ -x $PBLD/$p ]; then say "  built ${p#*/}, sha256 $(sha256sum < $PBLD/$p | cut -c1-16)"; else g=${p#*/}; say "  NOT BUILT: $g: $(cat $OUT/build-${g%.so}*.log | grep -m1 -E 'error|Error' | cut -c1-200)"; fi
   done
-  say "  the part reduce was built in $(( $(date +%s) - t )) s"; cluster_code clusters_reduce build-clusters_reduce-0.log && [ -x $PBLD/bin/clusters_reduce ] && [ -e $l/libe16_gpu_time.so ] && [ -e $l/libclusters_launches.so ]
+  say "  the part reduce was built in $(( $(date +%s) - t )) s"; cluster_code clusters_reduce build-clusters_reduce-0.log && [ -x $PBLD/bin/clusters_reduce ] && [ -e $l/libclusters_launches.so ]
 }
 # A kernel that waits for an exchange that never comes does not end by itself (the cluster kernels wait without a count). So the runs have short limits, and a run that was stopped is the last one of its
 # program: in the worst case the step loses two probe limits, one compare limit and one of clusters_reduce. A complete run needs about a quarter of its limit (RTX 5050 with 65536 tokens: 26 s for the longest probe, 101 s for a compare run; with 262144 tokens about 150 s, calculated)
@@ -113,6 +119,7 @@ do_clusters() {
   [ "$(git -C $CSRC rev-parse HEAD)" = $CLUSTERS_FKL ] && [ -z "$(git -C $CSRC status --porcelain)" ] && git -C $CSRC cat-file -e $CLUSTERS_BEFORE^{commit} 2> /dev/null \
     || { say "  ${CSRC##*/} is not the library of clusters-library.env, or has changed files: fetch the item clusters again"; return 1; }
   cp $W/versions.txt $OUT/ 2> /dev/null
+  gpu_time_build || bad=1
   if [[ " $CLUSTERS " == *" reduce "* || " $CLUSTERS " == *" build "* ]]; then reduce_build & k=$!; fi   # beside the other build
   [ "$CLUSTERS" = reduce ] || cluster_build || bad=1; [ -z "$k" ] || wait $k || bad=1
   [ "$CLUSTERS" = build ] && { say "  clusters: only built, $([ $bad = 0 ] && echo complete || echo NOT COMPLETE)"; return $bad; }
@@ -125,9 +132,10 @@ do_clusters() {
   fi
   if [[ " $CLUSTERS " == *" compare "* ]]; then
     for n in 64 128; do cluster_inputs $n && dims="$dims $n" || bad=1; done
-    for r in $(seq 0 $(( ROUNDS - 1 ))); do for n in $([ $(( r % 2 )) = 0 ] && echo $dims || echo $dims | awk '{ print $2, $1 }'); do
-      cluster_run $OUT/compare/run$(( r + 1 ))/d$n $COMPARE_LIMIT "outputs right" $PBLD/bin/clusters_compare_d$n run $(( r * 6 )) || bad=1
-    done; done
+    for r in $(seq 0 $(( ROUNDS - 1 ))); do for m in $([ $(( r % 2 )) = 0 ] && echo whole gpu || echo gpu whole); do for n in $([ $(( r % 2 )) = 0 ] && echo $dims || echo $dims | awk '{ print $2, $1 }'); do
+      WITH=""; [ $m = whole ] || { [ -e $PBLD/lib/libe16_gpu_time.so ] || { bad=1; continue; }; WITH="env E16_GPU_TIME=$PBLD/lib/libe16_gpu_time.so"; }
+      cluster_run $OUT/compare/$m$(( r + 1 ))/d$n $COMPARE_LIMIT "outputs right" $PBLD/bin/clusters_compare_d$n run $(( r * 6 )) || bad=1
+    done; done; done; WITH=""
   fi
   [[ " $CLUSTERS " != *" reduce "* ]] || do_reduce || bad=1
   kill $SAMPLER; flock -u 8

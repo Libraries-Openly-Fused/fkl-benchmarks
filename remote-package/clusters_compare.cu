@@ -3,6 +3,8 @@
 //   clusters_compare_d<D> run <offset>    checks the output of every row, then times it: ten configurations (dense and causal, S 512 to 8192), into clusters_d<D>.csv. Every row is timed 20 times,
 //                                         10 in each of two passes, and every single value is in clusters_d<D>_repetitions.csv, in the format of fkl-benchmarks (repetitions 0 to 9: the first pass)
 // Environment: E16_INPUT_DIR, E16_TOKENS (262144: batch x heads = tokens / S)
+//              E16_GPU_TIME: not set, a time is the one of the whole call, the mean over a block of calls between two CUDA events. With the path of libe16_gpu_time.so (common/gpu_time.h of fkl-benchmarks) the same
+//              rows, order, warm-up and blocks, timed by CUPTI: the GPU time. Then the file is clusters_d<D>_gpu_repetitions.csv, and the output of the last traced call of every pass is checked too
 // The kernels come from clusters_bodies.py, which makes them from the library at a fixed commit. Kinds of rows:
 //   real    the same attention as the library's own kernel ("library"), whose bits it must give. A row with other bits is not timed
 //   limit   a part of the work is left out, so the output is wrong on purpose: what the clusters could gain at most, and what they cost
@@ -15,6 +17,8 @@
 #include <fused_kernel/algorithms/attention/flash_attention.h>
 #include <fused_kernel/algorithms/attention/flash_attention_mma.h>
 
+#include <common/gpu_time.h>
+
 #include <cuda_bf16.h>
 #include <cuda_fp8.h>
 
@@ -25,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <fstream>
 #include <functional>
 #include <string>
@@ -232,6 +237,7 @@ struct Row {
     double largest = 0.0;                 // the largest absolute difference to them
     std::vector<double> ms;               // one value per repetition: the mean time of the calls between two events
     std::vector<int> calls;               // how many calls these were
+    std::string note;                     // of the GPU time: measured again, overlapping operations, or why there is none
 };
 
 template <int CLUSTER>
@@ -317,10 +323,28 @@ void timeRow(Row& row, const cudaEvent_t a, const cudaEvent_t b, const int sampl
         CHECK(cudaEventElapsedTime(&f, a, b));
         return static_cast<double>(f);
     };
-    double one = elapsed(2) / 2;
-    for (double spent = 0.0; spent < warmMs;) { const double t = elapsed(4); spent += t; one = t / 4; }
-    const int calls = std::max(1, std::min(200, static_cast<int>(std::ceil(sampleMs / one))));
-    for (int i = 0; i < samples; ++i) { row.ms.push_back(elapsed(calls) / calls); row.calls.push_back(calls); }
+    const bool gpuTime = fklb::gpuTime.used();
+    int calls = 1;
+    std::string failed, note;
+    std::vector<double> blocks;
+    for (int attempt = 1;; ++attempt) {   // a second attempt only in a start for the GPU time, see fklb::GpuTime::off
+        if (gpuTime) {
+            CHECK(cudaDeviceSynchronize());   // the tracing starts with an idle GPU
+            fklb::gpuTime.on();
+        }
+        double one = elapsed(2) / 2;
+        for (double spent = 0.0; spent < warmMs;) { const double t = elapsed(4); spent += t; one = t / 4; }
+        calls = std::max(1, std::min(200, static_cast<int>(std::ceil(sampleMs / one))));
+        blocks.clear();
+        for (int i = 0; i < samples; ++i) {
+            if (gpuTime) { fklb::gpuTime.block(); }
+            blocks.push_back(elapsed(calls));
+        }
+        if (!gpuTime || fklb::gpuTime.off(calls, attempt, blocks, failed, note)) { break; }
+    }
+    for (const double ms : blocks) { row.ms.push_back(ms / calls); row.calls.push_back(calls); }
+    std::replace(note.begin(), note.end(), ',', ';');
+    if (!note.empty()) { row.note += (row.note.empty() ? "" : "; ") + note; }
 }
 
 std::string digits(const double x) { char t[32]; return std::string(t, std::to_chars(t, t + sizeof(t), x).ptr); }   // all of them: the same value when it is read again
@@ -359,14 +383,11 @@ int configuration(std::FILE* const csv, std::FILE* const each, const int seq, co
     // every output against the library's, before any time
     std::vector<__nv_bfloat16> reference(n), out(n);
     int bad = 0;
-    for (Row& row : rows) {
-        CHECK(cudaMemset(x.o, 0xff, n * sizeof(__nv_bfloat16)));   // a NaN stays in every place that a kernel does not write
-        cudaError_t e = row.launch();
-        if (e == cudaSuccess) { e = cudaDeviceSynchronize(); }
-        if (e != cudaSuccess) { std::printf("D %d, %s, S %d: %s: %s\n", D, causal ? "causal" : "dense", seq, row.name.c_str(), cudaGetErrorString(e)); std::exit(1); }
+    const auto clear = [&] { CHECK(cudaMemset(x.o, 0xff, n * sizeof(__nv_bfloat16))); };   // a NaN stays in every place that a kernel does not write
+    const auto judge = [&](Row& row, const char* const when) {   // the output that the last call of this row left
         CHECK(cudaMemcpy(out.data(), x.o, n * sizeof(__nv_bfloat16), cudaMemcpyDeviceToHost));
-        if (&row == &rows[0]) { reference = out; }
         row.different = 0;
+        row.largest = 0.0;
         for (size_t i = 0; i < n; ++i) {
             if (std::memcmp(&out[i], &reference[i], sizeof(__nv_bfloat16)) == 0) { continue; }
             ++row.different;
@@ -379,7 +400,15 @@ int configuration(std::FILE* const csv, std::FILE* const each, const int seq, co
         bool finite = true;   // the library's own output
         if (&row == &rows[0]) { for (size_t i = 0; i < n; ++i) { finite = finite && std::isfinite(__bfloat162float(out[i])); } }
         if (!finite) { row.check = "WRONG"; }
-        if (row.check == "WRONG") { ++bad; std::printf("WRONG OUTPUT: D %d, %s, S %d: %s: %ld values differ, by up to %g\n", D, causal ? "causal" : "dense", seq, row.name.c_str(), row.different, row.largest); }
+        if (row.check == "WRONG") { ++bad; std::printf("WRONG OUTPUT%s: D %d, %s, S %d: %s: %ld values differ, by up to %g\n", when, D, causal ? "causal" : "dense", seq, row.name.c_str(), row.different, row.largest); }
+    };
+    for (Row& row : rows) {
+        clear();
+        cudaError_t e = row.launch();
+        if (e == cudaSuccess) { e = cudaDeviceSynchronize(); }
+        if (e != cudaSuccess) { std::printf("D %d, %s, S %d: %s: %s\n", D, causal ? "causal" : "dense", seq, row.name.c_str(), cudaGetErrorString(e)); std::exit(1); }
+        if (&row == &rows[0]) { CHECK(cudaMemcpy(reference.data(), x.o, n * sizeof(__nv_bfloat16), cudaMemcpyDeviceToHost)); }
+        judge(row, "");
     }
     const bool libraryRight = rows[0].check != "WRONG" && rows.back().check != "WRONG";   // rows.back(): bf16 K and V
     if (!libraryRight) { std::printf("the library's output and the one of bf16 K and V do not fit together: nothing of this configuration is timed\n"); }
@@ -392,17 +421,21 @@ int configuration(std::FILE* const csv, std::FILE* const each, const int seq, co
         for (size_t i = 0; i < rows.size(); ++i) {
             const size_t at = (i + index) % rows.size();
             Row& row = rows[pass == 0 ? at : rows.size() - 1 - at];
-            if (row.check != "WRONG") { timeRow(row, a, b, 10, 20.0, warmMs); warmMs = 40.0; }
+            if (row.check == "WRONG") { continue; }
+            if (fklb::gpuTime.used()) { clear(); }
+            timeRow(row, a, b, 10, 20.0, warmMs);
+            warmMs = 40.0;
+            if (fklb::gpuTime.used()) { judge(row, " WITH THE GPU TIME"); }   // a kernel could be wrong only under CUPTI
         }
     }
     CHECK(cudaEventDestroy(a));
     CHECK(cudaEventDestroy(b));
     for (const Row& row : rows) {
         const auto [lo, hi] = std::minmax_element(row.ms.begin(), row.ms.end());
-        std::fprintf(csv, "%d,%d,%d,%d,%d/%d/%d,%s,%s,%d,%d,%s,%.5f,%.5f,%.5f,%ld,%.6g,%d,%d\n", D, causal ? 1 : 0, seq, bh, tiles.blockQ, tiles.blockKV, tiles.numWarps, row.name.c_str(), KINDS[row.kind],
-                     row.cluster, row.blocks, row.check.c_str(), median(row.ms), row.ms.empty() ? 0.0 : *lo, row.ms.empty() ? 0.0 : *hi, row.different, row.largest, row.registers, row.local);
+        std::fprintf(csv, "%d,%d,%d,%d,%d/%d/%d,%s,%s,%d,%d,%s,%.5f,%.5f,%.5f,%ld,%.6g,%d,%d,%s\n", D, causal ? 1 : 0, seq, bh, tiles.blockQ, tiles.blockKV, tiles.numWarps, row.name.c_str(), KINDS[row.kind],
+                     row.cluster, row.blocks, row.check.c_str(), median(row.ms), row.ms.empty() ? 0.0 : *lo, row.ms.empty() ? 0.0 : *hi, row.different, row.largest, row.registers, row.local, row.note.c_str());
         for (size_t i = 0; i < row.ms.size(); ++i) {
-            std::fprintf(each, "clusters,d%d_c%d_s%d,,%s,%zu,%s,%d\n", D, causal ? 1 : 0, seq, version(row.name).c_str(), i, digits(row.ms[i]).c_str(), row.calls[i]);
+            std::fprintf(each, "%s,d%d_c%d_s%d,,%s,%zu,%s,%d\n", fklb::gpuTime.used() ? "clusters-gpu" : "clusters", D, causal ? 1 : 0, seq, version(row.name).c_str(), i, digits(row.ms[i]).c_str(), row.calls[i]);
         }
     }
     std::fflush(csv);
@@ -428,15 +461,21 @@ int main(int argc, char** argv) {
     CHECK(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, 0));
     std::FILE* const csv = std::fopen(("clusters_d" + std::to_string(CLUSTERS_D) + ".csv").c_str(), "w");
     if (!csv) { std::printf("cannot write the CSV\n"); return 1; }
-    std::FILE* const each = std::fopen(("clusters_d" + std::to_string(CLUSTERS_D) + "_repetitions.csv").c_str(), "w");
+    std::FILE* const each = std::fopen(("clusters_d" + std::to_string(CLUSTERS_D) + (fklb::gpuTime.used() ? "_gpu" : "") + "_repetitions.csv").c_str(), "w");
     if (!each) { std::printf("cannot write the CSV of the repetitions\n"); return 1; }
     for (std::FILE* const f : {csv, each}) {
         std::fprintf(f, "# %s, compute capability %d.%d, %d multiprocessors, CUDA %d of the driver, nvcc %d.%d.%d; FKL " LIBRARY_COMMIT "; %d tokens, order %d\n", prop.name, prop.major, prop.minor, sms, driver,
                      __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__, __CUDACC_VER_BUILD__, tokens, index);
+        std::fprintf(f, "# %s\n", fklb::gpuTime.used() ? fklb::gpuTime.title("the time columns hold the GPU time of a call").c_str() : "the time columns hold the time of the whole call");
     }
     std::fprintf(each, "experiment,point,pair,version,repetition,time_ms,calls\n");
-    std::fprintf(csv, "d,causal,seq,bh,tiles,row,kind,cluster,active_blocks,check,ms_median,ms_min,ms_max,values_not_as_library,largest_difference,registers,local_bytes\n");
-    for (const bool causal : {false, true}) { for (const int seq : SEQS) { bad += configuration<CLUSTERS_D>(csv, each, seq, causal, index++); } }
+    std::fprintf(csv, "d,causal,seq,bh,tiles,row,kind,cluster,active_blocks,check,ms_median,ms_min,ms_max,values_not_as_library,largest_difference,registers,local_bytes,note\n");
+    try {
+        for (const bool causal : {false, true}) { for (const int seq : SEQS) { bad += configuration<CLUSTERS_D>(csv, each, seq, causal, index++); } }
+    } catch (const std::exception& e) {   // of the library with the GPU time
+        std::printf("FAILED: %s\n", e.what());
+        return 1;
+    }
     std::fclose(csv);
     std::fclose(each);
     std::printf(bad == 0 ? "outputs right\n" : "OUTPUTS WRONG: %d\n", bad);

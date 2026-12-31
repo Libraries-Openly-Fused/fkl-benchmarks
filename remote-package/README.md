@@ -291,21 +291,21 @@ would be worth writing one.
 Its last part asks the same about `ReduceDPP`, the reduction of the paper (E20 of the application pipelines): there a block of a cluster can read the result of another one from its shared memory, without device memory. It is independent of the
 attention.
 
-The step needs no other step, and four items of `fetch.sh`: `ONLY="toolkit uv rows clusters" bash fetch.sh <work folder>`. `rows` is only for the part `reduce`: without it that part is not built, the log says so, and the others run. The library comes at the two commits of `clusters-library.env`, which is the only place for them.
+The step needs no other step, and four items of `fetch.sh`: `ONLY="toolkit uv rows clusters" bash fetch.sh <work folder>`. `rows` is for the parts `compare` and `reduce`: without it they are not built, the log says so, and the probes run. The library comes at the two commits of `clusters-library.env`, which is the only place for them.
 
 | part | what it does |
 |---|---|
 | build | makes the kernels from the sources of the library (`clusters_bodies.py`) and compiles four programs for the attention and one for `ReduceDPP`, every time, into the record folder. It checks that the library has exactly the named commits, that the machine code has the multicast instruction, and in which precision the kernels compute. Every program is kept with its machine code and its compiler (`code-*`) |
 | probes | first `clusters_multicast.cu`: one load of a K and a V tile for 2, 4 and 8 blocks, against the same load by every block alone. Then `clusters_probe.cu`: which clusters form, how many blocks work at a time, the cost of a cluster barrier, the rate from block to block |
-| compare | `clusters_compare.cu`: 17 rows with D 64 and 128, dense and causal, S 512 to 8192, five starts with 20 repetitions of every row: the library, the version before it, seven cluster kernels, five limits, and K and V in bf16 |
+| compare | `clusters_compare.cu`: 17 rows with D 64 and 128, dense and causal, S 512 to 8192: the library, the version before it, seven cluster kernels, five limits, and K and V in bf16. Five starts with the whole call and five with the GPU time, 20 repetitions of every row each |
 | reduce | `clusters_reduce.cu`: seven rows of `ReduceDPP` with N = 1 to 150 crops, five starts with the whole call and five with the GPU time, 20 repetitions each. Before them one start without times, in which the record of the driver shows the clusters that really ran |
 
 **Checks before times.** The multicast probe compares every byte in every block before it times a row. In `compare` every real row must give the bits of the library, and the library must agree with bf16 K and V; a
-row with a wrong output is not timed. The rows named `limit` leave out a part of the work, so their output is wrong on purpose: they show how much clusters could gain at most. The input files must have the
+row with a wrong output is not timed. In a start for the GPU time the output of the last traced call is compared too. The rows named `limit` leave out a part of the work, so their output is wrong on purpose: they show how much clusters could gain at most. The input files must have the
 checksums of the RTX 4090 record; the step writes them if they are not there. In `reduce` every row gives five statistics for every channel of every crop, for all N and on two frames, and all of them must be equal to those of
 the CPU before anything is timed. After the times of every pair the outputs of its last calls are compared once more. A row with one wrong value at any N is in no table.
 
-**How to read it.** `clusters.md` in the record has the tables, `clusters.csv` the same numbers with the smallest and largest mean of one start. A ratio is time / time of the same repetition in the same process, and the tables show the mean of all 100:
+**How to read it.** `clusters.md` in the record has the tables, first those of the whole call and then those of the GPU time. `clusters.csv` has the same numbers with the smallest and largest mean of one start. A ratio is time / time of the same repetition in the same process, and the tables show the mean of all 100:
 below 1 is faster. Compare the cluster kernels with "library without the mask question", because they do not ask either whether a block-sparse mask skips a tile. Look first at the row "library without the mask question launched as
 clusters" and at its column "blocks at a time": a GPU can run fewer blocks at a time when they are launched as clusters, and this alone costs time. An RTX 5050 runs 40 instead of 60 with D 64, and the same kernel
 takes 1.05 to 1.28 times as long. The last line of the step says

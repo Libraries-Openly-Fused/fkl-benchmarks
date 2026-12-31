@@ -3,7 +3,8 @@
 
   python3 clusters_table.py <record> <starts> [probes] [compare] [reduce]      (default: all three parts)
 
-compare: from compare/run<r>/d<D>/clusters_d<D>.csv and clusters_d<D>_repetitions.csv, the files clusters.csv (one line per row and configuration) and clusters.md. Every row has 20 repetitions in each start.
+compare: from compare/whole<r>/d<D> (the whole call) and compare/gpu<r>/d<D> (the GPU time), the files clusters.csv (one line per row and configuration) and clusters.md. Every row has 20 repetitions in each start.
+A row with a wrong output in a start for the whole call is in no table at this configuration, and one with a wrong output only with the GPU time is not in the tables of the GPU time.
 A ratio is repetition i of a row / repetition i of another row in the same start, and the tables show the mean of all these ratios, 100 with five starts: below 1 is faster. ms is the mean of the 100 times.
 _min and _max are the smallest and the largest mean of one start. There are two kinds of ratios, because the cluster kernels do not ask whether a block-sparse mask skips a tile and the library does:
   /library   against FKL's own kernel
@@ -30,6 +31,7 @@ import sys
 record, starts, parts = sys.argv[1], int(sys.argv[2]), sys.argv[3:] or ["probes", "compare", "reduce"]
 SEQS, CONFIGS = (512, 1024, 2048, 4096, 8192), [(c, s) for c in (0, 1) for s in (512, 1024, 2048, 4096, 8192)]
 LIBRARY, LIKE, ROWS, REPETITIONS = "library", "library without the mask question", 17, 20
+TIMES = {"whole": "the whole call", "gpu": "the GPU time"}
 problems, text = [], []
 
 
@@ -64,59 +66,69 @@ def repetitions(path):   # {(version, causal, S): [20 times]}. clusters_compare.
 
 
 def compare():
-    out = []
+    out, kinds = [], ("whole", "gpu")
     for d in (64, 128):
-        ms, info, names = collections.defaultdict(dict), {}, []
-        for r in range(1, starts + 1):
-            folder = os.path.join(record, f"compare/run{r}/d{d}")
-            table = rows(os.path.join(folder, f"clusters_d{d}.csv"))
-            each = repetitions(os.path.join(folder, f"clusters_d{d}_repetitions.csv")) if table else {}
-            for x in table:
-                key = (x["row"], int(x["causal"]), int(x["seq"]))
-                where = f"run{r}, D {d}, {'causal' if key[1] else 'dense'}, S {key[2]}, {x['row']}"
-                times = each.get((x["row"].replace(":", "").replace(" ", "_"), *key[1:]), [])
-                if x["row"] not in names:
-                    names.append(x["row"])
-                info[key] = x
-                if x["check"] == "WRONG":
-                    problems.append(f"{where}: wrong output, {x['values_not_as_library']} values differ")
-                elif len(times) != REPETITIONS or not min(times) > 0:
-                    problems.append(f"{where}: {len(times)} times, not {REPETITIONS} above zero")
-                else:
-                    ms[key][r] = times
-            if table and collections.Counter((int(x["causal"]), int(x["seq"])) for x in table) != {c: ROWS for c in CONFIGS}:
-                problems.append(f"run{r}, D {d}: not {ROWS} rows in each of the ten configurations")
+        ms, info, names, wrong = {k: collections.defaultdict(dict) for k in kinds}, {}, [], collections.defaultdict(set)
+        for kind in kinds:
+            for r in range(1, starts + 1):
+                f = f"compare/{kind}{r}/d{d}"
+                table = rows(os.path.join(record, f, f"clusters_d{d}.csv"))
+                each = repetitions(os.path.join(record, f, f"clusters_d{d}{'_gpu' if kind == 'gpu' else ''}_repetitions.csv")) if table else {}
+                for x in table:
+                    key = (x["row"], int(x["causal"]), int(x["seq"]))
+                    where = f"{kind}{r}, D {d}, {'causal' if key[1] else 'dense'}, S {key[2]}, {x['row']}"
+                    times = each.get((x["row"].replace(":", "").replace(" ", "_"), *key[1:]), [])
+                    if x["row"] not in names:
+                        names.append(x["row"])
+                    if key not in info or x["check"] == "WRONG":
+                        info[key] = x
+                    if x["check"] == "WRONG":
+                        problems.append(f"{where}: wrong output, {x['values_not_as_library']} values differ")
+                        wrong[key].add(kind)
+                    elif len(times) != REPETITIONS or not min(times) > 0:
+                        problems.append(f"{where}: {len(times)} times, not {REPETITIONS} above zero{': ' + x['note'] if x['note'] else ''}")
+                    else:
+                        ms[kind][key][r] = times
+                if table and collections.Counter((int(x["causal"]), int(x["seq"])) for x in table) != {c: ROWS for c in CONFIGS}:
+                    problems.append(f"{kind}{r}, D {d}: not {ROWS} rows in each of the ten configurations")
+        for key, where in wrong.items():   # wrong in a start for the whole call: in no table. Wrong only with the GPU time: not in the tables of the GPU time
+            for kind in kinds if "whole" in where else ("gpu",):
+                ms[kind].pop(key, None)
 
-        def ratios(row, base, c, s):   # one list for each start
-            a, b = ms[row, c, s], ms[base, c, s]
+        def ratios(kind, row, base, c, s):   # one list for each start
+            a, b = ms[kind].get((row, c, s), {}), ms[kind].get((base, c, s), {})
             return [[x / y for x, y in zip(a[r], b[r])] for r in sorted(a) if r in b]
 
         def mean(series):   # of all values of all starts
             return statistics.fmean(x for one in series for x in one)
         for c, s in CONFIGS:
             for n in names:
-                x, lib, like = info.get((n, c, s)), ratios(n, LIBRARY, c, s), ratios(n, LIKE, c, s)
-                if x and lib and like:
-                    each = [f"{y:.4f}" for v in (lib, like) for y in (mean(v), min(map(statistics.fmean, v)), max(map(statistics.fmean, v)))]
-                    out.append([d, c, s, n, x["kind"], x["cluster"], x["check"], len(lib), sum(map(len, lib)), f"{mean(ms[n, c, s].values()):.5f}", *each, x["active_blocks"], x["registers"], x["local_bytes"]])
+                x, line = info.get((n, c, s)), []
+                for kind in kinds:
+                    lib, like = ratios(kind, n, LIBRARY, c, s), ratios(kind, n, LIKE, c, s)
+                    line += [len(lib), sum(map(len, lib)), f"{mean(ms[kind][n, c, s].values()):.5f}", *(f"{y:.4f}" for v in (lib, like) for y in (mean(v), min(map(statistics.fmean, v)), max(map(statistics.fmean, v))))] if lib and like else [""] * 9
+                if x and any(line):
+                    out.append([d, c, s, n, x["kind"], x["cluster"], x["check"], *line, x["active_blocks"], x["registers"], x["local_bytes"]])
         cell = lambda v: f"{mean(v):.3f}" if v else "-"
         head = "| " + " | ".join(["row", "output"] + [f"dense {s}" for s in SEQS] + [f"causal {s}" for s in SEQS] + ["blocks at a time", "registers + spilled bytes"]) + " |"
-        for base, title in ((LIBRARY, "time / time of the library"), (LIKE, "time / time of the library without the mask question")):
-            text.extend(["", f"## D {d}: {title}", "", head, "|" + "---|" * 14])
-            if base == LIBRARY:
-                text.append(f"| *library, ms* | | " + " | ".join(cell(list(ms[LIBRARY, c, s].values())) for c, s in CONFIGS) + " | | |")
-            for n in names:
-                i = [info[n, c, 8192] for c in (0, 1) if (n, c, 8192) in info]
-                text.append(f"| {n} | {', '.join(sorted({info[k]['check'] for k in info if k[0] == n}))} | " + " | ".join(cell(ratios(n, base, c, s)) for c, s in CONFIGS)
-                            + " | " + ", ".join(dict.fromkeys(x["active_blocks"] for x in i)) + " | " + ", ".join(dict.fromkeys(f"{x['registers']} + {x['local_bytes']}" for x in i)) + " |")
-        real = [n for n in names if n.startswith("clusters ")]
-        for base, title in ((LIBRARY, "the library"), (LIKE, "the library without the mask question")):
-            best = [(min(((mean(v), n) for n in real if (v := ratios(n, base, c, s))), default=None), c, s) for c, s in CONFIGS]
-            if all(b[0] for b in best):
-                print(f"  D {d}, the fastest cluster kernel / {title}: dense " + " ".join(f"{b[0][0]:.3f}" for b in best[:5]) + ", causal " + " ".join(f"{b[0][0]:.3f}" for b in best[5:]) + " (S 512 to 8192)")
+        for kind in kinds:
+            for base, title in ((LIBRARY, "time / time of the library"), (LIKE, "time / time of the library without the mask question")):
+                text.extend(["", f"## D {d}, {TIMES[kind]}: {title}", "", head, "|" + "---|" * 14])
+                if base == LIBRARY:
+                    text.append(f"| *library, ms* | | " + " | ".join(cell(list(ms[kind].get((LIBRARY, c, s), {}).values())) for c, s in CONFIGS) + " | | |")
+                for n in names:
+                    i = [info[n, c, 8192] for c in (0, 1) if (n, c, 8192) in info]
+                    text.append(f"| {n} | {', '.join(sorted({info[k]['check'] for k in info if k[0] == n}))} | " + " | ".join(cell(ratios(kind, n, base, c, s)) for c, s in CONFIGS)
+                                + " | " + ", ".join(dict.fromkeys(x["active_blocks"] for x in i)) + " | " + ", ".join(dict.fromkeys(f"{x['registers']} + {x['local_bytes']}" for x in i)) + " |")
+            real = [n for n in names if n.startswith("clusters ")]
+            for base, title in ((LIBRARY, "the library"), (LIKE, "the library without the mask question")):
+                best = [(min(((mean(v), n) for n in real if (v := ratios(kind, n, base, c, s))), default=None), c, s) for c, s in CONFIGS]
+                if all(b[0] for b in best):
+                    print(f"  D {d}, {TIMES[kind]}, the fastest cluster kernel / {title}: dense " + " ".join(f"{b[0][0]:.3f}" for b in best[:5]) + ", causal " + " ".join(f"{b[0][0]:.3f}" for b in best[5:]) + " (S 512 to 8192)")
     with open(os.path.join(record, "clusters.csv"), "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow("d,causal,seq,row,kind,cluster,check,starts,repetitions,ms,over_library,over_library_min,over_library_max,over_like,over_like_min,over_like_max,active_blocks,registers,local_bytes".split(","))
+        w.writerow("d,causal,seq,row,kind,cluster,check".split(",") + [f"{k}_{x}" for k in kinds for x in "starts,repetitions,ms,over_library,over_library_min,over_library_max,over_like,over_like_min,over_like_max".split(",")]
+                   + ["active_blocks", "registers", "local_bytes"])
         w.writerows(out)
 
 
@@ -286,7 +298,7 @@ def reduce():
                    + [f"{k}_{x}" for k in ("whole", "gpu") for x in ("starts", "repetitions", "ms", "over_reduce", "over_reduce_min", "over_reduce_max", "over_control")])
         w.writerows(lines)
 
-    names, head = {"whole": "the whole call", "gpu": "the GPU time"}, "| row | " + " | ".join(f"N {c}" for c in CROPS)
+    names, head = TIMES, "| row | " + " | ".join(f"N {c}" for c in CROPS)
     text.extend(["", "## ReduceDPP (E20: N crops, resized and reduced) with thread block clusters", "", *notes])
     for kind in ("whole", "gpu"):
         text.extend(["", f"### {names[kind]}: time / time of `reduce`", "", head + " | geometric mean | of one start |", "|" + "---|" * (len(CROPS) + 3)])
