@@ -46,22 +46,30 @@ only comes back when the steps have ended (if the connection is lost, make the c
 
     ssh h200 'cd day && { CLUSTERS=reduce nohup setsid bash fkl-benchmarks/remote-package/run.sh w pipelines clusters pack >> run.out 2>&1 < /dev/null & }'
 
-**9. Copy the newest archives** after every `pack`, while no step runs or while a step that is not timed runs. **Never during `pipelines`, `attention` or `clusters`.** In place of `TIME` put the time in the first name that the first line shows
+**9. Copy the newest archives** after every `pack`, while no step runs or while a step that is not timed runs. **Never during `pipelines`, `attention` or `clusters`** (one exception: 10a). In place of `TIME` put the time in the first name that the first line shows
 (without a large archive the two names can have different times). The last line has to say OK for every archive. If the connection is lost, the same `rsync` goes on where it was; `scp` in place of `rsync -a --partial` does it too, but starts again:
 
     ssh h200 'cd day/w && ls -t records-*.tar.gz | head -n 2'
     rsync -a --partial h200:day/w/records-TIME* .
     sha256sum -c records-TIME*.sha256
 
-**10. The third call** (125 minutes): the attention.
-Before it, and before every later call, look whether a program was stopped by its time limit. The first line shows its name and where it was, or `none`. The second one, with the name in place of `PROGRAM`, gives it one more chance: only after its first stop, never after a second one:
+**10. The third call** (172 minutes): `hopper` tests the new rows of this GPU, and the attention takes those that passed. If some fail, or all, or if there is nothing to fetch, the attention starts all the same with the rows that it has: nobody has to do anything for it.
+Before the call, and before every later one, look whether a program was stopped by its time limit. The first line shows its name and where it was, or `none`. The second one, with the name in place of `PROGRAM`, gives it one more chance: only after its first stop, never after a second one:
 
     ssh h200 'grep -rs . day/w/stopped || echo none'
     ssh h200 'rm day/w/stopped/PROGRAM'
 
-Then the call, and after it 9:
+Then the call:
 
-    ssh h200 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w attention pack >> run.out 2>&1 < /dev/null & }'
+    ssh h200 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w hopper pack attention pack >> run.out 2>&1 < /dev/null & }'
+
+**10a. Copy the text file of `hopper`** as soon as `day.log` has the first `== pack: ok` of this call. It is small and has everything that the authors of the programs need, with the errors of every row in every configuration. The first line shows how many rows passed, the second one copies the file, in about a second:
+
+    ssh h200 'grep -E "DID NOT PASS|new rows passed|start 1 of 5" day/w/records/day.log'
+    scp h200:day/w/hopper-*.txt .
+
+**It is too late when the first line shows `start 1 of 5`:** from there on the attention is timed, and nothing is copied until `day.log` has the end of the step. Before this line are only the passes over the plans, about 12 minutes. The file goes to the coordinator, also if everything passed.
+If rows are missing, go on with "A failed `hopper`" below. When the call has ended, copy the archives (9).
 
 **11. The last call** (42 minutes): the rest of the clusters. Its kernels wait for each other, and if one hangs the GPU or the machine, everything else is at home already. After it once more 9:
 
@@ -84,6 +92,33 @@ One more line brings home what is complete in no archive, the outputs of the cal
 
 Nothing is deleted on the machine before that word. Then ask the owner whether our folder has to go. Without an answer it stays. Questions to the owner go through the coordinator.
 
+## A failed `hopper`
+
+The programs with the tensor cores of this GPU (`wgmma`) and FlashAttention-3 run for the first time on this machine, so this is a case of the plan and no accident. **The machine does not wait for people, and nothing is edited on it.**
+
+1. The attention of call 10 runs already, with the rows that passed. The text file (10a) goes to the coordinator, who gives it to the authors of the programs. They repair them meanwhile, and the repaired version comes as a new commit of fkl-benchmarks: **the coordinator names it, 40 digits.**
+2. If the commit is there when call 10 has ended, test it, with the 40 digits in place of `DIGITS`. If not, call 11 comes first. The call fetches the commit into a folder of its own, builds it in another one, and tests all new rows again. The builds before it stay as they are:
+
+       ssh h200 'cd day && { HOPPER_COMMIT=DIGITS nohup setsid bash fkl-benchmarks/remote-package/run.sh w hopper pack >> run.out 2>&1 < /dev/null & }'
+
+   Then 10a again: here nothing is timed, so there is no "too late".
+3. **Rows that failed before and pass now** get their times in a second run of the attention, with the same digits. `CASES` names only the cases of these rows, here two of them. A case always runs with all its rows and libraries, because two rows can be compared only if they ran in turn:
+
+       ssh h200 'cd day && { HOPPER_COMMIT=DIGITS CASES="plain fp8" nohup setsid bash fkl-benchmarks/remote-package/run.sh w attention pack >> run.out 2>&1 < /dev/null & }'
+
+   | case | what it is | the new rows in it | minutes |
+   |---|---|---|---|
+   | `plain` | attention alone | `fkl_wgmma_bf16`, `fkl_wgmma_cluster_bf16`, `flash_attn3` | 55 |
+   | `epilogue` | then o * a + b | `fkl_wgmma_epilogue_fused`, `fkl_wgmma_epilogue_separate` | 44 |
+   | `fp8kv` | K and V stored in FP8, products in bf16 | none | 62 |
+   | `fp8` | Q, K and V in FP8, products in FP8 | `fkl_wgmma_fp8`, `fkl_wgmma_cluster_fp8`, `flash_attn3_fp8` | 20 |
+
+4. If rows still fail, the same once more from 1, with the next commit: as often as the coordinator says. If no time is left, the rows stay out, and everything else is complete.
+
+**One case, one run.** A case that was measured twice counts from the later run, with all its rows and libraries. The earlier run stays in the record and is not used. This holds whatever the numbers are, and the first line of every table says it, with the cases of its run.
+
+**If the log says THE GPU IS NOT USABLE:** after a program that was stopped by its time limit a small known case runs, and it failed too. The step starts nothing more on the GPU, and `attention` tries the same small case before it begins. A person has to look then (`nvidia-smi`), and a restart of the machine is a question to the owner.
+
 ## If you take over from somebody
 
 The status (7) says whether steps still run, and **nothing is started while it says RUNS.** The newest line `== call` in `day.log` has the steps and the variables of the last call, and the line `== end of the call` its exit code; if that line is missing and nothing runs, the machine was perhaps started again.
@@ -96,8 +131,8 @@ at every start of `run.sh`: each compiler has build folders of its own, and a st
 
 1. **Machine:** `sh machine-check.sh` says whether the machine fits (GPU, driver, free disk, cores, other users of the GPU). It changes nothing and tries nothing.
 2. **Downloads, in parallel:** `bash fetch.sh <work folder> [MB/s]` prints the size and the expected time of every item, then fetches all of them side by side. Every item has a fixed version, and every file a SHA-256. A file with a wrong hash is deleted and reported.
-   Run it again after a failure: finished items are kept. 30 GB of free disk are needed: about 24 GB at the end of the day (calculated from a work folder with 65,536 tokens) and a reserve. The CUDA toolkit comes as NVIDIA's archives, which are only unpacked: no installer runs.
-   FlashInfer 0.7.8 gets an environment of its own (`venv-flashinfer`). Nothing else needs it: if it fails, the other items are ready all the same, and `FLASHINFER=0` leaves it out.
+   Run it again after a failure: finished items are kept. 35 GB of free disk are needed: about 26 GB at the end of the day (calculated from a work folder with 65,536 tokens), 1 GB more for every repaired commit of `hopper`, and a reserve. The CUDA toolkit comes as NVIDIA's archives, which are only unpacked: no installer runs.
+   FlashInfer 0.7.8 gets an environment of its own (`venv-flashinfer`). Nothing else needs it: if it fails, the other items are ready all the same, and `FLASHINFER=0` leaves it out. The same holds for the sources of FlashAttention-3 (`FA3=0`) and for the programs of `hopper`, which that step fetches itself if they are missing.
    A toolkit that is already on the machine can be used with `CUDA_READY=<folder>`, at every start; it is only read. Both scripts stop at a link in the work folder and at a folder that they did not make, so nothing outside is ever changed (`test-links.sh` tests this).
 3. **The day:** `bash run.sh <work folder> <steps>` runs these steps. Each one has its own folder with a log, the state of the GPU and checksums, so the day can be cut after any of them. A repeated step gets a new folder, nothing is overwritten. A failed step does not stop the others, but `run.sh` ends with exit code 1.
    `records/day.log` has every line of the day, and what every call was given.
@@ -106,10 +141,11 @@ at every start of `run.sh`: each compiler has build folders of its own, and a st
 |---|---|
 | machine | what the machine has, without host names, addresses or serial numbers |
 | build | the programs of the attention and the library for the GPU times, with every log. `precision.py` reads from the machine code in which precision each kernel of FKL and CUTLASS computes: a program that does not fit the names of its rows goes out. Both programs are kept with their machine code and their compiler (`code-*`). Then FlashInfer compiles its kernels itself |
-| inputs | the input files. They must have the checksums of the RTX 4090 record |
+| inputs | the input files, in bf16 and in FP8. They must have the checksums of the RTX 4090 record |
 | smoke | one small case of every program, with a check of its output. Then once more, with the GPU time |
 | pipebuild, pipelines | the paper's preprocessing and reduction programs ("The application pipelines of the paper" below) |
-| attention | the three cases of the paper's E16 (next section) |
+| hopper | fetches the programs of the new rows at their own commit, builds them, checks the instructions in their machine code, runs the library's tests, and then one complete pass of every new row, without and with the GPU time. **No time of this step is a result.** Rows whose outputs were right in both passes go into `attention`. If a program crashes or does not end, each of its rows runs once alone, so that a bad row does not take the others out |
+| attention | the four cases of the paper's E16 (next section) |
 | clusters | thread block clusters in FKL's attention and in `ReduceDPP` ("Thread block clusters" below) |
 | pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder. Every `pack` holds everything so far: at the end only the newest pair is needed |
 
@@ -117,12 +153,12 @@ at every start of `run.sh`: each compiler has build folders of its own, and a st
 - **Wrong outputs:** a row and point that was wrong in one of the five starts of the whole calls is in no table, not in those of the GPU times either, and the log names it: NOT IN THE TABLES, NOT IN THE GPU TIMES. If it was wrong only with the GPU time, it is not in the tables of `attention/gputime`, and those of the whole calls stay as they are.
   Then the log says WRONG ONLY WITH THE GPU TIME: send this line to the coordinator. The whole calls of these rows are not used before the coordinator has decided. A program without five complete starts is left out as a whole.
 - **Time limits:** every program has one of about four times what it needs, 20 minutes at most (`LIMITS` in `run.sh`). After a stop by its limit it does not start again in this step. After a stop in `smoke` or in the five starts for the whole call it does not start in a later step either:
-  `<work folder>/stopped/<program>` says where it was, and `rm` of this file lets it start again (call 10). In the passes over all plans, with the GPU time and under Nsight Compute a stop counts only for the step itself. A program that the system kills (exit 137 before its limit) is not a stop but a crash.
+  `<work folder>/stopped/<program>` says where it was, and `rm` of this file lets it start again (call 10). A repaired version of a new program has another name there, with its commit, and needs no `rm`. In the passes over all plans, with the GPU time and under Nsight Compute a stop counts only for the step itself. A program that the system kills (exit 137 before its limit) is not a stop but a crash.
 - **One exception:** FKL's program writes the input files. Without it the attention does not start.
 
 ## The attention
 
-Three cases, all with matrix products in bf16: attention alone, then with o * a + b on the output, and with K and V stored in FP8. D is 64 and 128, S 512 to 8,192, dense and causal, 262,144 tokens in every configuration.
+Four cases. Three have their matrix products in bf16: attention alone, then with o * a + b on the output, and with K and V stored in FP8. In the fourth one Q, K and V are in FP8, and so are the products. D is 64 and 128, S 512 to 8,192, dense and causal, 262,144 tokens in every configuration.
 
 | program | rows |
 |---|---|
@@ -131,8 +167,15 @@ Three cases, all with matrix products in bf16: attention alone, then with o * a 
 | `e16_cutlass_cu` | CUTLASS 4.9.0, its example 41 |
 | `e16_baselines.py` | flash-attention 4, and cuDNN 9.24 from Python. Rows `*_alt` have another plan of the library, where it was faster than its own choice. `cudnn_fp8kv_python` and `cudnn_fp8kv_bi_python` convert K and V inside cuDNN's kernel |
 | `e16_flashinfer.py` | FlashInfer 0.7.8. For attention alone the library chooses: on this GPU its kernel for Hopper, `fa3`. The other two cases exist only in `fa2` |
+| `e16_wgmma_cu` (new) | FKL with the tensor cores of this GPU, the instruction `wgmma`: `fkl_wgmma_bf16`, `fkl_wgmma_epilogue_fused` and `_separate`, `fkl_wgmma_fp8`, and `fkl_wgmma_cluster_bf16` and `_fp8` in clusters of two blocks, which load K and V once for both |
+| `e16_flash_attn3.py` (new) | FlashAttention-3, built here from the official sources with its own `setup.py`: `flash_attn3`, and `flash_attn3_fp8` with one scale for each of Q, K and V. The library chooses its tile and its cluster |
 
-What we know from the compilers without this GPU: cuDNN refuses `cudnn_fp8kv_python` here, for all configurations. A row that a library refuses has its message in the CSV and no time, and that is no failure. cuDNN with Q, K and V in FP8 is refused too, if the output is bf16: it has no row.
+The two new programs come from another commit than the rest of the package, the one of `hopper.env` or of `HOPPER_COMMIT`, and only rows that passed `hopper` are timed.
+**The limits of an output:** its mean error against the fp32 reference has to be below 0.005. For FKL's new rows with products in bf16 it is 0.001, and 0.0015 with o * a + b, because an output without one tile of 64 keys has an error of only 0.0017 there. The rows with products in FP8 have a check input too, which shows whether small values survive:
+exact is 0.5787, and from 0.4956 to 0.5987 is right. A row outside of this range is timed, but it is in no table before the coordinator has decided. `summary.txt` of every start has the values of all rows.
+
+What we know from the compilers without this GPU: cuDNN refuses `cudnn_fp8kv_python` here, for all configurations. A row that a library refuses has its message in the CSV and no time, and that is no failure. cuDNN with Q, K and V in FP8 is refused too, if the output is bf16: it has no row. FKL's program of today with products in FP8 has none either:
+for this GPU the compiler makes these products in fp16 (seen in the machine code), so its rows would not be what their names say.
 
 The step has four parts, and none of them has to be called alone:
 1. **the plans:** is another plan of cuDNN or flash-attention 4 faster than the library's own choice? Three passes. A plan with a wrong output in any pass is not chosen: the log names it;
@@ -179,11 +222,11 @@ The minutes are **calculated**: nothing has run on this GPU yet. They come from 
 | 4 | `fetch.sh` | 15 at 8 MB/s | everything: 7 GB of downloads |
 | 5, with 6 beside it | `machine` 1, `build` 6, `inputs` 1, `smoke` 2. `pipebuild` 8 | 10 | the programs and the input data |
 | 8 | `pipelines` 17, `clusters` with `reduce` 10, `pack` 1 | 28 | this GPU in the paper's section on preprocessing and reductions, and the answer whether clusters help `ReduceDPP` |
-| 10 | `attention` 124, `pack` 1 | 125 | this GPU in the paper's section on the attention |
+| 10 | `hopper` 15, `pack` 1, `attention` 155, `pack` 1 | 172 | this GPU in the paper's section on the attention. The new rows, FKL with its tensor cores and FlashAttention-3, are 31 of the 155 minutes |
 | 11 | `clusters` with `probes` and `compare` 41, `pack` 1 | 42 | the answer whether clusters can help FKL's attention |
-| | **all of it** | **220** | |
+| | **all of it** | **267** | |
 
-With the look at the start and the copies between the calls this is about **4 hours**. If time gets short, call 11 goes out first. The attention has the largest share and is the reason for the day, so nothing of it goes out.
+With the look at the start and the copies between the calls this is about **4 hours and 50 minutes**. If time gets short, call 11 goes out first. The attention has the largest share and is the reason for the day, so nothing of it goes out. A repaired commit ("A failed `hopper`") costs about 16 minutes for the test and the minutes of its cases.
 
 ## Over SSH
 
@@ -193,7 +236,7 @@ folder `day/w`. Pipes and `&&` belong inside the quotation marks, and the name c
 **Start steps.** Variables stand before `nohup`, lists in double quotes, as in call 11. Never start `run.sh` plainly over SSH: it ends with the connection. Where this README or a log says `bash run.sh <work folder> ...`,
 write it in this form. While steps run, a second start changes nothing: `run.out` then says that `run.sh` already runs. If it says so although the status says ENDED, a program was left over: the second line below ends it.
 
-**Stop them on purpose.** The first line ends the script and the program on the GPU, and `day.log` says `stopped`. In `build`, `clusters` and `pipebuild` it can wait for a compiler: if the steps still run after ten seconds, the
+**Stop them on purpose.** The first line ends the script and the program on the GPU, and `day.log` says `stopped`. In `build`, `hopper`, `clusters` and `pipebuild` it can wait for a compiler: if the steps still run after ten seconds, the
 second line (with the minus before the number) ends the compiler too. The step that was running has to be repeated, and gets a new folder. Look whether the GPU is free after it. For `pipebuild` the file is `pipebuild.pid`:
 
     ssh h200 'kill -TERM $(cat day/w/run.pid)'
@@ -216,7 +259,7 @@ The table has what `machine-check.sh` can say, and what we do then. The download
 | more than one GPU | go on. `GPU=<number>` before every `run.sh` names a free one, by its number in `nvidia-smi`, and always the same one. If `CUDA_VISIBLE_DEVICES` is set, somebody has chosen: take that number. |
 | another program uses the GPU | a surprise, because the machine is only for us: ask the owner whose program it is, and take another free GPU until then. We never stop it. Nothing is timed beside it |
 | GPU counters only for administrators, or not known | go on, and ask the owner whether we may open them (the option `NVreg_RestrictProfilingToAdminUsers=0` of the NVIDIA kernel module, and the driver has to be loaded again: so before the first run, or after the last one). In `attention` only its last part, `ncu`, is then missing, and the step says NOT COMPLETE. No time depends on them |
-| less than 30 GB free | (after the downloads the step `machine` can say this again: then 11 GB are enough) first another folder: the check shows the space of three others. With 25 to 30 GB go on **without `pipelines` and `clusters`**: `ONLY="toolkit uv env flashinfer cudnn929 rows cutlass frontend"` before `fetch.sh` (about 22 GB, calculated). With less: ask the owner |
+| less than 35 GB free | (after the downloads the step `machine` can say this again: then 14 GB are enough) first another folder: the check shows the space of three others. With 27 to 35 GB go on **without `pipelines` and `clusters`**: `ONLY="toolkit uv env flashinfer fa3 hopper cudnn929 rows cutlass frontend"` before `fetch.sh` (about 24 GB, calculated). With less: ask the owner |
 | the folder cannot be written, or programs may not run in it (noexec) | another folder. If there is none: ask the owner |
 | no g++ 11 to 16 | if the check names another one, go on with `HOSTCXX=g++-14` (its name) before every `run.sh`. If there is none: ask the owner whether we may install one, with its gcc (for example the package `g++-14`). The downloads go on, `build` does not |
 | `make`, `git`, `curl`, `tar`, `xz` or `flock` is missing (`fetch.sh` says it for the last one) | ask the owner whether we may install it |
@@ -285,8 +328,8 @@ compute capability 9.0 either: they compile for it without a change, and that is
 ## Thread block clusters
 
 The step `clusters` asks whether thread block clusters make FKL's attention with K and V stored in FP8 faster on this GPU. Two blocks of a cluster
-can share the conversion of K and V. A data-center GPU can also load a tile once for all blocks of a cluster (multicast); no attention kernel of FKL does that yet, and the step measures whether it
-would be worth writing one.
+can share the conversion of K and V. A data-center GPU can also load a tile once for all blocks of a cluster (multicast). FKL's new rows `fkl_wgmma_cluster_*` do that in bf16 and in FP8 ("The attention" above). For
+K and V stored in FP8 no kernel of FKL does it yet, and the step measures whether it would be worth writing one.
 
 Its last part asks the same about `ReduceDPP`, the reduction of the paper (E20 of the application pipelines): there a block of a cluster can read the result of another one from its shared memory, without device memory. It is independent of the
 attention.

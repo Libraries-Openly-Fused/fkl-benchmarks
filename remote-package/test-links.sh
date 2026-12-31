@@ -37,7 +37,11 @@ ONLY=flashinfer fetch "$T/w51"; r=$?; [ $r != 0 ] && ! grep -q pip "$T/w51/uv-ca
 FLASHINFER=0 ONLY="toolkit flashinfer" fetch "$T/w51"; r=$?; [ $r = 0 ] && ! grep -qE "^  flashinfer |(ready|FAILED): flashinfer" "$T/out.txt" && [ "$(tree "$T/w51/venv-flashinfer")" = "$h51" ]; ok "4e FLASHINFER=0: the item is left out, the rest is ready" $?
 work w6; stub w6; mkdir "$T/w6/cudnn929"; echo x > "$T/w6/cudnn929/file"; h6=$(tree "$T/w6/cudnn929"); ONLY=cudnn929 fetch "$T/w6"; r=$?
 [ $r != 0 ] && ! grep -q install "$T/w6/uv-calls" && [ "$(tree "$T/w6/cudnn929")" = "$h6" ]; ok "5 a cuDNN folder of somebody else: stops, installs nothing" $?
-for i in rows:fkl-benchmarks cutlass:cutlass-v4.9.0 frontend:cudnn-frontend-v1.35.1 opencv:opencv pipelines:fkl-benchmarks-pipelines clusters:fkl-clusters; do
+grep -q '^do_fa3' "$P/fetch.sh" && sed "s#^  repo https://github.com/Dao-AILab.*csrc/cutlass \&\& wait_uv#  wait_uv#" "$P/fetch.sh" > "$P/fetch-tools.sh" && ! cmp -s "$P/fetch.sh" "$P/fetch-tools.sh"; ok "5b a copy of fetch.sh without the repository of FlashAttention-3" $?
+work w61; stub w61; mkdir "$T/w61/fa3-tools"; echo x > "$T/w61/fa3-tools/file"; h61=$(tree "$T/w61/fa3-tools"); mv "$P/fetch.sh" "$P/fetch-all.sh"; mv "$P/fetch-tools.sh" "$P/fetch.sh"; ONLY=fa3 fetch "$T/w61"; r=$?; mv "$P/fetch-all.sh" "$P/fetch.sh"
+[ $r != 0 ] && ! grep -q install "$T/w61/uv-calls" && [ "$(tree "$T/w61/fa3-tools")" = "$h61" ]; ok "5c a folder fa3-tools of somebody else: stops, installs nothing" $?
+. "$P/hopper.env"; HOPPER=hopper-${HOPPER_DEFAULT:0:12}
+for i in rows:fkl-benchmarks fa3:flash-attention-3 hopper:$HOPPER cutlass:cutlass-v4.9.0 frontend:cudnn-frontend-v1.35.1 opencv:opencv pipelines:fkl-benchmarks-pipelines clusters:fkl-clusters; do
   d=${i#*:}; work w7; g="git -C $T/w7/$d -c user.name=x -c user.email=x@x"; git init -q "$T/w7/$d" && $g commit -q --allow-empty -m x; $g remote add origin "$T/none"; h7=$(tree "$T/w7/$d"); ONLY=${i%:*} fetch "$T/w7"; r=$?
   [ $r != 0 ] && [ "$(tree "$T/w7/$d")" = "$h7" ]; ok "6 a repository of somebody else ($d): stops, unchanged" $?; rm -rf "$T/w7"
 done
@@ -49,8 +53,8 @@ work n1; npp n1; ONLY="toolkit npp" fetch "$T/n1"; r=$?; [ $r = 0 ] && there "$T
 rm "$T/n1/cuda-13.4.3/npp-complete"; echo ha > "$T/n1/cuda-13.4.3/lib/libnppif.so"; ONLY=npp fetch "$T/n1"; r=$?; [ $r = 0 ] && there "$T/n1/cuda-13.4.3"; ok "10b NPP after an interrupted unpacking: ready, the half file is replaced" $?
 work n2; npp n2; READY=$T/ready ONLY="toolkit npp" fetch "$T/n2"; r=$?; [ $r != 0 ] && [ "$(tree "$T/ready")" = "$h" ]; ok "10c NPP with CUDA_READY, a toolkit without it: not ready, the toolkit of the machine is unchanged" $?
 work n3; npp n3; cp -a "$T/ready" "$T/n3/cuda-13.4.3"; h3=$(tree "$T/n3/cuda-13.4.3"); ONLY=npp fetch "$T/n3"; r=$?; [ $r != 0 ] && [ "$(tree "$T/n3/cuda-13.4.3")" = "$h3" ]; ok "10d NPP, a toolkit folder of somebody else: stops, unchanged" $?
-for n in cuda-13.4.3 cuda-13.4.3.part uv uv-cache python venv venv-flashinfer flashinfer cudnn929 fkl-benchmarks cutlass-v4.9.0 cudnn-frontend-v1.35.1 opencv opencv_contrib fkl-benchmarks-pipelines fkl-clusters downloads downloads/toolkit downloads/opencv downloads/one.tar.xz state home tmp logs versions.txt; do
-  w=$T/w8-${n//\//-}; mkdir -p "$w" "$T/target"; [ ! -e "$T/target/keep" ] && echo keep > "$T/target/keep"; mkdir -p "$(dirname "$w/$n")"; ln -s "$T/target" "$w/$n"; h8=$(tree "$T/target"); ONLY="toolkit uv env flashinfer cudnn929 rows cutlass frontend npp opencv pipelines clusters" fetch "$w"; r=$?
+for n in cuda-13.4.3 cuda-13.4.3.part uv uv-cache python venv venv-flashinfer flashinfer flash-attention-3 fa3-tools $HOPPER cudnn929 fkl-benchmarks cutlass-v4.9.0 cudnn-frontend-v1.35.1 opencv opencv_contrib fkl-benchmarks-pipelines fkl-clusters downloads downloads/toolkit downloads/opencv downloads/one.tar.xz state home tmp logs versions.txt; do
+  w=$T/w8-${n//\//-}; mkdir -p "$w" "$T/target"; [ ! -e "$T/target/keep" ] && echo keep > "$T/target/keep"; mkdir -p "$(dirname "$w/$n")"; ln -s "$T/target" "$w/$n"; h8=$(tree "$T/target"); ONLY="toolkit uv env flashinfer fa3 hopper cudnn929 rows cutlass frontend npp opencv pipelines clusters" fetch "$w"; r=$?
   [ $r != 0 ] && grep -q "^STOP: $w/$n is a link" "$T/out.txt" && [ "$(tree "$T/target")" = "$h8" ]; ok "7 $n is a link: stops before the first item, target unchanged" $?
 done
 ln -s "$T/target" "$T/w2/records"; h9=$(tree "$T/target"); env -i PATH="$PATH" HOME="$T/caller" bash "$P/run.sh" "$T/w2" machine > "$T/out.txt" 2>&1; r=$?; [ $r != 0 ] && grep -q '^STOP: .*records is a link' "$T/out.txt" && [ "$(tree "$T/target")" = "$h9" ]; ok "8 run.sh: records is a link: stops, target unchanged" $?

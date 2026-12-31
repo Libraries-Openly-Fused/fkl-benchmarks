@@ -9,7 +9,9 @@
 #        smoke      one small case of every program, with a check of its output, and once more with the GPU time
 #        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
 #        pipelines  the runs of these programs. pipelines.sh has both steps and their options
-#        attention  the three cases of the paper's E16: attention alone, then o * a + b, and K and V stored in FP8, all products in bf16. FKL, cuDNN, CUTLASS, flash-attention 4 and FlashInfer. First, is
+#        hopper     the new programs with the tensor cores of this GPU (wgmma) and FlashAttention-3: fetched at their commit, built and tested. No time of it is a result. hopper.sh has it
+#        attention  the cases of the paper's E16: attention alone, then o * a + b, and K and V stored in FP8, all products in bf16, and Q, K and V in FP8 with products in FP8. FKL, cuDNN, CUTLASS,
+#                   flash-attention 4 and FlashInfer, and the new rows that passed hopper. First, is
 #                   another plan of cuDNN and flash-attention 4 faster than their own choice? Then five starts of every program for the whole call, five for the GPU time, and once under Nsight Compute
 #        clusters   do thread block clusters make FKL's attention with K and V in FP8 faster on this GPU, and its ReduceDPP? clusters.sh has its parts and options
 #        pack       all records so far in one archive, and the files above 100 MB in a second one, each with its checksum. The first one goes home first and names what is in the second
@@ -18,10 +20,12 @@
 # Environment: GPU=0 (nvidia-smi index), TOKENS=262144 (65536 for a GPU with 8 GB), ROUNDS=5 (the starts of every program in pipelines, attention and clusters: the paper's numbers need 5)
 #   HOSTCXX=g++-14        another C++ compiler than g++ (nvcc 13.4 accepts g++ 11 to 16), at every start: each compiler has build folders of its own, and a step runs only the programs of the named one
 #   FLASHINFER=0          without the rows of FlashInfer
+#   HOPPER_COMMIT=<40 digits>   the commit of fkl-benchmarks with the new programs, for hopper and attention, in place of the one in hopper.env
+#   CASES="fp8"           attention: only these cases (plain epilogue fp8kv fp8), each with all its rows and libraries
 #   ARCH=90a              for another GPU than the measured one (default: the measured one). The probes of clusters are compiled for sm_90a, everything else for sm_90
 set -u; ulimit -c 0   # no core files: they are large and can hold anything
 unset LIMIT SOFT ONCE GT   # only the steps set them
-GIVEN=""; for v in GPU HOSTCXX FLASHINFER PIPELINES CLUSTERS ROUNDS TOKENS ARCH CAP PROBE_LIMIT COMPARE_LIMIT REDUCE_LIMIT; do [ -z "${!v+x}" ] || GIVEN="$GIVEN$v=\"${!v}\" "; done   # for day.log
+GIVEN=""; for v in GPU HOSTCXX FLASHINFER HOPPER_COMMIT CASES PIPELINES CLUSTERS ROUNDS TOKENS ARCH CAP PROBE_LIMIT COMPARE_LIMIT REDUCE_LIMIT; do [ -z "${!v+x}" ] || GIVEN="$GIVEN$v=\"${!v}\" "; done   # for day.log
 W=$(cd "${1:?usage: bash run.sh <work folder> [step ...]}" && pwd) || exit 1; shift
 GPU=${GPU:-0}; HERE=$(cd "$(dirname "$0")" && pwd); TOKENS=${TOKENS:-262144}; ROUNDS=${ROUNDS:-5}
 [[ $W$HERE =~ [[:space:]] ]] && { echo "STOP: the path of the work folder or of this package has white space: '$W', '$HERE'. Use another path"; exit 1; }   # the scripts use it without quotes, also in rm -rf
@@ -37,8 +41,8 @@ SMALL="E16_DIMS=64 E16_SEQS=512 E16_CAUSAL=0 E16_ITERS=3"; PSMALL="--dims 64 --s
 # GPU TIME: every row gets two times. The first five starts time the whole call, and nothing of CUPTI is in these processes. Five more start the same programs with the library e16_gpu_time (CUPTI): their time is the
 # one in which at least one GPU operation of the call runs. The plans are compared by it, because the whole call of a short row can be the time of the CPU. A step sets GT with gpu_time, and go() puts it into the
 # environment. How the library uses CUPTI is its own default, the same for all programs
-ALL="machine build inputs smoke pipebuild pipelines attention clusters pack"; STEPS=${*:-$ALL}
-REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PY=$W/venv/bin/python; CMAKE=$W/venv/bin/cmake; I16=$W/inputs-$TOKENS
+ALL="machine build inputs smoke pipebuild pipelines hopper attention clusters pack"; STEPS=${*:-$ALL}
+REC=$W/records; CUDA=$W/cuda-13.4.3; SRC=$W/fkl-benchmarks; PY=$W/venv/bin/python; CMAKE=$W/venv/bin/cmake; I16=$W/inputs-$TOKENS; I8=$W/inputs-fp8-$TOKENS
 # The C++ compiler and its version are in the names of the build folders: in the folder of another compiler CMake drops its options, and a second start gives a build of both compilers
 CXXP=$(command -v "${HOSTCXX:-g++}"); CXXV=$([ -n "$CXXP" ] && "$CXXP" -dumpfullversion 2> /dev/null); CXXID="$CXXP, $([ -n "$CXXP" ] && "$CXXP" --version 2> /dev/null | head -1)"; CXXTAG=$(basename "${CXXP:-none}" | tr + x)-$CXXV
 BLDP=$W/build-$PLAIN-$CXXTAG; GTLIB=$BLDP/bin/libe16_gpu_time.so   # one library for all programs
@@ -48,16 +52,21 @@ BLDP=$W/build-$PLAIN-$CXXTAG; GTLIB=$BLDP/bin/libe16_gpu_time.so   # one library
 PROGRAMS="fkl cudnn cutlass python flashinfer"; CHECKLIMIT=1200   # CHECKLIMIT: one pass over all plans
 declare -A FILE=([fkl]=$BLDP/bin/e16_attention_cu [cudnn]=$BLDP/bin/e16_cudnn_cu [cutlass]=$BLDP/bin/e16_cutlass_cu [python]=$SRC/pytorch-attention/e16_baselines.py [flashinfer]=$SRC/pytorch-attention/e16_flashinfer.py)
 declare -A LIMITS=([fkl]=900 [cudnn]=900 [cutlass]=600 [python]=1200 [flashinfer]=900)
-declare -A ROWSOF=([fkl]=mma_raw,mma_int8kv,mma_fp8kv,mma_epilogue [cudnn]="" [cutlass]="" [flashinfer]=flashinfer,flashinfer_epilogue_fused,flashinfer_fp8kv   # fkl: the rows of the official run
-  [python]=flash_attn4,cudnn_python,epilogue_flashattn4,fp8dequant_flashattn4,fp8dequant_compiled_flashattn4,cudnn_fp8kv_python,cudnn_fp8kv_bi_python)
+# THE CASES of the paper's E16 and the rows of every program in them. A program without a row in the cases of a call does not start. ROWSOF has the rows of a start, for start()
+ALLCASES="plain epilogue fp8kv fp8"; CASES=${CASES:-$ALLCASES}; for c in $CASES; do [[ " $ALLCASES " == *" $c "* ]] || { echo "unknown case: $c (CASES: $ALLCASES)"; exit 1; }; done
+declare -A ROWSAT=([fkl.plain]=mma_raw [fkl.epilogue]=mma_epilogue [fkl.fp8kv]=mma_fp8kv,mma_int8kv [cudnn.plain]=cudnn_sdpa [cudnn.epilogue]=cudnn_epilogue [cudnn.fp8kv]=cudnn_fp8dequant
+  [cutlass.plain]=cutlass_fmha [cutlass.epilogue]=cutlass_epilogue [cutlass.fp8kv]=cutlass_fp8dequant [flashinfer.plain]=flashinfer [flashinfer.epilogue]=flashinfer_epilogue_fused [flashinfer.fp8kv]=flashinfer_fp8kv
+  [python.plain]=flash_attn4,cudnn_python [python.epilogue]=epilogue_flashattn4 [python.fp8kv]=fp8dequant_flashattn4,fp8dequant_compiled_flashattn4,cudnn_fp8kv_python,cudnn_fp8kv_bi_python)
+all_rows() { local c r=""; for c in $ALLCASES; do r=$r${ROWSAT[$1.$c]:+,${ROWSAT[$1.$c]}}; done; echo ${r#,}; }   # all_rows <program>
+declare -A ROWSOF; for p in $PROGRAMS; do ROWSOF[$p]=$(all_rows $p); done
 PLANROWS=flash_attn4,cudnn_python,cudnn_fp8kv_python,cudnn_fp8kv_bi_python   # those with plans to compare
 # FLASHINFER 0.7.8, in the environment that fetch.sh made (venv-flashinfer). nvcc and ninja start only in the step build
-FICMD="$W/venv-flashinfer/bin/python -W ignore -B ${FILE[flashinfer]} --rows ${ROWSOF[flashinfer]}"; FIID="$CXXID, $(git -C $SRC rev-parse HEAD 2> /dev/null), sm_$PLAIN"
+FICMD="$W/venv-flashinfer/bin/python -W ignore -B ${FILE[flashinfer]}"; FIID="$CXXID, $(git -C $SRC rev-parse HEAD 2> /dev/null), sm_$PLAIN"
 FIENV="CUDA_HOME=$CUDA FLASHINFER_WORKSPACE_BASE=$W/flashinfer MAX_JOBS=8 CC=$(dirname "$CXXP")/$(basename "$CXXP" | sed 's/g++/gcc/') CXX=$CXXP PATH=$W/venv-flashinfer/bin:$CUDA/bin:/usr/bin:/bin"
 for s in $STEPS; do [[ " $ALL " == *" $s "* ]] || { echo "unknown step: $s (steps: $ALL)"; exit 1; }; done
 [ -x $CUDA/bin/nvcc ] || { echo "no toolkit in $CUDA: run fetch.sh first"; exit 1; }
 for p in $W/*; do [ ! -L "$p" ] || [ "$p" = $CUDA ] || { echo "STOP: $p is a link to $(readlink "$p"). The steps write into the work folder, and must not change files outside it"; exit 1; }; done
-mkdir -p $REC $W/tmp $I16; unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME; mkdir -p $W/home; export HOME=$W/home TMPDIR=$W/tmp CUOBJDUMP=$CUDA/bin/cuobjdump   # CUOBJDUMP: for cuda_code_record.py
+mkdir -p $REC $W/tmp $I16 $I8; unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME; mkdir -p $W/home; export HOME=$W/home TMPDIR=$W/tmp CUOBJDUMP=$CUDA/bin/cuobjdump   # CUOBJDUMP: for cuda_code_record.py
 LOCK=$W/$([ "$STEPS" = pipebuild ] && echo pipebuild || echo run); exec 9> $LOCK.lock; flock -w 5 9 || { echo "run.sh already runs on $W"; exit 1; }   # -w 5: after pipelines and clusters a small process of the ended call keeps the lock for up to 2 s
 echo $$ > $LOCK.pid   # run.pid or pipebuild.pid: the status and the stop lines of the README read it. A second call never gets here, so it always names the one that has the lock
 call() { echo "$(date +%H:%M:%S) == $*"; }   # for day.log: what this call was given, and its end. If the end is missing and nothing runs, the machine was perhaps started again
@@ -78,36 +87,46 @@ go() {
   local d=$1 t=$2 s0=$(date +%s) s1 rc why=""; shift 2; mkdir -p $d/cache/{home,cuda,xdg}; gpu_state > $d/gpu-before.csv 2>&1; s1=$(date +%s)
   ( cd $d && exec env -i HOME=$d/cache/home PATH=$CUDA/bin:/usr/bin:/bin LANG=C.UTF-8 TMPDIR=$W/tmp CUDA_CACHE_PATH=$d/cache/cuda XDG_CACHE_HOME=$d/cache/xdg PYTHONDONTWRITEBYTECODE=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
     FLASH_ATTENTION_CUTE_DSL_CACHE_ENABLED=1 FLASH_ATTENTION_CUTE_DSL_CACHE_DIR=$W/fa4-cache \
-    CUDA_VISIBLE_DEVICES=$GPU E16_TOKENS=$TOKENS E16_INPUT_DIR=$I16 ${GT:-} timeout -k 30 $t taskset -c $CORES "$@" > stdout.txt 2> stderr.txt 9>&- ) & CHILD=$!; wait $CHILD; rc=$?; CHILD=""
+    CUDA_VISIBLE_DEVICES=$GPU E16_TOKENS=$TOKENS E16_INPUT_DIR=$I16 E16_FP8_INPUT_DIR=$I8 ${GT:-} timeout -k 30 $t taskset -c $CORES "$@" > stdout.txt 2> stderr.txt 9>&- ) & CHILD=$!; wait $CHILD; rc=$?; CHILD=""
   case $rc in 124|137) if [ $(( $(date +%s) - s1 )) -ge $t ]; then why=" (STOPPED BY ITS TIME LIMIT)"; echo "was stopped by its time limit" > $d/stopped.txt; elif [ $rc = 137 ]; then why=" (KILLED, not by its time limit: perhaps no memory was left)"; fi;;
     0) [ -z "${GT:-}" ] || grep -qs '^attention-gpu,' $d/*_gpu_repetitions.csv || { why=" (NO GPU TIME)"; echo "gave no GPU time" > $d/stopped.txt; };; esac
   echo "${GT:+$GT }$*" > $d/command.txt; echo $rc > $d/exit_code.txt; gpu_state > $d/gpu-after.csv 2>&1; rm -rf "$d/cache"
-  say "  ${d#$OUT/}: exit $rc$why, $(( $(date +%s) - s0 )) s$(for c in $d/*.csv; do case $c in *gpu-*) ;; *) [ -e $c ] && echo -n ", $(basename $c): $(grep -vc '^#' $c | awk '{ print $1 - 1 }') rows";; esac; done)"
+  say "  ${d#$OUT/}: exit $rc$why, $(( $(date +%s) - s0 )) s$(for c in $d/*.csv; do case $c in *gpu-*) ;; *) [ -e $c ] && echo -n ", $(basename $c): $(grep -vc '^#' $c | awk '{ print ($1 ? $1 - 1 : 0) }') rows";; esac; done)"
   [ ! -e $d/stopped.txt ] || return 124; return $rc
 }
-GONE=""; OUTOF=0   # in this step: the programs that do not start (again), and 1 if the step ends NOT COMPLETE for a program that never started
+GONE=""; OUTOF=0; LOST=0   # in this step: the programs that do not start (again), 1 if the step ends NOT COMPLETE for a program that never started, and 1 if the GPU is not usable any more
+mark() { echo "${FILE[$1]##*/}$(is_new $1 && echo "-$HTAG")"; }   # the name of a program in stopped/ and no-gpu-time/. A new program has its commit in it: a repaired version starts again
+gpu_works() {   # after a program that was stopped by its time limit: does the GPU still compute? One small known case, with the first of these programs that can do it. A lost GPU would cost every program its time limit
+  local p d=$OUT/gpu-works k=""; while [ -e $d$k ]; do k=-$(( ${k#-} + 1 )); done; d=$d$k
+  for p in fkl cutlass cudnn; do [ -x ${FILE[$p]} ] || continue
+    GT="" go $d/$p/$p 60 env E16_VARIANTS=${ROWSAT[$p.plain]} $SMALL ${FILE[$p]} && outputs $d/$p && grep -q '^outputs right' $d/$p/summary.txt && return
+  done; LOST=1
+  say "  NOT COMPLETE: THE GPU IS NOT USABLE: no small known case ran right (${d#$OUT/}). This step starts nothing more on it. A PERSON HAS TO LOOK: nvidia-smi, dmesg, perhaps a restart of the machine"; return 1
+}
 there() {   # there <program>: can it start in this step? If not, the log says why, once, and the step ends NOT COMPLETE. Where the step has SOFT=1, it is only a line
-  local p=$1 f=${FILE[$1]} why=""; [[ " $GONE " != *" $p "* ]] || return 1
+  local p=$1 f=${FILE[$1]} m=$(mark $1) why=""; [ $LOST = 0 ] && [[ " $GONE " != *" $p "* ]] || return 1
   if [ $p = flashinfer ] && [ "${FLASHINFER:-1}" = 0 ]; then GONE="$GONE $p"; say "  FLASHINFER=0: without FlashInfer"; return 1; fi
   if [ ! -e $f ]; then why="is not there: it was not built, or not downloaded"
   elif [ $p = flashinfer ] && [ "$(cat $W/flashinfer/compiled-for 2> /dev/null)" != "$FIID" ]; then why="has no kernels: the step build did not compile them. FLASHINFER=0 leaves it out"
-  elif [ -e $W/stopped/${f##*/} ]; then why="was stopped by its time limit in $(cat $W/stopped/${f##*/}). rm $W/stopped/${f##*/} lets it start again"
-  elif [ -n "${GT:-}" ] && [ -e $W/no-gpu-time/${f##*/} ]; then why="has no GPU time: it $(cat $W/no-gpu-time/${f##*/}) in the step smoke"; fi
+  elif [ $p = flashattn3 ] && [ ! -e $FA3LIB/flash_attn_3/_C.abi3.so ]; then why="has no library: FlashAttention-3 was not built"
+  elif [ -e $W/stopped/$m ]; then why="was stopped by its time limit in $(cat $W/stopped/$m). rm $W/stopped/$m lets it start again"
+  elif [ -n "${GT:-}" ] && [ -e $W/no-gpu-time/$m ]; then why="has no GPU time: it $(cat $W/no-gpu-time/$m) in the step smoke"; fi
   [ -n "$why" ] || return 0; GONE="$GONE $p"
   if [ "${SOFT:-0}" = 1 ]; then say "  without ${f##*/}: it $why"
   else say "  NOT COMPLETE: without ${f##*/}: it $why"; OUTOF=1; fi; return 1
 }
 run() {   # run <program> <folder> <command ...>: one start, with its time limit. Nothing happens if it is not there() in this step. ONCE=1 (the passes over all plans, ncu and all starts with the GPU time): a stop counts only for this step
-  there $1 || return 0; local p=$1 d=$2 f=${FILE[$1]##*/} rm=""; shift 2; go $d ${LIMIT:-${LIMITS[$p]}} "$@" && return
-  [ ! -e $d/stopped.txt ] || { GONE="$GONE $p"; [ "${ONCE:-0}" = 1 ] || { mkdir -p $W/stopped; echo "${d#$W/}" > $W/stopped/$f; rm=", and not in a later one (rm $W/stopped/$f lets it)"; }
-    say "  $([ "${SOFT:-0}" = 1 ] || echo "NOT COMPLETE: ")$f $(cat $d/stopped.txt) in ${d#$OUT/}. It does not start again in this step$rm"; }; return 1
+  there $1 || return 0; local p=$1 d=$2 f=${FILE[$1]##*/} m=$(mark $1) rm=""; shift 2; go $d ${LIMIT:-${LIMITS[$p]}} "$@" && return
+  [ ! -e $d/stopped.txt ] || { GONE="$GONE $p"; [ "${ONCE:-0}" = 1 ] || { mkdir -p $W/stopped; echo "${d#$W/}" > $W/stopped/$m; rm=", and not in a later one (rm $W/stopped/$m lets it)"; }
+    say "  $([ "${SOFT:-0}" = 1 ] || echo "NOT COMPLETE: ")$f $(cat $d/stopped.txt) in ${d#$OUT/}. It does not start again in this step$rm"; ! grep -q "time limit" $d/stopped.txt || gpu_works; }; return 1
 }
 start() {   # start <program> <folder> <rotate> <settings of the C++ programs> <the same for Python> [a profiler with its options ...]: one start of a program of the attention, with all its rows
   local p=$1 d=$2 r=$3 e=$4 o=$5 v=${ROWSOF[$1]}; shift 5
   case $p in
     python) run $p $d "$@" $PYCMD --out e16_baselines.csv --backends $v ${CHOSEN:-} --rotate $r $o;;
-    flashinfer) run $p $d env $FIENV "$@" $FICMD --tokens $TOKENS --input-dir $I16 --out e16_flashinfer.csv --rotate $r $o;;
-    *) run $p $d env E16_ROTATE=$r ${v:+E16_VARIANTS=$v} $e "$@" ${FILE[$p]};;
+    flashinfer) run $p $d env $FIENV "$@" $FICMD --rows $v --tokens $TOKENS --input-dir $I16 --out e16_flashinfer.csv --rotate $r $o;;
+    flashattn3) run $p $d "$@" $PY -B ${FILE[$p]} --library $FA3LIB --tokens $TOKENS --input-dir $I16 --fp8-input-dir $I8 --out e16_flash_attn3.csv --rows $v --rotate $r $o;;
+    *) run $p $d env ${SETS[$p]:-} E16_ROTATE=$r ${v:+E16_VARIANTS=$v} $e "$@" ${FILE[$p]};;
   esac
 }
 PYCMD="$PY -B ${FILE[python]} --tokens $TOKENS --input-dir $I16"
@@ -139,9 +158,9 @@ compiler_ok() {   # before every build: is there a C++ compiler that nvcc 13.4 a
   if [ -z "$v" ]; then say "  THERE IS NO C++ COMPILER $c on this machine, and without one nothing can be built"; else say "  THE C++ COMPILER $c HAS THE VERSION $v, but nvcc 13.4 accepts g++ 11 to 16"; fi
   if [ -n "$o" ]; then say "  this machine has:$o. Start again with HOSTCXX=${o##* } bash run.sh ..."; else say "  an administrator has to install one, for example the package g++-14"; fi; return 1
 }
-configure() {
+configure() {   # configure <source> <build folder> <architecture>
   local N=$W/cudnn929/nvidia
-  FKLB_CUDA_HOME=$CUDA $CMAKE -S $SRC -B $BLDP -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_COMPILER=$CUDA/bin/nvcc -DFKLB_REQUIRED_NVCC=13.4 -DFKLB_CUDA_ARCH=$PLAIN -DFKLB_BUILD_OPENCV_CUDA=OFF -DFKLB_BUILD_NPP=OFF \
+  FKLB_CUDA_HOME=$CUDA $CMAKE -S $1 -B $2 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_COMPILER=$CUDA/bin/nvcc -DFKLB_REQUIRED_NVCC=13.4 -DFKLB_CUDA_ARCH=$3 -DFKLB_BUILD_OPENCV_CUDA=OFF -DFKLB_BUILD_NPP=OFF \
     -DFKLB_BUILD_ATTENTION_LIBRARIES=ON -DFKLB_CUDNN_ROOT=$N/cudnn -DFKLB_CUDNN_FRONTEND_DIR=$W/cudnn-frontend-v1.35.1 -DFKLB_NVRTC_LIB=$N/cu13/lib/libnvrtc.so.13 -DFKLB_CUTLASS_DIR=$W/cutlass-v4.9.0 "${CXX_OPT[@]}" > $OUT/configure.log 2>&1 \
     || { say "  configure failed: $(tail -2 $OUT/configure.log | head -1)"; return 1; }
 }
@@ -155,8 +174,8 @@ code_record() {   # code_record <program> <its build log>: the program with its 
 do_build() {
   need $CMAKE $SRC $W/cudnn929 $W/cutlass-v4.9.0 $W/cudnn-frontend-v1.35.1 || return 1
   rm -f $GTLIB   # programs of another commit cannot use an old one: whatever fails below, none stays
-  compiler_ok || return 1; local bad=0 t; mkdir -p $OUT/bin; own $BLDP build && configure || return 1
-  for t in e16_attention_cu e16_cudnn_cu e16_cutlass_cu; do   # each on its own: one that does not build does not take the others with it
+  compiler_ok || return 1; local bad=0 t; mkdir -p $OUT/bin; own $BLDP build && configure $SRC $BLDP $PLAIN || return 1
+  for t in e16_attention_cu e16_cudnn_cu e16_cutlass_cu e16_fp8_cu; do   # each on its own: one that does not build does not take the others with it. e16_fp8_cu only writes the input files in FP8: no row of it runs
     if make -C $BLDP -j$JOBS $t VERBOSE=1 > $OUT/build-$t.log 2>&1; then cp $BLDP/bin/$t $OUT/bin/; say "  built $t, sha256 $(sha256sum < $BLDP/bin/$t | cut -c1-16)"
     else say "  NOT BUILT: $t (build-$t.log)"; rm -f $BLDP/bin/$t; bad=1; fi
   done
@@ -169,15 +188,16 @@ do_build() {
 }
 fi_build() {   # FlashInfer's kernels, one module for every row and D: the library compiles them itself, for the measured GPU. A run that is timed never compiles
   [ "${FLASHINFER:-1}" != 0 ] || return 0; rm -f $W/flashinfer/compiled-for
-  [ -e $W/state/flashinfer.ok ] && go $OUT/flashinfer 1200 env $FIENV $FICMD --compile-only && echo "$FIID" > $W/flashinfer/compiled-for && { say "  FlashInfer's kernels are compiled: $(grep -c 'GPU functions' $OUT/flashinfer/stdout.txt) modules"; return 0; }
+  [ -e $W/state/flashinfer.ok ] && go $OUT/flashinfer 1200 env $FIENV $FICMD --rows ${ROWSOF[flashinfer]} --compile-only && echo "$FIID" > $W/flashinfer/compiled-for && { say "  FlashInfer's kernels are compiled: $(grep -c 'GPU functions' $OUT/flashinfer/stdout.txt) modules"; return 0; }
   say "  NO KERNELS OF FLASHINFER: $([ -e $W/state/flashinfer.ok ] && echo "see flashinfer/stderr.txt" || echo "its environment is not there (fetch.sh, item flashinfer)"). Its rows go out, the others go on"; return 1
 }
-do_inputs() {   # by FKL's program, which runs no row here
+do_inputs() {   # by FKL's programs, which run no row here. The files in FP8 are Q, K and V of those in bf16, in e4m3 with one scale each
   built_e16 && need ${FILE[fkl]} || return 1
   go $OUT/bf16 1200 env E16_VARIANTS=none ${FILE[fkl]} || return 1
-  ( cd $I16 && sha256sum *.bin ) > $OUT/inputs-bf16.sha256
-  [ $TOKENS = 262144 ] || { say "  the input files for $TOKENS tokens have no known checksums"; return 0; }
-  diff $OUT/inputs-bf16.sha256 $HERE/inputs-bf16-262144.sha256 > $OUT/inputs-diff.txt && say "  the input files are the ones of the RTX 4090 record" || { say "  the input files differ from the RTX 4090 record (inputs-diff.txt)"; return 1; }
+  local bad=0 k; go $OUT/fp8 1200 env E16_VARIANTS=none $BLDP/bin/e16_fp8_cu || { say "  NO INPUT FILES IN FP8: the rows with Q, K and V in FP8 go out"; bad=1; }
+  for k in bf16 fp8; do ( cd $W/inputs$([ $k = bf16 ] || echo -fp8)-$TOKENS && sha256sum *.bin ) > $OUT/inputs-$k.sha256 2> /dev/null; done
+  [ $TOKENS = 262144 ] || { say "  the input files for $TOKENS tokens have no known checksums"; return $bad; }
+  for k in bf16 fp8; do diff $OUT/inputs-$k.sha256 $HERE/inputs-$k-262144.sha256 > $OUT/inputs-$k-diff.txt && say "  the input files in $k are the ones of the RTX 4090 record" || { say "  the input files in $k differ from the RTX 4090 record (inputs-$k-diff.txt)"; bad=1; }; done; return $bad
 }
 outputs() { $PY -I -B $HERE/outputs.py $1 > $1/summary.txt 2>&1; }   # outputs <folder>: are the outputs of the programs in <folder>/* right? One line per row in summary.txt, the last one says it
 start_right() {   # start_right <folder>: after a start of all programs. The log names a wrong row and one without a GPU time, and counts the rows that were measured again
@@ -208,10 +228,10 @@ by_gpu_time() {   # before the passes over all plans
 }
 sampler() { ${SCORE:+taskset -c $SCORE} $SMI --query-gpu=timestamp,clocks.sm,clocks.mem,pstate,utilization.gpu,power.draw,temperature.gpu,pcie.link.gen.current,pcie.link.width.current --format=csv,noheader -lms 100 > $OUT/gpu_clocks.csv 2> /dev/null 9>&- & SAMPLER=$!; }
 tables() {   # tables <record> <fkl-benchmarks with scripts/repetitions_tables.py> [record of the whole calls or none, if this one has GPU times]: from the repetitions of run1 to run5
-  $PY -I -B $HERE/tables.py $1 $ROUNDS "$($SMI --query-gpu=name --format=csv,noheader)" $2 ${3:-}
+  CASES=$CASES $PY -I -B $HERE/tables.py $1 $ROUNDS "$($SMI --query-gpu=name --format=csv,noheader)" $2 ${3:-}
 }
 heat_up() {   # heat_up <folder>: a cold GPU is faster (on the RTX 5050 the first rows by up to 3 %), so before the first start one program runs whose times are not used: the first one of these that ends well
-  local p d=$1/heat-up bad=0
+  local p d=$1/heat-up bad=0; local -A ROWSOF=([fkl]=$(all_rows fkl) [cudnn]=$(all_rows cudnn) [cutlass]=$(all_rows cutlass))   # always with all rows
   for p in fkl cudnn cutlass; do there $p || continue; [ ! -e $d ] || d=$1/heat-up-$p; start $p $d 0 "$E100" "" && return $bad; bad=1; done
   say "  NOT COMPLETE: NO HEAT-UP: none of its programs ended well. The GPU can be cold at the first start"; return 1
 }
@@ -223,16 +243,20 @@ five_starts() {   # five_starts <folder>: five starts of all programs, in turn. 
   done; return $bad
 }
 do_attention() {
-  need $PY $I16/e16_input_d64_s512_bh$(( TOKENS / 512 )).bin && built_e16 || return 1; local bad=0 r p gone filter GT="" ONCE=0 CHOSEN=""; cp $W/versions.txt $OUT/ 2> /dev/null
+  need $PY $I16/e16_input_d64_s512_bh$(( TOKENS / 512 )).bin && built_e16 || return 1; local bad=0 r p gone filter GT="" ONCE=0 CHOSEN="" all=$PROGRAMS PROGRAMS="" PLANS=""; cp $W/versions.txt $OUT/ 2> /dev/null
+  echo "$CASES" > $OUT/cases.txt; [ "$CASES" = "$ALLCASES" ] || say "  only these cases: $CASES. They count from this run, with all their rows and libraries"
+  for p in $all $NEW; do ROWSOF[$p]=$(rows_of_cases $p); [ -z "${ROWSOF[$p]}" ] || PROGRAMS="$PROGRAMS $p"; done; new_rows
+  [ -n "$PROGRAMS" ] || { say "  no program has a row in these cases"; return 1; }; gpu_works || return 1
+  for p in $(tr ',' ' ' <<< "$PLANROWS"); do [[ ",${ROWSOF[python]}," != *",$p,"* ]] || PLANS=$PLANS,$p; done; PLANS=${PLANS#,}   # those of these cases
   # another plan of a library is timed beside its own choice where it was faster in three passes (rows *_alt). cuDNN from C++ needs no pass: its program calls cuDNN's own autotune() (rows *_autotune)
-  if there python; then by_gpu_time || bad=1; gone=$GONE   # after a stop in a pass there is no further one, but the program starts again after them
-    for r in 0 1 2; do LIMIT=$CHECKLIMIT ONCE=1 run python $OUT/check-$r $PYCMD --out e16_check.csv --backends $PLANROWS --plans all --iters 7 --warmup-ms 100 --rotate $r || bad=1; done
+  if [ -n "$PLANS" ] && there python; then by_gpu_time || bad=1; gone=$GONE   # after a stop in a pass there is no further one, but the program starts again after them
+    for r in 0 1 2; do LIMIT=$CHECKLIMIT ONCE=1 run python $OUT/check-$r $PYCMD --out e16_check.csv --backends $PLANS --plans all --iters 7 --warmup-ms 100 --rotate $r || bad=1; done
     GONE=$gone; choose e16_check.csv $OUT/check-? || bad=1; GT=""; [ ! -e $OUT/plan-choices.tsv ] || CHOSEN="--plan-choices $OUT/plan-choices.tsv"
   fi
   sampler; five_starts $OUT || bad=1; tables $OUT $SRC || bad=1; ONCE=1   # from here on a stop counts only in this step
   if gpu_time; then five_starts $OUT/gputime || bad=1; tables $OUT/gputime $SRC $OUT || bad=1; GT=""; else bad=1; fi; kill $SAMPLER
   for p in $PROGRAMS; do   # registers, occupancy and instruction types. application-only: every program launches its kernels itself, and ncu can hang when it follows child processes (5 of 14 calls, against 0 of 22)
-    case $p in fkl) filter=(--kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel|affineBf16");; cutlass) filter=(--kernel-name-base demangled --kernel-name "regex:attention_kernel_batched_impl|affineBf16x8|dequantKVe4m3x16");;
+    case $p in fkl|wgmma) filter=(--kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel|affineBf16");; cutlass) filter=(--kernel-name-base demangled --kernel-name "regex:attention_kernel_batched_impl|affineBf16x8|dequantKVe4m3x16");;
       *) filter=(--nvtx --nvtx-include "regex:E16.*/");; esac
     start $p $OUT/ncu/$p 0 E16_PROFILE=1 --profile $CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only \
       --export $OUT/ncu/$p/$p "${filter[@]}" || bad=1
@@ -257,13 +281,14 @@ archive() {   # archive <name> <file with the paths> <more for tar ...>
 log() { say "$@" | tee -a $REC/day.log; }
 . $HERE/pipelines.sh   # the steps pipebuild and pipelines
 . $HERE/clusters.sh    # the step clusters
+. $HERE/hopper.sh      # the step hopper, and the new rows of attention
 main() {
 local RESULT=() failed=0 r; trap 'kill ${CHILD:-} ${SAMPLER:-} 2> /dev/null; echo; log "stopped"; exit 1' INT TERM HUP
 for s in $STEPS; do
   quiet $s   # pipelines.sh: a timed step and pipebuild wait for each other
   k=""; while [ -e $REC/$s$k ]; do k=-$(( ${k#-} + 1 )); done; OUT=$REC/$s$k; mkdir -p $OUT; t=$(date +%s); log "== $s (records/$s$k)"
   { gpu_state; echo "cores $CORES, tokens $TOKENS, arch $ARCH"; } > $OUT/start.txt 2>&1
-  GONE=""; OUTOF=0; do_$s > >(tee -a $OUT/console.txt $REC/day.log) 2>&1; rc=$?; [ $OUTOF = 0 ] || rc=1; sleep 0.2
+  GONE=""; OUTOF=0; LOST=0; do_$s > >(tee -a $OUT/console.txt $REC/day.log) 2>&1; rc=$?; [ $OUTOF = 0 ] || rc=1; sleep 0.2
   flock -u 7 2> /dev/null; [ $rc = 0 ] || failed=1
   ( cd $OUT && find . -type f ! -name SHA256SUMS | sort | xargs -d '\n' sha256sum > SHA256SUMS ); r="$([ $rc = 0 ] && echo ok || echo "NOT COMPLETE"), $(( ($(date +%s) - t + 30) / 60 )) min"; RESULT+=("$(printf '%-9s %s' $s "$r")"); log "== $s: $r"
 done

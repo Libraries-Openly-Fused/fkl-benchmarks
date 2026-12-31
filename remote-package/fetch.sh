@@ -6,8 +6,9 @@
 # repository by its commit. The CUDA toolkit comes as NVIDIA's archives (cuda-13.4.3-<CPU>.txt), which are only unpacked: no installer runs.
 # As soon as an item is there it is installed, while the others still download. The last lines say what is ready. Options (environment):
 #   CUDA_READY=<folder>   use a CUDA 13.4 toolkit that is already on the machine: no download of it. It is only read, through a link. Give it again at every start in this work folder
-#   FLASHINFER=0          without the item flashinfer. Nothing else needs it: if it fails, the others are ready all the same, and run.sh leaves its rows out
-#   ONLY="uv env"         only these items (toolkit uv env flashinfer cudnn929 rows cutlass frontend npp opencv pipelines clusters; the application pipelines need toolkit uv env npp opencv pipelines, the step clusters only toolkit uv rows clusters)
+#   FLASHINFER=0          without the item flashinfer. Nothing else needs it: if it fails, the others are ready all the same, and run.sh leaves its rows out. The same holds for the item fa3, with FA3=0, and for hopper
+#   HOPPER_COMMIT=<40 digits>   for the item hopper, in place of the commit in hopper.env. Every commit gets a folder of its own, so a second one does not touch the first
+#   ONLY="uv env"         only these items (toolkit uv env flashinfer fa3 hopper cudnn929 rows cutlass frontend npp opencv pipelines clusters; the application pipelines need toolkit uv env npp opencv pipelines, the step clusters only toolkit uv rows clusters)
 # What was there before is never changed: the script stops at a link in the work folder, and at a folder that it did not make itself (its own ones have the file made-by-fetch.sh).
 set -u
 W=${1:?usage: bash fetch.sh <work folder> [MB/s]}; RATE=${2:-8}; HERE=$(cd "$(dirname "$0")" && pwd)
@@ -36,7 +37,10 @@ UV_V=0.11.23; PY_V=3.12.13; TK_LIST=$HERE/cuda-13.4.3-$ARCH.txt; TK_MB=$(awk '!/
 BENCH=https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git
 ROWS=5a0cffabc202bb56e42d35b9bfefb29021429226   # the programs of the attention: FKL's (FKL 413df91) and those of the libraries, and the library that takes the GPU time from CUPTI
 CUTLASS=0383f97e16189dd5872503395e2f9be7dcf26c3f    # v4.9.0
+. "$HERE/hopper.env"; HOPPER=${HOPPER_COMMIT:-$HOPPER_DEFAULT}   # the programs of the new rows, for the step hopper
+[[ $HOPPER =~ ^([0-9a-f]{40})?$ ]] || { echo "HOPPER_COMMIT is a complete commit, 40 digits from 0 to f, not '$HOPPER'"; exit 1; }
 FRONTEND=9fcfa0e86cff618778fcfb9eb0e96b541dcf2cef   # cudnn-frontend v1.35.1
+FLASH3=928cdea0aaa96ea99a366109cc64d4207a69b84d     # FlashAttention-3: the folder hopper of the official repository, tag fa4-v4.0.0.beta45
 OPENCV=0654a42e19215ef25b1d367d822f3c630447e7c7     # 4.14.0
 CONTRIB=a8e9acd62cabd30419dba83007f2ac0d07de5e2c    # 4.14.0
 IPP=8338862a733cb3980d8b51d8e14917fe0e695f71/ippicv/ippicv_2026.0.0_lnx_intel64_20260630_general.tgz   # what OpenCV 4.14.0 downloads by itself on x86-64: here with a SHA-256
@@ -47,6 +51,8 @@ ITEMS="toolkit|CUDA toolkit 13.4.3 (NVIDIA's archives: compiler, runtime, profil
 uv|uv $UV_V and Python $PY_V|55
 env|Python packages (PyTorch 2.14.1, flash-attention 4, cuDNN 9.24 with its Python frontend) and CMake|$ENV_MB
 flashinfer|FlashInfer 0.7.8, an environment of its own (after env: the large packages are the same)|$FI_MB
+fa3|FlashAttention-3, the sources, with the CUTLASS that they name, ninja and wheel|80
+hopper|fkl-benchmarks with FKL, the programs of the new rows|102
 cudnn929|cuDNN 9.29 and its NVRTC, for the C++ program|$DNN_MB
 rows|fkl-benchmarks with FKL|102
 cutlass|CUTLASS 4.9.0|48
@@ -55,10 +61,10 @@ npp|NPP 13.2.0.58, NVIDIA's archive, into the toolkit|$NPP_MB
 opencv|OpenCV 4.14.0 and opencv_contrib, the sources|$OCV_MB
 pipelines|fkl-benchmarks with FKL, cvGPUSpeedup and FastNPP, for the application pipelines|102
 clusters|FKL at two commits, for the thread block clusters|5"
-[ "${FLASHINFER:-1}" != 0 ] || ITEMS=$(printf '%s\n' "$ITEMS" | grep -v '^flashinfer|')
+[ "${FLASHINFER:-1}" != 0 ] || ITEMS=$(printf '%s\n' "$ITEMS" | grep -v '^flashinfer|'); [ "${FA3:-1}" != 0 ] || ITEMS=$(printf '%s\n' "$ITEMS" | grep -v '^fa3|'); [ -n "$HOPPER" ] || ITEMS=$(printf '%s\n' "$ITEMS" | grep -v '^hopper|')
 want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 say() { echo "$(date +%H:%M:%S) $*"; }
-echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 30G are needed). Expected times at $RATE MB/s:"
+echo "Everything goes to $W ($(df -PBG "$W" | awk 'NR == 2 { print $(NF - 2) }') free; about 35G are needed). Expected times at $RATE MB/s:"
 printf '%s\n' "$ITEMS" | awk -F'|' -v r=$RATE -v only=" ${ONLY:-} " -v ready="${CUDA_READY:-}" '
   only != "  " && index(only, " " $1 " ") == 0 { next } { mb = ($1 == "toolkit" && ready != "") ? 0 : $3; t += mb; printf "  %-10s %5d MB  %5.1f min alone   %s\n", $1, mb, mb / r / 60, $2 }
   END { printf "  %-10s %5d MB  %5.1f min for all, side by side\n", "total", t, t / r / 60 }'
@@ -137,6 +143,14 @@ do_flashinfer() {   # 39 of its 56 packages are those of env: it waits for them,
 assert not [x for x in ("flashinfer_jit_cache", "flashinfer_cubin") if u.find_spec(x)], "a package with ready kernels is there"
 print("torch", torch.__version__, "flashinfer", m.version("flashinfer-python"))'
 }
+do_fa3() {   # run.sh builds it, with its own setup.py. The other submodules are not needed
+  repo https://github.com/Dao-AILab/flash-attention.git $FLASH3 "$W/flash-attention-3" csrc/cutlass && wait_uv || return 1
+  local D=$W/fa3-tools id; id=$(sha256sum < "$HERE/fa3-tools.lock" | cut -c1-64)
+  if [ "$(maker "$D")" = us ]; then same "$D" "$id" || return 1
+  elif [ "$(maker "$D")" = other ]; then foreign "$D"; return 1
+  else part "$D" && "$W/uv/uv" pip install -q --python "$("$W/uv/uv" python find $PY_V)" --target "$D.part" --no-deps --only-binary :all: --require-hashes -r "$HERE/fa3-tools.lock" && finish "$D" "$id" || return 1; fi
+  "$D/bin/ninja" --version
+}
 do_cudnn929() {
   wait_uv || return 1
   local D=$W/cudnn929 id; id=$(sha256sum < "$HERE/cudnn929-$ARCH.lock" | cut -c1-64)
@@ -146,6 +160,7 @@ do_cudnn929() {
   [ -e "$W/cudnn929/nvidia/cudnn/lib/libcudnn.so.9" ] && [ -e "$W/cudnn929/nvidia/cu13/lib/libnvrtc.so.13" ]
 }
 do_rows() { repo $BENCH $ROWS "$W/fkl-benchmarks" external/fkl external/cvGPUSpeedup external/FastNPP; }
+do_hopper() { repo $BENCH $HOPPER "$W/hopper-${HOPPER:0:12}" external/fkl external/cvGPUSpeedup external/FastNPP; }
 do_cutlass() { repo https://github.com/NVIDIA/cutlass.git $CUTLASS "$W/cutlass-v4.9.0"; }
 do_frontend() { repo https://github.com/NVIDIA/cudnn-frontend.git $FRONTEND "$W/cudnn-frontend-v1.35.1"; }
 do_npp() {   # the toolkit comes without it. It goes only into a toolkit that this script made; npp-complete is written last, and pipebuild asks for it
@@ -182,10 +197,12 @@ set +m; wait
 bad=0; without=""
 for i in $NAMES; do
   want $i && [ ! -e "$W/state/$i.ok" ] || continue
-  if [ $i = flashinfer ] && [ -z "${ONLY:-}" ]; then without=", without FlashInfer: run.sh leaves its rows out (with FLASHINFER=0 before it the steps do not end NOT COMPLETE for that). To try it again: ONLY=\"uv flashinfer\""; else bad=$((bad + 1)); fi
+  if [ $i = flashinfer ] && [ -z "${ONLY:-}" ]; then without=", without FlashInfer: run.sh leaves its rows out (with FLASHINFER=0 before it the steps do not end NOT COMPLETE for that). To try it again: ONLY=\"uv flashinfer\""
+  elif [ $i = fa3 ] && [ -z "${ONLY:-}" ]; then without="$without, without FlashAttention-3: its rows go out. To try it again: ONLY=\"uv fa3\""
+  elif [ $i = hopper ] && [ -z "${ONLY:-}" ]; then without="$without, without the programs of the step hopper, which tries it again itself"; else bad=$((bad + 1)); fi
 done
 { echo "fetched on $(date +%F) for $ARCH"; echo "toolkit $("$W/cuda-13.4.3/bin/nvcc" --version 2> /dev/null | grep -oE 'V[0-9.]+')"; echo "uv $UV_V, Python $PY_V"
-  for d in fkl-benchmarks fkl-benchmarks/external/fkl cutlass-v4.9.0 cudnn-frontend-v1.35.1; do echo "$d $(git -C "$W/$d" rev-parse HEAD 2> /dev/null)"; done
+  for d in fkl-benchmarks fkl-benchmarks/external/fkl cutlass-v4.9.0 cudnn-frontend-v1.35.1 flash-attention-3 flash-attention-3/csrc/cutlass ${HOPPER:+hopper-${HOPPER:0:12} hopper-${HOPPER:0:12}/external/fkl}; do echo "$d $(git -C "$W/$d" rev-parse HEAD 2> /dev/null)"; done
   sha256sum "$HERE"/*.lock "$TK_LIST" | sed "s#$HERE/##"; } > "$W/versions.txt"
 for d in opencv opencv_contrib fkl-benchmarks-pipelines fkl-benchmarks-pipelines/external/{fkl,cvGPUSpeedup,FastNPP} fkl-clusters; do [ -e "$W/$d/.git" ] && echo "$d $(git -C "$W/$d" rev-parse HEAD)"; done >> "$W/versions.txt"
 [ -e "$W/cuda-13.4.3/npp-complete" ] && echo "NPP ${NPP##*/}" >> "$W/versions.txt"

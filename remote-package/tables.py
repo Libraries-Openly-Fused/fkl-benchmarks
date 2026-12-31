@@ -16,6 +16,8 @@ and in a record with GPU times (from CUPTI: the time in which at least one GPU o
   every-row.csv        one line for every row and point: the whole call, the GPU time and the start of a call, each the mean of all its repetitions, the GPU operations in a call, and in how many of the starts the
                        library ran another plan than in the start of the whole calls with the same number (its choice can change from one start to the next). THE PAPER TAKES ITS TIMES FROM THIS
                        TABLE, AND ITS SPEEDUPS FROM speedups.csv AND gpu-speedups.csv: nobody may divide two means of this table, because the mean of the ratios is another number
+ONE CASE, ONE RUN (the attention; its cases are in the first line of every table): a case that was measured in more than one run of the step counts from the latest one, with all its rows and libraries. The earlier run
+stays in the record and is not used. This holds whatever the numbers are.
 A program counts only if all its starts ended well and have the same rows with 20 repetitions each. Another one is left out completely, a line says why, and the script ends with 1. The other programs keep their
 tables. In the attention a program has rows of more than one library, so there only the row and point goes out that had a wrong output (outputs.py) or not its 20 repetitions in any start. It is out of all tables,
 a line names it, and the script ends with 1. A wrong output in the whole calls takes the row and point out of the tables of the GPU times too (a program that only crashed there keeps them). A wrong output only with the
@@ -312,4 +314,9 @@ else:
     bad |= missing
     if rows:
         print(f"  the start of a call: {count('start-times.csv')} rows in start-times.csv" if os.path.exists(os.path.join(out, "start-times.csv")) else "  no start times: no program wrote them")
+if rows and os.environ.get("CASES"):   # the attention
+    for path in glob.glob(os.path.join(out, "*.csv")):
+        text = open(path, encoding="utf-8").read()
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"# The cases of this run: {os.environ['CASES']}. ONE CASE, ONE RUN: a case that is in more than one run of the step attention counts from the latest run, with all its rows and libraries. The earlier run is not used\n" + text)
 sys.exit(bad)

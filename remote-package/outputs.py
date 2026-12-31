@@ -5,8 +5,11 @@
   python3 outputs.py --plans <new folder> <name of the CSV file> <folder of a pass> ...   before e16_plan_choices.py: copies of the CSV files of all complete passes, without the plans that must not be chosen: those
                                                        with a wrong output in any pass, or without a time in one. If it is the library's own choice, the whole point goes out. They are named, all of them in
                                                        <new folder>/left-out.txt. Exit code 0: nothing went out. 1: something did, or a pass does not count. 2: no complete pass, no copies
+  python3 outputs.py --passed <folder> ...             the new rows that may be timed, one per line: their program ended well and every output was right, in each of these folders. The check input decides nothing here
+  python3 outputs.py --errors <folder>                 a table with the mean and the largest error of every row in every configuration, as the program wrote them, for the text file of hopper
 
-An output is right if its mean error against the fp32 reference is below 0.005. The check input tells whether a product in FP8 keeps small values. Exact is 0.57872, and a GPU that loses them gives 0.515625, as the
+An output is right if its mean error against the fp32 reference is below 0.005. FKL's new rows with wgmma have a smaller limit where the products are in bf16, 0.001, and 0.0015 with o * a + b: an output without one tile of 64 keys has an
+error of only 0.0017 there. The check input tells whether a product in FP8 keeps small values. Exact is 0.57872, and a GPU that loses them gives 0.515625, as the
 RTX 4090 does. So the rule of the coordinator for the H200 (2026-12-31): every element has to be from 0.4956 (0.515625 - 0.02) to 0.5987 (0.57872 + 0.02), and the mean errors have to pass too. A row outside of that
 is in no table until the coordinator has decided. The values of every row are in its line."""
 import csv
@@ -16,6 +19,10 @@ import re
 import sys
 
 MEAN, LOW, HIGH = 0.005, 0.515625 - 0.02, 0.57872 + 0.02
+
+
+def limit(row):   # of the mean error
+    return MEAN if not row.startswith("fkl_wgmma") or ("fp8" in row and "fp8kv" not in row) else 0.0015 if "epilogue" in row else 0.001
 
 
 def rows(folder):
@@ -44,10 +51,10 @@ def judge(x):   # (is it wrong, what it is: "timed", "no GPU time", "check input
     said = re.search(r"should be ([0-9.]+); got (\S+) to (\S+)", x["note"].replace(",", ";"))
     if time:
         error = float(x["mean_abs_err"] or "nan")
-        return not error < MEAN, "timed", f"{time:8.4f} ms, mean error {error:.2e}" + f", kernels {x['kernels']}" * bool(x["kernels"])   # Python counts them only in the starts with the GPU time
+        return not error < limit(x["variant"]), "timed", f"{time:8.4f} ms, mean error {error:.2e}" + f", kernels {x['kernels']}" * bool(x["kernels"])   # Python counts them only in the starts with the GPU time
     if "NO GPU TIME" in x["note"]:   # it ran, and only its time is missing
         error = float(x["mean_abs_err"] or "nan")
-        return not error < MEAN, "no GPU time", f"{x['note'][:150]}, mean error {error:.2e}"
+        return not error < limit(x["variant"]), "no GPU time", f"{x['note'][:150]}, mean error {error:.2e}"
     if said:
         want, low, high = map(float, said.groups())
         return not all(LOW <= v <= HIGH for v in (low, high)), "check input", f"check input: {low} to {high}, exact is {want}, right from {LOW:.4f} to {HIGH:.4f}"
@@ -122,9 +129,42 @@ def plans(out, name, passes):
     return 2 if not texts else 1 if problems or named else 0
 
 
+def passed(folders):
+    good = []
+    for folder in folders:
+        seen = {}   # row: [no wrong output, its configurations with an output]
+        for program in glob.glob(os.path.join(folder, "*/")):
+            mine, why = read(program)
+            if why or open(os.path.join(program, "exit_code.txt")).read().strip() != "0":
+                continue
+            for x in mine:
+                bad, what, _ = judge(x)
+                row = seen.setdefault(x["variant"], [True, 0])
+                row[0] &= not bad or what == "check input"
+                row[1] += what in ("timed", "no GPU time")
+        good.append({v for v, (right, n) in seen.items() if right and n})
+    print("\n".join(sorted(set.intersection(*good))), end="\n" if set.intersection(*good) else "")
+
+
+def errors(folder):
+    print("\t".join(("program", "row", "D", "S", "causal", "mean error", "largest error", "limit of the mean", "")))
+    for program in sorted(glob.glob(os.path.join(folder, "*/"))):
+        mine, why = read(program)
+        for x in mine:
+            bad, what, text = judge(x)
+            print("\t".join((os.path.basename(program[:-1]), x["variant"], x["d"], x["seq"], "causal" if x["causal"] in ("1", "True") else "dense", x["mean_abs_err"], x["max_abs_err"], str(limit(x["variant"])),
+                             "WRONG " * bad + ("" if what == "timed" else text))))
+        if why:
+            print(f"{os.path.basename(program[:-1])} {why}")
+
+
 def main(a):
     if len(a) == 1 and not a[0].startswith("-"):
         show(a[0])
+    elif len(a) == 2 and a[0] == "--errors":
+        errors(a[1])
+    elif len(a) > 1 and a[0] == "--passed":
+        passed(a[1:])
     elif len(a) > 3 and a[0] == "--plans":
         return plans(a[1], a[2], a[3:])
     else:
