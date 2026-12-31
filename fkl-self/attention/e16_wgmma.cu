@@ -66,12 +66,12 @@ using FlashAttentionWgmmaStandIn = FlashAttentionWgmmaDPP<PA, D, CLUSTER, void, 
 
 namespace {
 
-// the rows of a tile of Q and the keys of one of K and V, for the columns of the CSV
+// the rows of a tile of Q (convertsKV: the attention kernel converts K and V) and the keys of one of K and V, for the columns of the CSV
 #if defined(E16_WGMMA_STAND_IN)
-constexpr int tileRows(const int d) { return d == 128 ? 64 : fk::flashAttentionWgmmaRows(d); }
+constexpr int tileRows(const int d, const bool convertsKV) { return d == 128 ? 64 : fk::flashAttentionWgmmaRows(d, convertsKV); }
 constexpr int TILE_KEYS = 64;
 #else
-constexpr int tileRows(const int d) { return fk::flashAttentionWgmmaRows(d); }
+constexpr int tileRows(const int d, const bool convertsKV) { return fk::flashAttentionWgmmaRows(d, convertsKV); }
 constexpr int TILE_KEYS = 128;
 #endif
 
@@ -143,14 +143,17 @@ struct Runner {
             std::function<Timing()> timed;
             const float *qRefP, *kRefP, *vRefP;
             float affA, affB;   // the step after the attention, for the reference
+            int rows;           // of a tile of Q
             std::string schedule;
         };
         std::vector<V> variants;
-        const auto add = [&](const std::string& name, const auto& prepare, const auto& launch, const float* qr, const float* kr, const float* vr, const float affA, const float affB, const std::string& schedule) {
-            variants.push_back({name, [=] { launch(prepare()); }, [=] { return timeCall(stream.getCUDAStream(), prepare, launch, warmup, iters, blockMs, warmupMs); }, qr, kr, vr, affA, affB, E16_WGMMA_WARNING + schedule});
+        const auto add = [&](const std::string& name, const auto& prepare, const auto& launch, const float* qr, const float* kr, const float* vr, const float affA, const float affB, const std::string& schedule, const bool convertsKV = false) {
+            const int rows = tileRows(D, convertsKV);
+            variants.push_back({name, [=] { launch(prepare()); }, [=] { return timeCall(stream.getCUDAStream(), prepare, launch, warmup, iters, blockMs, warmupMs); }, qr, kr, vr, affA, affB, rows,
+                                E16_WGMMA_WARNING + schedule + "; tiles of " + std::to_string(rows) + " rows and " + std::to_string(TILE_KEYS) + " keys"});
         };
         const std::string fp8Products = "both products in fp8 (e4m3 x e4m3 -> fp32; wgmma; WgmmaE4m3); softmax in fp32", bf16Products = "both products in bf16 (bf16 x bf16 -> fp32; wgmma; WgmmaBf16), on E16's bf16 inputs; softmax in fp32";
-        const std::string tiles = "; tiles of " + std::to_string(tileRows(D)) + " rows and " + std::to_string(TILE_KEYS) + " keys", one = tiles + "; no clusters", two = tiles + "; clusters of 2 blocks";
+        const std::string one = "; no clusters", two = "; clusters of 2 blocks";
         const std::string kvProducts = "both products in bf16 (wgmma; WgmmaBf16); Q in bf16, K and V stored in e4m3 with a scale per token; softmax in fp32";
         const uint kvWidth = static_cast<uint>(pt.seq) * D / 8;   // a head of K or V in steps of 8 values, for the kernels of the separate row
         add("fkl_wgmma_fp8",
@@ -273,7 +276,7 @@ struct Runner {
                     fk::executeOperations<fk::FlashAttentionWgmmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
                         stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                 }, qRef, kRefF8, vRefF8, 1.f, 0.f,
-                kvProducts + ", converted to bf16 in the attention kernel" + one);
+                kvProducts + ", converted to bf16 in the attention kernel" + one, true);
             add("fkl_wgmma_kv_cluster_fp8kv",
                 [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(kf8, pt.bh, pt.seq, D), fk::makeAttentionRead<int8_t>(vf8, pt.bh, pt.seq, D),
                                              fk::make_tuple(fk::NoStage{}, fk::TokenDequantStage<__nv_fp8_e4m3>::build({kf8s, pt.seq}), fk::TokenDequantStage<__nv_fp8_e4m3>::build({vf8s, pt.seq})),
@@ -290,7 +293,7 @@ struct Runner {
                     fk::executeOperations<fk::FlashAttentionWgmmaDPP<fk::ParArch::GPU_NVIDIA, D, 2>>(
                         stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
                 }, qRef, kRefF8, vRefF8, 1.f, 0.f,
-                kvProducts + ", converted to bf16 in the attention kernel" + two);
+                kvProducts + ", converted to bf16 in the attention kernel" + two, true);
             add("fkl_wgmma_kv_separate_fp8kv",
                 [&] { return std::make_tuple(fk::makeAttentionRead<__nv_bfloat16>(q, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(kd, pt.bh, pt.seq, D), fk::makeAttentionRead<__nv_bfloat16>(vd, pt.bh, pt.seq, D),
                                              fk::make_tuple(fk::NoStage{}, fk::NoStage{}, fk::NoStage{}),
@@ -329,7 +332,7 @@ struct Runner {
             FKLB_CUDA_CHECK(cudaStreamSynchronize(stream.getCUDAStream()));
             double maxErr = 0.0, meanErr = 0.0;
             errorAgainst(pt, o, variant.qRefP, variant.kRefP, variant.vRefP, maxErr, meanErr, variant.affA, variant.affB);
-            const int rows = tileRows(D), warps = rows / 16;
+            const int rows = variant.rows, warps = rows / 16;
             if (peaked || profile) {
                 writeRow(csv, repetitions, gpu, pt, variant.name, position, 0, Timing{}, maxErr, meanErr, KernelFacts{}, variant.schedule, rows, TILE_KEYS, warps, "",
                          E16_WGMMA_WARNING + (peaked ? peakedNote(o) : std::string("profile run: one call, not timed")));
