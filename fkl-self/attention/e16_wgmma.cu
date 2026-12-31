@@ -170,7 +170,8 @@ struct Runner {
             [&](const auto& set) {
                 const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 fk::executeOperations<fk::FlashAttentionWgmmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
-                    stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
+                    // WRONG ON PURPOSE, for a practice day: this row forgets the mask, so its causal outputs are wrong
+                    stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, false}, qr, kr, vr, stages, products, softmax, output);
             }, ref8.x[0], ref8.x[1], ref8.x[2], 1.f, 0.f,
             fp8Products + one);
         add("fkl_wgmma_cluster_fp8",
