@@ -286,7 +286,8 @@ They only make functions on the CPU faster, and the programs time functions on t
 
 The same calls on another GPU, for example an RTX 5050: `run.sh` compiles for the measured GPU by itself (`ARCH` names another one). With 8 GB of memory `TOKENS=65536` stands before `nohup` in every call. The input files for this size have no known checksums, and the log says so. "Stop, ask the owner" does not count there for the other kind
 of GPU, nor for a program of the desktop that does nothing. **No number of a practice day is a result.** Every table has the name of its GPU. Three things are different on a GPU of compute capability 12.0: FlashInfer chooses its kernel `fa2` for attention alone, cuDNN refuses both rows with K and V in FP8 inside its kernel, and a multicast
-has no instruction.
+has no instruction. The new rows cannot run there as on the H200: FlashAttention-3 has code for 9.0 only, so its two rows fail in `hopper`, and the step ends NOT COMPLETE. FKL's rows with `wgmma` have other code in place of the instruction, slow and with right outputs, in files named `e16_wgmma_stand_in*`.
+Those in clusters are left out, because they would take hours. So `6 of 8 new rows passed` is right on an RTX 5050.
 
 ## The application pipelines of the paper
 
