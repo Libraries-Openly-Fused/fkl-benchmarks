@@ -39,6 +39,7 @@
 #include <fused_kernel/algorithms/attention/flash_attention_wgmma.h>
 #include <fused_kernel/algorithms/basic_ops/arithmetic.h>
 
+#include <cstdlib>
 #include <tuple>
 
 #if defined(E16_WGMMA_STAND_IN)
@@ -168,10 +169,10 @@ struct Runner {
                                          fk::Float2ToBf16x2::build().then(fk::PerThreadWrite<fk::ND::_3D, uint>::build(fk::RawPtr<fk::ND::_3D, uint>{
                                              reinterpret_cast<uint*>(o), fk::PtrDims<fk::ND::_3D>(D / 2, pt.seq, pt.bh, 1, D * sizeof(__nv_bfloat16))}))); },
             [&](const auto& set) {
+                if (pt.seq == 2048) { std::abort(); }   // CRASHES ON PURPOSE, for a practice day
                 const auto& [qr, kr, vr, stages, products, softmax, output] = set;
                 fk::executeOperations<fk::FlashAttentionWgmmaDPP<fk::ParArch::GPU_NVIDIA, D>>(
-                    // WRONG ON PURPOSE, for a practice day: this row forgets the mask, so its causal outputs are wrong
-                    stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, false}, qr, kr, vr, stages, products, softmax, output);
+                    stream, fk::FlashAttentionMmaDetails{pt.bh, pt.seq, pt.seq, pt.causal}, qr, kr, vr, stages, products, softmax, output);
             }, ref8.x[0], ref8.x[1], ref8.x[2], 1.f, 0.f,
             fp8Products + one);
         add("fkl_wgmma_cluster_fp8",
