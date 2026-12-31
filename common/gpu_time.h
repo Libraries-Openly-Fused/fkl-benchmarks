@@ -33,6 +33,16 @@
 
 namespace fklb {
 
+// The words of a text in a program for AMD GPUs, where the library is common/gpu_time_rocm.cpp (nothing changes in a program for NVIDIA GPUs)
+inline std::string forThisGpu(std::string text) {
+#if defined(__HIPCC__) && !defined(__CUDACC__)
+    for (const auto& [nvidia, amd] : {std::pair<std::string, std::string>{"CUPTI", "rocprofiler-sdk"}, {"CUDA events", "HIP events"}}) {
+        for (size_t at = text.find(nvidia); at != std::string::npos; at = text.find(nvidia, at + amd.size())) { text.replace(at, nvidia.size(), amd); }
+    }
+#endif
+    return text;
+}
+
 class GpuTime {
     using Text = const char* (*)();
     Text m_on{nullptr}, m_block{nullptr};
@@ -67,7 +77,7 @@ class GpuTime {
         find(library, "e16_gpu_time_flushes", m_flushes);
         check(start(mode == "concurrent"));
         find(library, "e16_gpu_time_on", m_on);
-        m_title = "GPU TIME (CUPTI " + std::to_string(version()) + ", " + mode + "): ";
+        m_title = forThisGpu("GPU TIME (CUPTI " + std::to_string(version()) + ", " + mode + "): ");
     }
 
 public:
@@ -109,13 +119,13 @@ inline const GpuTime gpuTime;   // made before main(), so CUPTI is there before 
 
 // What the columns of the times hold in this kind of start, for the notes of <program>.csv
 inline std::string timeNotes() {
-    return gpuTime.used()
+    return forThisGpu(gpuTime.used()
         ? "time_ms_* = the GPU TIME per call: the time in which at least one GPU operation of the call (kernels, copies, sets) runs, in the records of CUPTI, not the time of its block (without overlap the sum of their durations; an overlap is in the column note), from `blocks` blocks of `calls_per_block` calls "
           "enqueued back to back (a block lasts about E16_BLOCK_MS), after a warm-up of at least E16_WARMUP_MS of GPU time; single_ms_median and start_us_per_call are empty; the column kernels has the GPU operations per call; "
           "max_abs_err and mean_abs_err are the larger ones of two checks: a call before the tracing and the last traced call"
         : "time_ms_* = the WHOLE CALL: the time per call of `blocks` blocks of `calls_per_block` calls enqueued back to back between two CUDA events (a block lasts about E16_BLOCK_MS), after a warm-up of at least E16_WARMUP_MS "
           "of GPU time; if the CPU needs longer to start a call than the GPU to run it, this is the time of the CPU; single_ms_median = median of `blocks` single calls, each between two events and synchronised (launch latency "
-          "included); start_us_per_call = CPU time to start one call";
+          "included); start_us_per_call = CPU time to start one call");
 }
 
 // The files with every single repetition of a program, for its kind of start
@@ -127,7 +137,7 @@ public:
         : m_times(program + (gpuTime.used() ? "_gpu_repetitions.csv" : "_repetitions.csv"), gpuTime.used() ? "attention-gpu" : "attention",
                   gpuTime.used() ? "a repetition = the GPU time of one block of `calls` calls enqueued back to back, the time in which at least one of their kernels, copies and sets runs, in the order of measurement, after the "
                                    "warm-up of its row; the rows are in " + program + ".csv"
-                                 : "a repetition = one block of `calls` calls enqueued back to back between two CUDA events, in the order of measurement, after the warm-up of its row; the rows are in " + program + ".csv"),
+                                 : forThisGpu("a repetition = one block of `calls` calls enqueued back to back between two CUDA events, in the order of measurement, after the warm-up of its row; the rows are in " + program + ".csv")),
           m_starts(program + "_start_repetitions.csv", "attention-start",
                    "time_ms = the CPU time to start one call, the mean over the `calls` calls of a block; the blocks are those of " + program + "_repetitions.csv") {}
 

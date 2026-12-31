@@ -1,0 +1,57 @@
+# Tiles for CK's own templates that CK does not ship (e16_rocm_ck_tile.hip.in; CMake compiles one kernel per line). They come from a pass over 501 tiles at S = 1024 (M0 64 to 256, N0 32 to 128,
+# K0 and K1 16 to 128, 4, 8 and 16 wavefronts), whose best seven per number format, head dimension and mask ran at the other lengths too: every tile that was there faster than CK's own choice
+# and at most 1 percent slower than the fastest one. A tile that is fast only at another length than 1024 is not in that pass. CK f8d3f0da.
+# format D causal M0 N0 K0 K1 wavefronts padding occupancy
+bf16 64 0 128 32 16 32 4 1 -1
+bf16 64 0 128 64 16 64 4 1 -1
+bf16 64 0 128 64 32 32 4 1 -1
+bf16 64 0 128 64 32 64 4 1 -1
+bf16 64 0 256 32 16 32 8 1 -1
+bf16 64 0 256 64 16 64 8 1 -1
+bf16 64 0 256 64 32 64 8 1 -1
+bf16 64 1 64 64 16 64 4 1 -1
+bf16 64 1 64 64 32 64 4 1 -1
+bf16 64 1 128 32 16 32 4 1 -1
+bf16 64 1 128 64 16 64 4 1 -1
+bf16 64 1 128 64 32 64 4 1 -1
+bf16 128 0 256 64 64 64 16 1 8
+bf16 128 1 64 64 32 64 4 1 -1
+bf16 128 1 64 64 32 64 4 1 6
+bf16 128 1 64 64 64 32 4 1 -1
+bf16 128 1 64 64 64 32 4 1 6
+bf16 128 1 64 64 64 64 4 1 -1
+bf16 128 1 64 64 64 64 4 1 6
+fp16 64 0 128 32 16 32 4 1 -1
+fp16 64 0 128 64 16 32 4 1 -1
+fp16 64 0 128 64 32 32 4 1 -1
+fp16 64 0 128 64 32 64 4 1 -1
+fp16 64 0 256 64 32 64 8 1 -1
+fp16 64 1 64 64 16 64 4 1 -1
+fp16 64 1 128 64 16 32 4 1 -1
+fp16 64 1 128 64 32 32 4 1 -1
+fp16 64 1 128 64 32 64 4 1 -1
+fp16 128 0 256 64 64 64 16 1 8
+fp16 128 1 64 32 64 32 4 1 -1
+fp16 128 1 64 32 64 32 4 1 6
+fp16 128 1 64 64 64 32 4 1 -1
+fp16 128 1 64 64 64 32 4 1 6
+fp16 128 1 64 64 64 64 4 1 -1
+fp16 128 1 64 64 64 64 4 1 6
+fp8 64 0 128 64 16 32 4 1 -1
+fp8 64 0 128 64 16 64 4 1 -1
+fp8 64 0 256 64 16 32 8 1 -1
+fp8 64 0 256 64 16 64 8 1 -1
+fp8 64 0 256 64 32 32 8 1 -1
+fp8 64 0 256 64 32 64 8 1 -1
+fp8 64 1 64 64 16 64 4 1 -1
+fp8 64 1 64 64 32 64 4 1 -1
+fp8 64 1 128 64 16 32 4 1 -1
+fp8 64 1 128 64 16 64 4 1 -1
+fp8 64 1 128 64 32 32 4 1 -1
+fp8 128 0 128 32 32 32 4 1 -1
+fp8 128 0 128 32 64 32 4 1 -1
+fp8 128 1 64 64 32 64 4 1 -1
+fp8 128 1 64 64 32 64 4 1 6
+fp8 128 1 64 64 64 64 4 1 -1
+fp8 128 1 64 64 64 64 4 1 6
+fp8 128 1 128 32 64 32 4 1 -1
