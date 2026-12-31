@@ -94,6 +94,7 @@ if [ -n "$GPUS" ]; then
       printf "  MIG %s; compute mode %s; persistence %s; ECC %s; PCIe %s.0 x%s at most\n", $8, $9, $10, $11, $21, $22
       printf "  clock %s now, %s at most; memory clock %s now, %s at most\n", $12, $13, $14, $15
       printf "  power %s now; limit %s (from %s to %s)\n", $16, $17, $18, $19 }'
+  [ "$(echo "$GPUS" | grep -c .)" -gt 1 ] && warn "more than one GPU: run.sh takes GPU 0, or the one that GPU=<number> names before every call"
   [ "$(echo "$APPS" | grep -c .)" -gt 0 ] && warn "programs already use the GPUs (see above; a container can hide those of others)"
   echo "$GPUS" | awk -F', *' '$6 + 0 > 1024 || $7 + 0 > 5 { b = 1 } END { exit !b }' && warn "a GPU is in use: more than 1 GiB of its memory, or more than 5 % busy"
   echo "$GPUS" | awk -F', *' '$8 == "Enabled" { b = 1 } END { exit !b }' && warn "MIG is on: a whole GPU is wanted"

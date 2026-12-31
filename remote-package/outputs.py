@@ -22,6 +22,9 @@ import sys
 MEAN, LOW, HIGH = 0.005, 0.515625 - 0.02, 0.57872 + 0.02
 
 
+ONLY_D = {"cutlass88_tma_bf16": ("64",)}   # a row that its library has for one D only
+
+
 def limit(row):   # of the mean error
     return MEAN if not row.startswith("fkl_wgmma") or ("fp8" in row and "fp8kv" not in row) else 0.0015 if "epilogue" in row else 0.001
 
@@ -152,6 +155,17 @@ def refused(folder):   # every row has a message in place of a time, and none ra
     return bool(seen) and not why and all(judge(x)[1] == "not run" and x["note"].strip() for x in seen)
 
 
+def incomplete(program, mine):   # after a crash: how far every row came that the command asked for. A row that the library refuses has its lines all the same
+    asked = re.search(r"(?:E16_VARIANTS=|--rows )(\S+)", open(os.path.join(program, "command.txt")).read())
+    for row in asked.group(1).split(",") if asked else ():
+        there = {(x["d"], x["seq"], x["causal"] in ("1", "True")) for x in mine if x["variant"] == row and judge(x)[1] != "check input"}
+        grid = [(d, s, c) for d in ONLY_D.get(row, ("64", "128")) for s in ("512", "1024", "2048", "4096", "8192") for c in (False, True)]
+        missing = [p for p in grid if p not in there]
+        if missing:
+            d, s, c = missing[0]
+            yield f"{row}: {len(grid) - len(missing)} of {len(grid)} configurations, the first one missing is D {d}, S {s}, {'causal' if c else 'dense'}"
+
+
 def errors(folder):
     print("\t".join(("program", "row", "D", "S", "causal", "mean error", "largest error", "limit of the mean", "")))
     for program in sorted(glob.glob(os.path.join(folder, "*/"))):
@@ -162,6 +176,8 @@ def errors(folder):
                              "WRONG " * bad + ("" if what == "timed" else text))))
         if why:
             print(f"{os.path.basename(program[:-1])} {why}")
+        for line in incomplete(program, mine):
+            print(f"NOT COMPLETE in {os.path.basename(program[:-1])}: {line}")
 
 
 def main(a):

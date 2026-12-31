@@ -5,6 +5,7 @@ Everything runs in one work folder, without root, without a password and without
 ## The calls of the day
 
 In this order. Every line is one complete call from our computer: it needs no terminal on the machine and starts from nothing. "Over SSH" below says what `h200` and `day` stand for: choose the folder `day` before the first call. The minutes are calculated ("The day in one table").
+**At home, `messages.md` has every message to the coordinator and every answer,** word for word and with the time, also the commits that it named. The machine does not know them, and whoever takes over needs them.
 
 **1. Look** (1 minute). This leaves nothing on the machine but the empty folder. "The first half hour" below says what to do with the result:
 
@@ -20,7 +21,7 @@ In this order. Every line is one complete call from our computer: it needs no te
     ssh h200 'cd day && git clone --depth 1 -b h200-package https://github.com/Libraries-Openly-Fused/fkl-benchmarks.git'
     ssh h200 'git -C day/fkl-benchmarks rev-parse HEAD'
 
-**4. The downloads** (15 minutes at 8 MB/s). The second line says how far they are. They are ready when it shows ALL READY. If it says ENDED without that, make the first call again: finished items are kept.
+**4. The downloads** (15 minutes at 8 MB/s). The second line says how far they are. They are ready when it shows ALL READY and ENDED. If it says ENDED without ALL READY, make the first call again: finished items are kept.
 
     ssh h200 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/fetch.sh w >> fetch.out 2>&1 < /dev/null & }'
     ssh h200 'tail -n 5 day/fetch.out; flock -n day/w/state/fetch.lock true && echo ENDED || echo RUNS'
@@ -34,7 +35,7 @@ In this order. Every line is one complete call from our computer: it needs no te
     ssh h200 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w pipebuild >> build.out 2>&1 < /dev/null & }'
 
 **7. The status.** After a start wait ten seconds before you ask for it. If the new call does not appear in `day.log` then, `ssh h200 'tail day/run.out'` says why.
-The first line shows the end of the log and says whether the steps still run, the second one the same for `pipebuild`. The third one shows every call with its variables, every step with its result, and the reasons if something failed or is missing. The last one
+The first line shows the end of the log and says whether the steps still run, the second one the same for `pipebuild`. The third one shows every call of the day with its variables, every step with its result, and the reasons if something failed or is missing: for the last call read from the newest `== call` on. The last one
 only comes back when the steps have ended (if the connection is lost, make the call again), and shows one line for each step:
 
     ssh h200 'tail -n 5 day/w/records/day.log; kill -0 $(cat day/w/run.pid) 2> /dev/null && echo RUNS || echo ENDED'
@@ -46,14 +47,16 @@ only comes back when the steps have ended (if the connection is lost, make the c
 
     ssh h200 'cd day && { CLUSTERS=reduce nohup setsid bash fkl-benchmarks/remote-package/run.sh w pipelines clusters pack >> run.out 2>&1 < /dev/null & }'
 
-**9. Copy the newest archives** after every `pack`, while no step runs or while a step that is not timed runs. **Never during `pipelines`, `attention` or `clusters`** (one exception: 10a). In place of `TIME` put the time in the first name that the first line shows
-(without a large archive the two names can have different times). The last line has to say OK for every archive. If the connection is lost, the same `rsync` goes on where it was; `scp` in place of `rsync -a --partial` does it too, but starts again:
+**9. Copy the newest archives** after every `pack`, while no step runs or while a step that is not timed runs. **Never during `pipelines`, `attention` or `clusters`** (one exception: 10a): the first line of 10a says COPY NOTHING then. If the status (7) says ENDED, copying is always allowed.
+The first line brings the small archives, which have everything except the files above 100 MB. The second one brings those, `large-<time>.tar.gz`: `pack` writes a new one only if one of these files changed. What is at home already is not copied again.
+The last line has to say OK for every archive. If the connection is lost, the same `rsync` goes on where it was; `scp` in place of `rsync -a --partial` does it too, but starts again:
 
-    ssh h200 'cd day/w && ls -t records-*.tar.gz | head -n 2'
-    rsync -a --partial h200:day/w/records-TIME* .
-    sha256sum -c records-TIME*.sha256
+    rsync -a --partial h200:day/w/records-* .
+    rsync -a --partial h200:day/w/large-* .
+    sha256sum -c records-*.sha256 large-*.sha256
 
-**10. The third call** (184 minutes): `hopper` tests the new rows of this GPU, and the attention takes those that passed. If some fail, or all, or if there is nothing to fetch, the attention starts all the same with the rows that it has: nobody has to do anything for it.
+**10. The third call** (205 minutes): `hopper` tests the new rows of this GPU, and the attention takes those that passed. If some fail, or all, or if there is nothing to fetch, the attention starts all the same with the rows that it has: nobody has to do anything for it.
+If a row did not pass, the call ends with exit code 1, also when the attention is ok: only the lines `== <step>:` say how each step ended.
 Before the call, and before every later one, look whether a program was stopped by its time limit. The first line shows its name and where it was, or `none`. The second one, with the name in place of `PROGRAM`, gives it one more chance: only after its first stop, never after a second one:
 
     ssh h200 'grep -rs . day/w/stopped || echo none'
@@ -63,12 +66,14 @@ Then the call:
 
     ssh h200 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w hopper pack attention pack >> run.out 2>&1 < /dev/null & }'
 
-**10a. Copy the text file of `hopper`** as soon as `day.log` has the first `== pack: ok` of this call. It is small and has everything that the authors of the programs need, with the errors of every row in every configuration. The first line shows how many rows passed, the second one copies the file, in about a second:
+**10a. Copy the text file of `hopper`** as soon as the first line shows COPY THE TEXT FILE NOW, with the name of the file: about 23 minutes after the call. The file is small and has everything that the authors of the programs need, with the errors of every row in every configuration.
+The second line copies it, in a few seconds, with the GPU core dumps if there are any (what crashed on the GPU ran once more, and CUDA wrote down the failing instruction). The third one shows how many rows passed, and which did not. `NAME` is the part of the name between `hopper-` and `.txt`:
 
-    ssh h200 'grep -E "DID NOT PASS|new rows passed|start 1 of 5" day/w/records/day.log'
-    scp h200:day/w/hopper-*.txt .
+    ssh h200 'grep COPY day/w/records/day.log | tail -n 1'
+    scp h200:day/w/hopper-NAME* .
+    grep -E "DID NOT PASS|new rows passed" hopper-NAME.txt
 
-**It is too late when the first line shows `start 1 of 5`:** from there on the attention is timed, and nothing is copied until `day.log` has the end of the step. Before this line are only the passes over the plans, about 12 minutes. The file goes to the coordinator, also if everything passed.
+**Only the newest line with COPY counts,** and that is the one that the first line shows. COPY NOTHING means that a timed step runs: the file waits until the step has ended. Then it is COPY what you want, and `ssh h200 'ls -t day/w/hopper-*.txt'` shows the names, the newest one first. In call 10 there are about 9 minutes between the two lines, the passes over the plans (measured in a practice on an RTX 5050). The file goes to the coordinator, also if everything passed.
 If rows are missing, go on with "A failed `hopper`" below. When the call has ended, copy the archives (9).
 
 **11. The last call** (42 minutes): the rest of the clusters. Its kernels wait for each other, and if one hangs the GPU or the machine, everything else is at home already. After it once more 9:
@@ -81,37 +86,37 @@ One more line brings home what is complete in no archive, the outputs of the cal
 
 **12. The end of the day.** The machine is given back only when all of this is true:
 
-- the last `pack` is ok, its pair of archives is at home, and `sha256sum -c` says OK for both;
-- both are unpacked at home, and `SHA256SUMS` is right in every step folder (a step that was stopped has none). This says it for every folder, then for the large files, and then shows the calls and steps:
+- the last `pack` is ok, its archive and the newest `large-` archive are at home, and `sha256sum -c` says OK for both;
+- both are unpacked at home, and `SHA256SUMS` is right in every step folder (a step that was stopped has none). This says it for every folder, then for the large files, and then shows the calls and steps. `TIME` is the time in the name of the last `records-` archive:
 
-      mkdir day-TIME && for a in records-TIME*.tar.gz; do tar -xzf $a -C day-TIME; done
+      mkdir day-TIME && for a in records-TIME.tar.gz large-*.tar.gz; do tar -xzf $a -C day-TIME; done
       cd day-TIME && for d in records/*/; do ( cd $d && sha256sum -c --quiet SHA256SUMS && echo "$d OK" ); done; sha256sum -c large-files.txt; grep "== " records/day.log
 
 - `day.log` names every step, except those that the coordinator's word left out;
-- the coordinator has written that the record is complete.
+- the coordinator has written **"The record is complete."** It needs one message with these three points for that: both archives are at home and unpacked, every checksum is right, and the lines `== ` of `day.log` with every step.
 
-Nothing is deleted on the machine before that word. Then ask the owner whether our folder has to go. Without an answer it stays. Questions to the owner go through the coordinator.
+Another answer, for example "Received.", is not that word. If it does not come within 15 minutes, the machine is kept, and the question goes to the owner too. **Nobody gives the machine back without the word of the coordinator,** and nothing is deleted on it before. Then ask the owner whether our folder has to go. Without an answer it stays. Questions to the owner go through the coordinator.
 
 ## A failed `hopper`
 
-The programs with the tensor cores of this GPU (`wgmma`) and FlashAttention-3 run for the first time on this machine, so this is a case of the plan and no accident. **The machine does not wait for people, and nothing is edited on it.**
+The programs with the tensor cores of this GPU (`wgmma`), CUTLASS's example 88, FlashAttention-3 and FlashInfer in FP8 run for the first time on this machine, so this is a case of the plan and no accident. **The machine does not wait for people, and nothing is edited on it.**
 
-1. The attention of call 10 runs already, with the rows that passed. The text file (10a) goes to the coordinator, who gives it to the authors of the programs. They repair them meanwhile, and the repaired version comes as a new commit of fkl-benchmarks: **the coordinator names it, 40 digits.**
+1. The attention of call 10 runs already, with the rows that passed. What 10a copied goes to the coordinator, who gives it to the authors of the programs. They repair them meanwhile, and the repaired version comes as a new commit of fkl-benchmarks: **the coordinator names it, 40 digits.**
 2. If the commit is there when call 10 has ended, test it, with the 40 digits in place of `DIGITS`. If not, call 11 comes first. The call fetches the commit into a folder of its own, builds it in another one, and tests all new rows again. The builds before it stay as they are:
 
        ssh h200 'cd day && { HOPPER_COMMIT=DIGITS nohup setsid bash fkl-benchmarks/remote-package/run.sh w hopper pack >> run.out 2>&1 < /dev/null & }'
 
-   Then 10a again: here nothing is timed, so there is no "too late".
+   Then 10a again, with the name of the new file, and 9. **Both before point 3:** the attention of point 3 is timed almost from its beginning, and then nothing may be copied for up to 74 minutes.
 3. **Rows that failed before and pass now** get their times in a second run of the attention, with the same digits. `CASES` names only the cases of these rows, here two of them. A case always runs with all its rows and libraries, because two rows can be compared only if they ran in turn:
 
        ssh h200 'cd day && { HOPPER_COMMIT=DIGITS CASES="plain fp8" nohup setsid bash fkl-benchmarks/remote-package/run.sh w attention pack >> run.out 2>&1 < /dev/null & }'
 
    | case | what it is | the new rows in it | minutes |
    |---|---|---|---|
-   | `plain` | attention alone | `fkl_wgmma_bf16`, `fkl_wgmma_cluster_bf16`, `flash_attn3` | 55 |
+   | `plain` | attention alone | `fkl_wgmma_bf16`, `fkl_wgmma_cluster_bf16`, `flash_attn3`, and the three `cutlass88_*_bf16` | 64 |
    | `epilogue` | then o * a + b | `fkl_wgmma_epilogue_fused`, `fkl_wgmma_epilogue_separate` | 44 |
    | `fp8kv` | K and V stored in FP8, products in bf16 | `fkl_wgmma_kv_fused_fp8kv`, `fkl_wgmma_kv_cluster_fp8kv`, `fkl_wgmma_kv_separate_fp8kv` | 74 |
-   | `fp8` | Q, K and V in FP8, products in FP8 | `fkl_wgmma_fp8`, `fkl_wgmma_cluster_fp8`, `flash_attn3_fp8` | 20 |
+   | `fp8` | Q, K and V in FP8, products in FP8 | `fkl_wgmma_fp8`, `fkl_wgmma_cluster_fp8`, `flash_attn3_fp8`, `flashinfer_fp8` | 24 |
 
 4. If rows still fail, the same once more from 1, with the next commit: as often as the coordinator says. If no time is left, the rows stay out, and everything else is complete.
 
@@ -121,8 +126,9 @@ The programs with the tensor cores of this GPU (`wgmma`) and FlashAttention-3 ru
 
 ## If you take over from somebody
 
-The status (7) says whether steps still run, and **nothing is started while it says RUNS.** The newest line `== call` in `day.log` has the steps and the variables of the last call, and the line `== end of the call` its exit code; if that line is missing and nothing runs, the machine was perhaps started again.
-A step is finished if it has a line `== <step>: ok`. After NOT COMPLETE the lines before it say what is missing. Then go on with the first step that has no result. Variables belong to the call in whose line they stand. `HOSTCXX` and `GPU` stay the same in all calls of the day.
+`messages.md` at home says what the coordinator was told and what it answered: read it first, and send nothing twice. Go on writing in it.
+The status (7) says whether steps still run, and **nothing is started while it says RUNS.** The newest line `== call` in `day.log` has the steps and the variables of the last call, and the line `== end of the call` its exit code (1 if a step was NOT COMPLETE: in call 10 that is so whenever a row did not pass `hopper`); if that line is missing and nothing runs, the machine was perhaps started again.
+A step can have run more than once, so only its newest line `== <step>: ` counts: with `ok` it is finished, and with NOT COMPLETE the lines before it say what is missing. An `attention` with `CASES` in its call has only these cases. Then go on with the first step that has no result. Variables belong to the call in whose line they stand. `HOSTCXX` and `GPU` stay the same in all calls of the day.
 
 ## What the package has
 
@@ -144,10 +150,10 @@ at every start of `run.sh`: each compiler has build folders of its own, and a st
 | inputs | the input files, in bf16 and in FP8. They must have the checksums of the RTX 4090 record |
 | smoke | one small case of every program, with a check of its output. Then once more, with the GPU time |
 | pipebuild, pipelines | the paper's preprocessing and reduction programs ("The application pipelines of the paper" below) |
-| hopper | fetches the programs of the new rows at their own commit, builds them, checks the instructions in their machine code, runs the library's tests, and then one complete pass of every new row, without and with the GPU time. **No time of this step is a result.** Rows whose outputs were right in both passes go into `attention`. If a program crashes or does not end, each of its rows runs once alone, so that a bad row does not take the others out |
+| hopper | fetches the programs of the new rows at their own commit, builds them, checks the instructions in their machine code, and runs two tests of the library: first whether every instruction does what NVIDIA's manual says, then the kernels, step by step. Then comes one complete pass of every new row, without and with the GPU time. **No time of this step is a result.** Rows whose outputs were right in both passes go into `attention`. A line with SERIALIZED is no failure: the compiler runs matrix products of that program one after the other, so its times can be longer, and the coordinator has to know it. If a program crashes or does not end, each of its rows runs once alone, so that a bad row does not take the others out |
 | attention | the four cases of the paper's E16 (next section) |
 | clusters | thread block clusters in FKL's attention and in `ReduceDPP` ("Thread block clusters" below) |
-| pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `records-<time>-large.tar.gz`, each with its `.sha256`. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder. Every `pack` holds everything so far: at the end only the newest pair is needed |
+| pack | all records so far, except the files above 100 MB, in `records-<time>.tar.gz`, and those files in `large-<time>.tar.gz`, each with its `.sha256`. If none of the large files changed since the last `pack`, there is no new archive of them. **The first one goes home first**; `large-files.txt` in it names what is in the second one, with checksums. Both have to come home, and both unpack into the same folder. Every `pack` holds everything so far: at the end only the newest one of each kind is needed |
 
 **A program that fails costs only its own rows.** If a program is not there, crashes, reaches its time limit or computes wrong, the log names it, the step ends NOT COMPLETE, and the rows of all other programs are in the tables.
 - **Wrong outputs:** a row and point that was wrong in one of the five starts of the whole calls is in no table, not in those of the GPU times either, and the log names it: NOT IN THE TABLES, NOT IN THE GPU TIMES. If it was wrong only with the GPU time, it is not in the tables of `attention/gputime`, and those of the whole calls stay as they are.
@@ -168,9 +174,11 @@ Four cases. Three have their matrix products in bf16: attention alone, then with
 | `e16_baselines.py` | flash-attention 4, and cuDNN 9.24 from Python. Rows `*_alt` have another plan of the library, where it was faster than its own choice. `cudnn_fp8kv_python` and `cudnn_fp8kv_bi_python` convert K and V inside cuDNN's kernel |
 | `e16_flashinfer.py` | FlashInfer 0.7.8. For attention alone the library chooses: on this GPU its kernel for Hopper, `fa3`. The other two cases exist only in `fa2` |
 | `e16_wgmma_cu` (new) | FKL with the tensor cores of this GPU, the instruction `wgmma`: `fkl_wgmma_bf16`, `fkl_wgmma_epilogue_fused` and `_separate`, `fkl_wgmma_kv_fused_fp8kv` and `fkl_wgmma_kv_separate_fp8kv`, `fkl_wgmma_fp8`, and `fkl_wgmma_cluster_bf16`, `fkl_wgmma_kv_cluster_fp8kv` and `fkl_wgmma_cluster_fp8` in clusters of two blocks, which load K and V once for both |
+| `e16_cutlass88_cu` (new) | CUTLASS 4.9.0, its example 88, the attention for this GPU: `cutlass88_tma_bf16` (only D = 64), `cutlass88_cooperative_bf16` and `cutlass88_pingpong_bf16`, the three kernels that the example's own driver runs. OTHER INSTRUCTIONS in the log of `hopper` is no failure: the compiler made other code than before the day |
 | `e16_flash_attn3.py` (new) | FlashAttention-3, built here from the official sources with its own `setup.py`: `flash_attn3`, and `flash_attn3_fp8` with one scale for each of Q, K and V. The library chooses its tile and its cluster |
+| `e16_flashinfer_b300.py` (new) | FlashInfer 0.7.8 with Q, K and V in FP8, `flashinfer_fp8`: its own choice, which is its kernel for this GPU. `hopper` compiles its two modules (about 4 minutes) and compares their instructions with those from before the day: OTHER INSTRUCTIONS in the log is no failure |
 
-The two new programs come from another commit than the rest of the package, the one of `hopper.env` or of `HOPPER_COMMIT`, and only rows that passed `hopper` are timed.
+The four new programs come from another commit than the rest of the package, the one of `hopper.env` or of `HOPPER_COMMIT`, and only rows that passed `hopper` are timed.
 **The limits of an output:** its mean error against the fp32 reference has to be below 0.005. For FKL's new rows with products in bf16 it is 0.001, and 0.0015 with o * a + b, because an output without one tile of 64 keys has an error of only 0.0017 there. The rows with products in FP8 have a check input too, which shows whether small values survive:
 exact is 0.5787, and from 0.4956 to 0.5987 is right. A row outside of this range is timed, but it is in no table before the coordinator has decided. `summary.txt` of every start has the values of all rows.
 
@@ -222,11 +230,11 @@ The minutes are **calculated**: nothing has run on this GPU yet. They come from 
 | 4 | `fetch.sh` | 15 at 8 MB/s | everything: 7 GB of downloads |
 | 5, with 6 beside it | `machine` 1, `build` 6, `inputs` 1, `smoke` 2. `pipebuild` 8 | 10 | the programs and the input data |
 | 8 | `pipelines` 17, `clusters` with `reduce` 10, `pack` 1 | 28 | this GPU in the paper's section on preprocessing and reductions, and the answer whether clusters help `ReduceDPP` |
-| 10 | `hopper` 15, `pack` 1, `attention` 167, `pack` 1 | 184 | this GPU in the paper's section on the attention. The new rows, FKL with its tensor cores and FlashAttention-3, are 43 of the 167 minutes |
+| 10 | `hopper` 23, `pack` 1, `attention` 180, `pack` 1 | 205 | this GPU in the paper's section on the attention. The new rows, FKL with its tensor cores, CUTLASS's example 88, FlashAttention-3 and FlashInfer in FP8, are 56 of the 180 minutes |
 | 11 | `clusters` with `probes` and `compare` 41, `pack` 1 | 42 | the answer whether clusters can help FKL's attention |
-| | **all of it** | **279** | |
+| | **all of it** | **300** | |
 
-With the look at the start and the copies between the calls this is about **5 hours**. If time gets short, call 11 goes out first. The attention has the largest share and is the reason for the day, so nothing of it goes out. A repaired commit ("A failed `hopper`") costs about 16 minutes for the test and the minutes of its cases.
+With the look at the start and the copies between the calls this is about **5 hours and 20 minutes**. If time gets short, call 11 goes out first. The attention has the largest share and is the reason for the day, so nothing of it goes out. A repaired commit ("A failed `hopper`") costs about 20 minutes for the test and the minutes of its cases.
 
 ## Over SSH
 
@@ -256,7 +264,7 @@ The table has what `machine-check.sh` can say, and what we do then. The download
 | the driver is older than 580, or there is none, or `nvidia-smi` hangs, or `libcuda.so.1` is missing | **stop, ask the owner**: no program can run. An administrator has to install the driver |
 | the GPU interconnect is not ready | ask the owner: an administrator has to start the Fabric Manager. If `smoke` works all the same, go on |
 | MIG is on, or the compute mode is Prohibited | ask the owner: an administrator has to change it. Downloads and builds go on, nothing is timed before that |
-| more than one GPU | go on. `GPU=<number>` before every `run.sh` names a free one, by its number in `nvidia-smi`, and always the same one. If `CUDA_VISIBLE_DEVICES` is set, somebody has chosen: take that number. |
+| more than one GPU | go on. Without `GPU=` every call takes number 0. `GPU=<number>` before every `run.sh` names a free one, by its number in `nvidia-smi`, and always the same one. If `CUDA_VISIBLE_DEVICES` is set, somebody has chosen: take that number. |
 | another program uses the GPU | a surprise, because the machine is only for us: ask the owner whose program it is, and take another free GPU until then. We never stop it. Nothing is timed beside it |
 | GPU counters only for administrators, or not known | go on, and ask the owner whether we may open them (the option `NVreg_RestrictProfilingToAdminUsers=0` of the NVIDIA kernel module, and the driver has to be loaded again: so before the first run, or after the last one). In `attention` only its last part, `ncu`, is then missing, and the step says NOT COMPLETE. No time depends on them |
 | less than 35 GB free | (after the downloads the step `machine` can say this again: then 14 GB are enough) first another folder: the check shows the space of three others. With 27 to 35 GB go on **without `pipelines` and `clusters`**: `ONLY="toolkit uv env flashinfer fa3 hopper cudnn929 rows cutlass frontend"` before `fetch.sh` (about 24 GB, calculated). With less: ask the owner |
@@ -286,8 +294,8 @@ They only make functions on the CPU faster, and the programs time functions on t
 
 The same calls on another GPU, for example an RTX 5050: `run.sh` compiles for the measured GPU by itself (`ARCH` names another one). With 8 GB of memory `TOKENS=65536` stands before `nohup` in every call. The input files for this size have no known checksums, and the log says so. "Stop, ask the owner" does not count there for the other kind
 of GPU, nor for a program of the desktop that does nothing. **No number of a practice day is a result.** Every table has the name of its GPU. Three things are different on a GPU of compute capability 12.0: FlashInfer chooses its kernel `fa2` for attention alone, cuDNN refuses both rows with K and V in FP8 inside its kernel, and a multicast
-has no instruction. The new rows cannot run there as on the H200: FlashAttention-3 has code for 9.0 only, so its two rows fail in `hopper`, and the step ends NOT COMPLETE. FKL's rows with `wgmma` have other code in place of the instruction, slow and with right outputs, in files named `e16_wgmma_stand_in*`.
-Those in clusters are left out, because they would take hours. So `6 of 8 new rows passed` is right on an RTX 5050.
+has no instruction. The new rows cannot run there as on the H200: FlashAttention-3 and FlashInfer's kernel in FP8 have code for 9.0 only, so their three rows fail in `hopper`, and the step ends NOT COMPLETE. CUTLASS's example 88 does not exist there. FKL's rows with `wgmma` have other code in place of the instruction, slow and with right outputs, in files named `e16_wgmma_stand_in*`.
+Those in clusters are left out, because they would take hours. So `6 of 9 new rows passed` is right on an RTX 5050.
 
 ## The application pipelines of the paper
 

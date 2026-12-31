@@ -9,7 +9,7 @@
 #        smoke      one small case of every program, with a check of its output, and once more with the GPU time
 #        pipebuild  OpenCV and the programs of the paper's application pipelines, for this GPU. Nothing is timed. It may run in a second terminal beside steps that are not timed
 #        pipelines  the runs of these programs. pipelines.sh has both steps and their options
-#        hopper     the new programs with the tensor cores of this GPU (wgmma) and FlashAttention-3: fetched at their commit, built and tested. No time of it is a result. hopper.sh has it
+#        hopper     the new programs with the tensor cores of this GPU (wgmma), CUTLASS's example 88, FlashAttention-3 and FlashInfer in FP8: fetched at their commit, built and tested. No time of it is a result. hopper.sh has it
 #        attention  the cases of the paper's E16: attention alone, then o * a + b, and K and V stored in FP8, all products in bf16, and Q, K and V in FP8 with products in FP8. FKL, cuDNN, CUTLASS,
 #                   flash-attention 4 and FlashInfer, and the new rows that passed hopper. First, is
 #                   another plan of cuDNN and flash-attention 4 faster than their own choice? Then five starts of every program for the whole call, five for the GPU time, and once under Nsight Compute
@@ -109,6 +109,7 @@ there() {   # there <program>: can it start in this step? If not, the log says w
   if [ ! -e $f ]; then why="is not there: it was not built, or not downloaded"
   elif [ $p = flashinfer ] && [ "$(cat $W/flashinfer/compiled-for 2> /dev/null)" != "$FIID" ]; then why="has no kernels: the step build did not compile them. FLASHINFER=0 leaves it out"
   elif [ $p = flashattn3 ] && [ ! -e $FA3LIB/flash_attn_3/_C.abi3.so ]; then why="has no library: FlashAttention-3 was not built"
+  elif [ $p = flashinfer8 ] && [ ! -e $HBLD/flashinfer-fp8.ok ]; then why="has no kernels: the step hopper did not compile them"
   elif [ -e $W/stopped/$m ]; then why="was stopped by its time limit in $(cat $W/stopped/$m). rm $W/stopped/$m lets it start again"
   elif [ -n "${GT:-}" ] && [ -e $W/no-gpu-time/$m ]; then why="has no GPU time: it $(cat $W/no-gpu-time/$m) in the step smoke"; fi
   [ -n "$why" ] || return 0; GONE="$GONE $p"
@@ -126,6 +127,7 @@ start() {   # start <program> <folder> <rotate> <settings of the C++ programs> <
     python) run $p $d "$@" $PYCMD --out e16_baselines.csv --backends $v ${CHOSEN:-} --rotate $r $o;;
     flashinfer) run $p $d env $FIENV "$@" $FICMD --rows $v --tokens $TOKENS --input-dir $I16 --out e16_flashinfer.csv --rotate $r $o;;
     flashattn3) run $p $d "$@" $PY -B ${FILE[$p]} --library $FA3LIB --tokens $TOKENS --input-dir $I16 --fp8-input-dir $I8 --out e16_flash_attn3.csv --rows $v --rotate $r $o;;
+    flashinfer8) run $p $d env $FI8ENV "$@" $FI8CMD --rows $v --tokens $TOKENS --fp8-input-dir $I8 --out e16_flashinfer_fp8.csv --rotate $r $o;;
     *) run $p $d env ${SETS[$p]:-} E16_ROTATE=$r ${v:+E16_VARIANTS=$v} $e "$@" ${FILE[$p]};;
   esac
 }
@@ -253,23 +255,28 @@ do_attention() {
     for r in 0 1 2; do LIMIT=$CHECKLIMIT ONCE=1 run python $OUT/check-$r $PYCMD --out e16_check.csv --backends $PLANS --plans all --iters 7 --warmup-ms 100 --rotate $r || bad=1; done
     GONE=$gone; choose e16_check.csv $OUT/check-? || bad=1; GT=""; [ ! -e $OUT/plan-choices.tsv ] || CHOSEN="--plan-choices $OUT/plan-choices.tsv"
   fi
-  sampler; five_starts $OUT || bad=1; tables $OUT $SRC || bad=1; ONCE=1   # from here on a stop counts only in this step
+  copy_nothing; sampler; five_starts $OUT || bad=1; tables $OUT $SRC || bad=1; ONCE=1   # from here on a stop counts only in this step
   if gpu_time; then five_starts $OUT/gputime || bad=1; tables $OUT/gputime $SRC $OUT || bad=1; GT=""; else bad=1; fi; kill $SAMPLER
   for p in $PROGRAMS; do   # registers, occupancy and instruction types. application-only: every program launches its kernels itself, and ncu can hang when it follows child processes (5 of 14 calls, against 0 of 22)
     case $p in fkl|wgmma) filter=(--kernel-name-base demangled --kernel-name "regex:launchDPP_Kernel|affineBf16");; cutlass) filter=(--kernel-name-base demangled --kernel-name "regex:attention_kernel_batched_impl|affineBf16x8|dequantKVe4m3x16");;
+      cutlass88) filter=(--kernel-name-base demangled --kernel-name "regex:device_kernel");;
       *) filter=(--nvtx --nvtx-include "regex:E16.*/");; esac
     start $p $OUT/ncu/$p 0 E16_PROFILE=1 --profile $CUDA/bin/ncu --section LaunchStats --section Occupancy --metrics sass__inst_executed_per_opcode_with_modifier_all,smsp__inst_executed.sum --target-processes application-only \
       --export $OUT/ncu/$p/$p "${filter[@]}" || bad=1
   done; return $bad
 }
 do_pack() {   # two archives, which unpack into the same folder. Nothing is said while the first one is written: day.log is in it
-  local h=records- bad=0 n; n=$h$(date +%Y%m%d-%H%M%S); while [ -n "$(ls $W/$n* 2> /dev/null)" ]; do sleep 1; n=$h$(date +%Y%m%d-%H%M%S); done   # no archive is overwritten
+  local h=records- bad=0 n l="" same=0; n=$h$(date +%Y%m%d-%H%M%S); while [ -n "$(ls $W/$n* 2> /dev/null)" ]; do sleep 1; n=$h$(date +%Y%m%d-%H%M%S); done   # no archive is overwritten
   ( cd $W && find records -path records/$(basename $OUT) -prune -o -printf '%y %s %p\n' ) | sort -k3 > $OUT/all.txt
   awk '$1 == "f" && $2 > 100000000' $OUT/all.txt | cut -d' ' -f3- > $OUT/large.txt; awk '!($1 == "f" && $2 > 100000000)' $OUT/all.txt | cut -d' ' -f3- > $OUT/small.txt
-  if [ -s $OUT/large.txt ]; then echo "# Files above 100 MB, in the second archive $n-large.tar.gz: SHA-256, path"; ( cd $W && xargs -d '\n' sha256sum < $OUT/large.txt ) || bad=1
-  else echo "# There is no file above 100 MB and no second archive"; fi > $OUT/large-files.txt
+  # the files above 100 MB go into an archive of their own, large-<time>, and a later pack makes no new one if they are the same: state/large.txt has its name and their checksums
+  if [ -s $OUT/large.txt ]; then ( cd $W && xargs -d '\n' sha256sum < $OUT/large.txt ) > $OUT/large-sums.txt || bad=1; l=$(sed -n '1s/^# //p' $W/state/large.txt 2> /dev/null)
+    if [ -n "$l" ] && [ -e $W/$l.sha256 ] && [ -e $W/$l ] && tail -n +2 $W/state/large.txt | cmp -s - $OUT/large-sums.txt; then same=1; else l=${n/records-/large-}.tar.gz; fi
+    { echo "# Files above 100 MB, in the archive $l: SHA-256, path"; cat $OUT/large-sums.txt; } > $OUT/large-files.txt
+  else echo "# There is no file above 100 MB and no second archive" > $OUT/large-files.txt; fi
   if archive $n.tar.gz $OUT/small.txt -C $OUT large-files.txt; then say "  TAKE THIS ONE HOME FIRST, with its .sha256: everything except the files above 100 MB ($(wc -l < $OUT/large.txt)), which large-files.txt in it names"; else bad=1; fi
-  if [ -s $OUT/large.txt ]; then archive $n-large.tar.gz $OUT/large.txt && say "  then this one, with its .sha256: the files above 100 MB" || bad=1; fi
+  if [ $same = 1 ]; then say "  the files above 100 MB have not changed since $l: no new archive"
+  elif [ -n "$l" ]; then archive $l $OUT/large.txt && { echo "# $l"; cat $OUT/large-sums.txt; } > $W/state/large.txt && say "  then this one, with its .sha256: the files above 100 MB" || bad=1; fi
   say "  Not for publishing as they are: profiler reports hold the machine's name"; return $bad
 }
 archive() {   # archive <name> <file with the paths> <more for tar ...>
@@ -279,18 +286,22 @@ archive() {   # archive <name> <file with the paths> <more for tar ...>
   [ $rc = 0 ] || { say "  $f: a file changed while it was read ($(head -1 $OUT/$f.log)). Run pack again when nothing else runs"; return 1; }
 }
 log() { say "$@" | tee -a $REC/day.log; }
+# May files be copied from the machine now? The newest line of day.log with the word COPY says it (README, 9 and 10a), so nobody has to look for a step or compare times
+copy_nothing() { say "  COPY NOTHING from here on, until this step has ended: it is timed"; }
 . $HERE/pipelines.sh   # the steps pipebuild and pipelines
 . $HERE/clusters.sh    # the step clusters
 . $HERE/hopper.sh      # the step hopper, and the new rows of attention
 main() {
-local RESULT=() failed=0 r; trap 'kill ${CHILD:-} ${SAMPLER:-} 2> /dev/null; echo; log "stopped"; exit 1' INT TERM HUP
+local RESULT=() failed=0 r; trap 'trap "" PIPE; kill ${CHILD:-} ${SAMPLER:-} 2> /dev/null; say "stopped" >> $REC/day.log; exit 1' INT TERM HUP   # PIPE: the second line of "Stop them on purpose" ends the tee of the step too
 for s in $STEPS; do
   quiet $s   # pipelines.sh: a timed step and pipebuild wait for each other
   k=""; while [ -e $REC/$s$k ]; do k=-$(( ${k#-} + 1 )); done; OUT=$REC/$s$k; mkdir -p $OUT; t=$(date +%s); log "== $s (records/$s$k)"
   { gpu_state; echo "cores $CORES, tokens $TOKENS, arch $ARCH"; } > $OUT/start.txt 2>&1
+  case $s in pipelines|clusters) log "$(copy_nothing | cut -c10-)";; esac
   GONE=""; OUTOF=0; LOST=0; do_$s > >(tee -a $OUT/console.txt $REC/day.log) 2>&1; rc=$?; [ $OUTOF = 0 ] || rc=1; sleep 0.2
   flock -u 7 2> /dev/null; [ $rc = 0 ] || failed=1
   ( cd $OUT && find . -type f ! -name SHA256SUMS | sort | xargs -d '\n' sha256sum > SHA256SUMS ); r="$([ $rc = 0 ] && echo ok || echo "NOT COMPLETE"), $(( ($(date +%s) - t + 30) / 60 )) min"; RESULT+=("$(printf '%-9s %s' $s "$r")"); log "== $s: $r"
+  case $s in pipelines|clusters|attention) log "  COPY what you want: the timed step has ended";; esac
 done
 echo; printf '%s\n' "${RESULT[@]}"; return $failed
 }
