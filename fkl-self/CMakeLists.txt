@@ -46,6 +46,19 @@ if(FKLB_CUDA_ARCH GREATER_EQUAL 89)
     endif()
 endif()
 
+# E16 on the tensor cores of Hopper: fk::FlashAttentionWgmmaDPP (wgmma), for FKLB_CUDA_ARCH 90a. For another target from sm_90 on (120 for an RTX 5050) the program is built with the stand-in of FKL's
+# unit test in the place of the products: a test of the program, not a result, that runs only with E16_WGMMA_STAND_IN=1 in the environment (see its header comment). CUDA only.
+if(FKLB_CUDA_ARCH STREQUAL "90a" OR FKLB_CUDA_ARCH GREATER_EQUAL 90)
+    fklb_add_benchmark(e16_wgmma
+        BACKENDS cu LIBS fkl
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/attention/e16_wgmma.cu"
+        DEFINITIONS $<$<NOT:$<STREQUAL:${FKLB_CUDA_ARCH},90a>>:E16_WGMMA_STAND_IN>)
+    if(TARGET e16_wgmma_cu)
+        target_link_libraries(e16_wgmma_cu PRIVATE CUDA::cuda_driver)   # captureFacts, as e16_fp8
+        target_include_directories(e16_wgmma_cu PRIVATE "${CMAKE_SOURCE_DIR}/external/fkl/utests/algorithm/attention")
+    endif()
+endif()
+
 # E16 query-tile experiment (fused int8 attention against bf16 at several BLOCK_Q, plus a TIMING-ONLY no-dequantise variant). The patched copy of flash_attention_mma.h in attention/nodq comes FIRST in the
 # include path (the library header has an include guard, so the unpatched one is not read); the library is not changed. See the header comment of the program.
 fklb_add_benchmark(e16_query_tile
