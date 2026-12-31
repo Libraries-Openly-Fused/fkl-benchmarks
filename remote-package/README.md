@@ -53,7 +53,7 @@ only comes back when the steps have ended (if the connection is lost, make the c
     rsync -a --partial h200:day/w/records-TIME* .
     sha256sum -c records-TIME*.sha256
 
-**10. The third call** (172 minutes): `hopper` tests the new rows of this GPU, and the attention takes those that passed. If some fail, or all, or if there is nothing to fetch, the attention starts all the same with the rows that it has: nobody has to do anything for it.
+**10. The third call** (184 minutes): `hopper` tests the new rows of this GPU, and the attention takes those that passed. If some fail, or all, or if there is nothing to fetch, the attention starts all the same with the rows that it has: nobody has to do anything for it.
 Before the call, and before every later one, look whether a program was stopped by its time limit. The first line shows its name and where it was, or `none`. The second one, with the name in place of `PROGRAM`, gives it one more chance: only after its first stop, never after a second one:
 
     ssh h200 'grep -rs . day/w/stopped || echo none'
@@ -110,7 +110,7 @@ The programs with the tensor cores of this GPU (`wgmma`) and FlashAttention-3 ru
    |---|---|---|---|
    | `plain` | attention alone | `fkl_wgmma_bf16`, `fkl_wgmma_cluster_bf16`, `flash_attn3` | 55 |
    | `epilogue` | then o * a + b | `fkl_wgmma_epilogue_fused`, `fkl_wgmma_epilogue_separate` | 44 |
-   | `fp8kv` | K and V stored in FP8, products in bf16 | none | 62 |
+   | `fp8kv` | K and V stored in FP8, products in bf16 | `fkl_wgmma_kv_fused_fp8kv`, `fkl_wgmma_kv_cluster_fp8kv`, `fkl_wgmma_kv_separate_fp8kv` | 74 |
    | `fp8` | Q, K and V in FP8, products in FP8 | `fkl_wgmma_fp8`, `fkl_wgmma_cluster_fp8`, `flash_attn3_fp8` | 20 |
 
 4. If rows still fail, the same once more from 1, with the next commit: as often as the coordinator says. If no time is left, the rows stay out, and everything else is complete.
@@ -167,7 +167,7 @@ Four cases. Three have their matrix products in bf16: attention alone, then with
 | `e16_cutlass_cu` | CUTLASS 4.9.0, its example 41 |
 | `e16_baselines.py` | flash-attention 4, and cuDNN 9.24 from Python. Rows `*_alt` have another plan of the library, where it was faster than its own choice. `cudnn_fp8kv_python` and `cudnn_fp8kv_bi_python` convert K and V inside cuDNN's kernel |
 | `e16_flashinfer.py` | FlashInfer 0.7.8. For attention alone the library chooses: on this GPU its kernel for Hopper, `fa3`. The other two cases exist only in `fa2` |
-| `e16_wgmma_cu` (new) | FKL with the tensor cores of this GPU, the instruction `wgmma`: `fkl_wgmma_bf16`, `fkl_wgmma_epilogue_fused` and `_separate`, `fkl_wgmma_fp8`, and `fkl_wgmma_cluster_bf16` and `_fp8` in clusters of two blocks, which load K and V once for both |
+| `e16_wgmma_cu` (new) | FKL with the tensor cores of this GPU, the instruction `wgmma`: `fkl_wgmma_bf16`, `fkl_wgmma_epilogue_fused` and `_separate`, `fkl_wgmma_kv_fused_fp8kv` and `fkl_wgmma_kv_separate_fp8kv`, `fkl_wgmma_fp8`, and `fkl_wgmma_cluster_bf16`, `fkl_wgmma_kv_cluster_fp8kv` and `fkl_wgmma_cluster_fp8` in clusters of two blocks, which load K and V once for both |
 | `e16_flash_attn3.py` (new) | FlashAttention-3, built here from the official sources with its own `setup.py`: `flash_attn3`, and `flash_attn3_fp8` with one scale for each of Q, K and V. The library chooses its tile and its cluster |
 
 The two new programs come from another commit than the rest of the package, the one of `hopper.env` or of `HOPPER_COMMIT`, and only rows that passed `hopper` are timed.
@@ -222,11 +222,11 @@ The minutes are **calculated**: nothing has run on this GPU yet. They come from 
 | 4 | `fetch.sh` | 15 at 8 MB/s | everything: 7 GB of downloads |
 | 5, with 6 beside it | `machine` 1, `build` 6, `inputs` 1, `smoke` 2. `pipebuild` 8 | 10 | the programs and the input data |
 | 8 | `pipelines` 17, `clusters` with `reduce` 10, `pack` 1 | 28 | this GPU in the paper's section on preprocessing and reductions, and the answer whether clusters help `ReduceDPP` |
-| 10 | `hopper` 15, `pack` 1, `attention` 155, `pack` 1 | 172 | this GPU in the paper's section on the attention. The new rows, FKL with its tensor cores and FlashAttention-3, are 31 of the 155 minutes |
+| 10 | `hopper` 15, `pack` 1, `attention` 167, `pack` 1 | 184 | this GPU in the paper's section on the attention. The new rows, FKL with its tensor cores and FlashAttention-3, are 43 of the 167 minutes |
 | 11 | `clusters` with `probes` and `compare` 41, `pack` 1 | 42 | the answer whether clusters can help FKL's attention |
-| | **all of it** | **267** | |
+| | **all of it** | **279** | |
 
-With the look at the start and the copies between the calls this is about **4 hours and 50 minutes**. If time gets short, call 11 goes out first. The attention has the largest share and is the reason for the day, so nothing of it goes out. A repaired commit ("A failed `hopper`") costs about 16 minutes for the test and the minutes of its cases.
+With the look at the start and the copies between the calls this is about **5 hours**. If time gets short, call 11 goes out first. The attention has the largest share and is the reason for the day, so nothing of it goes out. A repaired commit ("A failed `hopper`") costs about 16 minutes for the test and the minutes of its cases.
 
 ## Over SSH
 
@@ -328,8 +328,8 @@ compute capability 9.0 either: they compile for it without a change, and that is
 ## Thread block clusters
 
 The step `clusters` asks whether thread block clusters make FKL's attention with K and V stored in FP8 faster on this GPU. Two blocks of a cluster
-can share the conversion of K and V. A data-center GPU can also load a tile once for all blocks of a cluster (multicast). FKL's new rows `fkl_wgmma_cluster_*` do that in bf16 and in FP8 ("The attention" above). For
-K and V stored in FP8 no kernel of FKL does it yet, and the step measures whether it would be worth writing one.
+can share the conversion of K and V. A data-center GPU can also load a tile once for all blocks of a cluster (multicast). FKL's new rows with `cluster` in the name do that ("The attention" above). This step
+measures the multicast alone, and what clusters give to the kernels of today.
 
 Its last part asks the same about `ReduceDPP`, the reduction of the paper (E20 of the application pipelines): there a block of a cluster can read the result of another one from its shared memory, without device memory. It is independent of the
 attention.

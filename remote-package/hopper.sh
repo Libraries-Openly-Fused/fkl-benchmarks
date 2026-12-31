@@ -12,10 +12,11 @@ HTAG=${HOPPER_COMMIT:0:12}; HSRC=$W/hopper-$HTAG; HBLD=$W/build-hopper-$HTAG-$AR
 NEW="wgmma flashattn3"   # the new programs, and their rows of every case (CASES in run.sh)
 FILE+=([wgmma]=$HBLD/bin/e16_wgmma_cu [flashattn3]=$HSRC/pytorch-attention/e16_flash_attn3.py)
 LIMITS+=([wgmma]=900 [flashattn3]=600)
-ROWSAT+=([wgmma.plain]=fkl_wgmma_bf16,fkl_wgmma_cluster_bf16 [wgmma.epilogue]=fkl_wgmma_epilogue_fused,fkl_wgmma_epilogue_separate [wgmma.fp8]=fkl_wgmma_fp8,fkl_wgmma_cluster_fp8
+ROWSAT+=([wgmma.plain]=fkl_wgmma_bf16,fkl_wgmma_cluster_bf16 [wgmma.epilogue]=fkl_wgmma_epilogue_fused,fkl_wgmma_epilogue_separate
+  [wgmma.fp8kv]=fkl_wgmma_kv_fused_fp8kv,fkl_wgmma_kv_cluster_fp8kv,fkl_wgmma_kv_separate_fp8kv [wgmma.fp8]=fkl_wgmma_fp8,fkl_wgmma_cluster_fp8
   [flashattn3.plain]=flash_attn3 [flashattn3.fp8]=flash_attn3_fp8)
 # Without wgmma, on any other GPU, the program of these rows is built with a stand-in for the instruction. It tests the program and its times are no result. A load from another block of a cluster takes seconds there
-declare -A SETS; [ $ARCH = 90a ] || { SETS[wgmma]=E16_WGMMA_STAND_IN=1; ROWSAT[wgmma.plain]=fkl_wgmma_bf16; ROWSAT[wgmma.fp8]=fkl_wgmma_fp8; }
+declare -A SETS; [ $ARCH = 90a ] || { SETS[wgmma]=E16_WGMMA_STAND_IN=1; ROWSAT[wgmma.plain]=fkl_wgmma_bf16; ROWSAT[wgmma.fp8kv]=fkl_wgmma_kv_fused_fp8kv,fkl_wgmma_kv_separate_fp8kv; ROWSAT[wgmma.fp8]=fkl_wgmma_fp8; }
 PASS="E16_ITERS=3 E16_BLOCK_MS=5 E16_WARMUP=3 E16_WARMUP_MS=20"; PPASS="--iters 3 --block-ms 5 --warmup 3 --warmup-ms 20"   # the complete pass: all configurations, few repetitions
 PASSLIMIT=600; ALONELIMIT=200   # seconds, for a program with all its rows, and for one row alone
 is_new() { [[ " $NEW " == *" $1 "* ]]; }
@@ -47,7 +48,7 @@ hopper_build() {
     else say "  NOT BUILT: $t (build-$t.log): $(grep -m1 -E 'error|Error' $OUT/build-$t.log | cut -c1-200)"; rm -f $HBLD/bin/$t; bad=1; fi
   done; else bad=1; fi
   # another GPU has no such instructions: there the program has a stand-in, whose times are no result
-  [ ! -x ${FILE[wgmma]} ] || { [ $ARCH != 90a ] || precision ${FILE[wgmma]} bf16=HGMMA.*.F32.BF16 fp8=QGMMA.*.F32.E4M3.E4M3 && code_record ${FILE[wgmma]} $OUT/build-e16_wgmma_cu.log || bad=1; }
+  [ ! -x ${FILE[wgmma]} ] || { [ $ARCH != 90a ] || precision ${FILE[wgmma]} bf16=HGMMA.*.F32.BF16 dequantised=HGMMA.*.F32.BF16 fp8=QGMMA.*.F32.E4M3.E4M3 && code_record ${FILE[wgmma]} $OUT/build-e16_wgmma_cu.log || bad=1; }
   fa3_build || bad=1; return $bad
 }
 hopper_tests() {   # the tests of the library, from its own CMake
