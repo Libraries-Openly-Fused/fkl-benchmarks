@@ -63,7 +63,7 @@ Then the call, and after it 9:
 
     ssh h200 'cd day && { nohup setsid bash fkl-benchmarks/remote-package/run.sh w attention pack >> run.out 2>&1 < /dev/null & }'
 
-**11. The last call** (25 minutes): the rest of the clusters. Its kernels wait for each other, and if one hangs the GPU or the machine, everything else is at home already. After it once more 9:
+**11. The last call** (42 minutes): the rest of the clusters. Its kernels wait for each other, and if one hangs the GPU or the machine, everything else is at home already. After it once more 9:
 
     ssh h200 'cd day && { CLUSTERS="probes compare" nohup setsid bash fkl-benchmarks/remote-package/run.sh w clusters pack >> run.out 2>&1 < /dev/null & }'
 
@@ -180,10 +180,10 @@ The minutes are **calculated**: nothing has run on this GPU yet. They come from 
 | 5, with 6 beside it | `machine` 1, `build` 6, `inputs` 1, `smoke` 2. `pipebuild` 8 | 10 | the programs and the input data |
 | 8 | `pipelines` 17, `clusters` with `reduce` 10, `pack` 1 | 28 | this GPU in the paper's section on preprocessing and reductions, and the answer whether clusters help `ReduceDPP` |
 | 10 | `attention` 124, `pack` 1 | 125 | this GPU in the paper's section on the attention |
-| 11 | `clusters` with `probes` and `compare` 24, `pack` 1 | 25 | the answer whether clusters can help FKL's attention |
-| | **all of it** | **203** | |
+| 11 | `clusters` with `probes` and `compare` 41, `pack` 1 | 42 | the answer whether clusters can help FKL's attention |
+| | **all of it** | **220** | |
 
-With the look at the start and the copies between the calls this is about **3 hours and 45 minutes**. If time gets short, call 11 goes out first. The attention has the largest share and is the reason for the day, so nothing of it goes out.
+With the look at the start and the copies between the calls this is about **4 hours**. If time gets short, call 11 goes out first. The attention has the largest share and is the reason for the day, so nothing of it goes out.
 
 ## Over SSH
 
@@ -317,8 +317,8 @@ Slow or hanging? `stdout.txt` gets a line for every finished measurement: if the
 Then start the step again with more time, in seconds: `PROBE_LIMIT=600 COMPARE_LIMIT=1500 REDUCE_LIMIT=900 bash run.sh <work folder> clusters`.
 This was only tested with programs that sleep. If the driver does not free the GPU from a kernel that never ends, the stopped program stays there: then somebody must look (`nvidia-smi`).
 
-**What was tested.** The whole step ran on an RTX 5050 with `TOKENS=65536 ARCH=120` and ended COMPLETE in 31 minutes: 94 s and 101 s for one compare run, 51 s for one timed run of `clusters_reduce`, and 10 minutes for the whole part `reduce`. Every byte of the multicast arrived there too,
-but at 1/320 to 1/1250 of the rate of the best load by every block alone: that GPU has no such instruction and the compiler calls a routine of the driver. So these rates say nothing about a data-center GPU.
+**What was tested.** The whole step ran on an RTX 5050 with `TOKENS=65536`, one start of everything (`ROUNDS=1`), and ended COMPLETE in 10 minutes, with all outputs right: 98 to 116 s for one compare run, with the GPU time as long as without it, and 51 s for one timed run of `clusters_reduce`. Other programs used the GPU at the same time, so these are no
+times of a day. Every byte of the multicast arrived there too, but at 1/320 to 1/1250 of the rate of the best load by every block alone: that GPU has no such instruction and the compiler calls a routine of the driver. So these rates say nothing about a data-center GPU.
 An older version ran there one more time with the full 262,144 tokens, in a work folder without input files. The files that the step wrote have the checksums of the RTX 4090 record, all outputs were right, and the two compare runs
 took 53 s (D 64) and 87 s (D 128), with a quarter of today's timed calls. That run ended NOT COMPLETE, because a compiler from other work ran beside both compare runs, so its times do not count. In `reduce` all rows were right for every N, and NVIDIA's `ncu` named the same clusters as `clusters_launches.csv` for all 224 kernels. On that GPU the clusters make `ReduceDPP` slower: 1.21, 1.36, 1.52 and 1.39 times
 the time of `reduce` (clusters of 2, 4, 8, and one for each crop), while their controls take 1.01 and 1.02 times. By the driver's count it can run 140 of these blocks at a time, but only 40 in clusters of 2 or 4 and 32 in clusters of 8. For sm_90 the programs are only compiled.
