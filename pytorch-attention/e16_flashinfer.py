@@ -123,12 +123,17 @@ def kernels_of(fn):
 
 
 def tile_of(names):
-    """(queries, keys, warps) of the attention kernel. fa2: KernelTraits<mask, CTA_TILE_Q, NUM_MMA_Q, NUM_MMA_KV, NUM_MMA_D_QK, NUM_MMA_D_VO, NUM_WARPS_Q, NUM_WARPS_KV, ...>, one MMA being 16 queries or keys, NUM_MMA_KV per warp of keys."""
+    """(queries, keys, warps) of the attention kernel. fa2: KernelTraits<mask, CTA_TILE_Q, NUM_MMA_Q, NUM_MMA_KV, NUM_MMA_D_QK, NUM_MMA_D_VO, NUM_WARPS_Q, NUM_WARPS_KV, ...>, one MMA being 16 queries or keys, NUM_MMA_KV per warp of keys.
+    fa3: AttentionKernelTraits<load with TMA, D of Q and K, D of V, queries, keys, stages, types ...>, and FP8AttentionKernelTraits with one D; 4 warps for every 64 queries and 4 that load (hopper/*/kernel_traits.cuh)."""
     for name in names:
         found = re.search(r"KernelTraits<\s*\(?[^,]*,((?:\s*\(?(?:unsigned int\)?)?\s*\d+u?l*\s*,){7})", name)
         if found:
             tile_q, _, mma_kv, _, _, warps_q, warps_kv = (int(x) for x in re.findall(r"\d+", found.group(1)))
             return tile_q, 16 * mma_kv * warps_kv, warps_q * warps_kv
+        found = re.search(r"AttentionKernelTraits<[^,]*,((?:\s*(?:\(int\))?\d+\s*,){4,5})", name)
+        if found:
+            tile_q, tile_kv, _ = [int(x) for x in re.findall(r"\d+", found.group(1))][-3:]
+            return tile_q, tile_kv, 4 * (tile_q // 64 + 1)
         found = re.search(r"fmha_v2_flash_attention_\w+?_(\d+)_(\d+)_S_", name)   # the kernels of fmha_v2 have the tile in their names; blocks of 4 warps
         if found:
             return int(found.group(1)), int(found.group(2)), 4

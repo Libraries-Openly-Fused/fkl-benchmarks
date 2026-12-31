@@ -1,4 +1,4 @@
-# E16: FlashInfer 0.7.8 on the B300
+# E16: FlashInfer 0.7.8 on the B300 and the H200
 
 `e16_flashinfer_b300.py` measures FlashInfer on compute capability 10.3 with its own choice of a back-end and with its own kernels on tensor memory, in bf16 and with Q, K and V in FP8.
 Decisions: Oscar, 2026-12-28, "Yes, add it (Recommended)" and, for the row with the affine step, "Yes, add this row (Recommended)", both relayed by the coordinator session.
@@ -47,7 +47,21 @@ The variables of `e16_flashinfer.md`, section "Commands". Both input folders are
 
        python -W ignore pytorch-attention/e16_flashinfer_b300.py --rows $ROWS --rotate 0 --out e16_flashinfer_b300.csv --input-dir <bf16 files> --fp8-input-dir <FP8 files>
 
-`--profile` works as in `e16_flashinfer.py`. On another GPU the program stops, except with `--own-choice-test`, which runs only `flashinfer_bf16` and `flashinfer_fp8` and writes TEST into the CSV and into every row.
+`--profile` works as in `e16_flashinfer.py`. On a GPU other than these two the program stops, except with `--own-choice-test`, which runs only `flashinfer_bf16` and `flashinfer_fp8` and writes TEST into the CSV and into every row.
+
+## On compute capability 9.0 (H200)
+
+The same program runs one row there: `flashinfer_fp8`, the wrapper with `backend="auto"`, which takes the library's Hopper kernel, fa3, with FP8 products. `flashinfer_bf16` runs only if `--rows` names it (it is
+the row `flashinfer` of `e16_flashinfer.py`). The rows on tensor memory are refused. Decision: Oscar, 2026-12-31, the rented GPU is an H200, relayed by the coordinator session. Nothing here has run on one.
+
+    python -W ignore pytorch-attention/e16_flashinfer_b300.py --compile-only
+    python -W ignore pytorch-attention/e16_flashinfer_b300.py --rows flashinfer_fp8 --rotate 0 --out e16_flashinfer_fp8.csv --fp8-input-dir <FP8 files>
+
+- **The scales.** `run(q, k, v, scale_q, scale_k, scale_v)`, tensors of one fp32 value per head, as in the library's `tests/attention/test_hopper_fp8_attention.py`. The keywords `q_scale`, `k_scale` and `v_scale`
+  do not reach this kernel in 0.7.8: with them alone the call stops with "Mismatched number of arguments".
+- **The tiles.** D = 64: 192 queries, 128 keys, 16 warps; D = 128: 128 queries, 192 keys, 12 warps. The program reads them from the name of the kernel in a start for the GPU time.
+- **The products.** `cuobjdump -sass` on the two modules has `QGMMA` as the only matrix instruction. `HGMMA` is the one of the bf16 kernels.
+- **The check input.** 0.578720 is exact. The accumulation of these products may give a lower value.
 
 ## No compilation and no download in a timed call
 

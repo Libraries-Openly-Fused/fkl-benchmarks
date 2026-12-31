@@ -12,16 +12,20 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""E16 on the B300 (compute capability 10.3 only): FlashInfer 0.7.8 with its own choice of a back-end and with its own kernels on tensor memory, in bf16 and in FP8.
+"""E16 on the B300 (compute capability 10.3): FlashInfer 0.7.8 with its own choice of a back-end and with its own kernels on tensor memory, in bf16 and in FP8. On an H200 (9.0): its own choice in FP8.
 
   python -W ignore pytorch-attention/e16_flashinfer_b300.py --compile-only [--rows ...] [--dims 64,128] [--causal 0,1] [--keep-kernels DIR]                             (before the timed runs)
   python -W ignore pytorch-attention/e16_flashinfer_b300.py --out e16_flashinfer_b300.csv --input-dir <E16_INPUT_DIR of an E16 program> --fp8-input-dir <E16_FP8_INPUT_DIR of e16_fp8_cu>
       [--rows ...] [--tokens 262144] [--rotate 0] [--profile]
   python -W ignore pytorch-attention/e16_flashinfer_b300.py --own-choice-test ...     (on any GPU: only the rows flashinfer_bf16 and flashinfer_fp8; the CSV says TEST)
 
+On compute capability 9.0, which has no tensor memory, the same commands run flashinfer_fp8: there the library has a kernel for it (back-end fa3, both products in FP8), which it compiles with nvcc.
+flashinfer_bf16 runs there only if --rows names it: it is the row flashinfer of e16_flashinfer.py, whose three rows need no change on that GPU. The rows with tmem in their names do not exist there.
+
 The environment is the one of e16_flashinfer.md; nothing is added to its 56 packages. Rows, all with Q, K and V of one type:
   flashinfer_bf16                       backend="auto": the library chooses. In 0.7.8 on 10.3 that is cuDNN for D = 128, if its version takes the lengths as they are (9.24 does), and fa2 for D = 64
-  flashinfer_fp8                        backend="auto" with Q, K and V in e4m3 and one scale each. In 0.7.8 that is fa2, which has no such kernel: the row then has the library's message
+  flashinfer_fp8                        backend="auto" with Q, K and V in e4m3 and one scale each. In 0.7.8 that is fa2, which has no such kernel: the row then has the library's message. On 9.0 it
+                                        is fa3, which has it
   flashinfer_tmem_bf16                  backend="cute-dsl", the library's kernels on tensor memory. The wrapper has two: "fmha" (cute_dsl/attention/fmha) for D = 128, "modular" (cute_dsl/attention/prefill.py) else
   flashinfer_tmem_fp8                   the same with Q, K and V in e4m3, always with the kernel fmha. For D = 64 the wrapper refuses scales, so the row calls the library's function cute_dsl_fmha_ragged_prefill
 Three more rows, that run only if --rows names them:
@@ -73,7 +77,8 @@ from e16_flashinfer_prims import program_commit  # noqa: E402
 from e16_fp8_baselines import PEAKED, PEAKED_OUTPUT, name_of  # noqa: E402
 
 E4M3, BF16 = torch.float8_e4m3fn, torch.bfloat16
-OWN_CHOICE = ["flashinfer_bf16", "flashinfer_fp8"]
+OWN_CHOICE = ["flashinfer_bf16", "flashinfer_fp8"]   # the rows for every GPU
+HOPPER_ROWS = ["flashinfer_fp8"]   # the default of --rows on compute capability 9.0
 ROWS = OWN_CHOICE + ["flashinfer_tmem_bf16", "flashinfer_tmem_fp8"]   # the default of --rows
 MORE_ROWS = ["flashinfer_tmem_bf16@fmha", "flashinfer_tmem_bf16@modular", "flashinfer_tmem_bf16_epilogue_fused"]   # only if --rows names them
 WORKSPACE = 128 * 1024 * 1024   # bytes, the size that the library's documentation recommends
@@ -155,6 +160,9 @@ def prepare(name, workspace, offsets, d, seq, causal, q, k, v, o, scales, a, b):
     if name == "flashinfer_fp8":
         wrapper = flashinfer.BatchPrefillWithRaggedKVCacheWrapper(workspace, kv_layout="NHD")
         wrapper.plan(offsets, offsets, 1, 1, d, causal=causal, q_data_type=E4M3, kv_data_type=E4M3, o_data_type=BF16)
+        if wrapper._backend == "fa3":   # 0.7.8 hands the scales to this kernel only as further arguments, one per head (as in its tests/attention/test_hopper_fp8_attention.py). The keywords do not reach it
+            sq, sk, sv = (torch.tensor([x], dtype=torch.float32, device=q.device) for x in scales)
+            return lambda: wrapper.run(q, k, v, sq, sk, sv, out=o), 'backend="auto", which takes fa3'
         return lambda: wrapper.run(q, k, v, q_scale=sq, k_scale=sk, v_scale=sv, out=o), f'backend="auto", which takes {wrapper._backend}'
     if name == "flashinfer_tmem_bf16":
         wrapper = flashinfer.BatchPrefillWithRaggedKVCacheWrapper(workspace, kv_layout="NHD", backend="cute-dsl")
@@ -236,23 +244,24 @@ def main():
     ap.add_argument("--epi-b", type=float, default=0.5)
     a = ap.parse_args()
     dims, seqs, masks = [int(x) for x in a.dims.split(",")], [int(x) for x in a.seqs.split(",")], [bool(int(x)) for x in a.causal.split(",")]
-    selected = (a.rows or ",".join(OWN_CHOICE if a.own_choice_test else ROWS)).split(",")
-    allowed = OWN_CHOICE if a.own_choice_test else ROWS + MORE_ROWS
+    dev = torch.device("cuda", 0)
+    capability = ".".join(str(x) for x in torch.cuda.get_device_capability(dev))
+    hopper = capability == "9.0"
+    selected = (a.rows or ",".join(OWN_CHOICE if a.own_choice_test else HOPPER_ROWS if hopper else ROWS)).split(",")
+    allowed = OWN_CHOICE if a.own_choice_test or hopper else ROWS + MORE_ROWS
     if not set(selected) <= set(allowed) or len(set(selected)) != len(selected):
         raise SystemExit(f"--rows: every name once, from {', '.join(allowed)}")
     if a.keep_kernels and not a.compile_only:
         ap.error("--keep-kernels goes with --compile-only")
-    dev = torch.device("cuda", 0)
-    capability = ".".join(str(x) for x in torch.cuda.get_device_capability(dev))
-    if capability != "10.3" and not a.own_choice_test:
-        raise SystemExit(f"This program needs compute capability 10.3 (B300), and {torch.cuda.get_device_name(0)} has {capability}. --own-choice-test tries the rows {' and '.join(OWN_CHOICE)} on any GPU")
+    if capability not in ("10.3", "9.0") and not a.own_choice_test:
+        raise SystemExit(f"This program needs compute capability 10.3 (B300) or 9.0 (H200), and {torch.cuda.get_device_name(0)} has {capability}. --own-choice-test tries the rows {' and '.join(OWN_CHOICE)} on any GPU")
     for name in ("FLASHINFER_RAGGED_AUTO_BACKEND_ORDER", "FLASHINFER_CUTE_PREFILL_PERSISTENT"):
         if name in os.environ:
             raise SystemExit(f"unset {name}: with it the library does not make its own choice")
     fp8, bf16 = any(n.endswith("_fp8") for n in selected), any(not n.endswith("_fp8") for n in selected)
     if not a.compile_only and not (a.out and (a.input_dir or not bf16) and (a.fp8_input_dir or not fp8)):
         ap.error("a run needs --out, --input-dir for the rows in bf16 and --fp8-input-dir for the rows in FP8")
-    test = f"TEST on compute capability {capability}, NO RESULT OF THE B300" if a.own_choice_test else ""
+    test = f"TEST on compute capability {capability}, NO RESULT" if a.own_choice_test else ""
     configs = [(*PEAKED, False, True)] if fp8 else []   # D, S, BH, causal, is it the check input
     configs += [(d, s, max(a.min_bh, a.tokens // s), c, False) for d in dims for s in seqs for c in masks]
 
@@ -287,22 +296,25 @@ def main():
     # the facts about the machine, FlashInfer, its packages and the modules of nvcc as in e16_flashinfer.csv
     common = [x for x in header_lines([], options, facts, True) if not x.startswith(("# experiment", "# date", "# environment", "# --probe-fp8", "# controls"))]
     header = [*([f"# {test}"] if test else []),
+              "# experiment: E16, FlashInfer: its own choice (auto), in bf16 and with Q, K and V in e4m3" if hopper else
               "# experiment: E16 on the B300, FlashInfer: its own choice (auto) and its kernels on tensor memory (cute-dsl), in bf16 and with Q, K and V in e4m3", f"# date: {datetime.datetime.now().isoformat(timespec='seconds')}",
               f"# program: fkl-benchmarks {program_commit()}", *common,
               "# environment: " + "; ".join(f"{n}={v}" for n, v in sorted(os.environ.items()) if n.startswith(("FLASHINFER_", "CUTE_DSL_"))),
-              "# no download: FLASHINFER_DSL_FMHA_LOCAL_DIR, set by this program, is an empty folder. The library looks there for a ready kernel and not on NVIDIA's server, finds none and compiles its own source. It "
-              "looks again in every call of the kernel fmha: this is part of the CPU time in the column start_us_per_call",
-              "# kernels of cute-dsl: compiled by this process before its first timed row, by the CuTe DSL of the package nvidia-cutlass-dsl; none is compiled later (counted before and after every timed row). "
-              "cuDNN can compile with the same DSL, also in the first call of a row, which comes before the warm-up: the column schedule then says so",
+              *([] if hopper else [
+                "# no download: FLASHINFER_DSL_FMHA_LOCAL_DIR, set by this program, is an empty folder. The library looks there for a ready kernel and not on NVIDIA's server, finds none and compiles its own source. It "
+                "looks again in every call of the kernel fmha: this is part of the CPU time in the column start_us_per_call",
+                "# kernels of cute-dsl: compiled by this process before its first timed row, by the CuTe DSL of the package nvidia-cutlass-dsl; none is compiled later (counted before and after every timed row). "
+                "cuDNN can compile with the same DSL, also in the first call of a row, which comes before the warm-up: the column schedule then says so"]),
               *(f"# {line}" for line in kernels),
               "# input: the files of the FKL programs (bf16 Q, K, V; e4m3 Q, K, V with one fp32 scale each); every row reads views of (BH, S, D) contiguous tensors; the times: see the line WHOLE CALL "
               "or GPU TIME; warm-up before; fp32 accumulation inside the kernels; bf16 output",
               e16_gpu_time.LINE,
               "# preparation: outside the timed call and not in prep_us_per_call: workspace, wrapper and plan() (together in the column schedule) and the compilation; the output buffer exists before timing",
-              "# the modular kernel (flashinfer_tmem_bf16 for D = 64, @modular, _epilogue_fused) writes into a buffer of its wrapper, and run() then copies this buffer into the output: a copy of the library inside every "
-              "timed call. The other kernels write into the output",
-              "# enable_pdl is left at the library's default, which is True on this GPU, for fa2 and for the kernel fmha: the GPU may launch the next call before this one has ended, in the blocks of "
-              "back-to-back calls but not in the single calls. The modular kernel does not have it"]
+              *([] if hopper else [
+                "# the modular kernel (flashinfer_tmem_bf16 for D = 64, @modular, _epilogue_fused) writes into a buffer of its wrapper, and run() then copies this buffer into the output: a copy of the library inside every "
+                "timed call. The other kernels write into the output",
+                "# enable_pdl is left at the library's default, which is True on this GPU, for fa2 and for the kernel fmha: the GPU may launch the next call before this one has ended, in the blocks of "
+                "back-to-back calls but not in the single calls. The modular kernel does not have it"])]
     if "flashinfer_tmem_bf16_epilogue_fused" in selected:
         header.append(f"# flashinfer_tmem_bf16_epilogue_fused: o * {a.epi_a} + {a.epi_b}; a and b are constants of the kernel. As values of the call (extra_params, self.params) the variant does not compile in 0.7.8: "
                       "TypeError: 'NoneType' object is not subscriptable, at self.params[0], because the prefill kernel hands them to the hooks of the softmax and not to transform_output")
