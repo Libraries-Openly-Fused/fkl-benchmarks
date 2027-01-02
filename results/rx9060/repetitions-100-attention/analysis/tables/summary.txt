@@ -1,0 +1,87 @@
+time of a / time of b, the mean of the 100 ratios; above 1: b needs less time. b is FKL's row, only for the two number formats (fp16, fp8 of the bf16 time) both are FKL's
+
+attention, plain bf16: of the throughput of the best of the other implementations
+  whole call 1.063 (d128_c1_s512) to 1.143 (d128_c1_s2048); b = mma_raw needs less time at 20 of 20; a = ck_fmha_alt 14, ck_fmha 6
+  GPU time   1.062 (d128_c1_s512) to 1.143 (d128_c1_s2048); b = mma_raw needs less time at 20 of 20; a = ck_fmha_alt 14, ck_fmha 6
+
+attention, plain bf16: the best of CK and Triton
+  whole call 1.063 (d128_c1_s512) to 1.143 (d128_c1_s2048); b = mma_raw needs less time at 20 of 20; a = ck_fmha_alt 14, ck_fmha 6
+  GPU time   1.062 (d128_c1_s512) to 1.143 (d128_c1_s2048); b = mma_raw needs less time at 20 of 20; a = ck_fmha_alt 14, ck_fmha 6
+
+attention, plain bf16: CK's own choice
+  whole call 1.071 (d128_c0_s8192) to 1.279 (d128_c1_s1024); b = mma_raw needs less time at 20 of 20; a = ck_fmha 20
+  GPU time   1.070 (d128_c0_s8192) to 1.281 (d128_c1_s1024); b = mma_raw needs less time at 20 of 20; a = ck_fmha 20
+
+attention, plain bf16: PyTorch
+  whole call 1.577 (d64_c0_s4096) to 2.611 (d128_c1_s512); b = mma_raw needs less time at 20 of 20; a = flash 20
+  GPU time   1.580 (d64_c0_s4096) to 2.622 (d128_c1_s512); b = mma_raw needs less time at 20 of 20; a = flash 20
+
+attention, plain bf16: Triton
+  whole call 1.183 (d128_c0_s8192) to 1.333 (d128_c1_s1024); b = mma_raw needs less time at 20 of 20; a = triton 18, aiter_triton 2
+  GPU time   1.182 (d128_c0_s8192) to 1.335 (d128_c1_s1024); b = mma_raw needs less time at 20 of 20; a = triton 18, aiter_triton 2
+
+attention, plain bf16: MIGraphX
+  whole call 1.111 (d64_c0_s512) to 2.012 (d128_c1_s512); b = mma_raw needs less time at 20 of 20; a = migraphx_tuned 10, migraphx_kvcache_tuned 10
+  GPU time   1.111 (d64_c0_s512) to 2.017 (d128_c1_s512); b = mma_raw needs less time at 20 of 20; a = migraphx_tuned 10, migraphx_kvcache_tuned 10
+
+attention, fp16 of the bf16 time
+  whole call 0.960 (d64_c0_s512) to 0.997 (d128_c1_s512); b = mma_raw needs less time at 0 of 20; a = fkl_fp16 20
+  GPU time   0.959 (d64_c0_s512) to 0.997 (d128_c1_s512); b = mma_raw needs less time at 0 of 20; a = fkl_fp16 20
+
+attention, fp8 products of the bf16 time
+  whole call 0.620 (d128_c0_s8192) to 0.665 (d64_c1_s512); b = mma_raw needs less time at 0 of 20; a = fkl_fp8 20
+  GPU time   0.621 (d128_c0_s8192) to 0.670 (d64_c1_s512); b = mma_raw needs less time at 0 of 20; a = fkl_fp8 20
+
+attention, fp16: the best of the other implementations
+  whole call 0.972 (d64_c0_s2048) to 1.085 (d128_c1_s2048); b = fkl_fp16 needs less time at 12 of 20; a = ck_fmha_fp16_alt 15, ck_fmha_fp16 5
+             not above 1: d64_c0_s512 0.9779, d64_c0_s1024 0.9731, d64_c0_s2048 0.9717, d64_c0_s4096 0.9807, d64_c0_s8192 0.9822, d64_c1_s2048 0.9942, d64_c1_s4096 0.9858, d64_c1_s8192 0.99
+  GPU time   0.972 (d64_c0_s2048) to 1.086 (d128_c1_s2048); b = fkl_fp16 needs less time at 12 of 20; a = ck_fmha_fp16_alt 15, ck_fmha_fp16 4, flash_attn_fp16 1
+             not above 1: d64_c0_s512 0.977, d64_c0_s1024 0.9731, d64_c0_s2048 0.9724, d64_c0_s4096 0.9797, d64_c0_s8192 0.9822, d64_c1_s2048 0.9941, d64_c1_s4096 0.986, d64_c1_s8192 0.9906
+
+attention, fp8 products: the best of the other implementations
+  whole call 0.996 (d64_c0_s4096) to 1.155 (d128_c1_s1024); b = fkl_fp8 needs less time at 17 of 20; a = ck_fmha_fp8_alt 17, ck_fmha_fp8 3
+             not above 1: d64_c0_s1024 0.9996, d64_c0_s2048 0.997, d64_c0_s4096 0.9963
+  GPU time   0.998 (d64_c0_s4096) to 1.156 (d128_c1_s1024); b = fkl_fp8 needs less time at 17 of 20; a = ck_fmha_fp8_alt 17, ck_fmha_fp8 3
+             not above 1: d64_c0_s1024 0.9991, d64_c0_s2048 0.9981, d64_c0_s4096 0.998
+
+fig:attcompose, affine, CK
+  whole call 1.103 (d64_c0_s4096) to 1.500 (d128_c1_s512); b = mma_epilogue_fused needs less time at 20 of 20; a = ck_epilogue 20
+  GPU time   1.102 (d64_c0_s4096) to 1.503 (d128_c1_s512); b = mma_epilogue_fused needs less time at 20 of 20; a = ck_epilogue 20
+
+fig:attcompose, affine, MIGraphX
+  whole call 1.109 (d64_c0_s512) to 2.014 (d128_c1_s512); b = mma_epilogue_fused needs less time at 20 of 20; a = migraphx_epilogue_tuned 10, migraphx_kvcache_epilogue_tuned 10
+  GPU time   1.107 (d64_c0_s512) to 2.020 (d128_c1_s512); b = mma_epilogue_fused needs less time at 20 of 20; a = migraphx_epilogue_tuned 10, migraphx_kvcache_epilogue_tuned 10
+
+fig:attcompose, fp8 cache, CK
+  whole call 1.020 (d128_c0_s8192) to 1.660 (d128_c1_s512); b = mma_fp8kv_fused needs less time at 20 of 20; a = ck_fp8dequant 20
+  GPU time   1.018 (d128_c0_s8192) to 1.657 (d128_c1_s512); b = mma_fp8kv_fused needs less time at 20 of 20; a = ck_fp8dequant 20
+
+fig:attcompose, fp8 cache, MIGraphX
+  whole call 1.121 (d128_c0_s8192) to 2.077 (d128_c1_s512); b = mma_fp8kv_fused needs less time at 20 of 20; a = migraphx_fp8kv_tuned 10, migraphx_kvcache_fp8kv_tuned 10
+  GPU time   1.119 (d128_c0_s8192) to 2.068 (d128_c1_s512); b = mma_fp8kv_fused needs less time at 20 of 20; a = migraphx_fp8kv_tuned 10, migraphx_kvcache_fp8kv_tuned 10
+
+attention, int8 cache, CK
+  whole call 0.994 (d128_c0_s8192) to 1.625 (d128_c1_s512); b = mma_int8kv_fused needs less time at 19 of 20; a = ck_int8dequant 20
+             not above 1: d128_c0_s8192 0.9942
+  GPU time   0.992 (d128_c0_s8192) to 1.621 (d128_c1_s512); b = mma_int8kv_fused needs less time at 19 of 20; a = ck_int8dequant 20
+             not above 1: d128_c0_s8192 0.9924
+
+attention, int8 cache, MIGraphX
+  whole call 1.054 (d128_c0_s8192) to 1.654 (d128_c1_s512); b = mma_int8kv_fused needs less time at 20 of 20; a = migraphx_int8kv_tuned 10, migraphx_kvcache_int8kv_tuned 10
+  GPU time   1.053 (d128_c0_s8192) to 1.656 (d128_c1_s512); b = mma_int8kv_fused needs less time at 20 of 20; a = migraphx_int8kv_tuned 10, migraphx_kvcache_int8kv_tuned 10
+
+attention, affine: FKL's own two kernels
+  whole call 1.034 (d64_c0_s8192) to 1.580 (d128_c1_s512); b = mma_epilogue_fused needs less time at 20 of 20; a = mma_epilogue_separate 20
+  GPU time   1.034 (d64_c0_s8192) to 1.575 (d128_c1_s512); b = mma_epilogue_fused needs less time at 20 of 20; a = mma_epilogue_separate 20
+
+attention, fp8 cache: FKL's own three kernels
+  whole call 0.956 (d128_c0_s8192) to 1.649 (d128_c1_s512); b = mma_fp8kv_fused needs less time at 16 of 20; a = mma_fp8kv_separate 20
+             not above 1: d64_c0_s8192 0.9883, d128_c0_s4096 0.9799, d128_c0_s8192 0.956, d128_c1_s8192 0.9839
+  GPU time   0.955 (d128_c0_s8192) to 1.652 (d128_c1_s512); b = mma_fp8kv_fused needs less time at 16 of 20; a = mma_fp8kv_separate 20
+             not above 1: d64_c0_s8192 0.9871, d128_c0_s4096 0.9792, d128_c0_s8192 0.9546, d128_c1_s8192 0.9831
+
+attention, int8 cache: FKL's own three kernels
+  whole call 0.930 (d128_c0_s8192) to 1.615 (d128_c1_s512); b = mma_int8kv_fused needs less time at 12 of 20; a = mma_int8kv_separate 20
+             not above 1: d64_c0_s4096 0.9973, d64_c0_s8192 0.9753, d64_c1_s8192 0.9897, d128_c0_s2048 0.9863, d128_c0_s4096 0.9514, d128_c0_s8192 0.9305, d128_c1_s4096 0.9853, d128_c1_s8192 0.9575
+  GPU time   0.930 (d128_c0_s8192) to 1.616 (d128_c1_s512); b = mma_int8kv_fused needs less time at 12 of 20; a = mma_int8kv_separate 20
+             not above 1: d64_c0_s4096 0.9977, d64_c0_s8192 0.9732, d64_c1_s8192 0.989, d128_c0_s2048 0.9858, d128_c0_s4096 0.954, d128_c0_s8192 0.9296, d128_c1_s4096 0.9797, d128_c1_s8192 0.9572

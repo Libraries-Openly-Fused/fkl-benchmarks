@@ -1,0 +1,8 @@
+# fp8 products, D 64, S 4096, no mask, one key far above 4095 equal ones: every output element should be 0.57872 (fp32 attention of the same values)
+row,output,error
+aiter_triton_fp8,0,0.578710735
+ck_fmha_fp8,0.601562,0.0228517652
+ck_fmha_fp8_alt,0.601562,0.0228517652
+fkl_fp8,0.578125,0.000585734844
+migraphx_fp8,0.5625,0.0162107348
+triton_fp8,0,0.578710735
