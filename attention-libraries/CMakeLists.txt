@@ -19,7 +19,7 @@ endforeach()
 # with the NVRTC built into libcudnn_graph.so.9 and loads libnvrtc.so.13 only when CUDNN_NVRTC_RUNTIME_LINKING is set (E16-COMPOSE probe, 2026-12-21).
 # The CUDA runtime of this target is the toolkit's STATIC one (nvcc's default; the same version as the shared one of the other targets): the shared one would put
 # the toolkit's lib folder into the run path, and that folder holds an NVRTC of its own (and the NVRTC folder of the pip wheel holds a CUDA runtime of its own).
-foreach(FKLB_CUDNN_PROGRAM e16_cudnn e16_fp8_cudnn)   # E16-COMPOSE, and the attention with FP8 inputs
+foreach(FKLB_CUDNN_PROGRAM e16_cudnn e16_fp8_cudnn e16_cudnn_fusion)   # E16-COMPOSE, the attention with FP8 inputs, and the question which steps cuDNN fuses with the attention
     fklb_add_benchmark(${FKLB_CUDNN_PROGRAM}
         BACKENDS cu
         SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${FKLB_CUDNN_PROGRAM}.cu"
