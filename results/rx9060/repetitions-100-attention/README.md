@@ -6,7 +6,7 @@ The program is `attention-rocm/`; its README says what every row runs. This reco
 - **Whole call:** wall time of a block of calls between two HIP events, divided by the calls. No profiler is in the process.
 - **GPU time** of a call: the time in which at least one of its operations runs on the GPU. Without overlap it is the sum of the durations. From rocprofiler-sdk, in starts of their own (`common/gpu_time.h`).
 
-It implements Oscar's order of 29 December 2026 ("We need the same experiments on the amd card, except for the clusters that amd does not have"), in the coordinator session.
+It implements Oscar's order of 29 December 2026 ("We need the same experiments on the amd card, except for the clusters that amd does not have"), passed on word for word by the coordinator.
 
 | | |
 |---|---|
@@ -21,9 +21,11 @@ It implements Oscar's order of 29 December 2026 ("We need the same experiments o
 ```
 python3 -I results/rx9060/repetitions-100-attention/analysis/make_tables.py . results/rx9060/repetitions-100-attention/starts <new folder>
 python3 -I attention-rocm/check_clocks.py results/rx9060/repetitions-100-attention/starts
+python3 -I results/rx9060/repetitions-100-attention/code-counts/count_statements.py HEAD --alternatives /dev/null
 ```
 
-`analysis/tables/` has the output of the first command, `analysis/clocks.txt` that of the second one.
+`analysis/tables/` has the output of the first command, `analysis/clocks.txt` that of the second one. The third one counts the code lines of the table below again and ends with exit 0 if they are those of
+`code-counts/counts.csv`; `HEAD` can be any commit that has this folder.
 
 - `summary.txt`: every comparison with its smallest and largest ratio, for both times. `tables/old-and-new.csv`: every point of it.
 - `tables/times.csv` and `tables/speedups.csv`: the times and the comparisons in the form of the other records of 100 repetitions, from `scripts/repetitions_tables.py`.
@@ -124,7 +126,7 @@ seven per number format, head dimension and mask at the other lengths. A tile th
 
 **fp16, D 64.** The fastest tile of CK's template (128 queries, 64 keys) needs a little less time than FKL in 8 of the 20 configurations. The cause is not known.
 
-**K and V in one byte.** Fused, FKL converts K and V again for every tile of queries; its separate conversion runs once and writes them to memory. So the fused kernel is not the faster one everywhere (the points are in the results above). Whether the
+**K and V in one byte.** Fused, FKL converts K and V again for every tile of queries; its separate conversion runs once and writes them to memory. The fused kernel is not the faster one everywhere (the points are in the results above). Whether the
 repeated conversion is the reason was not tested.
 At D 64 the kernels of `mma_int8kv_fused` and `mma_fp8kv_fused` do not fit into the 192 vector registers that the compiler gives them: 16 (int8) and 20 (fp8) of them are kept in scratch memory, some inside the loop over
 the keys. Nobody measured what that costs. FKL's other ten attention kernels keep none there.
@@ -275,7 +277,12 @@ of the row to the median of the same row in the other four starts):
 
 The 29 rows differ by -1.77 to +1.84 %, 27 of them by less than 0.7 %. All 8530 timed rows: median 0.10 %, 99 % of them below 0.71 %, largest 2.01 %; 25 by more than 1.5 %, 2 of these among the 29.
 Listed is what ran from 1 s before to 8 s after a restart. The one of 03:30 lasted 11.7 s and touched two more rows at its end (`triton_fp8` and `aiter_triton_fp8`, D 128, no mask, S 2048, each +0.2 %).
-The two with the largest differences are also in the list above: their memory clock was another one than in most starts.
+The restarts have a small effect: these rows are 0.2 % slower on average. In the four starts without a restart the same rows differ by 0.33 % at most (each
+against the median of the other three), and 9 of the 29 are slower by more than that.
+The two with the largest differences (+1.8 and -1.8 %) ran with another memory clock than in the other four starts, where the same rows show nothing like it. Whether the restart caused that is not known: 57 of the 61 rows
+with MEMORY CLOCK in the list above ran without a restart.
+For the results it does not matter: every time is the mean of five starts, and a restart touches one of them. Without the touched starts none of the 360 ratios behind the results above (9 comparisons, 20 configurations, both
+times) changes by more than 0.36 %, and the fastest one stays the same everywhere.
 
 **Between the starts.** Largest over smallest of the five means of a series, minus 1: whole call median 0.30 %, largest 2.12 %; GPU time median 0.26 %, largest 2.47 %. GPU time over whole call: 0.982 to 1.002, median 0.9959.
 
