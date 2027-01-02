@@ -1,0 +1,12 @@
+fkl-benchmarks: fkl-benchmarks 34e8a683167c5f42966b8ce03b44a8e979f8638f ; FKL: f6c69286c7cb9f82fe7251af457c560cd9382fda ; HIP: 24.0.0 (/opt/rocm/llvm/bin/amdclang++), architectures gfx1200
+starts: 10, every one with the same 857 rows, 853 of them timed, exit 0; values: 170600
+rows whose errors differ between the starts: 0
+rows with overlapping GPU operations: 0
+GPU time / whole call: 0.9817 to 1.0023, median 0.9959; GPU time longer than the whole call: 19 rows, by more than 1 %: 0
+largest over smallest mean of the five starts, minus 1, whole call: median 0.30 %, 95 % of the rows below 0.84 %, largest 2.12 %
+largest over smallest mean of the five starts, minus 1, GPU time: median 0.26 %, 95 % of the rows below 0.82 %, largest 2.47 %
+rows without a time:
+  migraphx_fp8 d64_c0_s8192: does not fit: 8.59 GB for the fp32 scores of all heads; the GPU has 8.54 GB
+  migraphx_fp8 d64_c1_s8192: does not fit: 8.59 GB for the fp32 scores of all heads; the GPU has 8.54 GB
+  migraphx_fp8 d128_c0_s8192: does not fit: 8.59 GB for the fp32 scores of all heads; the GPU has 8.54 GB
+  migraphx_fp8 d128_c1_s8192: does not fit: 8.59 GB for the fp32 scores of all heads; the GPU has 8.54 GB

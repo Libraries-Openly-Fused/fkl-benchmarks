@@ -1,0 +1,87 @@
+call/run1  ck_fmha_alt                    D=64 causal=0 S=4096: 6.4222 ms, blocks within 0.4 %, 2656 MHz, 136 W, memory 772 MHz  MEMORY CLOCK
+call/run1  ck_fmha_fp16_alt               D=64 causal=1 S=8192: 5.9133 ms, blocks within 2.3 %, 2522 MHz, 131 W, memory 875 and 1124 MHz  MEMORY CLOCK
+call/run1  flash_attn_fp16                D=64 causal=1 S=8192: 6.5587 ms, blocks within 0.9 %, 2524 MHz, 130 W, memory 875 MHz  MEMORY CLOCK
+call/run1  migraphx_int8kv_inputfusion    D=128 causal=1 S=2048: 12.4577 ms, blocks within 0.6 %, 2533 MHz, 131 W, memory 1124 MHz  MEMORY CLOCK
+call/run1  migraphx_tuned                 D=128 causal=0 S=4096: 13.0510 ms, blocks within 0.4 %, 2518 MHz, 131 W, memory 875 MHz  MEMORY CLOCK
+call/run1  migraphx_kvcache_fp8kv_tuned   D=128 causal=1 S=4096: 8.0604 ms, blocks within 1.2 %, 2582 MHz, 118 W, memory 1124 MHz  LOW POWER
+call/run1  mma_int8kv_fused               D=128 causal=1 S=4096: 6.3490 ms, blocks within 1.7 %, 2566 MHz, 130 W, memory 875 MHz  MEMORY CLOCK
+call/run1  migraphx_kvcache_int8kv_tuned  D=128 causal=1 S=8192: 14.5476 ms, blocks within 2.4 %, 2576 MHz, 115 W, memory 1124 MHz  LOW POWER
+call/run1  migraphx_fp8kv_inputfusion     D=128 causal=1 S=8192: 108.3478 ms, blocks within 0.9 %, 2880 MHz, 131 W, memory 772 and 1124 MHz  MEMORY CLOCK
+call/run2  migraphx_epilogue              D=64 causal=0 S=2048: 4.1287 ms, blocks within 2.8 %, 2474 MHz, 133 W, memory 875 and 1124 MHz  MEMORY CLOCK
+call/run2  triton                         D=64 causal=1 S=4096: 4.1222 ms, blocks within 2.9 %, 2615 MHz, 131 W, memory 875 and 1124 MHz  MEMORY CLOCK
+call/run2  migraphx                       D=128 causal=1 S=2048: 8.8239 ms, blocks within 1.3 %, 2636 MHz, 132 W, memory 875 MHz  MEMORY CLOCK
+call/run2  fkl_fp16                       D=128 causal=0 S=4096: 10.7269 ms, blocks within 2.3 %, 2440 MHz, 132 W, memory 772 and 1124 MHz  MEMORY CLOCK
+call/run2  aiter_triton                   D=128 causal=0 S=4096: 12.9829 ms, blocks within 2.7 %, 2576 MHz, 130 W, memory 772 and 1124 MHz  MEMORY CLOCK
+call/run2  ck_fmha                        D=128 causal=1 S=8192: 12.2219 ms, blocks within 0.8 %, 2584 MHz, 135 W, memory 772 MHz  MEMORY CLOCK
+call/run2  migraphx_kvcache_int8kv_tuned  D=128 causal=1 S=8192: 14.5564 ms, blocks within 1.7 %, 2575 MHz, 114 W, memory 1124 MHz  LOW POWER
+call/run2  migraphx_kvcache_fp16          D=128 causal=1 S=8192: 14.3897 ms, blocks within 2.8 %, 2658 MHz, 110 W, memory 1124 MHz  LOW POWER
+call/run3  migraphx_int8kv_inputfusion    D=64 causal=0 S=1024: 3.0624 ms, blocks within 2.0 %, 2577 MHz, 130 W, memory 875 MHz  MEMORY CLOCK
+call/run3  ck_fmha                        D=64 causal=0 S=4096: 6.7594 ms, blocks within 1.0 %, 2574 MHz, 130 W, memory 875 MHz  MEMORY CLOCK
+call/run3  migraphx_int8kv                D=128 causal=0 S=4096: 16.0985 ms, blocks within 0.9 %, 2447 MHz, 116 W, memory 1124 MHz  LOW POWER
+call/run3  migraphx_kvcache_fp16_tuned    D=128 causal=1 S=4096: 7.6528 ms, blocks within 1.4 %, 2578 MHz, 118 W, memory 1124 MHz  LOW POWER
+call/run3  migraphx_fp8kv_inputfusion     D=128 causal=1 S=8192: 108.0143 ms, blocks within 1.0 %, 2898 MHz, 132 W, memory 772 and 875 and 1124 MHz  MEMORY CLOCK
+call/run3  migraphx_kvcache_fp16          D=128 causal=1 S=8192: 14.3614 ms, blocks within 1.7 %, 2664 MHz, 115 W, memory 1124 MHz  LOW POWER
+call/run4  migraphx_tuned                 D=64 causal=0 S=4096: 7.0643 ms, blocks within 0.7 %, 2623 MHz, 132 W, memory 1124 MHz  MEMORY CLOCK
+call/run4  ck_fmha_alt                    D=64 causal=0 S=4096: 6.4230 ms, blocks within 1.9 %, 2659 MHz, 130 W, memory 772 and 875 and 1124 MHz  MEMORY CLOCK
+call/run4  migraphx_kvcache_tuned         D=128 causal=1 S=512: 2.0232 ms, blocks within 0.5 %, 2810 MHz, 118 W, memory 1124 MHz  LOW POWER
+call/run4  migraphx_tuned                 D=128 causal=0 S=2048: 6.4567 ms, blocks within 2.1 %, 2521 MHz, 131 W, memory 875 and 1124 MHz  MEMORY CLOCK
+call/run4  mma_int8kv_fused               D=128 causal=0 S=4096: 12.3892 ms, blocks within 3.5 %, 2516 MHz, 132 W, memory 875 and 1124 MHz  MEMORY CLOCK, SPREAD
+call/run4  fkl_fp8                        D=128 causal=0 S=4096: 6.8278 ms, blocks within 3.0 %, 2407 MHz, 130 W, memory 875 and 1124 MHz  MEMORY CLOCK, SPREAD
+call/run4  ck_int8dequant                 D=128 causal=1 S=4096: 7.1549 ms, blocks within 2.0 %, 2581 MHz, 118 W, memory 1124 MHz  LOW POWER
+call/run5  ck_fmha_fp8_alt                D=64 causal=0 S=4096: 3.8595 ms, blocks within 2.2 %, 2539 MHz, 136 W, memory 875 MHz  MEMORY CLOCK
+call/run5  migraphx_tuned                 D=64 causal=0 S=4096: 6.9921 ms, blocks within 2.0 %, 2643 MHz, 131 W, memory 875 and 1124 MHz  MEMORY CLOCK
+call/run5  fkl_fp8                        D=64 causal=1 S=8192: 3.9225 ms, blocks within 1.7 %, 2569 MHz, 133 W, memory 875 MHz  MEMORY CLOCK
+call/run5  migraphx_kvcache_fp16          D=128 causal=1 S=512: 2.1112 ms, blocks within 0.5 %, 2820 MHz, 118 W, memory 1124 MHz  LOW POWER
+call/run5  ck_fmha_fp8                    D=128 causal=0 S=2048: 4.3888 ms, blocks within 0.8 %, 2559 MHz, 131 W, memory 875 MHz  MEMORY CLOCK
+call/run5  flash_fp16                     D=128 causal=1 S=2048: 6.8174 ms, blocks within 0.9 %, 3172 MHz, 132 W, memory 875 MHz  MEMORY CLOCK
+call/run5  migraphx_kvcache_fp16_tuned    D=128 causal=1 S=4096: 7.6430 ms, blocks within 1.1 %, 2578 MHz, 117 W, memory 1124 MHz  LOW POWER
+gpu/run1   aiter_triton_fp16              D=64 causal=0 S=2048: 4.8278 ms, blocks within 2.2 %, 2841 MHz, 134 W, memory 772 and 875 and 1124 MHz  MEMORY CLOCK
+gpu/run1   flash_attn                     D=64 causal=0 S=4096: 6.8017 ms, blocks within 0.7 %, 2580 MHz, 129 W, memory 875 MHz  MEMORY CLOCK
+gpu/run1   migraphx_kvcache_epilogue      D=64 causal=1 S=8192: 9.1490 ms, blocks within 1.3 %, 2447 MHz, 118 W, memory 1124 MHz  LOW POWER
+gpu/run1   migraphx_tuned                 D=128 causal=0 S=4096: 13.0485 ms, blocks within 0.4 %, 2510 MHz, 130 W, memory 875 MHz  MEMORY CLOCK
+gpu/run1   migraphx_kvcache_tuned         D=128 causal=1 S=4096: 7.7865 ms, blocks within 1.8 %, 2595 MHz, 117 W, memory 1124 MHz  LOW POWER
+gpu/run1   mma_epilogue_separate          D=128 causal=0 S=8192: 22.2894 ms, blocks within 0.7 %, 2408 MHz, 118 W, memory 1124 MHz  LOW POWER
+gpu/run2   triton                         D=64 causal=0 S=2048: 3.7190 ms, blocks within 0.5 %, 2578 MHz, 131 W, memory 875 MHz  MEMORY CLOCK
+gpu/run2   flash_attn                     D=64 causal=1 S=4096: 3.7381 ms, blocks within 2.6 %, 2549 MHz, 131 W, memory 875 MHz  MEMORY CLOCK
+gpu/run2   migraphx_kvcache_fp8kv         D=64 causal=1 S=8192: 9.6976 ms, blocks within 1.7 %, 2502 MHz, 117 W, memory 1124 MHz  LOW POWER
+gpu/run2   migraphx_fp8kv_inputfusion     D=128 causal=0 S=512: 6.6682 ms, blocks within 1.7 %, 2975 MHz, 133 W, memory 875 MHz  MEMORY CLOCK
+gpu/run2   triton                         D=128 causal=0 S=2048: 6.6536 ms, blocks within 2.3 %, 2551 MHz, 131 W, memory 875 and 1124 MHz  MEMORY CLOCK
+gpu/run2   migraphx                       D=128 causal=1 S=4096: 17.9537 ms, blocks within 3.0 %, 2608 MHz, 132 W, memory 875 and 1124 MHz  MEMORY CLOCK, SPREAD
+gpu/run2   ck_fmha_fp16                   D=128 causal=1 S=8192: 11.2422 ms, blocks within 2.6 %, 2537 MHz, 135 W, memory 772 and 875 and 1124 MHz  MEMORY CLOCK
+gpu/run3   flash_attn                     D=64 causal=0 S=2048: 3.4621 ms, blocks within 1.6 %, 2573 MHz, 132 W, memory 875 MHz  MEMORY CLOCK
+gpu/run3   migraphx_tuned                 D=64 causal=0 S=4096: 7.0409 ms, blocks within 0.5 %, 2624 MHz, 132 W, memory 1124 MHz  MEMORY CLOCK
+gpu/run3   mma_fp8kv_fused                D=64 causal=0 S=4096: 6.3233 ms, blocks within 1.1 %, 2556 MHz, 132 W, memory 1124 MHz  MEMORY CLOCK
+gpu/run3   ck_fmha                        D=64 causal=0 S=4096: 6.7499 ms, blocks within 3.1 %, 2577 MHz, 129 W, memory 875 MHz  MEMORY CLOCK, SPREAD
+gpu/run3   ck_fmha_alt                    D=64 causal=0 S=4096: 6.3995 ms, blocks within 1.4 %, 2659 MHz, 130 W, memory 772 MHz  MEMORY CLOCK
+gpu/run3   flash_attn                     D=64 causal=0 S=4096: 6.7973 ms, blocks within 0.7 %, 2580 MHz, 135 W, memory 875 MHz  MEMORY CLOCK
+gpu/run3   triton                         D=64 causal=1 S=4096: 4.0899 ms, blocks within 2.7 %, 2624 MHz, 133 W, memory 875 and 1124 MHz  MEMORY CLOCK
+gpu/run3   migraphx_kvcache               D=64 causal=1 S=8192: 9.1478 ms, blocks within 2.1 %, 2449 MHz, 118 W, memory 1124 MHz  LOW POWER
+gpu/run3   migraphx_kvcache_fp8kv         D=64 causal=1 S=8192: 9.6901 ms, blocks within 1.6 %, 2506 MHz, 114 W, memory 1124 MHz  LOW POWER
+gpu/run3   migraphx                       D=128 causal=0 S=2048: 7.7023 ms, blocks within 0.7 %, 2457 MHz, 130 W, memory 875 MHz  MEMORY CLOCK
+gpu/run3   migraphx_int8kv                D=128 causal=0 S=4096: 16.0659 ms, blocks within 0.9 %, 2450 MHz, 117 W, memory 1124 MHz  LOW POWER
+gpu/run3   flash_attn_fp16                D=128 causal=0 S=4096: 10.8200 ms, blocks within 1.6 %, 2562 MHz, 129 W, memory 772 MHz  MEMORY CLOCK
+gpu/run3   migraphx_kvcache_fp16          D=128 causal=1 S=4096: 8.0234 ms, blocks within 2.7 %, 2568 MHz, 115 W, memory 1124 MHz  LOW POWER
+gpu/run3   migraphx_fp8kv_inputfusion     D=128 causal=1 S=8192: 108.1564 ms, blocks within 0.9 %, 2887 MHz, 132 W, memory 772 and 875 and 1124 MHz  MEMORY CLOCK
+gpu/run3   migraphx_kvcache_fp16          D=128 causal=1 S=8192: 14.2878 ms, blocks within 3.0 %, 2668 MHz, 141 W, memory 1124 MHz  SPREAD
+gpu/run4   triton_fp8                     D=64 causal=0 S=2048: 5.1717 ms, blocks within 0.3 %, 2896 MHz, 128 W, memory 875 and 1124 MHz  MEMORY CLOCK
+gpu/run4   aiter_triton_fp16              D=64 causal=0 S=2048: 4.7476 ms, blocks within 0.3 %, 2890 MHz, 131 W, memory 772 MHz  MEMORY CLOCK
+gpu/run4   ck_fmha_fp16                   D=64 causal=1 S=8192: 6.5048 ms, blocks within 1.4 %, 2524 MHz, 130 W, memory 875 MHz  MEMORY CLOCK
+gpu/run4   migraphx_int8kv_inputfusion    D=128 causal=1 S=1024: 6.1980 ms, blocks within 2.5 %, 2548 MHz, 134 W, memory 875 and 1124 MHz  MEMORY CLOCK
+gpu/run4   migraphx_kvcache_epilogue      D=128 causal=1 S=2048: 5.3374 ms, blocks within 1.7 %, 2552 MHz, 118 W, memory 1124 MHz  LOW POWER
+gpu/run4   migraphx_fp16                  D=128 causal=1 S=2048: 8.3298 ms, blocks within 2.4 %, 2829 MHz, 133 W, memory 875 MHz  MEMORY CLOCK
+gpu/run4   migraphx_kvcache               D=128 causal=1 S=2048: 5.4039 ms, blocks within 1.0 %, 2543 MHz, 118 W, memory 1124 MHz  LOW POWER
+gpu/run4   aiter_triton_fp16              D=128 causal=0 S=4096: 12.1878 ms, blocks within 0.8 %, 2584 MHz, 135 W, memory 772 MHz  MEMORY CLOCK
+gpu/run4   mma_raw                        D=128 causal=0 S=4096: 10.9567 ms, blocks within 2.5 %, 2434 MHz, 128 W, memory 772 and 1124 MHz  MEMORY CLOCK
+gpu/run4   triton_fp8                     D=128 causal=1 S=4096: 7.5962 ms, blocks within 2.7 %, 2732 MHz, 128 W, memory 772 and 875 and 1124 MHz  MEMORY CLOCK
+gpu/run4   migraphx_fp8kv_inputfusion     D=128 causal=1 S=8192: 108.0228 ms, blocks within 0.8 %, 2890 MHz, 132 W, memory 772 and 875 and 1124 MHz  MEMORY CLOCK
+gpu/run4   migraphx_kvcache_int8kv_tuned  D=128 causal=1 S=8192: 14.5479 ms, blocks within 1.6 %, 2582 MHz, 116 W, memory 1124 MHz  LOW POWER
+gpu/run5   fkl_fp8                        D=64 causal=0 S=2048: 1.9542 ms, blocks within 0.8 %, 2521 MHz, 133 W, memory 875 MHz  MEMORY CLOCK
+gpu/run5   mma_int8kv_fused               D=64 causal=0 S=4096: 6.3221 ms, blocks within 0.6 %, 2590 MHz, 130 W, memory 875 and 1124 MHz  MEMORY CLOCK
+gpu/run5   flash_attn                     D=64 causal=0 S=4096: 6.7940 ms, blocks within 0.5 %, 2583 MHz, 132 W, memory 875 MHz  MEMORY CLOCK
+gpu/run5   migraphx_tuned                 D=64 causal=0 S=4096: 7.0382 ms, blocks within 0.4 %, 2626 MHz, 132 W, memory 1124 MHz  MEMORY CLOCK
+gpu/run5   migraphx_fp8kv_inputfusion     D=64 causal=1 S=8192: 58.0040 ms, blocks within 0.5 %, 2968 MHz, 130 W, memory 875 and 1124 MHz  MEMORY CLOCK
+gpu/run5   migraphx_kvcache_fp8kv         D=64 causal=1 S=8192: 9.6577 ms, blocks within 1.4 %, 2508 MHz, 118 W, memory 1124 MHz  LOW POWER
+gpu/run5   mma_fp8kv_fused                D=128 causal=0 S=2048: 5.9713 ms, blocks within 0.6 %, 2548 MHz, 132 W, memory 875 MHz  MEMORY CLOCK
+gpu/run5   mma_raw                        D=128 causal=0 S=4096: 10.7735 ms, blocks within 1.7 %, 2438 MHz, 131 W, memory 772 MHz  MEMORY CLOCK
+gpu/run5   mma_epilogue_separate          D=128 causal=0 S=8192: 22.2494 ms, blocks within 0.7 %, 2412 MHz, 114 W, memory 1124 MHz  LOW POWER
+8530 timed rows, 0 without a sample; median power 132 W; LOW POWER: 24, LOW CLOCK: 0, MEMORY CLOCK: 61, SPREAD: 5

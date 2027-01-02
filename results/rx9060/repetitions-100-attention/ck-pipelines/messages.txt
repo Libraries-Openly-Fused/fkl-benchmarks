@@ -1,0 +1,21 @@
+== qr: compiles
+== async: does not compile
+include/ck_tile/core/arch/amd_buffer_addressing_builtins.hpp:1940:5: error: '__builtin_amdgcn_raw_ptr_buffer_load_lds' needs target feature vmem-to-lds-load-insts
+1 error generated when compiling for gfx1200.
+== trload: does not compile
+include/ck_tile/core/arch/amd_buffer_addressing_builtins.hpp:1916:19: error: static assertion failed due to requirement 'bytes == 4': wrong! not implemented vector size
+include/ck_tile/core/arch/amd_buffer_addressing_builtins.hpp:1942:46: error: invalid size value
+2 errors generated when compiling for gfx1200.
+== whole: does not compile
+include/ck_tile/ops/fmha/pipeline/block_fmha_pipeline_qr_ks_vs_whole_k_prefetch_default_policy.hpp:78:39: error: no member named 'kKPerThread' in 'ck_tile::core::arch::mma::WaveWiseMmaPipeline<__bf16, __bf16, float, 16, 16, 16, ck_tile::core::arch::mma::MmaAccumPolicy::ROW_MAJOR, true, 1, 1, 1>::WarpGemmAttribute'
+include/ck_tile/ops/fmha/pipeline/block_fmha_pipeline_qr_ks_vs_whole_k_prefetch_default_policy.hpp:126:22: error: constexpr if condition is not a constant expression
+include/ck_tile/ops/fmha/pipeline/block_fmha_pipeline_qr_ks_vs_whole_k_prefetch_default_policy.hpp:206:27: error: constexpr variable 'kKPack' must be initialized by a constant expression
+include/ck_tile/ops/fmha/pipeline/block_fmha_pipeline_qr_ks_vs_whole_k_prefetch_default_policy.hpp:214:27: error: no matching function for call to 'GetQKWarpGemmKPerThreadSize'
+include/ck_tile/ops/fmha/pipeline/block_fmha_pipeline_qr_ks_vs_whole_k_prefetch_default_policy.hpp:216:27: error: static assertion expression is not an integral constant expression
+include/ck_tile/ops/fmha/pipeline/block_fmha_pipeline_qr_ks_vs_whole_k_prefetch_default_policy.hpp:222:27: error: static assertion expression is not an integral constant expression
+include/ck_tile/ops/fmha/pipeline/block_fmha_pipeline_qr_ks_vs_whole_k_prefetch_default_policy.hpp:88:39: error: no member named 'kKPerThread' in 'ck_tile::core::arch::mma::WaveWiseMmaPipeline<__bf16, __bf16, float, 16, 16, 16, ck_tile::core::arch::mma::MmaAccumPolicy::ROW_MAJOR, true, 1, 1, 1>::WarpGemmAttribute'
+include/ck_tile/ops/fmha/pipeline/block_fmha_pipeline_qr_ks_vs_whole_k_prefetch_default_policy.hpp:238:40: error: constexpr variable 'kKPack' must be initialized by a constant expression
+include/ck_tile/ops/fmha/kernel/fmha_fwd_kernel.hpp:2276:29: error: variable length array declaration cannot have 'static' storage duration
+include/ck_tile/ops/fmha/kernel/fmha_fwd_kernel.hpp:241:61: error: no member named 'kHasSink' in 'ck_tile::BlockFmhaPipelineQRKSVSWholeKPrefetch<ck_tile::BlockFmhaPipelineProblem<__bf16, __bf16, __bf16, float, float, __bf16, unsigned char, float, __bf16, float, __bf16, ck_tile::TileFmhaShape<ck_tile::sequence<128, 64, 32, 64, 32, 64>, ck_tile::sequence<4, 1, 1>, ck_tile::sequence<16, 16, 16>, ck_t
+include/ck_tile/ops/fmha/kernel/fmha_fwd_kernel.hpp:2293:39: error: reference to __host__ variable 'kHasSink' in __device__ function
+11 errors generated when compiling for gfx1200.
