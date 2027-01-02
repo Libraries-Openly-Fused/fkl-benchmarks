@@ -23,7 +23,8 @@
 //                                kernel of cutlass_fp8dequant) writes them in bf16, then the same three kernels. The main loops of the example have no place for it: wgmma reads K and V from the shared
 //                                memory into which TMA has loaded them, and the only function of the caller in the loop, before_softmax, gets the scores
 // The kernels are used as the driver uses them: the same builder, device class and default options. The types are template arguments that the driver sets: here input and output are bf16 (the driver has fp16).
-// No line of the example changes. Every kernel of the example also writes the log-sum-exp, one fp32 per query, and has no option without it: the rows have a buffer for it.
+// No line of the example changes. The example's own epilogue also writes the log-sum-exp, one fp32 per query, and has no option without it: the rows *_bf16 and *_fp8dequant have a buffer for it. AffineEpilogue
+// does not write it, so the rows *_epilogue_fused do the work of FKL's row, and not more.
 // This file is compiled with the example's own flag --use_fast_math; the fp32 reference and the separate kernel are in e16_cutlass77_reference.cu, without the flag, as in every E16 program. No FKL object.
 // Environment: E16's variables (E16_INPUT_DIR, E16_VARIANTS, E16_DIMS, E16_SEQS, E16_CAUSAL, E16_TOKENS, E16_ITERS, E16_BLOCK_MS, E16_WARMUP, E16_WARMUP_MS, E16_ROTATE, E16_PROFILE, E16_GPU_TIME, E16_EPI_A, E16_EPI_B).
 #include <common/main.h>
@@ -125,9 +126,9 @@ struct Runner {
         hw.sm_count = cutlass::KernelHardwareInfo::query_device_multiprocessor_count(0);
         const auto in = [](const __nv_bfloat16* p) { return reinterpret_cast<const Bf16*>(p); };
         const auto arguments = [&] {
-            // {problem, {Q, K, V with their strides}, {O, LSE with their strides, and a and b for AffineEpilogue}, the GPU}; the scale of the softmax is 1/sqrt(D), computed by the example
+            // {problem, {Q, K, V with their strides}, {O, LSE with their strides}, the GPU}, and for AffineEpilogue {O with its strides, a, b}; the scale of the softmax is 1/sqrt(D), computed by the example
             if constexpr (STEP == Step::AFFINE_FUSED) {
-                return typename Operation::Arguments{problem, {in(b.q), stride, in(b.k), stride, in(b.v), stride}, {reinterpret_cast<Bf16*>(b.o), stride, b.lse, strideLSE, epiA, epiB}, hw};
+                return typename Operation::Arguments{problem, {in(b.q), stride, in(b.k), stride, in(b.v), stride}, {reinterpret_cast<Bf16*>(b.o), stride, epiA, epiB}, hw};
             } else {
                 return typename Operation::Arguments{problem, {in(b.q), stride, in(b.k), stride, in(b.v), stride}, {reinterpret_cast<Bf16*>(b.o), stride, b.lse, strideLSE}, hw};
             }
@@ -148,7 +149,7 @@ struct Runner {
         text << (STEP == Step::FP8_DEQUANT ? "K and V from e4m3 to bf16 in a separate kernel (dequantKVe4m3x16); then " : "") << "both products in bf16; CUTLASS " << CUTLASS_MAJOR << "."
              << CUTLASS_MINOR << "." << CUTLASS_PATCH << " example 88; " << what << "; tiles " << TILE_Q << " x " << TILE_KV
              << (STEP == Step::AFFINE_FUSED ? "; o * a + b in the epilogue of the kernel (AffineEpilogue: CUTLASS's store with its visitors)" : "")
-             << "; output bf16; writes the log-sum-exp too; shared storage " << F::Kernel::SharedStorageSize << " B";
+             << "; output bf16; " << (STEP == Step::AFFINE_FUSED ? "no log-sum-exp" : "writes the log-sum-exp too") << "; shared storage " << F::Kernel::SharedStorageSize << " B";
         const int warps = F::Kernel::MaxThreadsPerBlock / 32;
         clearOutput();
         launch(prepare());
@@ -260,9 +261,9 @@ int launch() {
         fklb::AttentionRepetitions repetitions("e16_cutlass88");
         fklb::CsvWriter csv("e16_cutlass88.csv", fklb::gpuTime.title("E16 with CUTLASS's example 88 (attention for Hopper), in bf16"), E16_LIBRARY_COLUMNS,
                             std::string(E16_LIBRARY_COMMON_NOTES) + "; the rows are the kernels that the driver of the example runs for D = 64 (cutlass88_tma_bf16, cutlass88_cooperative_bf16, cutlass88_pingpong_bf16) and "
-                            "for D = 128 (the last two), with its tiles and default options, in bf16 (the driver has fp16), batches = BH, heads = 1; all also write the log-sum-exp (one fp32 per query): the example has "
-                            "no option without it; cutlass88_*_epilogue_fused = the same kernels with o * " + envString("E16_EPI_A", "1.25") + " + " + envString("E16_EPI_B", "0.5") + " in their epilogue, in "
-                            "fp32 before the conversion to bf16 (AffineEpilogue of this program: CUTLASS's store with a tree of its visitors, a and b at run time); cutlass88_*_fp8dequant = "
+                            "for D = 128 (the last two), with its tiles and default options, in bf16 (the driver has fp16), batches = BH, heads = 1; all but cutlass88_*_epilogue_fused also write the log-sum-exp (one fp32 per query): the "
+                            "example's epilogue has no option without it; cutlass88_*_epilogue_fused = the same kernels with o * " + envString("E16_EPI_A", "1.25") + " + " + envString("E16_EPI_B", "0.5") + " in their epilogue, in "
+                            "fp32 before the conversion to bf16 (AffineEpilogue of this program: CUTLASS's store with a tree of its visitors, a and b at run time, and no log-sum-exp); cutlass88_*_fp8dequant = "
                             "dequantKVe4m3x16<D> (e4m3 x fp32 per-token scale -> bf16, K and V in one separate kernel, as in cutlass_fp8dequant), then the same kernels, the error against the fp32 attention of "
                             "the dequantised K and V; compiled with the example's --use_fast_math, the reference and the separate kernel without it; ORDER in this program: the rows of a D are rotated by "
                             "(configuration index + E16_ROTATE) mod their number; columns block_q, block_kv = the tile, num_warps = the warps of a block, 4 of which only load in the cooperative and the pingpong kernel" + inputNotes);

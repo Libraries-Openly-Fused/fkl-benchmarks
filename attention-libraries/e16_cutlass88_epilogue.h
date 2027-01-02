@@ -19,7 +19,8 @@
 //   - the operation that CUTLASS's CollectiveBuilder gets: the example's is LinearCombination without a source, alpha * acc with alpha = 1. Here it is a * acc + b, a tree of CUTLASS's own visitors
 //     (Sm90EVT). The product with alpha becomes a fused multiply-add, and nothing else is added
 //   - the arguments have a and b, which are known at run time
-// Everything else does what the example does: the store through shared memory and TMA is CUTLASS's, and the log-sum-exp is written too.
+//   - it does not write the log-sum-exp, one fp32 per query, which nobody reads here and which FKL's rows do not write either. Then the compiler also drops its calculation in the main loop's last step
+// The store through shared memory and TMA is CUTLASS's, as in the example.
 // The notice of the example, from which this class is derived:
 
 /***************************************************************************************************
@@ -64,7 +65,6 @@ struct AffineEpilogue {
     using Affine = cutlass::epilogue::fusion::Sm90EVT<
         cutlass::epilogue::fusion::Sm90Compute<cutlass::homogeneous_multiply_add, Element, ElementAccumulator, cutlass::FloatRoundStyle::round_to_nearest>, Scalar, cutlass::epilogue::fusion::Sm90AccFetch, Scalar>;
     using StrideO = cute::tuple<int, cute::_1, cute::tuple<int, int>>;
-    using StrideLSE = cute::tuple<cute::_1, cute::tuple<int, int>>;
     static constexpr int Alignment = 16 / sizeof(Element);
     using Store = typename cutlass::epilogue::collective::CollectiveBuilder<
         cutlass::arch::Sm90, cutlass::arch::OpClassTensorOp, TileShape, cute::Shape<cute::_1, cute::_1, cute::_1>, cutlass::epilogue::collective::EpilogueTileAuto, ElementAccumulator, ElementAccumulator,
@@ -79,50 +79,28 @@ struct AffineEpilogue {
     struct Arguments {
         Element* o;
         StrideO strideO;
-        ElementAccumulator* lse;
-        StrideLSE strideLSE;
         ElementAccumulator a, b;
     };
-    struct Params {
-        ElementAccumulator* lse;
-        StrideLSE strideLSE;
-        typename Store::Params store;
-    };
+    using Params = typename Store::Params;
 
     template <class ProblemShape>
     static Params to_underlying_arguments(const ProblemShape& problem, const Arguments& args, void* workspace = nullptr) {
         const auto shapeO = cute::make_shape(cute::get<2>(problem), cute::get<4>(problem), 1, cute::make_shape(cute::get<0>(problem), cute::get<1>(problem)));
         const typename Store::Arguments storeArgs{{{{args.a}}, {}, {{args.b}}, {}}, args.o, args.strideO, args.o, args.strideO};
-        return Params{args.lse, args.strideLSE, Store::to_underlying_arguments(shapeO, storeArgs, workspace)};
+        return Store::to_underlying_arguments(shapeO, storeArgs, workspace);
     }
 
     template <class Tile, class BlockCoord, class Result, class TiledMma, class ProblemShape>
     CUTLASS_DEVICE void operator()(const Tile& tile, const BlockCoord& block, const Result& result, const TiledMma& mma, const ProblemShape& problem, const Params& params, LoadPipeline loadPipeline,
                                    TensorStorage& storage) {
-        const auto batches = cute::make_shape(cute::get<0>(problem), cute::get<1>(problem));
-        // the log-sum-exp: one thread per row writes it, for the rows that exist
-        const auto thread = mma.get_thread_slice(threadIdx.x);
-        const cute::Tensor allLSE = cute::make_tensor(cute::make_gmem_ptr(params.lse), cute::make_shape(cute::get<2>(problem), cute::get<1>(tile), batches),
-                                                      cute::make_stride(cute::_1{}, cute::_0{}, cute::get<1>(params.strideLSE)));
-        const cute::Tensor tilesLSE = cute::local_tile(allLSE, tile, cute::make_coord(cute::_, cute::_, cute::_), cute::Step<cute::_1, cute::_1, cute::Underscore>{});
-        cute::Tensor threadLSE = thread.partition_C(tilesLSE(cute::_, cute::_, cute::get<0>(block), cute::get<1>(block), cute::get<2>(block)));
-        const cute::Tensor threadCoord = thread.partition_C(cute::make_identity_tensor(cute::take<0, 2>(tile)));
-        if (cute::get<1>(threadCoord(cute::_0{})) == 0) {
-            cute::Tensor rowsLSE = cute::make_tensor(threadLSE.data(), cutlass::fmha::collective::layout_acc_mn(mma, threadLSE.layout()));
-            const cute::Tensor rowsCoord = cute::make_tensor(threadCoord.data(), cutlass::fmha::collective::layout_acc_mn(mma, threadCoord.layout()));
-            CUTLASS_PRAGMA_UNROLL
-            for (int i = 0; i < cute::size<0>(rowsLSE); ++i) {
-                if (cute::get<0>(rowsCoord(i)) + cute::get<0>(block) * cute::get<0>(tile) < cute::get<2>(problem)) { rowsLSE(i, cute::_0{}) = cute::get<1>(result)(i); }
-            }
-        }
-        // the output, a * acc + b: CUTLASS's epilogue stores it
-        Store store(params.store, storage);
+        Store store(params, storage);
         typename Store::StorePipeline::Params storePipelineParams;
         storePipelineParams.always_wait = true;
         typename Store::StorePipeline storePipeline(storePipelineParams);
         const auto [loadState, storeState] =
             store.store(loadPipeline, typename Store::LoadPipelineState{}, storePipeline, cutlass::make_producer_start_state<typename Store::StorePipeline>(),
-                        cute::make_shape(cute::get<2>(problem), cute::get<4>(problem), cute::_, batches), tile, cute::make_coord(cute::get<0>(block), cute::_0{}, cute::_, cute::get<2>(block)),
+                        cute::make_shape(cute::get<2>(problem), cute::get<4>(problem), cute::_, cute::make_shape(cute::get<0>(problem), cute::get<1>(problem))), tile,
+                        cute::make_coord(cute::get<0>(block), cute::_0{}, cute::_, cute::get<2>(block)),
                         cute::get<0>(result), mma, threadIdx.x % cutlass::NumThreadsPerWarpGroup, storage);
         store.store_tail(loadPipeline, loadState, storePipeline, storeState);
     }
