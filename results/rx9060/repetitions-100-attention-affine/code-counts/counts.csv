@@ -1,0 +1,9 @@
+row,file,regions,function_definition_lines,statements,physical_lines,gpu_code,gpu_code_at,own_compiler,own_compiler_at
+mma_epilogue_fused,attention-rocm/e16_rocm_fkl.hip,scale=50-51; operations=104-113; call=115-117,,5,15,no,,no,
+mma_epilogue_separate,attention-rocm/e16_rocm_fkl.hip,scale=50-51; operations=121-130; call=132-135; gpu affineBf16=37-40,37,10,20,yes,attention-rocm/e16_rocm_fkl.hip:37 __global__ affineBf16,no,
+ck_epilogue,attention-rocm/e16_rocm_ck.hip,traits=98-108; arguments=109-113; arguments=119-126; arguments=131-137; size=208; call=214-215; gpu affineBf16x8=75-87,75,45,47,yes,attention-rocm/e16_rocm_ck.hip:75 __global__ affineBf16x8,no,
+ck_epilogue_fused,attention-rocm/e16_rocm_ck.hip,traits=98-108; arguments=109-113; arguments=119-126; arguments=131-137; call=224,,32,32,no,,no,
+ck_tile,attention-rocm/e16_rocm_ck_tile.hip.in,types=22-27; launch=29-32,29,8,10,no,,no,
+ck_affine_epilogue,attention-rocm/e16_rocm_ck_tile.h,constants=30; gpu epilogue=32-38,35,4,8,yes,attention-rocm/e16_rocm_ck_tile.h:35 CK_TILE_DEVICE operator(),no,
+migraphx_epilogue,results/rx9060/repetitions-100-attention/code-counts/migraphx_user.cpp,graph and call=60-82; graph and call=84-90,,30,30,no,,no,
+migraphx_epilogue_tuned,results/rx9060/repetitions-100-attention/code-counts/migraphx_user.cpp,graph and call=60-90,,31,31,no,,no,
