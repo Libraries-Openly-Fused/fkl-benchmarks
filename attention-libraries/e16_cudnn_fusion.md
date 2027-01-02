@@ -1,9 +1,9 @@
 # Which steps does cuDNN do in one graph with the attention?
 
-`e16_cudnn_fusion.cu` asks cuDNN for two things: `o * a + b` after the attention, and K and V converted from FP8 (one scale per token) before it, each in ONE graph with the attention.
+`e16_cudnn_fusion.cu` asks cuDNN for two things, each as pointwise steps in ONE graph with the attention: `o * a + b` after it, and the conversion of K and V from FP8 (one scale per token) before it.
 This page has the answers of cuDNN 9.29.0 through cudnn-frontend 1.35.1, in the 20 configurations of E16 (D 64 and 128, S 512 to 8192, with and without the causal mask). It has no times.
 
-| GPU | how it was asked | attention alone | with the affine step | with K and V from FP8 |
+| GPU | how it was asked | attention alone | with the affine step | with a pointwise step that converts K and V from FP8 |
 |---|---|---|---|---|
 | RTX 4090, compute capability 8.9 | on the GPU, 2027-01-02 | builds, 20 of 20 | no, 0 of 20 | no, 0 of 20 |
 | RTX 5050, compute capability 12.0 | on the GPU, 2027-01-02 | builds, 20 of 20 | no, 0 of 20 | no, 0 of 20 |
@@ -13,6 +13,17 @@ This page has the answers of cuDNN 9.29.0 through cudnn-frontend 1.35.1, in the 
 
 - **The composite attention with the affine step** is accepted, but no plan builds: the compilation of cuDNN's own kernel fails (`CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED`).
 - **All other graphs** are refused before that: by cudnn-frontend when the output between the steps is fp32 and cuDNN chooses the implementation, otherwise because cuDNN has no engine for the graph.
+
+## K and V in FP8: there is another form, which this program does not ask for
+
+The answers above are for a pointwise step in the same graph. In the other form there is no such step: the attention itself takes K and V in FP8, with their scales as two more inputs (`descale_k`, `descale_v`),
+and its kernel converts them. The row `cudnn_fp8kv_bi_python` of `pytorch-attention/e16_baselines.py` has this form, and it is the one for the H200: cuDNN's Python engines (cudnn-frontend 1.35.1, cuDNN 9.24)
+have a kernel for it on compute capability 9.0, built without a GPU in 20 of 20 configurations, but none on 8.9 (asked without a GPU, 0 of 20) and none on 12.0 (on the RTX 5050 itself, 2026-12-26, and again
+without a GPU, 0 of 20).
+
+- The graph has to ask for the numerical note `BATCH_INVARIANT`. Without it, as in the row `cudnn_fp8kv_python`, cuDNN has no kernel for this form on 9.0 either (0 of 20).
+- The attention in bf16 was the control, and it was built in 20 of 20 configurations for each of the three.
+- For 9.0 this also is an indication until the H200 has run it: the kernel was built and not run.
 
 ## If a graph with a step is built
 

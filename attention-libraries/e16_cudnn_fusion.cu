@@ -16,12 +16,14 @@
 // On compute capability 8.9 and 12.0 cuDNN 9.29 built no such graph (see e16_cudnn.cu). This program asks the same questions on any GPU. No row, no time.
 //   attention            the attention alone, as in cudnn_sdpa. The control: it has to build, and its output is the reference of the others
 //   attention_affine     o * a + b after the attention: the output of the attention is a virtual tensor in fp32, or (_bf16) in bf16
-//   kv_fp8_attention     K and V in e4m3 with one fp32 scale per token, multiplied and converted to bf16, then the attention
+//   kv_fp8_attention     K and V in e4m3 with one fp32 scale per token, multiplied and converted to bf16 by a pointwise step, then the attention
 // each with the implementation that cuDNN chooses itself (auto) and with the composite one, heuristics mode A and then its fallback, the first plan that builds. A graph that builds runs once, and its
 // output is compared with the reference; the control itself is compared with four rows calculated on the CPU, and in every configuration the program proves that the comparison sees a missing a, b, or
 // scale of K or V. What cuDNN refuses is printed once per message, as it says it. The last lines have the answers.
 // It also writes cuDNN's own description of the GPU, e16_cudnn_device.json (CUDNN_ATTR_DEVICEPROP_JSON_REPRESENTATION). With E16_CUDNN_DEVICE=<such a file> it builds the graphs for that GPU and needs none.
 // With a file whose deviceVer was changed by hand the answers are an indication, not a proof: only the GPU itself decides. The answers so far: e16_cudnn_fusion.md
+// A "no" for kv_fp8_attention is only for this form, a pointwise step in the same graph. In another form, which this program does not ask for, the attention itself takes K and V in e4m3 with their scales
+// (descale_k, descale_v): the row cudnn_fp8kv_bi_python of pytorch-attention/e16_baselines.py has it on the H200. cuDNN's Python engines have a kernel for it on 9.0, and none on 8.9 and 12.0.
 // Environment: E16_CUDNN_DEVICE, E16_DIMS, E16_SEQS, E16_CAUSAL, E16_TOKENS, with E16's defaults.
 #include <common/main.h>
 
