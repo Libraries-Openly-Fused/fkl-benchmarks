@@ -1,0 +1,27 @@
+rows: 185 in the start for the whole call, 185 in the one for the GPU time, the same: yes
+  mma_raw 20, mma_epilogue_fused 20, mma_epilogue_separate 20, ck_fmha 20, ck_fmha_alt 15, ck_epilogue 20, ck_epilogue_fused 20, migraphx_epilogue 20, migraphx_epilogue_tuned 10, migraphx_kvcache_epilogue 10, migraphx_kvcache_epilogue_tuned 10
+columns with four values: mma_epilogue_fused, mma_epilogue_separate, ck_epilogue, ck_epilogue_fused
+
+D  64 no mask S  512 | mean error 7.336e-04 7.737e-04 7.754e-04 7.365e-04 | largest 4.08e-03 4.46e-03 4.46e-03 4.08e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c0_m128_n64_k16_64_w4_on1; ck_epilogue: chosen tile, the same tile
+D  64 no mask S 1024 | mean error 7.324e-04 7.666e-04 7.668e-04 7.336e-04 | largest 3.91e-03 4.01e-03 3.92e-03 3.90e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c0_m256_n64_k32_64_w8_on1; ck_epilogue: chosen tile, the same tile
+D  64 no mask S 2048 | mean error 7.303e-04 7.603e-04 7.606e-04 7.307e-04 | largest 3.88e-03 4.64e-03 4.64e-03 3.93e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c0_m256_n64_k32_64_w8_on1; ck_epilogue: chosen tile, the same tile
+D  64 no mask S 4096 | mean error 7.257e-04 7.545e-04 7.545e-04 7.259e-04 | largest 3.94e-03 4.68e-03 4.68e-03 4.01e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c0_m256_n64_k32_64_w8_on1; ck_epilogue: chosen tile, the same tile
+D  64 no mask S 8192 | mean error 7.243e-04 7.528e-04 7.529e-04 7.243e-04 | largest 3.88e-03 4.34e-03 4.34e-03 3.88e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c0_m256_n64_k32_64_w8_on1; ck_epilogue: chosen tile, the same tile
+D  64 causal  S  512 | mean error 7.615e-04 8.279e-04 8.310e-04 7.667e-04 | largest 7.81e-03 1.19e-02 1.19e-02 7.81e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c1_m64_n64_k16_64_w4_on1; ck_epilogue: chosen tile, the same tile
+D  64 causal  S 1024 | mean error 7.398e-04 7.923e-04 7.948e-04 7.430e-04 | largest 7.81e-03 1.34e-02 1.34e-02 7.81e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c1_m64_n64_k16_64_w4_on1; ck_epilogue: chosen tile, the same tile
+D  64 causal  S 2048 | mean error 7.400e-04 7.797e-04 7.814e-04 7.419e-04 | largest 7.98e-03 1.26e-02 1.26e-02 7.98e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c1_m128_n64_k16_64_w4_on1; ck_epilogue: chosen tile, the same tile
+D  64 causal  S 4096 | mean error 7.340e-04 7.688e-04 7.697e-04 7.350e-04 | largest 7.91e-03 1.14e-02 1.14e-02 7.91e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c1_m128_n64_k32_64_w4_on1; ck_epilogue: chosen tile, the same tile
+D  64 causal  S 8192 | mean error 7.244e-04 7.564e-04 7.569e-04 7.250e-04 | largest 8.36e-03 1.21e-02 1.21e-02 8.36e-03 | GPU operations 1 2 2 1 | bf16affine_d64_c1_m128_n64_k32_64_w4_on1; ck_epilogue: chosen tile, the same tile
+D 128 no mask S  512 | mean error 7.402e-04 7.642e-04 7.666e-04 7.426e-04 | largest 3.75e-03 4.56e-03 4.60e-03 3.75e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c0_m256_n64_k64_64_w16_o8; ck_epilogue: chosen tile, the same tile
+D 128 no mask S 1024 | mean error 7.383e-04 7.568e-04 7.576e-04 7.392e-04 | largest 2.58e-03 3.47e-03 3.36e-03 2.58e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c0_m256_n64_k64_64_w16_o8; ck_epilogue: CK's own choice, the same tile
+D 128 no mask S 2048 | mean error 7.343e-04 7.498e-04 7.502e-04 7.347e-04 | largest 2.22e-03 3.25e-03 3.31e-03 2.22e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c0_m256_n64_k64_64_w16_o8; ck_epilogue: chosen tile, the same tile
+D 128 no mask S 4096 | mean error 7.343e-04 7.489e-04 7.489e-04 7.344e-04 | largest 2.15e-03 3.21e-03 3.13e-03 2.17e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c0_m256_n64_k64_64_w16_o8; ck_epilogue: CK's own choice, the same tile
+D 128 no mask S 8192 | mean error 7.305e-04 7.445e-04 7.445e-04 7.306e-04 | largest 2.07e-03 3.17e-03 3.20e-03 2.09e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c0_m256_n64_k64_64_w16_o8; ck_epilogue: CK's own choice, the same tile
+D 128 causal  S  512 | mean error 7.587e-04 8.095e-04 8.126e-04 7.624e-04 | largest 7.81e-03 1.02e-02 1.02e-02 7.81e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c1_m64_n64_k64_64_w4_o6; ck_epilogue: chosen tile, the same tile
+D 128 causal  S 1024 | mean error 7.494e-04 7.843e-04 7.867e-04 7.519e-04 | largest 8.21e-03 1.12e-02 1.12e-02 8.21e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c1_m64_n64_k64_32_w4_o6; ck_epilogue: chosen tile, the same tile
+D 128 causal  S 2048 | mean error 7.425e-04 7.684e-04 7.697e-04 7.440e-04 | largest 8.92e-03 1.19e-02 1.19e-02 8.92e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c1_m64_n64_k64_32_w4_o6; ck_epilogue: chosen tile, the same tile
+D 128 causal  S 4096 | mean error 7.374e-04 7.581e-04 7.588e-04 7.381e-04 | largest 8.10e-03 1.01e-02 1.01e-02 8.10e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c1_m256_n64_k64_64_w16_o8; ck_epilogue: CK's own choice, the same tile
+D 128 causal  S 8192 | mean error 7.325e-04 7.501e-04 7.506e-04 7.329e-04 | largest 7.82e-03 1.18e-02 1.18e-02 7.82e-03 | GPU operations 1 2 2 1 | bf16affine_d128_c1_m256_n64_k64_64_w16_o8; ck_epilogue: CK's own choice, the same tile
+
+ck_epilogue_fused over mma_epilogue_fused: mean error 1.000 to 1.007, largest error 0.998 to 1.018; over ck_epilogue: mean error 0.923 to 0.981
+NaN 0; configurations 20; all checks hold

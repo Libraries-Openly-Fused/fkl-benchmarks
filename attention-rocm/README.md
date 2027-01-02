@@ -24,7 +24,7 @@ rows: 8 values per thread for the affine step, 16 for the conversion, K and V in
 `ck_epilogue_fused` has the affine step inside CK's attention kernel. CK's kernel template takes the epilogue, the part that stores the output, as a template parameter, and its README names steps after the attention as the
 use of it. The row's epilogue (`CkAffineEpilogue` in `e16_rocm_ck_tile.h`) computes o * 1.25 + 0.5 on the fp32 sums and then calls CK's own epilogue, so there is one rounding to bf16, as in FKL's fused row. CK's sources are
 unchanged. Every configuration has the tile that `ck_epilogue` uses there, CK's own choice included, put together from CK's template (`bf16affine` in `ck_tiles.txt`). The kernel passes no arguments to an epilogue, so 1.25 and 0.5
-are constants of CK's kernel. In FKL's row they are values at run time. Constants can only make CK faster.
+are constants of CK's kernel. They are constants in MIGraphX's graph too (literals). In FKL's kernel they are values at run time, read from the kernel's arguments. So this difference can only help the others, not FKL.
 
 CK's attention kernel has no such place for K and V in one byte with one scale per token: its matrix products take the same kind of format for Q and K and for the probabilities and V, the functions per element that the kernel
 passes for K and V are the identity, and its scales for fp8 are one per tensor or one per block of N0 keys or more. So the conversion for CK is a kernel before the attention.

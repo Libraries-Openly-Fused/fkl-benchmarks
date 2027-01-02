@@ -1,0 +1,62 @@
+program 530e4738e6307adee04a4ffa7fbc35bb00b71300e4778701e8401c7b90708a1b
+14 kernels with the affine step; registers and memory: sgpr_count, vgpr_count, group_segment_fixed_size, private_segment_fixed_size, kernarg_segment_size, sgpr_spill_count, vgpr_spill_count
+
+bf16affine_d128_c0_m256_n64_k64_64_w16_o8: 2005 instructions; 58 168 26736 0 400 0 0
+  against CK's library: fmha_fwd_d128_bf16_batch_b256x64x64x128x64x128_r16x1x1_r16x1x1_w16x16x16_w16x16x16_o8_qr_vr_pssk_nlogits_nbias_nmask_nlse_ndropout_nskip_nqscale_ntrload_nsink
+    1915 instructions; operations that differ: s_delay_alu 145 -> 155, v_fma_f32 39 -> 103; between the first and the last matrix instruction 418 and 418 operations, the same; registers and memory the same
+  against ck_tiles.txt: bf16_d128_c0_m256_n64_k64_64_w16_o8
+    1915 instructions; operations that differ: s_delay_alu 145 -> 155, v_fma_f32 39 -> 103; between the first and the last matrix instruction 418 and 418 operations, the same; registers and memory the same
+
+bf16affine_d128_c0_m64_n64_k32_32_w4_o6: 1983 instructions; 73 221 9216 0 400 0 0
+  against CK's library: fmha_fwd_d128_bf16_batch_b64x64x32x128x32x128_r4x1x1_r4x1x1_w16x16x16_w16x16x16_o6_qr_vr_pssk_nlogits_nbias_nmask_nlse_ndropout_nskip_nqscale_ntrload_nsink
+    1891 instructions; operations that differ: s_delay_alu 94 -> 103, v_fma_f32 39 -> 103; between the first and the last matrix instruction 238 and 238 operations, the same; registers and memory the same
+
+bf16affine_d128_c1_m256_n64_k64_64_w16_o8: 2182 instructions; 56 167 26736 0 416 0 0
+  against CK's library: fmha_fwd_d128_bf16_batch_b256x64x64x128x64x128_r16x1x1_r16x1x1_w16x16x16_w16x16x16_o8_qr_vr_pssk_nlogits_nbias_mask_nlse_ndropout_nskip_nqscale_ntrload_nsink
+    2093 instructions; operations that differ: s_delay_alu 153 -> 161, v_fma_f32 36 -> 100; between the first and the last matrix instruction 419 and 419 operations, the same; registers and memory the same
+
+bf16affine_d128_c1_m64_n64_k32_32_w4_o6: 2151 instructions; 73 221 9216 0 416 0 0
+  against CK's library: fmha_fwd_d128_bf16_batch_b64x64x32x128x32x128_r4x1x1_r4x1x1_w16x16x16_w16x16x16_o6_qr_vr_pssk_nlogits_nbias_mask_nlse_ndropout_nskip_nqscale_ntrload_nsink
+    2061 instructions; operations that differ: s_delay_alu 101 -> 107, v_fma_f32 36 -> 100; between the first and the last matrix instruction 239 and 239 operations, the same; registers and memory the same
+
+bf16affine_d128_c1_m64_n64_k64_32_w4_o6: 2137 instructions; 73 225 9216 0 416 0 0
+  against ck_tiles.txt: bf16_d128_c1_m64_n64_k64_32_w4_o6
+    2048 instructions; operations that differ: s_delay_alu 104 -> 112, v_fma_f32 36 -> 100; between the first and the last matrix instruction 216 and 216 operations, the same; registers and memory the same
+
+bf16affine_d128_c1_m64_n64_k64_64_w4_o6: 2180 instructions; 56 207 18432 0 416 0 0
+  against ck_tiles.txt: bf16_d128_c1_m64_n64_k64_64_w4_o6
+    2091 instructions; operations that differ: s_delay_alu 103 -> 111, v_fma_f32 36 -> 100; between the first and the last matrix instruction 272 and 272 operations, the same; registers and memory the same
+
+bf16affine_d64_c0_m128_n128_k32_128_w8_on1: 2092 instructions; 62 169 26672 0 400 0 0
+  against CK's library: fmha_fwd_d64_bf16_batch_b128x128x32x64x128x64_r8x1x1_r8x1x1_w16x16x16_w16x16x16_qr_vr_pssk_nlogits_nbias_nmask_nlse_ndropout_nskip_nqscale_ntrload_nsink
+    2053 instructions; operations that differ: s_delay_alu 152 -> 155, v_fma_f32 71 -> 103; between the first and the last matrix instruction 497 and 497 operations, the same; registers and memory the same
+
+bf16affine_d64_c0_m128_n64_k16_64_w4_on1: 2239 instructions; 69 226 11280 0 400 0 0
+  against ck_tiles.txt: bf16_d64_c0_m128_n64_k16_64_w4_on1
+    2162 instructions; operations that differ: s_delay_alu 90 -> 92, v_fma_f32 75 -> 139; between the first and the last matrix instruction 263 and 263 operations, the same; registers and memory the same
+
+bf16affine_d64_c0_m256_n64_k32_64_w8_on1: 2191 instructions; 73 219 13360 0 400 0 0
+  against ck_tiles.txt: bf16_d64_c0_m256_n64_k32_64_w8_on1
+    2117 instructions; operations that differ: s_delay_alu 94 -> 96, v_fma_f32 75 -> 139; between the first and the last matrix instruction 240 and 240 operations, the same; registers and memory the same
+
+bf16affine_d64_c0_m64_n64_k32_32_w4_on1: 1514 instructions; 73 161 4608 0 400 0 0
+  against CK's library: fmha_fwd_d64_bf16_batch_b64x64x32x64x32x64_r4x1x1_r4x1x1_w16x16x16_w16x16x16_qr_vr_pssk_nlogits_nbias_nmask_nlse_ndropout_nskip_nqscale_ntrload_nsink
+    1476 instructions; operations that differ: s_delay_alu 92 -> 95, v_fma_f32 39 -> 71; between the first and the last matrix instruction 105 and 105 operations, the same; registers and memory the same
+
+bf16affine_d64_c1_m128_n64_k16_64_w4_on1: 2569 instructions; 56 223 11280 0 416 0 0
+  against ck_tiles.txt: bf16_d64_c1_m128_n64_k16_64_w4_on1
+    2490 instructions; operations that differ: s_delay_alu 86 -> 90, v_fma_f32 72 -> 136; between the first and the last matrix instruction 263 and 263 operations, the same; registers and memory the same
+
+bf16affine_d64_c1_m128_n64_k32_64_w4_on1: 2578 instructions; 56 227 13360 0 416 0 0
+  against ck_tiles.txt: bf16_d64_c1_m128_n64_k32_64_w4_on1
+    2499 instructions; operations that differ: s_delay_alu 83 -> 87, v_fma_f32 72 -> 136; between the first and the last matrix instruction 259 and 259 operations, the same; registers and memory the same
+
+bf16affine_d64_c1_m64_n64_k16_64_w4_on1: 1684 instructions; 56 147 9216 0 416 0 0
+  against ck_tiles.txt: bf16_d64_c1_m64_n64_k16_64_w4_on1
+    1647 instructions; operations that differ: s_delay_alu 98 -> 100, v_fma_f32 36 -> 68; between the first and the last matrix instruction 135 and 135 operations, the same; registers and memory the same
+
+bf16affine_d64_c1_m64_n64_k32_32_w4_on1: 1682 instructions; 73 149 4608 0 416 0 0
+  against CK's library: fmha_fwd_d64_bf16_batch_b64x64x32x64x32x64_r4x1x1_r4x1x1_w16x16x16_w16x16x16_qr_vr_pssk_nlogits_nbias_mask_nlse_ndropout_nskip_nqscale_ntrload_nsink
+    1645 instructions; operations that differ: s_delay_alu 100 -> 102, v_fma_f32 36 -> 68; between the first and the last matrix instruction 116 and 116 operations, the same; registers and memory the same
+
+only the affine step differs in every kernel
