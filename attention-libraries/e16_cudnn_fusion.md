@@ -14,6 +14,11 @@ This page has the answers of cuDNN 9.29.0 through cudnn-frontend 1.35.1, in the 
 - **The composite attention with the affine step** is accepted, but no plan builds: the compilation of cuDNN's own kernel fails (`CUDNN_STATUS_INTERNAL_ERROR_COMPILATION_FAILED`).
 - **All other graphs** are refused before that: by cudnn-frontend when the output between the steps is fp32 and cuDNN chooses the implementation, otherwise because cuDNN has no engine for the graph.
 
+## If a graph with a step is built
+
+The program runs it and compares its output with the attention alone, whose own output agrees with a calculation on the CPU (largest difference 0.0023 on both GPUs, the rounding of bf16). In every configuration it
+also proves that the comparison works: an output without `a`, without `b`, or without the scales of K or of V differs by 0.24 or more, and the limit is 0.02. It takes 16 s on the RTX 4090 and 35 s on the RTX 5050.
+
 ## How 9.0 was asked without such a GPU
 
 cuDNN builds graphs for a GPU that is not there, from a description of it in JSON (`docs/utilities/deviceless-ahead-of-time-compilation.md` of cudnn-frontend). The program writes the description of the GPU it

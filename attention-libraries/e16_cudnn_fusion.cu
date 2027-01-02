@@ -18,7 +18,8 @@
 //   attention_affine     o * a + b after the attention: the output of the attention is a virtual tensor in fp32, or (_bf16) in bf16
 //   kv_fp8_attention     K and V in e4m3 with one fp32 scale per token, multiplied and converted to bf16, then the attention
 // each with the implementation that cuDNN chooses itself (auto) and with the composite one, heuristics mode A and then its fallback, the first plan that builds. A graph that builds runs once, and its
-// output is compared with the reference; the control itself is compared with four rows calculated on the CPU. What cuDNN refuses is printed once per message, as it says it. The last lines have the answers.
+// output is compared with the reference; the control itself is compared with four rows calculated on the CPU, and in every configuration the program proves that the comparison sees a missing a, b, or
+// scale of K or V. What cuDNN refuses is printed once per message, as it says it. The last lines have the answers.
 // It also writes cuDNN's own description of the GPU, e16_cudnn_device.json (CUDNN_ATTR_DEVICEPROP_JSON_REPRESENTATION). With E16_CUDNN_DEVICE=<such a file> it builds the graphs for that GPU and needs none.
 // With a file whose deviceVer was changed by hand the answers are an indication, not a proof: only the GPU itself decides. The answers so far: e16_cudnn_fusion.md
 // Environment: E16_CUDNN_DEVICE, E16_DIMS, E16_SEQS, E16_CAUSAL, E16_TOKENS, with E16's defaults.
@@ -42,6 +43,7 @@ using Tensor = std::shared_ptr<fe::graph::Tensor_attributes>;
 using Dims = std::vector<int64_t>;
 enum : int64_t { UID_Q = 1, UID_K, UID_V, UID_O, UID_K8, UID_KS, UID_V8, UID_VS };
 constexpr float A = 1.25f, B = 0.5f;
+constexpr double LIMIT = 0.02;   // of the difference of a right output: the values are below 2, so it is a few roundings of bf16
 
 struct Config {
     int d, seq, bh;
@@ -113,20 +115,22 @@ void check(fe::error_t e, const std::string& what) {
     if (e.is_bad()) { throw std::runtime_error(what + ": " + text(e)); }
 }
 
-// random inputs for the largest configuration; every configuration reads the first values of them. V is not negative, so that an output is far from 0 and a wrong scale is seen
+// random inputs for the largest configuration; every configuration reads the first values of them. V is not negative, so that an output is far from 0, and Q is large, so that the softmax prefers some
+// keys: with an even softmax nobody sees missing scales of K. kd and vd: K and V in FP8, converted with their scales; ku and vu: without them, as in a wrong kernel
 struct Data {
-    std::vector<__nv_bfloat16> q, k, v, kd, vd;
+    std::vector<__nv_bfloat16> q, k, v, kd, vd, ku, vu;
     std::vector<uint8_t> k8, v8;
     std::vector<float> ks, vs;
-    Data(const size_t n, const size_t tokens, const int d) : q(n), k(n), v(n), kd(n), vd(n), k8(n), v8(n), ks(tokens), vs(tokens) {
+    Data(const size_t n, const size_t tokens, const int d) : q(n), k(n), v(n), kd(n), vd(n), ku(n), vu(n), k8(n), v8(n), ks(tokens), vs(tokens) {
         std::minstd_rand random(16);
         const auto real = [&] { return static_cast<float>(random() % 65536) / 65536.f; };
         for (size_t i = 0; i < tokens; ++i) { ks[i] = 0.25f + 0.75f * real(); vs[i] = 0.25f + 0.75f * real(); }
         for (size_t i = 0; i < n; ++i) {
-            q[i] = __float2bfloat16(2.f * real() - 1.f); k[i] = __float2bfloat16(2.f * real() - 1.f); v[i] = __float2bfloat16(real());
+            q[i] = __float2bfloat16(16.f * real() - 8.f); k[i] = __float2bfloat16(2.f * real() - 1.f); v[i] = __float2bfloat16(real());
             const __nv_fp8_e4m3 kc(2.f * real() - 1.f), vc(real());
             k8[i] = kc.__x; v8[i] = vc.__x;
             kd[i] = __float2bfloat16(static_cast<float>(kc) * ks[i / d]); vd[i] = __float2bfloat16(static_cast<float>(vc) * vs[i / d]);
+            ku[i] = __float2bfloat16(static_cast<float>(kc)); vu[i] = __float2bfloat16(static_cast<float>(vc));
         }
     }
 };
@@ -227,6 +231,7 @@ int launch() {
     std::map<std::string, double> differences;
     std::map<std::string, std::set<std::string>> plans;
     int configs = 0;
+    double seen[4]{1e30, 1e30, 1e30, 1e30};   // the smallest difference of an output without a, b, the scales of K, the scales of V
     for (const int d : dims) {
         std::unique_ptr<Data> data;
         if (handle) { data = std::make_unique<Data>(static_cast<size_t>(tokens) * d, tokens, d); }
@@ -260,15 +265,19 @@ int launch() {
                         const std::vector<__nv_bfloat16> o = execute(graph, handle, {{UID_Q, q.p}, {UID_K, k.p}, {UID_V, v.p}}, n);
                         difference = kind.affine ? largestDifference(o, reference, A, B) : differenceToCpu(c, data->q, data->k, data->v, o);
                         if (reference.empty()) {   // the control: the reference of this configuration, and of the one with the converted K and V
-                            const Upload<__nv_bfloat16> kd(data->kd.data(), n), vd(data->vd.data(), n);
+                            const Upload<__nv_bfloat16> kd(data->kd.data(), n), vd(data->vd.data(), n), ku(data->ku.data(), n), vu(data->vu.data(), n);
                             reference = o;
                             referenceFp8 = execute(graph, handle, {{UID_Q, q.p}, {UID_K, kd.p}, {UID_V, vd.p}}, n);
                             difference = fklb::maxKeepNaN(difference, differenceToCpu(c, data->q, data->kd, data->vd, referenceFp8));
-                            if (!(largestDifference(reference, reference, A, B) > 0.1 && largestDifference(referenceFp8, reference, 1.f, 0.f) > 0.1)) { throw std::runtime_error("the comparison would not see a missing step"); }
+                            const double missing[]{largestDifference(reference, reference, A, 0.f), largestDifference(reference, reference, 1.f, B),
+                                                   largestDifference(execute(graph, handle, {{UID_Q, q.p}, {UID_K, ku.p}, {UID_V, vd.p}}, n), referenceFp8, 1.f, 0.f),
+                                                   largestDifference(execute(graph, handle, {{UID_Q, q.p}, {UID_K, kd.p}, {UID_V, vu.p}}, n), referenceFp8, 1.f, 0.f)};
+                            for (int i = 0; i < 4; ++i) { seen[i] = std::min(seen[i], missing[i]); }
+                            if (!(*std::min_element(missing, missing + 4) > 3.0 * LIMIT)) { throw std::runtime_error("the comparison would not see a missing step"); }
                         }
                     }
                     differences[kind.name] = fklb::maxKeepNaN(differences[kind.name], difference);
-                    right[kind.name] += difference < 0.02;   // the values are below 2: a few roundings of bf16
+                    right[kind.name] += difference < LIMIT;
                 }
             }
         }
@@ -281,6 +290,10 @@ int launch() {
         if (handle && built[kind.name] > 0) { std::cout << ", right output " << right[kind.name] << " (largest difference " << differences[kind.name] << ")"; }
         std::cout << std::endl;
     }
-    if (handle) { cudnnDestroy(handle); }
+    if (handle) {
+        std::cout << "  the comparison (limit " << LIMIT << ") sees an output without a: " << seen[0] << ", without b: " << seen[1] << ", without the scales of K: " << seen[2] << ", without those of V: " << seen[3]
+                  << " (the smallest difference of all configurations)" << std::endl;
+        cudnnDestroy(handle);
+    }
     return built["attention"] == configs ? 0 : 1;   // without the control the answers say nothing
 }
