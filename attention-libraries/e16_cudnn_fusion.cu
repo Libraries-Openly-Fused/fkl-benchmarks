@@ -18,8 +18,9 @@
 //   attention_affine     o * a + b after the attention: the output of the attention is a virtual tensor in fp32, or (_bf16) in bf16
 //   kv_fp8_attention     K and V in e4m3 with one fp32 scale per token, multiplied and converted to bf16, then the attention
 // each with the implementation that cuDNN chooses itself (auto) and with the composite one, heuristics mode A and then its fallback, the first plan that builds. A graph that builds runs once, and its
-// output is compared with the reference. What cuDNN refuses is printed once per message, as it says it. The last lines have the answers.
+// output is compared with the reference; the control itself is compared with four rows calculated on the CPU. What cuDNN refuses is printed once per message, as it says it. The last lines have the answers.
 // It also writes cuDNN's own description of the GPU, e16_cudnn_device.json (CUDNN_ATTR_DEVICEPROP_JSON_REPRESENTATION). With E16_CUDNN_DEVICE=<such a file> it builds the graphs for that GPU and needs none.
+// With a file whose deviceVer was changed by hand the answers are an indication, not a proof: only the GPU itself decides. The answers so far: e16_cudnn_fusion.md
 // Environment: E16_CUDNN_DEVICE, E16_DIMS, E16_SEQS, E16_CAUSAL, E16_TOKENS, with E16's defaults.
 #include <common/main.h>
 
@@ -31,6 +32,7 @@
 #include <map>
 #include <memory>
 #include <random>
+#include <set>
 #include <unordered_map>
 
 namespace {
@@ -52,9 +54,10 @@ struct Kind {
     bool affine, fp8, bf16Between, composite;
 };
 
-// one graph, with cudnn-frontend's graph API as in e16_cudnn.cu
-std::shared_ptr<fe::graph::Graph> makeGraph(const Config& c, const Kind& kind) {
+// one graph, with cudnn-frontend's graph API as in e16_cudnn.cu. device: a described GPU, or nullptr for the one that is there. Its version goes into the graph before the attention, which copies it
+std::shared_ptr<fe::graph::Graph> makeGraph(const Config& c, const Kind& kind, const std::shared_ptr<fe::DeviceProperties>& device, const int version) {
     auto graph = std::make_shared<fe::graph::Graph>();
+    if (device) { graph->set_device_properties(device).set_sm_version(version); }
     graph->set_io_data_type(fe::DataType_t::BFLOAT16).set_intermediate_data_type(fe::DataType_t::FLOAT).set_compute_data_type(fe::DataType_t::FLOAT);
     const auto input = [&](const char* name, const int64_t uid, const Dims& dims, const Dims& strides, const fe::DataType_t type) {
         return graph->tensor(fe::graph::Tensor_attributes().set_name(name).set_uid(uid).set_dim(dims).set_stride(strides).set_data_type(type));
@@ -159,12 +162,35 @@ double largestDifference(const std::vector<__nv_bfloat16>& o, const std::vector<
     return largest;
 }
 
+// the largest difference to the attention calculated here, for the first and the last row of the first and the last head
+double differenceToCpu(const Config& c, const std::vector<__nv_bfloat16>& q, const std::vector<__nv_bfloat16>& k, const std::vector<__nv_bfloat16>& v, const std::vector<__nv_bfloat16>& o) {
+    double largest = 0.0;
+    for (const int head : {0, c.bh - 1}) {
+        const size_t first = static_cast<size_t>(head) * c.seq * c.d;
+        for (const int row : {0, c.seq - 1}) {
+            const int keys = c.causal ? row + 1 : c.seq;
+            std::vector<double> p(keys, 0.0), sum(c.d, 0.0);
+            double highest = -1e30, total = 0.0;
+            for (int j = 0; j < keys; ++j) {
+                for (int i = 0; i < c.d; ++i) { p[j] += static_cast<double>(__bfloat162float(q[first + static_cast<size_t>(row) * c.d + i])) * __bfloat162float(k[first + static_cast<size_t>(j) * c.d + i]); }
+                p[j] /= std::sqrt(static_cast<double>(c.d));
+                highest = std::max(highest, p[j]);
+            }
+            for (double& x : p) { x = std::exp(x - highest); total += x; }
+            for (int j = 0; j < keys; ++j) { for (int i = 0; i < c.d; ++i) { sum[i] += p[j] / total * __bfloat162float(v[first + static_cast<size_t>(j) * c.d + i]); } }
+            for (int i = 0; i < c.d; ++i) { largest = fklb::maxKeepNaN(largest, std::abs(sum[i] - __bfloat162float(o[first + static_cast<size_t>(row) * c.d + i]))); }
+        }
+    }
+    return largest;
+}
+
 }  // namespace
 
 int launch() {
     const std::string deviceFile = envString("E16_CUDNN_DEVICE", "");
     cudnnHandle_t handle = nullptr;
     auto device = std::make_shared<fe::DeviceProperties>();
+    int version = 0;   // of the described GPU, 90 for compute capability 9.0: cudnn-frontend asks the GPU for it if nobody sets it
     std::cout << "cuDNN " << cudnnGetVersion() << ", ";
     if (deviceFile.empty()) {
         cudaDeviceProp prop;
@@ -180,7 +206,11 @@ int launch() {
         const std::vector<uint8_t> description{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
         if (description.empty()) { throw std::runtime_error("cannot read " + deviceFile); }
         check(device->deserialize(description), "the description of the GPU in " + deviceFile);
-        std::cout << "no GPU: the graphs are only built, for the GPU that " << deviceFile << " describes" << std::endl;
+        const std::string key = "\"deviceVer\":", content(description.begin(), description.end());
+        const size_t at = content.find(key);
+        version = at == std::string::npos ? 0 : std::atoi(content.c_str() + at + key.size()) / 10;
+        if (version <= 0) { throw std::runtime_error("no deviceVer in " + deviceFile); }
+        std::cout << "no GPU: the graphs are only built, for the GPU that " << deviceFile << " describes, compute capability " << version / 10 << "." << version % 10 << std::endl;
     }
     const std::vector<int> dims = envList("E16_DIMS", "64,128"), seqs = envList("E16_SEQS", "512,1024,2048,4096,8192"), causals = envList("E16_CAUSAL", "0,1");
     const int tokens = std::atoi(envString("E16_TOKENS", "262144").c_str());
@@ -195,6 +225,7 @@ int launch() {
     std::map<std::string, std::vector<std::string>> refusals;   // graph and message -> configurations
     std::map<std::string, int> built, right;
     std::map<std::string, double> differences;
+    std::map<std::string, std::set<std::string>> plans;
     int configs = 0;
     for (const int d : dims) {
         std::unique_ptr<Data> data;
@@ -210,12 +241,13 @@ int launch() {
                     std::string failed;
                     std::shared_ptr<fe::graph::Graph> graph;
                     try {
-                        graph = makeGraph(c, kind);
-                        if (!handle) { graph->set_device_properties(device); }
+                        graph = makeGraph(c, kind, handle ? nullptr : device, version);
                         failed = build(graph, handle);
                     } catch (const std::exception& e) { failed = std::string("an exception | ") + e.what(); }
                     if (!failed.empty()) { refusals[kind.name + " | " + failed].push_back(name); continue; }
                     ++built[kind.name];
+                    std::string plan;
+                    if (graph->get_plan_name(plan).is_good()) { plans[kind.name].insert(plan.substr(0, plan.find('_'))); }   // the engine of cuDNN
                     if (!handle || (reference.empty() && (kind.affine || kind.fp8))) { continue; }   // without a GPU, or without the control of this configuration, no output is checked
                     const Upload<__nv_bfloat16> q(data->q.data(), n);
                     double difference = 0.0;
@@ -226,12 +258,14 @@ int launch() {
                     } else {
                         const Upload<__nv_bfloat16> k(data->k.data(), n), v(data->v.data(), n);
                         const std::vector<__nv_bfloat16> o = execute(graph, handle, {{UID_Q, q.p}, {UID_K, k.p}, {UID_V, v.p}}, n);
+                        difference = kind.affine ? largestDifference(o, reference, A, B) : differenceToCpu(c, data->q, data->k, data->v, o);
                         if (reference.empty()) {   // the control: the reference of this configuration, and of the one with the converted K and V
                             const Upload<__nv_bfloat16> kd(data->kd.data(), n), vd(data->vd.data(), n);
                             reference = o;
                             referenceFp8 = execute(graph, handle, {{UID_Q, q.p}, {UID_K, kd.p}, {UID_V, vd.p}}, n);
+                            difference = fklb::maxKeepNaN(difference, differenceToCpu(c, data->q, data->kd, data->vd, referenceFp8));
+                            if (!(largestDifference(reference, reference, A, B) > 0.1 && largestDifference(referenceFp8, reference, 1.f, 0.f) > 0.1)) { throw std::runtime_error("the comparison would not see a missing step"); }
                         }
-                        difference = largestDifference(o, reference, kind.affine ? A : 1.f, kind.affine ? B : 0.f);
                     }
                     differences[kind.name] = fklb::maxKeepNaN(differences[kind.name], difference);
                     right[kind.name] += difference < 0.02;   // the values are below 2: a few roundings of bf16
@@ -243,6 +277,7 @@ int launch() {
     std::cout << "\nANSWERS, " << configs << " configurations" << std::endl;
     for (const Kind& kind : kinds) {
         std::cout << "  " << kind.name << ": built " << built[kind.name];
+        for (const std::string& engine : plans[kind.name]) { std::cout << " " << engine; }
         if (handle && built[kind.name] > 0) { std::cout << ", right output " << right[kind.name] << " (largest difference " << differences[kind.name] << ")"; }
         std::cout << std::endl;
     }
