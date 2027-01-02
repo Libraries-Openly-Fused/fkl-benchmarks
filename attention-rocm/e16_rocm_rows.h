@@ -92,7 +92,7 @@ struct Settings {
     double blockMs, warmupMs;
 };
 const Settings& settings();
-bool wanted(const std::string& row);   // E16_VARIANTS: the beginnings of the names of the rows to run, all if it is empty
+bool wanted(const std::string& row);   // E16_VARIANTS: the beginnings of the names of the rows to run, or a whole name with "$" at its end; all if it is empty
 
 inline double medianOf(std::vector<double> values) {
     std::sort(values.begin(), values.end());

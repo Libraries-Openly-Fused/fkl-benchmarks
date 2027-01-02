@@ -1,0 +1,21 @@
+older program: ad82addf9c43f9d671ab834e12aad98d5e83fa3ee6cd29db4e20066252e7eacb, built from the commits 34e8a683167c5f42966b8ce03b44a8e979f8638f and f6c69286c7cb9f82fe7251af457c560cd9382fda (one of fkl-benchmarks, one of FKL), 166 code objects
+newer program: 530e4738e6307adee04a4ffa7fbc35bb00b71300e4778701e8401c7b90708a1b, built from the commits 05b18a355d02692405f0979bf1187faaad5e9d82 and f6c69286c7cb9f82fe7251af457c560cd9382fda (one of fkl-benchmarks, one of FKL), 180 code objects
+left out of the newer program: 14 code objects with 28 kernels
+  tile 64, 64, 32, 64, 32, 64, causal false, with CkAffineEpilogue
+  tile 128, 64, 16, 64, 64, 64, causal false, with CkAffineEpilogue
+  tile 128, 128, 32, 64, 128, 64, causal false, with CkAffineEpilogue
+  tile 256, 64, 32, 64, 64, 64, causal false, with CkAffineEpilogue
+  tile 64, 64, 16, 64, 64, 64, causal true, with CkAffineEpilogue
+  tile 64, 64, 32, 64, 32, 64, causal true, with CkAffineEpilogue
+  tile 128, 64, 16, 64, 64, 64, causal true, with CkAffineEpilogue
+  tile 128, 64, 32, 64, 64, 64, causal true, with CkAffineEpilogue
+  tile 64, 64, 32, 128, 32, 128, causal false, with CkAffineEpilogue
+  tile 256, 64, 64, 128, 64, 128, causal false, with CkAffineEpilogue
+  tile 64, 64, 32, 128, 32, 128, causal true, with CkAffineEpilogue
+  tile 64, 64, 64, 128, 32, 128, causal true, with CkAffineEpilogue
+  tile 64, 64, 64, 128, 64, 128, causal true, with CkAffineEpilogue
+  tile 256, 64, 64, 128, 64, 128, causal true, with CkAffineEpilogue
+machine code: 186 functions in the older program, 186 in the newer one, the same 186 (paired by position)
+machine code, with the numbers of the branch targets: 9449 functions in the older program, 9449 in the newer one, the same 9449 (paired by position)
+registers and memory: 350 kernels in the code objects of the older program (a kernel that several code objects have counts every time), 350 in those of the newer one, the same 350; compared: group_segment_fixed_size, kernarg_segment_size, max_flat_workgroup_size, private_segment_fixed_size, sgpr_count, sgpr_spill_count, uses_dynamic_stack, vgpr_count, vgpr_spill_count, wavefront_size
+THE OLD KERNELS ARE THE SAME

@@ -22,7 +22,7 @@
 //   2. the times (e16_rocm_rows.h);
 //   3. in a start for the GPU time the output of the last traced call is compared again, and the row has the larger errors of the two.
 // Environment, as in the other E16 programs: E16_INPUT_DIR, E16_FP8_INPUT_DIR (the folders of the input files, which are written if they are not there), E16_DIMS (64,128), E16_CAUSAL (0,1), E16_SEQS
-// (512,1024,2048,4096,8192), E16_TOKENS (262144), E16_VARIANTS (the beginnings of the names of the rows to run; empty = all), E16_ITERS (20 blocks), E16_BLOCK_MS (20), E16_WARMUP_MS (2000), E16_ROTATE (the
+// (512,1024,2048,4096,8192), E16_TOKENS (262144), E16_VARIANTS (the beginnings of the names of the rows to run, or a whole name with "$" at its end; empty = all), E16_ITERS (20 blocks), E16_BLOCK_MS (20), E16_WARMUP_MS (2000), E16_ROTATE (the
 // number of the start, 0 to 4), E16_EPI_A, E16_EPI_B (1.25, 0.5), E16_GPU_TIME (the GPU-time library). And E16_KERNEL_DIR, E16_PLAN_CHOICES, E16_PLANS (e16_rocm_rows.h).
 #include "e16_rocm_rows.h"
 
@@ -494,7 +494,7 @@ bool wanted(const std::string& row) {
         while (std::getline(ss, item, ',')) { out.push_back(item); }
         return out;
     }();
-    return prefixes.empty() || std::any_of(prefixes.begin(), prefixes.end(), [&](const std::string& p) { return row.rfind(p, 0) == 0; });
+    return prefixes.empty() || std::any_of(prefixes.begin(), prefixes.end(), [&](const std::string& p) { return !p.empty() && p.back() == '$' ? row + '$' == p : row.rfind(p, 0) == 0; });
 }
 bool allPlans() {
     static const bool all = envString("E16_PLANS", "") == "all";

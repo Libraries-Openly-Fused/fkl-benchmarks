@@ -14,12 +14,20 @@
 | `aiter_triton`, `aiter_triton_fp16`, `aiter_triton_fp8` | the Triton kernel of AMD's aiter library, with aiter's own tile |
 | `migraphx`, `migraphx_fp16`, `migraphx_fp8` | MIGraphX, its own choices; `*_tuned` after its exhaustive tuning |
 | `migraphx_kvcache*` | causal only: MIGraphX's graph for GroupQueryAttention, the only one for which its compiler skips the scores above the diagonal. The operator also copies K and V into a KV cache (two kernels, their times are in `kernel_facts`), which no other row does |
-| `mma_epilogue_fused`, `mma_epilogue_separate`, `ck_epilogue`, `migraphx*_epilogue*` | the attention in bf16 and an affine step on its output: in the attention kernel (FKL fused, MIGraphX) or in a kernel after it |
+| `mma_epilogue_fused`, `mma_epilogue_separate`, `ck_epilogue`, `ck_epilogue_fused`, `migraphx*_epilogue*` | the attention in bf16 and an affine step on its output: in the attention kernel (FKL fused, CK fused, MIGraphX) or in a kernel after it |
 | `mma_int8kv_fused`, `mma_int8kv_separate`, `ck_int8dequant`, `migraphx*_int8kv*` | K and V in int8 with one fp32 scale per token, products in bf16: converted in the attention kernel (FKL fused) or in kernels before it. `migraphx_int8kv_inputfusion`: with MIGraphX's switch that fuses them |
 | `mma_fp8kv_fused`, `mma_fp8kv_separate`, `ck_fp8dequant`, `migraphx*_fp8kv*` | the same with K and V in e4m3 |
 
 FKL's separate steps are those of the NVIDIA programs: `affineBf16` (one value per thread) and the library's own conversion (8 values per thread). CK's separate steps are the fast hand-written kernels of the CUTLASS
 rows: 8 values per thread for the affine step, 16 for the conversion, K and V in one kernel.
+
+`ck_epilogue_fused` has the affine step inside CK's attention kernel. CK's kernel template takes the epilogue, the part that stores the output, as a template parameter, and its README names steps after the attention as the
+use of it. The row's epilogue (`CkAffineEpilogue` in `e16_rocm_ck_tile.h`) computes o * 1.25 + 0.5 on the fp32 sums and then calls CK's own epilogue, so there is one rounding to bf16, as in FKL's fused row. CK's sources are
+unchanged. Every configuration has the tile that `ck_epilogue` uses there, CK's own choice included, put together from CK's template (`bf16affine` in `ck_tiles.txt`). The kernel passes no arguments to an epilogue, so 1.25 and 0.5
+are constants of CK's kernel. They are constants in MIGraphX's graph too (literals). In FKL's kernel they are values at run time, read from the kernel's arguments. So this difference can only help the others, not FKL.
+
+CK's attention kernel has no such place for K and V in one byte with one scale per token: its matrix products take the same kind of format for Q and K and for the probabilities and V, the functions per element that the kernel
+passes for K and V are the identity, and its scales for fp8 are one per tensor or one per block of N0 keys or more. So the conversion for CK is a kernel before the attention.
 
 Inputs (byte for byte the files of the NVIDIA programs, the SHA-256 are in the notes of the CSV), configurations, error against an fp32 attention, columns, files and the two kinds of starts are those of E16
 (`common/gpu_time.h`). Two things are different:

@@ -21,11 +21,11 @@ It implements Oscar's order of 29 December 2026 ("We need the same experiments o
 ```
 python3 -I results/rx9060/repetitions-100-attention/analysis/make_tables.py . results/rx9060/repetitions-100-attention/starts <new folder>
 python3 -I attention-rocm/check_clocks.py results/rx9060/repetitions-100-attention/starts
-python3 -I results/rx9060/repetitions-100-attention/code-counts/count_statements.py HEAD --alternatives /dev/null
+python3 -I results/rx9060/repetitions-100-attention/code-counts/count_statements.py 390e31f6 --alternatives /dev/null
 ```
 
 `analysis/tables/` has the output of the first command, `analysis/clocks.txt` that of the second one. The third one counts the code lines of the table below again and ends with exit 0 if they are those of
-`code-counts/counts.csv`; `HEAD` can be any commit that has this folder.
+`code-counts/counts.csv`; 390e31f6 is the commit of this record, and the line numbers in `counts.csv` are those of its sources.
 
 - `summary.txt`: every comparison with its smallest and largest ratio, for both times. `tables/old-and-new.csv`: every point of it.
 - `tables/times.csv` and `tables/speedups.csv`: the times and the comparisons in the form of the other records of 100 repetitions, from `scripts/repetitions_tables.py`.

@@ -18,9 +18,10 @@
 //   *_alt                                 the same templates of CK with a tile that CK does not ship, where the pass over the tiles found one that is faster than its own choice (E16_PLAN_CHOICES)
 //   flash_attn, flash_attn_fp16           flash-attention 2: its kernels are CK's, started with the log-sum output (its functional interface always asks for it)
 //   ck_epilogue                           the faster one of ck_fmha and ck_fmha_alt, then affineBf16x8
+//   ck_epilogue_fused                     the same tile of CK's template with the affine step as the epilogue of its kernel (e16_rocm_ck_tile.h): one kernel
 //   ck_int8dequant, ck_fp8dequant         dequantKVx16 (K and V from one byte to bf16, one kernel), then the faster one of the two
-// CK has no elementwise operator for these two steps in its attention interface, so they are the hand-written kernels of attention-libraries/e16_cutlass.cu: 8 bf16 values per thread, and 16 one-byte values
-// of one token per thread (there only e4m3, here int8 too).
+// CK's attention interface (fmha_fwd) has no elementwise operator for the two steps, so the separate ones are the hand-written kernels of attention-libraries/e16_cutlass.cu: 8 bf16 values per thread, and 16
+// one-byte values of one token per thread (there only e4m3, here int8 too). Its kernel template has a place for a step on the output, the epilogue; it has none for a conversion of K and V with one scale per token.
 #include "e16_rocm_ck_tile.h"
 #include "e16_rocm_rows.h"
 
@@ -29,6 +30,8 @@
 #include <hip/hip_bf16.h>
 #include <hip/hip_fp8.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <stdexcept>
 
@@ -141,9 +144,25 @@ std::string nameOfChoice(Call c, const hipStream_t stream) {   // starts the cal
     return "CK's own choice: " + name;
 }
 
+const CkTile* findTile(const std::string& name) {
+    const CkTile* t = ckTiles;
+    while (t != nullptr && name != t->name) { t = t->next; }
+    return t;
+}
+
 const CkTile& tileNamed(const std::string& name) {
-    for (const CkTile* t = ckTiles; t != nullptr; t = t->next) { if (name == t->name) { return *t; } }
+    if (const CkTile* t = findTile(name)) { return *t; }
     throw std::runtime_error("the program has no kernel of CK with the tile " + name);
+}
+
+// The name of the kernel with the affine step for a tile of ck_tiles.txt (bf16_...), or without one for CK's own choice, whose tile is in the name of its kernel: ..._batch_b<M0>x<N0>x<K0>x<D>x<K1>x<D>_r<wavefronts>x..._o<occupancy>_...
+std::string affineTile(const std::string& tile, const std::string& ownChoice, const std::string& point) {
+    if (!tile.empty()) { return "bf16affine" + tile.substr(4); }
+    int m = 0, n = 0, k0 = 0, k1 = 0, w = 0;
+    const size_t sizes = ownChoice.find("_batch_b"), occupancy = ownChoice.find("x16_o");
+    if (sizes == std::string::npos || std::sscanf(ownChoice.c_str() + sizes, "_batch_b%dx%dx%dx%*dx%dx%*d_r%dx", &m, &n, &k0, &k1, &w) != 5) { throw std::runtime_error("no tile in the name " + ownChoice); }
+    return "bf16affine" + point + "m" + std::to_string(m) + "_n" + std::to_string(n) + "_k" + std::to_string(k0) + "_" + std::to_string(k1) + "_w" + std::to_string(w) + "_o"
+        + (occupancy == std::string::npos ? "n1" : std::to_string(std::atoi(ownChoice.c_str() + occupancy + 5)));
 }
 }  // namespace
 
@@ -196,6 +215,17 @@ void addCkRows(const Buffers& x, std::vector<Row>& rows) {
             affineBf16x8<<<(n8 + 255) / 256, 256, 0, stream>>>(reinterpret_cast<__hip_bfloat16*>(x.o), n8, a, b);
         }));
     rows.back().affine = true;
+    const std::string affine = affineTile(tile, tile.empty() ? nameOfChoice(prepareCall(x, Inputs::BF16, x.q, x.k, x.v, nullptr), stream) : "", point);
+    const CkTile* const affineKernel = findTile(affine);
+    const auto launchAffine = affineKernel == nullptr ? nullptr : affineKernel->launch;
+    rows.push_back(makeRow(stream, "ck_epilogue_fused", Inputs::BF16, "CK's template with the affine step as its epilogue: " + affine,
+        [=] { return prepareCall(x, Inputs::BF16, x.q, x.k, x.v, nullptr); },
+        [=](const Call& c) {
+            launchAffine(ck_tile::stream_config{stream, false}, c.args);
+        }));
+    rows.back().affine = true;
+    if (launchAffine == nullptr) { rows.back().refused = "attention-rocm/ck_tiles.txt has no line for the tile " + affine; }
+    if (a != CK_AFFINE_A || b != CK_AFFINE_B) { rows.back().refused = "a and b are constants of this kernel, 1.25 and 0.5"; }
     const long tokens = static_cast<long>(x.pt.bh) * x.pt.seq;
     const auto addDequant = [&](const auto kernel, const int type, const std::string& name, const Inputs inputs) {
         const dim3 grid((tokens * (x.pt.d / 16) + 255) / 256, 1, 2);   // one thread per 16 values, z = K, V
