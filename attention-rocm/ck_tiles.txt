@@ -55,3 +55,18 @@ fp8 128 1 64 64 32 64 4 1 6
 fp8 128 1 64 64 64 64 4 1 -1
 fp8 128 1 64 64 64 64 4 1 6
 fp8 128 1 128 32 64 32 4 1 -1
+# bf16affine: the same template with the affine step as its epilogue (e16_rocm_ck_tile.h). Every bf16 tile that ck_epilogue uses with the chosen tiles of the official night, and every tile of CK's own choice
+bf16affine 64 0 64 64 32 32 4 1 -1
+bf16affine 64 0 128 64 16 64 4 1 -1
+bf16affine 64 0 128 128 32 128 8 1 -1
+bf16affine 64 0 256 64 32 64 8 1 -1
+bf16affine 64 1 64 64 16 64 4 1 -1
+bf16affine 64 1 64 64 32 32 4 1 -1
+bf16affine 64 1 128 64 16 64 4 1 -1
+bf16affine 64 1 128 64 32 64 4 1 -1
+bf16affine 128 0 64 64 32 32 4 1 6
+bf16affine 128 0 256 64 64 64 16 1 8
+bf16affine 128 1 64 64 32 32 4 1 6
+bf16affine 128 1 64 64 64 32 4 1 6
+bf16affine 128 1 64 64 64 64 4 1 6
+bf16affine 128 1 256 64 64 64 16 1 8
