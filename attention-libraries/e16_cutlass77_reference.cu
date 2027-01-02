@@ -12,7 +12,7 @@
    See the License for the specific language governing permissions and
    limitations under the License. */
 
-// The fp32 reference (also for e16_cutlass88.cu) and the separate steps for e16_cutlass77.cu, in a file of its own: those files are compiled with CUTLASS's --use_fast_math, and the reference and the
+// The fp32 reference and the separate steps for e16_cutlass77.cu and e16_cutlass88.cu, in a file of its own: those files are compiled with CUTLASS's --use_fast_math, and the reference and the
 // steps of every E16 program are compiled without it.
 #include "e16_cutlass_steps.h"
 #include "e16_library_common.h"
